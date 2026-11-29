@@ -30,6 +30,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
+          # The full history is required by the license header check, which derives the copyright
+          # years from the commit history. In a shallow clone every file appears to have last
+          # changed in the year of the latest commit.
+          fetch-depth: 0
           submodules: recursive
 
       - name: Set up Java and Maven
@@ -57,6 +61,21 @@ jobs:
           -Dartifact=org.sonarsource.scanner.maven:sonar-maven-plugin:LATEST
           mvn --batch-mode org.jacoco:jacoco-maven-plugin:report-aggregate \
           -pl '!site,!benchmark,!lib/R,!lib/python'
+
+      # The jobs of the other workflows restore the same cache, so the dependencies and plugins of the
+      # modules left out of the build above, and of the server, are resolved too. A failure here
+      # must not keep the library build's dependencies from being saved.
+      - name: Resolve the language library, site and benchmark modules
+        continue-on-error: true
+        run: |
+          mvn --batch-mode dependency:go-offline \
+          -pl 'site,benchmark,lib/R,lib/python'
+        timeout-minutes: 15
+
+      - name: Resolve the server
+        continue-on-error: true
+        run: mvn --batch-mode dependency:go-offline -f server/pom.xml
+        timeout-minutes: 15
 
       # The cache must not carry Pathling's own artifacts, which would shadow the build under test.
       - name: Remove Pathling artifacts

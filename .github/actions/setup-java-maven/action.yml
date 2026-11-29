@@ -45,6 +45,8 @@ runs:
         path: ~/.maven-dist/apache-maven-${{ inputs.maven-version }}
         key: ${{ runner.os }}-maven-dist-v2-${{ inputs.maven-version }}
 
+    # A mirror can stop sending data without closing the connection, so a download that runs below
+    # 100 KB/s for 60 s is abandoned and retried, as in install-spark.sh.
     - name: Download Maven
       if: steps.maven-dist.outputs.cache-hit != 'true'
       shell: bash
@@ -56,14 +58,21 @@ runs:
         path="maven/maven-3/${MAVEN_VERSION}/binaries/${name}"
         mkdir -p ~/.maven-dist
         cd ~/.maven-dist
+        download() {
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors \
+            --connect-timeout 30 --speed-limit 102400 --speed-time 60 --max-time 300 "$@"
+        }
         for base in https://dlcdn.apache.org https://archive.apache.org/dist; do
-          if curl --fail --silent --show-error --location --retry 5 --retry-all-errors \
-              --output "${name}" "${base}/${path}"; then
+          if download --output "${name}" "${base}/${path}"; then
             break
           fi
+          rm -f "${name}"
         done
-        curl --fail --silent --show-error --location --retry 5 --retry-all-errors \
-          "https://archive.apache.org/dist/${path}.sha512" | awk '{print $1}' > "${name}.sha512"
+        if [ ! -f "${name}" ]; then
+          echo "::error::Maven ${MAVEN_VERSION} could not be downloaded from any mirror."
+          exit 1
+        fi
+        download "https://archive.apache.org/dist/${path}.sha512" | awk '{print $1}' > "${name}.sha512"
         echo "$(cat "${name}.sha512")  ${name}" | sha512sum --check
         tar --extract --gzip --file "${name}"
         rm "${name}" "${name}.sha512"
