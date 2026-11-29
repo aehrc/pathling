@@ -95,6 +95,11 @@ def pathling_ctx(request, temp_warehouse_dir, derby_home):
         )
         .config("spark.sql.catalogImplementation", "hive")
         .config("spark.sql.warehouse.dir", temp_warehouse_dir)
+        # Skip Delta work that the tiny test tables do not need: snapshots over
+        # 50 partitions, checksum files and file statistics.
+        .config("spark.databricks.delta.snapshotPartitions", "1")
+        .config("spark.databricks.delta.writeChecksumFile.enabled", "false")
+        .config("spark.databricks.delta.stats.collect", "false")
         # Derby otherwise keeps the metastore in the working directory, where
         # a run inherits the databases and warehouse locations of the last.
         .config("spark.driver.extraJavaOptions", f"-Dderby.system.home={derby_home}")
