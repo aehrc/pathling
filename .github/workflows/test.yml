@@ -166,7 +166,7 @@ jobs:
             build-output.tar
             pathling-repository.tar
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Save built JARs
         uses: actions/upload-artifact@v4

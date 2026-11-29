@@ -90,4 +90,4 @@ jobs:
           # start is saved again with whatever it added, so the entry only ever grows. The hash must
           # match the one in setup-java-maven, including the exclusion of the POMs that the build above
           # unpacked under target/.
-          key: ${{ runner.os }}-maven-repo-v2-${{ hashFiles('**/pom.xml', '!**/target/**') }}-${{ github.run_id }}
+          key: ${{ runner.os }}-maven-repo-v2-${{ hashFiles('**/pom.xml', '!**/target/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
