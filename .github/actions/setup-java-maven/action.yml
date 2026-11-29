@@ -85,13 +85,22 @@ runs:
     # a build that resolves everything the jobs need, because a job that saved its own repository
     # would freeze whatever subset it happened to download under a key that is then never saved
     # again. The cache is filled on the default branch so that every pull request can restore it.
+    #
+    # Saved keys end in the run ID, so the exact key never matches. The restore takes the most recent
+    # entry saved from the same POMs, and otherwise the most recent entry of any POMs, searching the
+    # current branch, then the base branch, then the default branch, and stopping at the first scope
+    # that has a match. A change to a POM therefore restores the previous repository, and the build
+    # downloads only what is missing. Nothing is ever removed from the repository, so it also keeps
+    # every version that is no longer used, until the "v2" prefix is changed. The POMs under target/
+    # are excluded from the hash because the build unpacks them from dependency jars, which would
+    # make the hash saved after a build differ from the one computed on a fresh checkout.
     - name: Restore local Maven repository
       uses: actions/cache/restore@v4
       with:
         path: ~/.m2/repository
-        key: ${{ runner.os }}-maven-repo-v2-${{ hashFiles('**/pom.xml') }}
+        key: ${{ runner.os }}-maven-repo-v2-${{ hashFiles('**/pom.xml', '!**/target/**') }}
         restore-keys: |-
-          ${{ runner.os }}-maven-repo-v2-${{ hashFiles('**/pom.xml') }}-
+          ${{ runner.os }}-maven-repo-v2-${{ hashFiles('**/pom.xml', '!**/target/**') }}-
           ${{ runner.os }}-maven-repo-v2-
 
     - name: Cache SonarQube packages

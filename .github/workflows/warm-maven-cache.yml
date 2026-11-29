@@ -86,5 +86,8 @@ jobs:
         with:
           path: ~/.m2/repository
           # Entries cannot be overwritten, so each refresh saves a new one, and a restore takes the most
-          # recent entry whose key starts with the same prefix.
-          key: ${{ runner.os }}-maven-repo-v2-${{ hashFiles('**/pom.xml') }}-${{ github.run_id }}
+          # recent entry whose key starts with the same prefix. The repository this job restored at the
+          # start is saved again with whatever it added, so the entry only ever grows. The hash must
+          # match the one in setup-java-maven, including the exclusion of the POMs that the build above
+          # unpacked under target/.
+          key: ${{ runner.os }}-maven-repo-v2-${{ hashFiles('**/pom.xml', '!**/target/**') }}-${{ github.run_id }}
