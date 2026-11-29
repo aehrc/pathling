@@ -156,4 +156,6 @@ def pathling_ctx(request, temp_warehouse_dir, derby_home):
 
 @fixture(scope="function")
 def mock_server():
-    return MockServer(__name__, "localhost", 9876)
+    # Parallel test workers each need their own port.
+    worker = os.environ.get("PYTEST_XDIST_WORKER", "gw0")
+    return MockServer(__name__, "localhost", 9876 + int(worker.removeprefix("gw")))
