@@ -28,7 +28,7 @@ download_with_retries() {
   for ((i = 0; i < max_retries; i++)); do
     echo "Attempt $((i + 1))/${max_retries}: downloading ${url}"
     if curl -fSL --retry 0 --connect-timeout 30 \
-      --speed-limit 102400 --speed-time 60 --max-time 900 -o "${output}" "${url}"; then
+      --speed-limit 102400 --speed-time 60 -o "${output}" "${url}"; then
       echo "Download succeeded."
       return 0
     fi

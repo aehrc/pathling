@@ -59,21 +59,23 @@ runs:
         mkdir -p ~/.maven-dist
         cd ~/.maven-dist
         download() {
-          curl --fail --silent --show-error --location --retry 5 --retry-all-errors \
+          curl --fail --silent --show-error --location --retry 5 \
             --connect-timeout 30 --speed-limit 102400 --speed-time 60 --max-time 300 "$@"
         }
+        # The checksum is taken from the mirror that served the tarball, so that one mirror being
+        # down cannot fail a download that has already succeeded from the other.
         for base in https://dlcdn.apache.org https://archive.apache.org/dist; do
-          if download --output "${name}" "${base}/${path}"; then
+          if download --output "${name}" "${base}/${path}" \
+            && download --output "${name}.sha512" "${base}/${path}.sha512"; then
             break
           fi
-          rm -f "${name}"
+          rm -f "${name}" "${name}.sha512"
         done
-        if [ ! -f "${name}" ]; then
+        if [ ! -f "${name}.sha512" ]; then
           echo "::error::Maven ${MAVEN_VERSION} could not be downloaded from any mirror."
           exit 1
         fi
-        download "https://archive.apache.org/dist/${path}.sha512" | awk '{print $1}' > "${name}.sha512"
-        echo "$(cat "${name}.sha512")  ${name}" | sha512sum --check
+        echo "$(awk '{print $1}' "${name}.sha512")  ${name}" | sha512sum --check
         tar --extract --gzip --file "${name}"
         rm "${name}" "${name}.sha512"
 
