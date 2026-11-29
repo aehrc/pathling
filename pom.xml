@@ -898,6 +898,14 @@
             <argLine>@{argLine} -Xshare:off -Xmx4g -ea -Duser.timezone=UTC -XX:+EnableDynamicAgentLoading -Djava.security.manager=allow --add-exports=java.base/sun.nio.ch=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/sun.util.calendar=ALL-UNNAMED</argLine>
             <forkCount>${pathling.testForkCount}</forkCount>
             <failIfNoTests>false</failIfNoTests>
+            <!-- Spark reads spark.* system properties into every session that a test builds. These
+                 settings skip Delta work that the tiny test tables do not need: snapshots over 50
+                 partitions, checksum files and file statistics. -->
+            <systemPropertyVariables>
+              <spark.databricks.delta.snapshotPartitions>1</spark.databricks.delta.snapshotPartitions>
+              <spark.databricks.delta.writeChecksumFile.enabled>false</spark.databricks.delta.writeChecksumFile.enabled>
+              <spark.databricks.delta.stats.collect>false</spark.databricks.delta.stats.collect>
+            </systemPropertyVariables>
           </configuration>
         </plugin>
         <plugin>
