@@ -241,6 +241,16 @@ encoded only with a schema given up front, as described under
 at a time within `foreachBatch`. Both are shown in
 [Streaming queries](../examples/streaming.md).
 
+### Blank lines and null documents
+
+A JSON document that is empty or holds only whitespace, such as a blank line in
+an NDJSON file, gives no resource and is skipped. A null document fails the
+encode. This is how Spark's own JSON reader (`spark.read.json`) treats its input
+in fail-fast mode, and it holds whether or not a schema is given up front.
+Only the whitespace JSON allows counts: spaces, tabs, carriage returns and line
+feeds. A document holding any other character, such as a form feed, is not
+blank, and fails the encode as text that is not JSON.
+
 ### Decimals
 
 A decimal encoded from JSON is stored and returned by its numeric value, not in the lexical form

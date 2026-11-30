@@ -804,6 +804,10 @@ class PathlingContext:
         Takes a dataframe with a string representations of FHIR resources in the given column and
         encodes the resources of the given types as Spark dataframe.
 
+        JSON documents are handled as Spark's JSON reader handles them in fail-fast mode, with or
+        without a schema: a blank document, one that is empty or holds only JSON whitespace, gives
+        no resource, and a null document fails the encode.
+
         :param df: a :class:`DataFrame` containing the resources to encode.
         :param resource_name: the name of the FHIR resource to extract (Condition, Observation,
                etc.)

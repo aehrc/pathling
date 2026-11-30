@@ -155,6 +155,12 @@ with the binding's write and read functions, and pass it to every source.
 - **A defined schema whose fields are not in canonical field order** is a PoF schema all the same.
   The output keeps its order at every depth. Canonicalising the schema first gives canonical
   output.
+- **A blank or null JSON document** in an encode with a schema, of a dataset or a stream, or in a
+  read of NDJSON with a schema, is handled as Spark's JSON reader (`spark.read.json`) handles it in
+  fail-fast mode, which is how the encode without a schema reads: a document that is empty or holds
+  only JSON whitespace (space, tab, carriage return, line feed) gives no row, and a null document
+  fails the encode. A document of other whitespace, such as a form feed, is not JSON and fails, as
+  without a schema.
 - **Annotation fields in the given schema** are ignored. The configuration decides which
   annotations the output carries, as in an inferred load.
 - **Primitive metadata groups** are kept or dropped as the given schema says, whatever the
