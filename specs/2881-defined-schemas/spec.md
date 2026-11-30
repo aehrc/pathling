@@ -147,13 +147,22 @@ with the binding's write and read functions, and pass it to every source.
 
 ### Edge Cases
 
-- **A defined schema that is not a PoF schema** for its resource type is refused, as an inferred
-  schema that is not one is to be refused by the check #2884 adds. A field the definitions do not describe, or a field
-  whose type or cardinality contradicts them, fails the read, `encode` or `encodeBundle` with an
-  error naming the resource type and the field's path. Annotation fields are not checked (FR-007).
+- **A defined schema that is not a PoF schema** for its resource type is to be refused by the check
+  #2884 adds, as an inferred schema that is not one is (FR-006b); until #2884 delivers it, such a
+  schema is not refused. With the check, a field the definitions do not describe, or a field whose
+  type or cardinality contradicts them, fails the read, `encode` or `encodeBundle` with an error
+  naming the resource type and the field's path. Annotation fields are not checked (FR-007).
 - **A defined schema whose fields are not in canonical field order** is a PoF schema all the same.
   The output keeps its order at every depth. Canonicalising the schema first gives canonical
   output.
+- **A blank or null JSON document** in an encode with a schema, of a dataset or a stream, or in a
+  read of NDJSON with a schema, is handled as Spark's JSON reader (`spark.read.json`) handles it in
+  fail-fast mode, which is how the encode without a schema reads: a document that is empty or holds
+  only JSON whitespace (space, tab, carriage return, line feed) gives no row, and a null document
+  fails the encode. A document of other whitespace, such as a form feed, is not JSON and fails, as
+  without a schema. With a schema, a null document fails with `USER_RAISED_EXCEPTION`, whose
+  message names the null document, rather than the `MALFORMED_RECORD_IN_PARSING` of the encode
+  without one (owner decision, 2026-11-30).
 - **Annotation fields in the given schema** are ignored. The configuration decides which
   annotations the output carries, as in an inferred load.
 - **Primitive metadata groups** are kept or dropped as the given schema says, whatever the

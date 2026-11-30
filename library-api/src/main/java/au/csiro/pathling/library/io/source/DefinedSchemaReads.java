@@ -137,12 +137,11 @@ final class DefinedSchemaReads {
               final Column type =
                   functions.get_json_object(
                       documents.col(documents.columns()[0]), "$.resourceType");
-              // A line of only whitespace holds no resource, so it is dropped as encoding drops it,
-              // rather than being read as a resource with every element absent.
-              final Column line = documents.col(documents.columns()[0]);
+              // A line with no type is left to the read, which drops a blank line (one of spaces,
+              // tabs, carriage returns and line feeds only) and fails on anything else that is not
+              // JSON.
               final Dataset<String> selected =
-                  documents.filter(
-                      line.rlike("\\S").and(type.isNull().or(type.equalTo(resourceType))));
+                  documents.filter(type.isNull().or(type.equalTo(resourceType)));
               return context.annotate(
                   reader().json().read(resourceType, selected, schema), resourceType);
             })

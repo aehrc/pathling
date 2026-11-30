@@ -19,11 +19,13 @@ package au.csiro.pathling.io;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.annotation.Nonnull;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import org.apache.spark.sql.Dataset;
@@ -40,6 +42,9 @@ import org.junit.jupiter.params.provider.ValueSource;
  * same documents, and that text which is not JSON fails the read from either (decision 70).
  */
 class FhirJsonReaderTest {
+
+  /** Text unique to the failure of a read with a schema on a null document. */
+  @Nonnull private static final String NULL_DOCUMENT = "a FHIR JSON document is null";
 
   @Nonnull
   private static final List<String> DOCUMENTS =
@@ -86,6 +91,91 @@ class FhirJsonReaderTest {
     assertThrows(Exception.class, () -> readWithSchema(route, directory, malformed, empty).count());
   }
 
+  /**
+   * A blank or whitespace-only document holds no resource, so a read with a schema gives no row for
+   * it, as a read without one does.
+   */
+  @Test
+  void readWithSchemaGivesNoRowForABlankDocument() {
+    final List<String> withBlanks =
+        List.of(DOCUMENTS.get(0), "", "   ", DOCUMENTS.get(1), "\t \t", " \r\n ");
+    final Dataset<Row> withoutSchema =
+        TransformFixtures.reader().read("Patient", documents(withBlanks));
+    final StructType schema = withoutSchema.schema();
+
+    final Dataset<Row> withSchema =
+        TransformFixtures.reader().read("Patient", documents(withBlanks), schema);
+
+    assertEquals(DOCUMENTS.size(), withoutSchema.count());
+    assertEquals(sorted(withoutSchema), sorted(withSchema));
+  }
+
+  /**
+   * A null document fails a read with a schema, as it fails a read without one, which follows
+   * Spark's JSON reader in fail-fast mode.
+   */
+  @Test
+  void readWithSchemaFailsOnANullDocument() {
+    final StructType schema =
+        TransformFixtures.reader().read("Patient", documents(DOCUMENTS)).schema();
+    final List<String> withNull = new ArrayList<>(DOCUMENTS);
+    withNull.add(null);
+
+    assertThrows(
+        Exception.class,
+        () -> TransformFixtures.reader().read("Patient", documents(withNull)).collectAsList());
+    final Exception failure =
+        assertThrows(
+            Exception.class,
+            () ->
+                TransformFixtures.reader()
+                    .read("Patient", documents(withNull), schema)
+                    .collectAsList());
+    assertTrue(String.valueOf(failure.getMessage()).contains(NULL_DOCUMENT), failure::getMessage);
+  }
+
+  /**
+   * A null document fails a read with a schema that leaves nothing to parse too, so that it is not
+   * kept as a resource with every element absent.
+   */
+  @Test
+  void readWithASchemaThatLeavesNothingToParseFailsOnANullDocument() {
+    final List<String> withNull = new ArrayList<>(DOCUMENTS);
+    withNull.add(null);
+
+    final Exception failure =
+        assertThrows(
+            Exception.class,
+            () ->
+                TransformFixtures.reader()
+                    .read("Patient", documents(withNull), new StructType())
+                    .collectAsList());
+    assertTrue(String.valueOf(failure.getMessage()).contains(NULL_DOCUMENT), failure::getMessage);
+  }
+
+  /**
+   * Only the whitespace JSON allows makes a document blank: a document of a form feed or a vertical
+   * tab alone is not JSON, so it fails a read with a schema, as it fails a read without one.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"\f", "\u000B", " \f "})
+  void readWithSchemaFailsOnADocumentOfWhitespaceThatJsonDoesNotAllow(
+      @Nonnull final String document) {
+    final StructType schema =
+        TransformFixtures.reader().read("Patient", documents(DOCUMENTS)).schema();
+    final List<String> withDocument = List.of(DOCUMENTS.get(0), document);
+
+    assertThrows(
+        Exception.class,
+        () -> TransformFixtures.reader().read("Patient", documents(withDocument)).collectAsList());
+    assertThrows(
+        Exception.class,
+        () ->
+            TransformFixtures.reader()
+                .read("Patient", documents(withDocument), schema)
+                .collectAsList());
+  }
+
   /** Reads documents with a schema by a route: files, a dataset of them, or a bundle of them. */
   @Nonnull
   private static Dataset<Row> readWithSchema(
@@ -121,7 +211,9 @@ class FhirJsonReaderTest {
   @Nonnull
   private static List<Row> sorted(@Nonnull final Dataset<Row> dataset) {
     return dataset.collectAsList().stream()
-        .sorted(Comparator.comparing(row -> row.<String>getAs("id")))
+        .sorted(
+            Comparator.comparing(
+                row -> row.<String>getAs("id"), Comparator.nullsFirst(Comparator.naturalOrder())))
         .toList();
   }
 }

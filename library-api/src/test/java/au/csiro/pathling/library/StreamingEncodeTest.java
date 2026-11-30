@@ -31,6 +31,7 @@ import jakarta.annotation.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -164,6 +165,50 @@ class StreamingEncodeTest {
                 + encoded.schema().treeString());
     final Dataset<Row> batch = encodeWithSchema(encoding, batchOf(lines(encoding)));
     assertEquals(sortedJson(batch), sortedJson(drain(encoded)), encoding);
+  }
+
+  /**
+   * A blank or whitespace-only line in a stream of FHIR JSON encoded with a schema holds no
+   * resource, so it gives no row, as a batch encode of the same lines without a schema gives none.
+   */
+  @Test
+  void blankLineInStreamEncodedWithSchemaGivesNoRow()
+      throws IOException, TimeoutException, StreamingQueryException {
+    final List<String> withBlanks = List.of(PATIENT_JSON.get(0), "", "   ", PATIENT_JSON.get(1));
+
+    final Dataset<Row> encoded =
+        drain(
+            context.encodeWithSchema(
+                streamOf(withBlanks), PATIENT, PathlingContext.FHIR_JSON, schema));
+
+    assertEquals(PATIENT_JSON.size(), context.encode(batchOf(withBlanks), PATIENT).count());
+    assertEquals(
+        sortedJson(
+            context.encodeWithSchema(
+                batchOf(PATIENT_JSON), PATIENT, PathlingContext.FHIR_JSON, schema)),
+        sortedJson(encoded));
+  }
+
+  /**
+   * A null document fails an encode with a schema, as it fails an encode without one, rather than
+   * being dropped like a blank line.
+   */
+  @Test
+  void nullDocumentEncodedWithSchemaFails() {
+    final List<String> withNull = new ArrayList<>(PATIENT_JSON);
+    withNull.add(null);
+
+    assertThrows(Exception.class, () -> context.encode(batchOf(withNull), PATIENT).collectAsList());
+    final Exception failure =
+        assertThrows(
+            Exception.class,
+            () ->
+                context
+                    .encodeWithSchema(batchOf(withNull), PATIENT, PathlingContext.FHIR_JSON, schema)
+                    .collectAsList());
+    assertTrue(
+        String.valueOf(failure.getMessage()).contains("a FHIR JSON document is null"),
+        failure::getMessage);
   }
 
   /**
