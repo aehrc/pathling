@@ -601,7 +601,7 @@ every source.
       `writeStream` skips the checks a Pathling sink makes (FR-024).
 - [x] T052 Run the streaming example of T051 against a file-based stream and record that it runs
       in `specs/2881-defined-schemas/evidence/streaming-example.md` (SC-008).
-- [ ] T053 [P] File GitHub issues for the schema generator (including the 10.x shaping options as
+- [x] T053 [P] File GitHub issues for the schema generator (including the 10.x shaping options as
       shortcuts) and Delta idempotent writes, with the PoF_line label. Checking a schema against
       the uber-schema is #2884's work, once it is re-scoped, not a follow-up. Record
       their numbers under Out of Scope in `specs/2881-defined-schemas/spec.md` (FR-025).

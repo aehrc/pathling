@@ -434,10 +434,10 @@ Follow-up:
 
 ## Out of Scope
 
-- Generating schemas from the FHIR definitions: a follow-up issue (FR-025), still targeted at 11.x.
+- Generating schemas from the FHIR definitions: #3035 (FR-025), still targeted at 11.x.
 - Checking a schema against a target table, beyond the checks a Pathling sink makes.
-- Exposing Delta's idempotent-write options on Pathling's sinks: a follow-up issue (FR-025).
-- The 10.x shaping options as shortcuts: part of the generator follow-up.
+- Exposing Delta's idempotent-write options on Pathling's sinks: #3036 (FR-025).
+- The 10.x shaping options as shortcuts: part of #3035.
 - A Pathling streaming sink.
 - A destination check for raw `writeStream`: `foreachBatch` with a Pathling sink keeps every check
   the sink makes, so a stream written that way needs no separate check.
