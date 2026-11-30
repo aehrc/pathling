@@ -167,6 +167,28 @@ class StreamingEncodeTest {
   }
 
   /**
+   * A blank or whitespace-only line in a stream of FHIR JSON encoded with a schema holds no
+   * resource, so it gives no row, as a batch encode of the same lines without a schema gives none.
+   */
+  @Test
+  void blankLineInStreamEncodedWithSchemaGivesNoRow()
+      throws IOException, TimeoutException, StreamingQueryException {
+    final List<String> withBlanks = List.of(PATIENT_JSON.get(0), "", "   ", PATIENT_JSON.get(1));
+
+    final Dataset<Row> encoded =
+        drain(
+            context.encodeWithSchema(
+                streamOf(withBlanks), PATIENT, PathlingContext.FHIR_JSON, schema));
+
+    assertEquals(PATIENT_JSON.size(), context.encode(batchOf(withBlanks), PATIENT).count());
+    assertEquals(
+        sortedJson(
+            context.encodeWithSchema(
+                batchOf(PATIENT_JSON), PATIENT, PathlingContext.FHIR_JSON, schema)),
+        sortedJson(encoded));
+  }
+
+  /**
    * A streaming encode without a schema is refused with {@code UnsupportedOperationException}, as
    * it is today, and a message telling the user to pass a schema or encode each batch within {@code
    * foreachBatch} (FR-013, research R12, US2 scenario 3). A null schema is no schema.

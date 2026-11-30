@@ -24,6 +24,7 @@ import jakarta.annotation.Nonnull;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import org.apache.spark.sql.Dataset;
@@ -86,6 +87,43 @@ class FhirJsonReaderTest {
     assertThrows(Exception.class, () -> readWithSchema(route, directory, malformed, empty).count());
   }
 
+  /**
+   * A blank or whitespace-only document holds no resource, so a read with a schema gives no row for
+   * it, as a read without one does.
+   */
+  @Test
+  void readWithSchemaGivesNoRowForABlankDocument() {
+    final List<String> withBlanks = List.of(DOCUMENTS.get(0), "", "   ", DOCUMENTS.get(1), "\t \t");
+    final Dataset<Row> withoutSchema =
+        TransformFixtures.reader().read("Patient", documents(withBlanks));
+    final StructType schema = withoutSchema.schema();
+
+    final Dataset<Row> withSchema =
+        TransformFixtures.reader().read("Patient", documents(withBlanks), schema);
+
+    assertEquals(DOCUMENTS.size(), withoutSchema.count());
+    assertEquals(sorted(withoutSchema), sorted(withSchema));
+  }
+
+  /**
+   * A null document holds no resource either, so a read with a schema gives no row for it, as for a
+   * blank document, rather than a resource with every element absent.
+   */
+  @Test
+  void readWithSchemaGivesNoRowForANullDocument() {
+    final StructType schema =
+        TransformFixtures.reader().read("Patient", documents(DOCUMENTS)).schema();
+    final List<String> withNull = new ArrayList<>(DOCUMENTS);
+    withNull.add(null);
+
+    final Dataset<Row> withSchema =
+        TransformFixtures.reader().read("Patient", documents(withNull), schema);
+
+    assertEquals(
+        sorted(TransformFixtures.reader().read("Patient", documents(DOCUMENTS), schema)),
+        sorted(withSchema));
+  }
+
   /** Reads documents with a schema by a route: files, a dataset of them, or a bundle of them. */
   @Nonnull
   private static Dataset<Row> readWithSchema(
@@ -121,7 +159,9 @@ class FhirJsonReaderTest {
   @Nonnull
   private static List<Row> sorted(@Nonnull final Dataset<Row> dataset) {
     return dataset.collectAsList().stream()
-        .sorted(Comparator.comparing(row -> row.<String>getAs("id")))
+        .sorted(
+            Comparator.comparing(
+                row -> row.<String>getAs("id"), Comparator.nullsFirst(Comparator.naturalOrder())))
         .toList();
   }
 }

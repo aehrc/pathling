@@ -470,6 +470,26 @@ def test_batch_encoded_with_schema_gives_the_schemas_output(
     assert rows == [("p1", "female", None, ["Ash"]), ("p2", None, "1990-01-01", None)]
 
 
+def test_encode_with_schema_gives_no_row_for_a_blank_line(
+    spark_session, def_pathling, patient_schema
+):
+    # A blank or whitespace-only line holds no resource, so an encode with a schema gives no row
+    # for it, as an encode without one gives none.
+    lines = [PATIENT_JSON[0], "", "   ", PATIENT_JSON[1]]
+    without_schema = def_pathling.encode(_documents(spark_session, lines), "Patient")
+    with_schema = def_pathling.encode(
+        _documents(spark_session, lines), "Patient", schema=patient_schema
+    )
+    assert sorted(row["id"] for row in without_schema.select("id").collect()) == [
+        "p1",
+        "p2",
+    ]
+    assert sorted(row["id"] for row in with_schema.select("id").collect()) == [
+        "p1",
+        "p2",
+    ]
+
+
 @mark.parametrize("method", ["encode", "encode_bundle"])
 def test_encode_with_schema_reads_the_given_column(
     spark_session, def_pathling, patient_schema, method
