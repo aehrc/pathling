@@ -80,11 +80,10 @@ public class BundlesSource extends FileSource {
         context,
         // Map to the fixed set of resource types for all files.
         retrieveFilesFromPath(path, context, p -> new HashSet<>(resourceTypes)),
-        // Use the file extension that matches the FHIR MIME type, and treat the whole file as a
-        // record, rather than individual lines.
-        new SourceFileFormat(
-            MIME_TYPE_TO_EXTENSION.get(mimeType),
-            context.getSpark().read().option("wholetext", true).format("text")),
+        // Use the file extension that matches the FHIR MIME type.
+        MIME_TYPE_TO_EXTENSION.get(mimeType),
+        // Treat the whole file as a record, rather than individual lines.
+        context.getSpark().read().option("wholetext", true).format("text"),
         // Extract the nominated resource types from each file and encode using the specified MIME
         // type, with the schema of the type if the set has one.
         reads(context, schemaSet, mimeType),

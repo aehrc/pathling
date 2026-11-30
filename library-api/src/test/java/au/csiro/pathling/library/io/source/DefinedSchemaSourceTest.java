@@ -268,16 +268,16 @@ class DefinedSchemaSourceTest {
   }
 
   /**
-   * A struct holding two fields whose names differ only in case fails the read, naming the resource
-   * type and both paths, rather than with Spark's ambiguous reference (spec edge case "A stored
-   * field whose name differs from the defined schema's only in case").
+   * A struct holding two fields whose names differ only in case fails when it is added to a source,
+   * naming the resource type and both paths, rather than with Spark's ambiguous reference (spec
+   * edge case "A stored field whose name differs from the defined schema's only in case").
    *
    * <p>The struct is held by a dataset, because neither Parquet nor Delta can give one to a source:
    * Delta refuses to store it, and Spark refuses to load a Parquet file holding it, top-level or
    * nested, with its own error naming one of the two columns, before the source sees the data.
    */
   @Test
-  void aStoredStructWithFieldsDifferingOnlyInCaseFailsTheRead() {
+  void aStoredStructWithFieldsDifferingOnlyInCaseFailsWhenAdded() {
     final StructType schema = SchemaSetSources.definedPatientSchema(context);
     final Dataset<Row> stored =
         spark.sql("SELECT 'Patient' AS resourceType, 'p1' AS id, 'p2' AS ID, 'male' AS gender");
@@ -292,14 +292,14 @@ class DefinedSchemaSourceTest {
   }
 
   /**
-   * A struct holding two fields whose names differ only in case fails the read even where the
-   * defined schema names neither of them, since a projection that descends into the struct cannot
-   * tell which of the two is meant (spec edge case "A stored field whose name differs from the
-   * defined schema's only in case"). The struct is held by a dataset, for the reason given on
-   * {@link #aStoredStructWithFieldsDifferingOnlyInCaseFailsTheRead}.
+   * A struct holding two fields whose names differ only in case fails when it is added to a source,
+   * even where the defined schema names neither of them, since a projection that descends into the
+   * struct cannot tell which of the two is meant (spec edge case "A stored field whose name differs
+   * from the defined schema's only in case"). The struct is held by a dataset, for the reason given
+   * on {@link #aStoredStructWithFieldsDifferingOnlyInCaseFailsWhenAdded}.
    */
   @Test
-  void aStoredStructWithFieldsDifferingOnlyInCaseFailsTheReadWhenTheSchemaNamesNeither() {
+  void aStoredStructWithFieldsDifferingOnlyInCaseFailsWhenAddedEvenIfTheSchemaNamesNeither() {
     final StructType schema =
         SchemaSetSources.reader(context)
             .json()

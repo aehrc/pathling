@@ -192,7 +192,8 @@ public class ParquetSource extends FileSource {
     super(
         context,
         retrieveFilesFromPath(path, context, fileNameMapper),
-        new SourceFileFormat(PARQUET_FILE_EXTENSION, mergingReader(context)),
+        PARQUET_FILE_EXTENSION,
+        mergingReader(context),
         // The data is assumed to be in this layout already, so only a type the schema set names is
         // transformed, by projecting it onto the set's schema.
         DefinedSchemaReads.of(context, schemaSet)::project,
