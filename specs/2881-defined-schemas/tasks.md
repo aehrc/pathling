@@ -566,7 +566,7 @@ every source.
 
 ## Phase 7: Polish & cross-cutting concerns
 
-- [ ] T049 [P] Rewrite the schema documentation for defined schemas in every binding in
+- [x] T049 [P] Rewrite the schema documentation for defined schemas in every binding in
       `site/docs/libraries/io/schema.md`. Slice 03 wrote the parts marked done; each open part
       names the slice that writes it.
     - [x] getting and saving a schema set, with the schema set file functions (FR-028): slice 04.
