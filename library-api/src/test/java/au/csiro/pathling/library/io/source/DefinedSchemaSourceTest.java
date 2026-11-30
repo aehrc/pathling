@@ -268,41 +268,38 @@ class DefinedSchemaSourceTest {
   }
 
   /**
-   * A struct holding two fields whose names differ only in case fails the read, naming the resource
-   * type and both paths, rather than with Spark's ambiguous reference (spec edge case "A stored
-   * field whose name differs from the defined schema's only in case").
+   * A struct holding two fields whose names differ only in case fails when it is added to a source,
+   * naming the resource type and both paths, rather than with Spark's ambiguous reference (spec
+   * edge case "A stored field whose name differs from the defined schema's only in case").
    *
    * <p>The struct is held by a dataset, because neither Parquet nor Delta can give one to a source:
    * Delta refuses to store it, and Spark refuses to load a Parquet file holding it, top-level or
    * nested, with its own error naming one of the two columns, before the source sees the data.
    */
   @Test
-  void aStoredStructWithFieldsDifferingOnlyInCaseFailsTheRead() {
+  void aStoredStructWithFieldsDifferingOnlyInCaseFailsWhenAdded() {
     final StructType schema = SchemaSetSources.definedPatientSchema(context);
     final Dataset<Row> stored =
         spark.sql("SELECT 'Patient' AS resourceType, 'p1' AS id, 'p2' AS ID, 'male' AS gender");
 
+    final DatasetSource source = withSchemas(Map.of(PATIENT, schema)).datasets();
+
+    // The dataset is projected onto the defined schema as it is added to the source.
     final IllegalArgumentException failure =
-        assertThrows(
-            IllegalArgumentException.class,
-            () ->
-                withSchemas(Map.of(PATIENT, schema))
-                    .datasets()
-                    .dataset(PATIENT, stored)
-                    .read(PATIENT));
+        assertThrows(IllegalArgumentException.class, () -> source.dataset(PATIENT, stored));
 
     assertNames(failure, PATIENT, "id", "ID");
   }
 
   /**
-   * A struct holding two fields whose names differ only in case fails the read even where the
-   * defined schema names neither of them, since a projection that descends into the struct cannot
-   * tell which of the two is meant (spec edge case "A stored field whose name differs from the
-   * defined schema's only in case"). The struct is held by a dataset, for the reason given on
-   * {@link #aStoredStructWithFieldsDifferingOnlyInCaseFailsTheRead}.
+   * A struct holding two fields whose names differ only in case fails when it is added to a source,
+   * even where the defined schema names neither of them, since a projection that descends into the
+   * struct cannot tell which of the two is meant (spec edge case "A stored field whose name differs
+   * from the defined schema's only in case"). The struct is held by a dataset, for the reason given
+   * on {@link #aStoredStructWithFieldsDifferingOnlyInCaseFailsWhenAdded}.
    */
   @Test
-  void aStoredStructWithFieldsDifferingOnlyInCaseFailsTheReadWhenTheSchemaNamesNeither() {
+  void aStoredStructWithFieldsDifferingOnlyInCaseFailsWhenAddedEvenIfTheSchemaNamesNeither() {
     final StructType schema =
         SchemaSetSources.reader(context)
             .json()
@@ -319,14 +316,11 @@ class DefinedSchemaSourceTest {
             "SELECT 'Patient' AS resourceType, 'p1' AS id,"
                 + " array(named_struct('family', 'Smith', 'Family', 'Jones')) AS name");
 
+    final DatasetSource source = withSchemas(Map.of(PATIENT, schema)).datasets();
+
+    // The dataset is projected onto the defined schema as it is added to the source.
     final IllegalArgumentException failure =
-        assertThrows(
-            IllegalArgumentException.class,
-            () ->
-                withSchemas(Map.of(PATIENT, schema))
-                    .datasets()
-                    .dataset(PATIENT, stored)
-                    .read(PATIENT));
+        assertThrows(IllegalArgumentException.class, () -> source.dataset(PATIENT, stored));
 
     assertNames(failure, PATIENT, "name.family", "name.Family");
   }
@@ -395,10 +389,12 @@ class DefinedSchemaSourceTest {
     final Path ndjson = Files.createDirectory(directory.resolve("blank-lines"));
     Files.writeString(
         ndjson.resolve("Patient.ndjson"),
-        "{\"resourceType\":\"Patient\",\"id\":\"p1\"}\n"
-            + "\n"
-            + "   \t \n"
-            + "{\"resourceType\":\"Patient\",\"id\":\"p2\"}\n");
+        """
+        {"resourceType":"Patient","id":"p1"}
+
+           \t\s
+        {"resourceType":"Patient","id":"p2"}
+        """);
 
     final long inferred = context.read().ndjson(ndjson.toString()).read(PATIENT).count();
     final long defined =

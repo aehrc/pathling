@@ -246,10 +246,11 @@ class DefinedSchemaWriteTest {
     final QueryableDataSource source =
         load(List.of("{\"resourceType\":\"Patient\",\"id\":\"p1\",\"gender\":\"female\"}"));
 
+    final DataSinkBuilder sink = source.write().saveMode("merge");
+    final String path = directory.toString();
+
     final IllegalArgumentException failure =
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> source.write().saveMode("merge").delta(directory.toString()));
+        assertThrows(IllegalArgumentException.class, () -> sink.delta(path));
 
     final String message = failure.getMessage();
     assertTrue(message.contains("`Gender`"), () -> "should name `Gender`: " + message);

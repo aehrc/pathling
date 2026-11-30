@@ -25,6 +25,7 @@ import jakarta.annotation.Nonnull;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.spark.sql.types.ArrayType;
@@ -236,7 +237,7 @@ final class SchemaCanonicalisation {
   /** Applies a function to a type, or to the elements of an array, keeping the array's nulls. */
   @Nonnull
   private static DataType mapElements(
-      @Nonnull final DataType type, @Nonnull final Function<DataType, DataType> function) {
+      @Nonnull final DataType type, @Nonnull final UnaryOperator<DataType> function) {
     return type instanceof final ArrayType array
         ? DataTypes.createArrayType(function.apply(array.elementType()), array.containsNull())
         : function.apply(type);

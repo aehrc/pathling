@@ -110,7 +110,7 @@ public final class SuiteInputs {
         .map(method -> method.getAnnotation(YamlTest.class))
         .filter(Objects::nonNull)
         .map(YamlTest::value)
-        .map(location -> subjectOf(location))
+        .map(SuiteInputs::subjectOf)
         .filter(Objects::nonNull)
         .filter(SuiteInputs::isFhirResource)
         .map(SuiteInputs::toJson);

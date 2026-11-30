@@ -231,6 +231,10 @@ public abstract class FileSource extends DatasetSource {
    *     it is read
    * @param schemaSet the schema set, which may be empty
    */
+  // This constructor is package-private and is called only by the subclasses in this package, which
+  // are expected to check their arguments with more care than users of the class. Its parameters
+  // all have distinct types, so a wrong argument is hard to pass by mistake.
+  @SuppressWarnings("java:S107")
   FileSource(
       @Nonnull final PathlingContext context,
       @Nonnull final Map<String, Collection<String>> files,

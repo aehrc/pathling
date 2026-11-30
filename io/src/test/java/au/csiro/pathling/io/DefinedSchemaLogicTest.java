@@ -395,9 +395,10 @@ class DefinedSchemaLogicTest {
   void refusesFieldWhoseTypeContradictsTheDefinitions() {
     final StructType schema = StructType.fromDDL("id STRING, resourceType STRING, birthDate INT");
 
+    final DefinedSchemaLogic logic = logic();
     final IllegalArgumentException error =
         assertThrows(
-            IllegalArgumentException.class, () -> logic().canonicalSchema("Patient", schema));
+            IllegalArgumentException.class, () -> logic.canonicalSchema("Patient", schema));
     assertTrue(error.getMessage().contains("Patient"), error.getMessage());
     assertTrue(error.getMessage().contains("birthDate"), error.getMessage());
   }
@@ -417,6 +418,7 @@ class DefinedSchemaLogicTest {
                 "_birthDate.extension",
             "resourceType STRING, _birthDate STRUCT<extension: ARRAY<STRUCT<url: INT>>>",
                 "_birthDate.extension.url");
+    final DefinedSchemaLogic logic = logic();
     pathsByDdl.forEach(
         (ddl, path) -> {
           final StructType schema = StructType.fromDDL(ddl);
@@ -424,7 +426,7 @@ class DefinedSchemaLogicTest {
           final IllegalArgumentException error =
               assertThrows(
                   IllegalArgumentException.class,
-                  () -> logic().canonicalSchema("Patient", schema),
+                  () -> logic.canonicalSchema("Patient", schema),
                   ddl);
           assertTrue(error.getMessage().contains("Patient"), error.getMessage());
           assertTrue(error.getMessage().contains(path), error.getMessage());
@@ -456,12 +458,13 @@ class DefinedSchemaLogicTest {
                         .add("id", DataTypes.StringType)
                         .add("id", DataTypes.StringType)),
             "_birthDate.id");
+    final DefinedSchemaLogic logic = logic();
     pathsBySchema.forEach(
         (schema, path) -> {
           final IllegalArgumentException error =
               assertThrows(
                   IllegalArgumentException.class,
-                  () -> logic().canonicalSchema("Patient", schema),
+                  () -> logic.canonicalSchema("Patient", schema),
                   schema.simpleString());
           assertTrue(error.getMessage().contains("Patient"), error.getMessage());
           assertTrue(error.getMessage().contains(path + " more than once"), error.getMessage());
@@ -477,6 +480,7 @@ class DefinedSchemaLogicTest {
             "resourceType STRING, name STRUCT<family: STRING>", "name",
             "resourceType STRING, gender ARRAY<STRING>", "gender",
             "resourceType STRING, name ARRAY<STRUCT<given: STRING>>", "name.given");
+    final DefinedSchemaLogic logic = logic();
     pathsByDdl.forEach(
         (ddl, path) -> {
           final StructType schema = StructType.fromDDL(ddl);
@@ -484,7 +488,7 @@ class DefinedSchemaLogicTest {
           final IllegalArgumentException error =
               assertThrows(
                   IllegalArgumentException.class,
-                  () -> logic().canonicalSchema("Patient", schema),
+                  () -> logic.canonicalSchema("Patient", schema),
                   ddl);
           assertTrue(error.getMessage().contains("Patient"), error.getMessage());
           assertTrue(error.getMessage().contains(path), error.getMessage());
