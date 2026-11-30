@@ -147,10 +147,11 @@ with the binding's write and read functions, and pass it to every source.
 
 ### Edge Cases
 
-- **A defined schema that is not a PoF schema** for its resource type is refused, as an inferred
-  schema that is not one is to be refused by the check #2884 adds. A field the definitions do not describe, or a field
-  whose type or cardinality contradicts them, fails the read, `encode` or `encodeBundle` with an
-  error naming the resource type and the field's path. Annotation fields are not checked (FR-007).
+- **A defined schema that is not a PoF schema** for its resource type is to be refused by the check
+  #2884 adds, as an inferred schema that is not one is (FR-006b); until #2884 delivers it, such a
+  schema is not refused. With the check, a field the definitions do not describe, or a field whose
+  type or cardinality contradicts them, fails the read, `encode` or `encodeBundle` with an error
+  naming the resource type and the field's path. Annotation fields are not checked (FR-007).
 - **A defined schema whose fields are not in canonical field order** is a PoF schema all the same.
   The output keeps its order at every depth. Canonicalising the schema first gives canonical
   output.
