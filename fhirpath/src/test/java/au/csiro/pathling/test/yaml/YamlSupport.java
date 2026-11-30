@@ -571,8 +571,7 @@ public class YamlSupport {
         map.forEach((key, entry) -> copy.put(key, withDecimalsAsText(entry)));
         yield copy;
       }
-      case final List<?> list ->
-          list.stream().map(YamlSupport::withDecimalsAsText).collect(Collectors.toList());
+      case final List<?> list -> list.stream().map(YamlSupport::withDecimalsAsText).toList();
       case null, default -> value;
     };
   }

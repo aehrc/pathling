@@ -282,14 +282,11 @@ class DefinedSchemaSourceTest {
     final Dataset<Row> stored =
         spark.sql("SELECT 'Patient' AS resourceType, 'p1' AS id, 'p2' AS ID, 'male' AS gender");
 
+    final DatasetSource source = withSchemas(Map.of(PATIENT, schema)).datasets();
+
+    // The dataset is projected onto the defined schema as it is added to the source.
     final IllegalArgumentException failure =
-        assertThrows(
-            IllegalArgumentException.class,
-            () ->
-                withSchemas(Map.of(PATIENT, schema))
-                    .datasets()
-                    .dataset(PATIENT, stored)
-                    .read(PATIENT));
+        assertThrows(IllegalArgumentException.class, () -> source.dataset(PATIENT, stored));
 
     assertNames(failure, PATIENT, "id", "ID");
   }
@@ -319,14 +316,11 @@ class DefinedSchemaSourceTest {
             "SELECT 'Patient' AS resourceType, 'p1' AS id,"
                 + " array(named_struct('family', 'Smith', 'Family', 'Jones')) AS name");
 
+    final DatasetSource source = withSchemas(Map.of(PATIENT, schema)).datasets();
+
+    // The dataset is projected onto the defined schema as it is added to the source.
     final IllegalArgumentException failure =
-        assertThrows(
-            IllegalArgumentException.class,
-            () ->
-                withSchemas(Map.of(PATIENT, schema))
-                    .datasets()
-                    .dataset(PATIENT, stored)
-                    .read(PATIENT));
+        assertThrows(IllegalArgumentException.class, () -> source.dataset(PATIENT, stored));
 
     assertNames(failure, PATIENT, "name.family", "name.Family");
   }
@@ -395,10 +389,12 @@ class DefinedSchemaSourceTest {
     final Path ndjson = Files.createDirectory(directory.resolve("blank-lines"));
     Files.writeString(
         ndjson.resolve("Patient.ndjson"),
-        "{\"resourceType\":\"Patient\",\"id\":\"p1\"}\n"
-            + "\n"
-            + "   \t \n"
-            + "{\"resourceType\":\"Patient\",\"id\":\"p2\"}\n");
+        """
+        {"resourceType":"Patient","id":"p1"}
+
+           \t\s
+        {"resourceType":"Patient","id":"p2"}
+        """);
 
     final long inferred = context.read().ndjson(ndjson.toString()).read(PATIENT).count();
     final long defined =

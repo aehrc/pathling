@@ -104,7 +104,8 @@ class SchemaSetTest {
 
   @Test
   void refusesContentThatIsNotJsonObject() {
-    assertThrows(IllegalArgumentException.class, () -> SchemaSet.parse("[" + PATIENT.json() + "]"));
+    final String array = "[" + PATIENT.json() + "]";
+    assertThrows(IllegalArgumentException.class, () -> SchemaSet.parse(array));
     assertThrows(IllegalArgumentException.class, () -> SchemaSet.parse("{\"Patient\":"));
   }
 
