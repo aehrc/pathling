@@ -71,6 +71,18 @@ public final class FhirJsonReader implements FhirFormatReader {
    */
   @Nonnull private static final String FAIL_FAST = "FAILFAST";
 
+  /**
+   * Matches a document that holds a character other than JSON whitespace. Only the space, tab,
+   * carriage return and line feed are whitespace to JSON and to the parser Spark reads JSON with,
+   * which skips a document of nothing else and fails on any other character, such as a form feed.
+   */
+  @Nonnull private static final String NOT_BLANK = "[^ \\t\\r\\n]";
+
+  /** The message a read with a schema fails with on a null document. */
+  @Nonnull
+  private static final String NULL_DOCUMENT =
+      "Malformed record in parsing: a FHIR JSON document is null. Parse mode: FAILFAST.";
+
   /** The shape a document is checked with where the shape it is read with has no fields. */
   @Nonnull
   private static final StructType CHECKED =
@@ -144,8 +156,10 @@ public final class FhirJsonReader implements FhirFormatReader {
   /**
    * {@inheritDoc}
    *
-   * <p>Each document is parsed with the shape the schema gives, so nothing is inferred. A document
-   * that is null or holds only whitespace gives no row.
+   * <p>Each document is parsed with the shape the schema gives, so nothing is inferred. Documents
+   * are otherwise handled as Spark's JSON reader handles them in fail-fast mode, as they are in a
+   * read without a schema: a document that is empty or holds only JSON whitespace (spaces, tabs,
+   * carriage returns and line feeds) gives no row, and a null document fails the read.
    */
   @Override
   @Nonnull
@@ -155,10 +169,14 @@ public final class FhirJsonReader implements FhirFormatReader {
       @Nonnull final StructType schema) {
     final StructType observed = defined.observedShape(resourceType, schema);
     final Column text = functions.col(documents.columns()[0]);
-    // A document that is null or holds only whitespace has no resource in it, so it is dropped, as
-    // a read without a schema drops a blank line, rather than parsed to a resource with every
-    // element absent.
-    final Dataset<String> nonBlank = documents.filter(text.rlike("\\S"));
+    // Parsing with a shape turns a blank or null document into a resource with every element
+    // absent, so both are dealt with first, as Spark's JSON reader deals with them: a blank
+    // document is dropped and a null one fails the read.
+    final Dataset<String> nonBlank =
+        documents.filter(
+            functions
+                .when(text.isNull(), functions.raise_error(functions.lit(NULL_DOCUMENT)))
+                .otherwise(text.rlike(NOT_BLANK)));
     final Dataset<Row> parsed =
         checked(nonBlank, text, observed)
             .select(parse(text, observed).alias(BundleResource.PARSED));
