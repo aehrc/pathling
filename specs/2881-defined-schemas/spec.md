@@ -160,7 +160,9 @@ with the binding's write and read functions, and pass it to every source.
   fail-fast mode, which is how the encode without a schema reads: a document that is empty or holds
   only JSON whitespace (space, tab, carriage return, line feed) gives no row, and a null document
   fails the encode. A document of other whitespace, such as a form feed, is not JSON and fails, as
-  without a schema.
+  without a schema. With a schema, a null document fails with `USER_RAISED_EXCEPTION`, whose
+  message names the null document, rather than the `MALFORMED_RECORD_IN_PARSING` of the encode
+  without one (owner decision, 2026-11-30).
 - **Annotation fields in the given schema** are ignored. The configuration decides which
   annotations the output carries, as in an inferred load.
 - **Primitive metadata groups** are kept or dropped as the given schema says, whatever the

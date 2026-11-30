@@ -591,9 +591,11 @@ public class PathlingContext {
    * to be read from the data to give its schema (FR-012). Without one, a stream is refused as
    * {@code encode} refuses it.
    *
-   * <p>JSON documents are handled as Spark's JSON reader handles them in fail-fast mode, with or
-   * without a schema: a blank document, one that is empty or holds only JSON whitespace, gives no
-   * resource, and a null document fails the encode.
+   * <p>Blank and null JSON documents are handled as Spark's JSON reader handles them in fail-fast
+   * mode, with or without a schema: a blank document, one that is empty or holds only JSON
+   * whitespace, gives no resource, and a null document fails the encode. With a schema, a null
+   * document fails with Spark's {@code USER_RAISED_EXCEPTION} and a message naming it, where
+   * without one it fails with {@code MALFORMED_RECORD_IN_PARSING}.
    *
    * @param stringResourcesDf the dataframe with the string representation of the resources. The
    *     dataframe must have a single column of type string.

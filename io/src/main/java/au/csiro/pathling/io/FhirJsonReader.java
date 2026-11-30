@@ -156,10 +156,13 @@ public final class FhirJsonReader implements FhirFormatReader {
   /**
    * {@inheritDoc}
    *
-   * <p>Each document is parsed with the shape the schema gives, so nothing is inferred. Documents
-   * are otherwise handled as Spark's JSON reader handles them in fail-fast mode, as they are in a
-   * read without a schema: a document that is empty or holds only JSON whitespace (spaces, tabs,
-   * carriage returns and line feeds) gives no row, and a null document fails the read.
+   * <p>Each document is parsed with the shape the schema gives, so nothing is inferred. Blank and
+   * null documents are handled as Spark's JSON reader handles them in fail-fast mode, as they are
+   * in a read without a schema: a document that is empty or holds only JSON whitespace (spaces,
+   * tabs, carriage returns and line feeds) gives no row, and a null document fails the read. Other
+   * documents can differ: a top-level JSON array, for one, is read without a schema but fails with
+   * one. A null document fails with Spark's {@code USER_RAISED_EXCEPTION} and a message naming it,
+   * where a read without a schema fails with {@code MALFORMED_RECORD_IN_PARSING}.
    */
   @Override
   @Nonnull
