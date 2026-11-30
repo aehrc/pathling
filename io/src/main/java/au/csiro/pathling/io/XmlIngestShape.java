@@ -244,28 +244,37 @@ final class XmlIngestShape {
       @Nullable final FHIRDefinedType nodeType,
       final boolean isResource,
       @Nonnull final StructType observed) {
-    final List<StructField> kept = new ArrayList<>();
-    for (final LayoutEntry entry : node.entries()) {
-      final String name = entry.getName();
-      if (!entry.isElement()) {
-        continue;
-      }
-      if (isAttribute(nodeType, isResource, name)) {
-        if (fieldOf(observed, name).isPresent()) {
-          kept.add(text(ATTRIBUTE + name));
-        }
-      } else {
-        final StructType element = observedElement(node, entry, observed);
-        if (element.fields().length > 0) {
-          kept.add(
-              DataTypes.createStructField(
-                  name,
-                  entry.isRepeating() ? DataTypes.createArrayType(element, true) : element,
-                  true));
-        }
-      }
+    return DataTypes.createStructType(
+        node.entries().stream()
+            .filter(LayoutEntry::isElement)
+            .map(entry -> observedField(node, nodeType, isResource, entry, observed))
+            .flatMap(Optional::stream)
+            .toList());
+  }
+
+  /**
+   * Plans the parse field of one element of a structure from its shape in the JSON data model: an
+   * attribute when the element is held as one in XML, otherwise an element. There is none when the
+   * data holds nothing of the element.
+   */
+  @Nonnull
+  private static Optional<StructField> observedField(
+      @Nonnull final DefinitionCanonicalStructure node,
+      @Nullable final FHIRDefinedType nodeType,
+      final boolean isResource,
+      @Nonnull final LayoutEntry entry,
+      @Nonnull final StructType observed) {
+    final String name = entry.getName();
+    if (isAttribute(nodeType, isResource, name)) {
+      return fieldOf(observed, name).map(field -> text(ATTRIBUTE + name));
     }
-    return DataTypes.createStructType(kept);
+    final StructType element = observedElement(node, entry, observed);
+    if (element.fields().length == 0) {
+      return Optional.empty();
+    }
+    return Optional.of(
+        DataTypes.createStructField(
+            name, entry.isRepeating() ? DataTypes.createArrayType(element, true) : element, true));
   }
 
   /**

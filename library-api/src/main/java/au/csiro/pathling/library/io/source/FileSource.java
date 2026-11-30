@@ -204,8 +204,7 @@ public abstract class FileSource extends DatasetSource {
     this(
         context,
         files,
-        extension,
-        reader,
+        new SourceFileFormat(extension, reader),
         transformer,
         additionalResourceTypeFilter,
         layoutDetection,
@@ -221,8 +220,8 @@ public abstract class FileSource extends DatasetSource {
    * @param context the Pathling context
    * @param files a map where keys are resource type codes (e.g., "Patient", "Observation") and
    *     values are collections of file paths containing data for that resource type
-   * @param extension the file extension that this source expects for its source files
-   * @param reader a {@link DataFrameReader} that can be used to read the source files
+   * @param format the file extension that this source expects for its source files, and the {@link
+   *     DataFrameReader} that can be used to read them
    * @param transformer a function that transforms a Dataset containing raw source data of a
    *     specified resource type into a Dataset containing the imported data
    * @param additionalResourceTypeFilter filter to filter out specific resource types if desired,
@@ -234,16 +233,15 @@ public abstract class FileSource extends DatasetSource {
   FileSource(
       @Nonnull final PathlingContext context,
       @Nonnull final Map<String, Collection<String>> files,
-      @Nonnull final String extension,
-      @Nonnull final DataFrameReader reader,
+      @Nonnull final SourceFileFormat format,
       @Nonnull final BiFunction<Dataset<Row>, String, Dataset<Row>> transformer,
       @Nonnull final Predicate<String> additionalResourceTypeFilter,
       final boolean layoutDetection,
       @Nonnull final SchemaSet schemaSet) {
     super(context, schemaSet);
     this.layoutDetection = layoutDetection;
-    this.extension = extension;
-    this.reader = reader;
+    this.extension = format.getExtension();
+    this.reader = format.getReader();
     this.transformer = transformer;
     this.additionalResourceTypeFilter = additionalResourceTypeFilter;
     this.files = selectFiles(files);

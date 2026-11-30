@@ -87,8 +87,7 @@ public class DeltaSource extends FileSource {
         // from the file name and is tolerant of an optional qualifier string.
         retrieveFilesFromPath(path, context, FileSource::resourceNameWithQualifierMapper),
         // Delta tables store data in parquet format internally, so we use the parquet extension.
-        "parquet",
-        context.getSpark().read().format("delta"),
+        new SourceFileFormat("parquet", context.getSpark().read().format("delta")),
         // The data is assumed to be in this layout already, so only a type the schema set names is
         // transformed, by projecting it onto the set's schema.
         DefinedSchemaReads.of(context, schemaSet)::project,

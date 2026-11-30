@@ -133,9 +133,8 @@ public class NdjsonSource extends FileSource {
     super(
         context,
         retrieveFilesFromPath(path, context, fileNameMapper),
-        extension,
         // Read each line of input separately.
-        context.getSpark().read().format("text"),
+        new SourceFileFormat(extension, context.getSpark().read().format("text")),
         // Encode each line of input as a JSON FHIR resource, with its schema if the set has one.
         DefinedSchemaReads.of(context, schemaSet)::encode,
         resourceType -> true,
