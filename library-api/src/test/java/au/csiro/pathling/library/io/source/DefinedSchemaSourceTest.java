@@ -508,11 +508,7 @@ class DefinedSchemaSourceTest {
       final Dataset<String> lines = spark.read().format("text").load(files).as(Encoders.STRING());
       final Column type =
           functions.get_json_object(lines.col(lines.columns()[0]), "$.resourceType");
-      final Column line = lines.col(lines.columns()[0]);
-      return reader.read(
-          PATIENT,
-          lines.filter(line.rlike("\\S").and(type.isNull().or(type.equalTo(PATIENT)))),
-          schema);
+      return reader.read(PATIENT, lines.filter(type.isNull().or(type.equalTo(PATIENT))), schema);
     }
     return reader.readBundles(
         PATIENT,

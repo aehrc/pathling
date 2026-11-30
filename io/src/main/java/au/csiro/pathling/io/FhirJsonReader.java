@@ -144,7 +144,8 @@ public final class FhirJsonReader implements FhirFormatReader {
   /**
    * {@inheritDoc}
    *
-   * <p>Each document is parsed with the shape the schema gives, so nothing is inferred.
+   * <p>Each document is parsed with the shape the schema gives, so nothing is inferred. A document
+   * that is null or holds only whitespace gives no row.
    */
   @Override
   @Nonnull
@@ -154,8 +155,12 @@ public final class FhirJsonReader implements FhirFormatReader {
       @Nonnull final StructType schema) {
     final StructType observed = defined.observedShape(resourceType, schema);
     final Column text = functions.col(documents.columns()[0]);
+    // A document that is null or holds only whitespace has no resource in it, so it is dropped, as
+    // a read without a schema drops a blank line, rather than parsed to a resource with every
+    // element absent.
+    final Dataset<String> nonBlank = documents.filter(text.rlike("\\S"));
     final Dataset<Row> parsed =
-        checked(documents, text, observed)
+        checked(nonBlank, text, observed)
             .select(parse(text, observed).alias(BundleResource.PARSED));
     return Projection.project(
         parsed.select(
