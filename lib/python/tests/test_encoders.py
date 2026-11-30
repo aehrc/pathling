@@ -498,7 +498,7 @@ def test_encode_with_schema_fails_on_a_null_document(
     lines = [PATIENT_JSON[0], None, PATIENT_JSON[1]]
     with raises(Exception):
         def_pathling.encode(_documents(spark_session, lines), "Patient").collect()
-    with raises(Exception, match="null"):
+    with raises(Exception, match="a FHIR JSON document is null"):
         def_pathling.encode(
             _documents(spark_session, lines), "Patient", schema=patient_schema
         ).collect()

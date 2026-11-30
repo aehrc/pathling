@@ -43,6 +43,9 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class FhirJsonReaderTest {
 
+  /** Text unique to the failure of a read with a schema on a null document. */
+  @Nonnull private static final String NULL_DOCUMENT = "a FHIR JSON document is null";
+
   @Nonnull
   private static final List<String> DOCUMENTS =
       List.of(
@@ -128,7 +131,7 @@ class FhirJsonReaderTest {
                 TransformFixtures.reader()
                     .read("Patient", documents(withNull), schema)
                     .collectAsList());
-    assertTrue(failure.getMessage().contains("null"), failure.getMessage());
+    assertTrue(String.valueOf(failure.getMessage()).contains(NULL_DOCUMENT), failure::getMessage);
   }
 
   /**
@@ -140,12 +143,14 @@ class FhirJsonReaderTest {
     final List<String> withNull = new ArrayList<>(DOCUMENTS);
     withNull.add(null);
 
-    assertThrows(
-        Exception.class,
-        () ->
-            TransformFixtures.reader()
-                .read("Patient", documents(withNull), new StructType())
-                .collectAsList());
+    final Exception failure =
+        assertThrows(
+            Exception.class,
+            () ->
+                TransformFixtures.reader()
+                    .read("Patient", documents(withNull), new StructType())
+                    .collectAsList());
+    assertTrue(String.valueOf(failure.getMessage()).contains(NULL_DOCUMENT), failure::getMessage);
   }
 
   /**

@@ -199,12 +199,16 @@ class StreamingEncodeTest {
     withNull.add(null);
 
     assertThrows(Exception.class, () -> context.encode(batchOf(withNull), PATIENT).collectAsList());
-    assertThrows(
-        Exception.class,
-        () ->
-            context
-                .encodeWithSchema(batchOf(withNull), PATIENT, PathlingContext.FHIR_JSON, schema)
-                .collectAsList());
+    final Exception failure =
+        assertThrows(
+            Exception.class,
+            () ->
+                context
+                    .encodeWithSchema(batchOf(withNull), PATIENT, PathlingContext.FHIR_JSON, schema)
+                    .collectAsList());
+    assertTrue(
+        String.valueOf(failure.getMessage()).contains("a FHIR JSON document is null"),
+        failure::getMessage);
   }
 
   /**
