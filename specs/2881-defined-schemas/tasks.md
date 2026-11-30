@@ -623,9 +623,9 @@ every source.
       former `schemas` option of the Parquet source gave. Put it in the pull request description
       under a release-note heading, from which the release notes are drafted (FR-022a). Written in
       #3017; carry it into the final pull request to `main`.
-- [ ] T055 Run `mvn install -pl lib/python,lib/R -am` through `scripts/mvn-isolated.sh`, so that
+- [x] T055 Run `mvn install -pl lib/python,lib/R -am` through `scripts/mvn-isolated.sh`, so that
       every existing test passing no schema passes unchanged (FR-020, SC-006).
-- [ ] T056 Run the scenarios of `specs/2881-defined-schemas/quickstart.md`.
+- [x] T056 Run the scenarios of `specs/2881-defined-schemas/quickstart.md`.
 
 ---
 
