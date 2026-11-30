@@ -31,6 +31,7 @@ import jakarta.annotation.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -186,6 +187,24 @@ class StreamingEncodeTest {
             context.encodeWithSchema(
                 batchOf(PATIENT_JSON), PATIENT, PathlingContext.FHIR_JSON, schema)),
         sortedJson(encoded));
+  }
+
+  /**
+   * A null document fails an encode with a schema, as it fails an encode without one, rather than
+   * being dropped like a blank line.
+   */
+  @Test
+  void nullDocumentEncodedWithSchemaFails() {
+    final List<String> withNull = new ArrayList<>(PATIENT_JSON);
+    withNull.add(null);
+
+    assertThrows(Exception.class, () -> context.encode(batchOf(withNull), PATIENT).collectAsList());
+    assertThrows(
+        Exception.class,
+        () ->
+            context
+                .encodeWithSchema(batchOf(withNull), PATIENT, PathlingContext.FHIR_JSON, schema)
+                .collectAsList());
   }
 
   /**

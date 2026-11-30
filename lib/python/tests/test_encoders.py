@@ -490,6 +490,20 @@ def test_encode_with_schema_gives_no_row_for_a_blank_line(
     ]
 
 
+def test_encode_with_schema_fails_on_a_null_document(
+    spark_session, def_pathling, patient_schema
+):
+    # A null document fails an encode with a schema, as it fails an encode without one, which
+    # follows Spark's JSON reader in fail-fast mode.
+    lines = [PATIENT_JSON[0], None, PATIENT_JSON[1]]
+    with raises(Exception):
+        def_pathling.encode(_documents(spark_session, lines), "Patient").collect()
+    with raises(Exception, match="null"):
+        def_pathling.encode(
+            _documents(spark_session, lines), "Patient", schema=patient_schema
+        ).collect()
+
+
 @mark.parametrize("method", ["encode", "encode_bundle"])
 def test_encode_with_schema_reads_the_given_column(
     spark_session, def_pathling, patient_schema, method
