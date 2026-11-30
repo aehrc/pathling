@@ -11,12 +11,12 @@ schema defined up front), with its
 **Depends on**: [#2884](https://github.com/aehrc/pathling/issues/2884), which is to add the
 fail-fast check of a data schema against the uber-schema at ingest. #2884's issue and specification
 are being re-scoped to include that check: as written today, they treat non-conformant data as
-empty and validate nothing. This feature applies the check to defined schemas, and to stored
-schemas read with a defined schema. How a stored schema's departures from the definitions are
-handled, whether the read fails or a value is cast or made absent, is #2884's to decide (its
-OQ-B); this feature's projection itself never casts. FR-006b and FR-006c are delivered by #2884,
-not by this feature (owner decision, 2026-11-30): this feature is released only together with
-#2884, and until #2884 lands a defined schema is not checked against the definitions.
+empty and validate nothing. #2884 also applies the check to defined schemas, and to stored
+schemas read with a defined schema: FR-006b and FR-006c are delivered by #2884, not by this
+feature (owner decision, 2026-11-30). This feature is released only together with #2884, and
+until #2884 lands a defined schema is not checked against the definitions. How a stored schema's
+departures from the definitions are handled, whether the read fails or a value is cast or made
+absent, is #2884's to decide (its OQ-B); this feature's projection itself never casts.
 
 ## Context
 
@@ -421,7 +421,8 @@ Follow-up:
   checked against the definitions.
 - This feature's projection never casts values. How a stored type that clashes with the
   definitions is handled is #2884's to decide (its OQ-B); a read with a defined schema handles it
-  as a read without one does. The edge cases and tests here assume the read fails.
+  as a read without one does. The tests of a stored clash (T024, T025 and the clash case of
+  T019) belong to #2884, which decides whether the read fails.
 - Schema sets are stored and versioned by the user, not by Pathling.
 - The layout column (001 tickets 29 and 30) is not implemented yet. When it is, it is treated as
   part of the base schema that ingest always writes.

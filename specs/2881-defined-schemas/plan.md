@@ -13,11 +13,12 @@ order (research R14). Because the read uses a fixed schema
 (`from_json` / `from_xml`), there is no inference pass, so a streaming encode works. Before any
 of this, the defined schema passes the check of a schema against the uber-schema that #2884 adds
 for inferred schemas, once it is re-scoped, and a defined schema that is not a PoF schema is
-refused (FR-006b).
+refused (FR-006b). #2884 delivers that check, not this feature.
 
 Data already in the PoF layout (Parquet, Delta, tables, datasets) is
 projected by name to the schema that the same walk yields for the defined schema, after its stored
-schema passes the same check a read without a schema makes, which #2884 adds (FR-006c). The
+schema passes the same check a read without a schema makes, which #2884 adds and delivers
+(FR-006c). The
 projection never casts, and uses a Column-API projector extracted from `DeltaSink.conformToTarget`, and annotations are then
 recomputed from the configuration.
 
@@ -45,7 +46,8 @@ Lake, Py4J (Python) and sparklyr (R).
 **Depends on**: #2884, which is to add the check of a schema against the uber-schema; its issue and
 specification are being re-scoped to include it. Applying the check to defined schemas and to
 stored schemas under a read with a defined schema (FR-006b, FR-006c) moved to #2884 by owner
-decision on 2026-11-30, since this feature is released only together with it. How a stored schema's departures are handled is #2884's to decide (its OQ-B).
+decision on 2026-11-30, since this feature is released only together with it. How a stored
+schema's departures are handled is #2884's to decide (its OQ-B).
 **Storage**: Parquet and Delta tables in the PoF layout, one table per resource type, named
 `<path>/<fileNameMapper(type)>.parquet`.
 **Testing**:
@@ -84,8 +86,8 @@ The constitution is the global `CLAUDE.md`, the project `CLAUDE.md` and `.claude
 
     There is no schema-mode enum and no cast (ADR-0008), and no new validator: the check that
     refuses a schema that is not a PoF schema is the check of a schema against the uber-schema
-    that #2884 adds, reused for defined schemas and for stored schemas read with one (FR-006b,
-    FR-006c). The YAML suites take a
+    that #2884 adds, applied by #2884 to defined schemas and to stored schemas read with one
+    (FR-006b, FR-006c). The YAML suites take a
     defined schema in their existing resolvers, with no profile, fixture or new test mode. ✅
 
 - **Test-driven development**: every task phase starts with failing tests. Load tests

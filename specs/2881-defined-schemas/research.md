@@ -13,7 +13,8 @@
 
 - **Rationale**: This is one code path for inferred and defined loads. Only where `observed` comes
   from changes. The defined schema is first checked against the uber-schema with the check
-  that #2884 adds, once it is re-scoped, and refused if it is not a PoF schema (FR-006b), so the output equals it (FR-008). There is no
+  that #2884 adds, once it is re-scoped, and refused if it is not a PoF schema (FR-006b, delivered
+  by #2884), so the output equals it (FR-008). There is no
   action on the input, so a stream works (FR-012).
 - **Alternatives considered**:
     - Infer, then project: needs a pass over the data, so it cannot serve streams.
@@ -25,7 +26,8 @@
   canonical structure and returns the JSON-model shape. It follows the walk of the egress
   (`egressFields`), with two differences:
     1. A field the definitions do not describe never reaches the walk: the schema has already
-       been refused by the check #2884 adds, with an error naming its path (FR-006b). The walk may
+       been refused by the check #2884 adds, with an error naming its path (FR-006b, delivered
+       by #2884). The walk may
        therefore keep throwing, as `storedEntry` does today with `IllegalStateException`
        (ResourceTransformer:754-760), as a guard that should not be hit.
     2. Annotation fields are skipped (FR-007).
@@ -43,7 +45,7 @@
 
 - **Rationale**: The egress walk already gives this mapping for canonical input (the survey
   confirmed `toJsonShape` on an empty frame gives a usable schema with no job). The check of
-  FR-006b runs first, so the walk only ever sees a PoF schema.
+  FR-006b, which #2884 delivers, runs first, so the walk only ever sees a PoF schema.
 - **Alternatives considered**:
     - Calling `toJsonShape` unchanged: it throws on a non-canonical top-level field, and it marks
       decimals.
@@ -110,8 +112,8 @@
   into the defined schema's field order (R14). Stored data is projected as follows:
     1. Check the stored schema against the uber-schema with the check of a schema against the
        uber-schema that #2884 adds, at the point where a read without a schema makes it
-       (FR-006c). A defined schema does not skip this step. A clash, such as `Patient.birthDate`
-       stored as `int`, is handled as a read without a schema handles it; this specification
+       (FR-006c, delivered by #2884). A defined schema does not skip this step. A clash, such as
+       `Patient.birthDate` stored as `int`, is handled as a read without a schema handles it; this specification
        assumes that it fails the read with an error naming the resource type and path, and
        follows #2884 if its OQ-B decides otherwise.
     2. Project by name to the target with `Projection.project(Dataset, StructType)`:

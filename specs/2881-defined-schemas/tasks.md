@@ -59,18 +59,21 @@ is transformed, is #3016, outside this specification.
 Slice 00 has no pull request: its evidence is judged at gate B. T043, the baseline that slice 06 is
 compared against, may run before gate B, as may slice 01.
 
-#2884 is far off, so nothing waits for it except slice 07 (decided by the owner on 2026-11-26).
-Every part of a task that reuses the check of a schema against the uber-schema that #2884 adds is
-moved to slice 07, and the slice that owns the rest of the task leaves it out. On 2026-11-30 the
-owner moved slice 07 out of #2881 into the scope of #2884, because #2881 is released only
-together with #2884. #2881 does none of the parts below; #2884 picks them up:
+Nothing in #2881 waits for #2884; slice 07 moved to #2884 on 2026-11-30. Every part of a task
+that reuses the check of a schema against the uber-schema that #2884 adds was moved to slice 07
+(decided by the owner on 2026-11-26), and the slice that owns the rest of the task leaves it out.
+On 2026-11-30 the owner moved slice 07 out of #2881 into the scope of #2884, because #2881 is
+released only together with #2884. #2881 does none of the parts below; #2884 picks them up:
 
 - the refusal of a schema that is not a PoF schema (FR-006b): the refusal cases of T007, T008,
   T019 and T029, the refusal half of T015, and its line in the T049 docs;
 - the check of a stored schema under a schema set (FR-006c): the stored-clash case of T019, and
   the check before projection in T024 and T025;
 - the part of T008's dropped-content case that compares with a read without a schema, which fails
-  by the #2884 check. The drop itself is tested in slice 02.
+  by the #2884 check. The drop itself is tested in slice 02;
+- in the T049 docs, the contrast between the silent drop of NDJSON, bundle, XML and streaming
+  reads with a schema and the #2884 check of a read without one, and the check of stored
+  schemas.
 
 Until #2884 lands, a defined schema is not checked against the definitions. #2881 adds no
 check of its own in place of #2884's, and leaves no failing or disabled test for the moved
@@ -572,17 +575,17 @@ every source.
           sources, FR-006a), and wide schemas as the remedy;
     - [x] annotations follow the configuration, and metadata follows the schema;
     - [x] Delta merge narrowing;
-    - [ ] a schema that is not a PoF schema is refused: moved to #2884;
-    - [ ] NDJSON, bundle, XML and streaming reads with a schema drop content the schema has no field
-          for silently, where a read without a schema fails fast by the check #2884 adds, while stored
-          reads check the stored schema either way. The silent drop of NDJSON, bundle and XML reads:
-          done in 03. Streaming reads: done in 05. The contrast with the #2884 check and the check of
-          stored schemas: moved to #2884;
+    - [x] NDJSON, bundle, XML and streaming reads with a schema drop content the schema has no field
+          for silently. NDJSON, bundle and XML reads: done in 03. Streaming reads: done in 05;
     - [x] output keeps the given field order, canonicalising a set to get canonical order, and a
           read without a schema keeping the stored order. The given order and the stored order: done
           in 03. Canonicalising, and that a Parquet source's set may come back in another order:
           slice 04;
     - [x] bootstrapping a set from a sample (FR-022, FR-023).
+
+    Moved to #2884, not part of this task: that a schema that is not a PoF schema is refused, and
+    the contrast of the silent drop with the #2884 check of a read without a schema and of stored
+    reads.
 
     Replace the "streaming dataset cannot be encoded" paragraph (done in 05) and the "fitted to the
     data" section (done in 03, as "Inferred schemas").
