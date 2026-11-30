@@ -23,43 +23,7 @@ import org.apache.spark.sql.DataFrameReader;
  * The format of the files a {@link FileSource} reads: the extension it expects of them, and the
  * reader that loads them.
  *
- * <p>The constructor checks neither argument, as the constructors of {@link FileSource} check
- * neither the extension nor the reader they are given.
+ * @param extension the file extension that the source expects for its source files
+ * @param reader a {@link DataFrameReader} that can be used to read the source files
  */
-final class SourceFileFormat {
-
-  @Nonnull private final String extension;
-
-  @Nonnull private final DataFrameReader reader;
-
-  /**
-   * Creates the format of a source's files.
-   *
-   * @param extension the file extension that the source expects for its source files
-   * @param reader a {@link DataFrameReader} that can be used to read the source files
-   */
-  SourceFileFormat(@Nonnull final String extension, @Nonnull final DataFrameReader reader) {
-    this.extension = extension;
-    this.reader = reader;
-  }
-
-  /**
-   * Returns the file extension that the source expects for its source files.
-   *
-   * @return the extension
-   */
-  @Nonnull
-  String getExtension() {
-    return extension;
-  }
-
-  /**
-   * Returns the reader that can be used to read the source files.
-   *
-   * @return the reader
-   */
-  @Nonnull
-  DataFrameReader getReader() {
-    return reader;
-  }
-}
+record SourceFileFormat(@Nonnull String extension, @Nonnull DataFrameReader reader) {}

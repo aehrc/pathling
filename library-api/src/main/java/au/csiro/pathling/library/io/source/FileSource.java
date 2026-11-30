@@ -240,8 +240,8 @@ public abstract class FileSource extends DatasetSource {
       @Nonnull final SchemaSet schemaSet) {
     super(context, schemaSet);
     this.layoutDetection = layoutDetection;
-    this.extension = format.getExtension();
-    this.reader = format.getReader();
+    this.extension = format.extension();
+    this.reader = format.reader();
     this.transformer = transformer;
     this.additionalResourceTypeFilter = additionalResourceTypeFilter;
     this.files = selectFiles(files);
