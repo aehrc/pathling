@@ -478,16 +478,17 @@
       names, in that order, into a `LinkedHashMap`. It throws nothing of its own.
     - The refusal by canonicalisation of a field whose type or cardinality contradicts the
       definitions (FR-027) is made in slice 04, as a by-product of the walk that orders the
-      fields. It is used only by `canonicalSchemas` and is never part of a read. Slice 07
-      reconciles it with the check that #2884 adds.
+      fields. It is used only by `canonicalSchemas` and is never part of a read. #2884
+      reconciles it with the check it adds; slice 07, which was to do so, moved to #2884 on
+      2026-11-30.
     - A schema set file that names a resource type twice is refused in every binding, naming the
       type, as the edge case in `spec.md` says. Python's `json` keeps the last value of a
       repeated key, so `read_schemas` detects the repeat itself.
 - **Rationale**: Canonicalisation is asked for order, so it changes nothing else. A file is the
   user's, and its order is kept as the order of a set given in code is (R14). A default method
   serves every implementation of the interface, including the server's, without each repeating
-  it. The contradiction refusal costs nothing in the walk, and a check made in a read is what
-  slice 07 is for.
+  it. The contradiction refusal costs nothing in the walk, and a check made in a read is #2884's
+  (formerly slice 07's).
 - **Alternatives considered**: An abstract `schemas()` implemented in `AbstractSource`, which
   breaks every other implementation of the interface. Leaving the contradiction refusal to slice
   07, which would leave canonicalisation to keep or drop a field it cannot place.

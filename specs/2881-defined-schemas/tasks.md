@@ -23,16 +23,16 @@ The work is delivered as slices, each built from the tasks below and merged by a
 | 02b G3 | approved    | 2026-11-26 | #3009, merged                                                                              |
 | 03 G2  | approved    | 2026-11-26 | with review fixes; split into 03a/03b/03c                                                  |
 | 03a G3 | approved    | 2026-11-27 | #3013, merged; with two Copilot fixes                                                      |
-| 03b G3 | approved    | 2026-11-27 | #3014, to merge once CI is green                                                           |
-| 03c G3 | not started |            |                                                                                            |
+| 03b G3 | approved    | 2026-11-27 | #3014, merged                                                                              |
+| 03c G3 | approved    | 2026-11-27 | #3017, merged                                                                              |
 | 04 G2  | approved    | 2026-11-27 | with review fixes; decisions in R21                                                        |
 | 04 G3  | approved    | 2026-11-27 | after /code-review fixes; R22                                                              |
 | 05 G2  | approved    | 2026-11-27 | with review fixes (tests for a non-schema argument, multiple micro-batches, bundle column) |
-| 05 G3  | approved    | 2026-11-28 | #3025, to merge once CI is green; after code review fixes                                  |
+| 05 G3  | approved    | 2026-11-28 | #3025, merged; after code review fixes                                                     |
 | 06 G2  | approved    | 2026-11-27 | with review fixes; R23                                                                     |
-| 06 G3  | not started |            |                                                                                            |
-| 07 G2  | not started |            |                                                                                            |
-| 07 G3  | not started |            |                                                                                            |
+| 06 G3  | approved    | 2026-11-28 | #3026, merged                                                                              |
+| 07 G2  | moved       | 2026-11-30 | slice 07 moved to #2884                                                                    |
+| 07 G3  | moved       | 2026-11-30 | slice 07 moved to #2884                                                                    |
 | Final  | not started |            | `issue/2881` to `main`                                                                     |
 
 G2 asks the owner whether the failing tests say what should happen, before the implementation. G3
@@ -48,7 +48,7 @@ asks whether the pull request should merge.
 | 04  | US4: schema sets from data         | T037–T040, T057–T066; its parts of T049                           | 02; T037 and T038 need 03 | yes |
 | 05  | US2: streaming encode              | T029, T031–T033, T035, T036, T051, T052; its parts of T049        | 02                        | yes |
 | 06  | Engine parity and removing `dense` | T041–T048, T054, T068                                             | 02; T043 runs first       | yes |
-| 07  | #2884 checks                       | The #2884 parts of T007, T008, T015, T019, T024, T025, T029, T049 | #2884, 03, 05; see R21    | yes |
+| 07  | #2884 checks: moved to #2884       | The #2884 parts of T007, T008, T015, T019, T024, T025, T029, T049 | —                         | —   |
 | —   | Close-out                          | T053, T055, T056                                                  | all                       | —   |
 
 The two Copilot fixes in #3013 make a read of text that is not JSON fail when the schema leaves
@@ -61,7 +61,9 @@ compared against, may run before gate B, as may slice 01.
 
 #2884 is far off, so nothing waits for it except slice 07 (decided by the owner on 2026-11-26).
 Every part of a task that reuses the check of a schema against the uber-schema that #2884 adds is
-moved to slice 07, and the slice that owns the rest of the task leaves it out:
+moved to slice 07, and the slice that owns the rest of the task leaves it out. On 2026-11-30 the
+owner moved slice 07 out of #2881 into the scope of #2884, because #2881 is released only
+together with #2884. #2881 does none of the parts below; #2884 picks them up:
 
 - the refusal of a schema that is not a PoF schema (FR-006b): the refusal cases of T007, T008,
   T019 and T029, the refusal half of T015, and its line in the T049 docs;
@@ -70,12 +72,12 @@ moved to slice 07, and the slice that owns the rest of the task leaves it out:
 - the part of T008's dropped-content case that compares with a read without a schema, which fails
   by the #2884 check. The drop itself is tested in slice 02.
 
-Until slice 07, a defined schema is not checked against the definitions. A slice before 07 adds no
+Until #2884 lands, a defined schema is not checked against the definitions. #2881 adds no
 check of its own in place of #2884's, and leaves no failing or disabled test for the moved
 cases. The one exception is the refusal by canonicalisation of a field whose type or cardinality
 contradicts the definitions (FR-027), which slice 04 makes as part of the canonicalisation walk
-and uses only in `canonicalSchemas`, never in a read (research R21). Slice 07 reconciles it with
-#2884's check. A slice
+and uses only in `canonicalSchemas`, never in a read (research R21). #2884 reconciles it with
+its check. A slice
 is split if its pull request would change more than about 800 lines.
 
 ## Format: `[ID] [P?] [Story?] Description`
@@ -570,12 +572,12 @@ every source.
           sources, FR-006a), and wide schemas as the remedy;
     - [x] annotations follow the configuration, and metadata follows the schema;
     - [x] Delta merge narrowing;
-    - [ ] a schema that is not a PoF schema is refused: slice 07;
+    - [ ] a schema that is not a PoF schema is refused: moved to #2884;
     - [ ] NDJSON, bundle, XML and streaming reads with a schema drop content the schema has no field
           for silently, where a read without a schema fails fast by the check #2884 adds, while stored
           reads check the stored schema either way. The silent drop of NDJSON, bundle and XML reads:
           done in 03. Streaming reads: done in 05. The contrast with the #2884 check and the check of
-          stored schemas: slice 07;
+          stored schemas: moved to #2884;
     - [x] output keeps the given field order, canonicalising a set to get canonical order, and a
           read without a schema keeping the stored order. The given order and the stored order: done
           in 03. Canonicalising, and that a Parquet source's set may come back in another order:
@@ -628,9 +630,9 @@ every source.
 
 - **Setup (T001–T004)**: T001 has no dependencies. T002 and T003 feed T007 and T015–T017. T004
   is done and adds no tasks.
-- **#2884**: the check of a schema against the uber-schema that #2884 adds must land before
-  slice 07, and before nothing else; its issue and specification are being re-scoped to include
-  it. The refusal of a
+- **#2884**: the check of a schema against the uber-schema that #2884 adds blocks nothing in
+  #2881. Slice 07, the work that reuses it, moved to #2884 on 2026-11-30, and #2881 is released
+  only together with #2884. The refusal of a
   schema that is not a PoF schema (T015, and the refusal cases of T007, T008, T019 and T029) and
   the check of stored schemas under a schema set (T024, T025, and the stored-clash case of T019)
   reuse it, as does the case of T008 that a read without a schema fails on.

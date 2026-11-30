@@ -43,9 +43,9 @@ defined schema in place of the inferred one, not in addition to it.
 **Primary Dependencies**: Apache Spark 4 SQL (Column API only in `io` and `fhir-schema`), Delta
 Lake, Py4J (Python) and sparklyr (R).
 **Depends on**: #2884, which is to add the check of a schema against the uber-schema; its issue and
-specification are being re-scoped to include it. This feature applies the check to defined schemas
-and to stored schemas under a read with a defined schema, so the refusal tasks cannot finish
-before it lands. How a stored schema's departures are handled is #2884's to decide (its OQ-B).
+specification are being re-scoped to include it. Applying the check to defined schemas and to
+stored schemas under a read with a defined schema (FR-006b, FR-006c) moved to #2884 by owner
+decision on 2026-11-30, since this feature is released only together with it. How a stored schema's departures are handled is #2884's to decide (its OQ-B).
 **Storage**: Parquet and Delta tables in the PoF layout, one table per resource type, named
 `<path>/<fileNameMapper(type)>.parquet`.
 **Testing**:
