@@ -34,10 +34,14 @@ appear:
 
 - the dense schema mode and streaming encode: FR-009's dense schema, FR-010,
   FR-016's exception 4, FR-017, FR-043's streaming clause and FR-044, User Story
-  4's scenario 7, the dense subset of SC-002, and SC-010;
-- deciding the annotation step's *fill* per row. Until then, *fill* keeps a
+  4's scenario 7, the dense subset of SC-002, and SC-010. These are superseded
+  by [2881, defined schemas](../2881-defined-schemas/spec.md) (its FR-026): a schema is given up front
+  rather than chosen as a mode, a stream is encoded with one, and generating a
+  wide schema from the definitions is the schema generator follow-up named
+  under its Out of Scope;
+- deciding the annotation step's _fill_ per row. Until then, _fill_ keeps a
   stored annotation that is null beside its value, as in a table merged from
-  annotated and unannotated sources, and *recompute* repairs it.
+  annotated and unannotated sources, and _recompute_ repairs it.
 
 ## Why
 
@@ -164,7 +168,9 @@ expression over an absent element yields empty.
    **When** it is evaluated, **Then** it succeeds.
 7. **Given** one column expression, **When** it is applied to a fitted dataset
    and to a dense dataset holding the same resources, **Then** the results are
-   equal. _Deferred (Scope of #2367)._
+   equal. _Superseded by [2881](../2881-defined-schemas/spec.md): there is no dense mode, and its FR-021
+   and FR-021b make results depend on the data alone, whichever schema it is
+   stored with._
 8. **Given** two collections of the same FHIR type reached by different paths,
    whose fitted schemas differ, **When** they are combined, **Then** the result
    holds every element of both and can be traversed.
@@ -353,16 +359,20 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
   ([ADR-0005](../../docs/adr/0005-types-from-definitions-only.md)). Content it
   does not describe is typed only as FR-012 allows.
 - **FR-009**: The system MUST support a fitted schema and a dense schema. The
-  fitted schema is the default. _Deferred: the dense schema (Scope of #2367)._
+  fitted schema is the default. _The dense schema is superseded by
+  [2881](../2881-defined-schemas/spec.md): a schema defined up front takes its place, and generating one
+  from the definitions is the schema generator follow-up._
   A dense schema carries a primitive's metadata group only when the ingest
   option that stores primitive ids and extensions is on, and then beside every
   primitive, populated where the source has an id or extensions and null
   otherwise (owner, 2026-11-12; ticket 17). Which further options limit the
-  full dense schema is ticket 18's to decide.
+  full dense schema was ticket 18's to decide, and is now the generator's.
 - **FR-010**: The dense schema MUST be produced by the same traversal as the
   fitted one, differing only in the strategy that decides which children it
   descends into and where it stops, so the two cannot diverge in type,
-  cardinality or field order. _Deferred (Scope of #2367)._
+  cardinality or field order. _Superseded by [2881](../2881-defined-schemas/spec.md): a defined schema is
+  read by the same transform as an inferred one, so there is no second
+  traversal._
 - **FR-011**: A complex element MUST appear in a fitted schema only where some
   descendant leaf is populated. A primitive the source carried only as its id
   and extensions counts as populated.
@@ -405,31 +415,34 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
   `JSON → storage → JSON` round trip MUST produce a semantically equal resource,
   with object key order ignored, array order significant and numbers compared
   numerically, subject to these exceptions, each dropped silently:
-  1. `contained` resources (FR-006) and `Bundle` (FR-007);
-  2. an inline resource held by an element declared as the abstract
-     `Resource`, such as `Parameters.parameter.resource`;
-  3. primitive ids and extensions, when the ingest option that stores them (ticket 17)
-     is off, as it is by default;
-  4. on a dense schema, content beyond the configured nesting, extension and
-     open-type bounds (FR-017, deferred);
-  5. `base64Binary` whitespace, which decoding and re-encoding canonicalises.
+    1. `contained` resources (FR-006) and `Bundle` (FR-007);
+    2. an inline resource held by an element declared as the abstract
+       `Resource`, such as `Parameters.parameter.resource`;
+    3. primitive ids and extensions, when the ingest option that stores them (ticket 17)
+       is off, as it is by default;
+    4. on a dense schema, content beyond the configured nesting, extension and
+       open-type bounds (FR-017). Superseded by [2881](../2881-defined-schemas/spec.md): content outside a
+       defined schema is dropped as its FR-006 and FR-006a describe, and the
+       bounds belong to the schema generator follow-up;
+    5. `base64Binary` whitespace, which decoding and re-encoding canonicalises.
 
-  OQ-1 lists further exceptions that hold until ticket 16 decides
-  otherwise. Content the definition set does not describe, or whose JSON type
-  contradicts it, is not conformant input, so it is outside the guarantee
-  rather than an exception to it (FR-063). The round trip through XML is held
-  to the same guarantee.
-  Evidence: [null-and-empty-handling.md](evidence/null-and-empty-handling.md).
+    OQ-1 lists further exceptions that hold until ticket 16 decides
+    otherwise. Content the definition set does not describe, or whose JSON type
+    contradicts it, is not conformant input, so it is outside the guarantee
+    rather than an exception to it (FR-063). The round trip through XML is held
+    to the same guarantee.
+    Evidence: [null-and-empty-handling.md](evidence/null-and-empty-handling.md).
+
 - **FR-017**: On a dense schema the guarantee in FR-016 MUST hold within the
   configured nesting, extension and open-type bounds. What those bounds drop is
-  an exception to the guarantee (FR-016), and is not reported. _Deferred
-  (Scope of #2367)._
+  an exception to the guarantee (FR-016), and is not reported. _Superseded by
+  [2881](../2881-defined-schemas/spec.md) and the schema generator follow-up, as FR-016's exception 4 is._
 - **FR-019**: Export MUST omit an absent element, a structure whose every field
   is null, and an array holding only nulls, except a repeating primitive's
   positional nulls, which align with its metadata group. A value array that
   holds only nulls beside a metadata group is omitted all the same, as the
   source of a primitive carried only as `_x` had no `x` (ticket 17).
-  *(Subject to OQ-1.)*
+  _(Subject to OQ-1.)_
 - **FR-063**: Ingest and the engine run in `trust` (decision 133's addendum of
   2026-10-22). Ingest assumes its input is conformant and checks nothing: its
   behaviour on non-conformant content is undefined, and it may fail the read,
@@ -507,8 +520,10 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
   MUST be reconciled by projecting each by name into the merged type, never by
   a cast ([ADR-0002](../../docs/adr/0002-reconcile-shapes-by-name.md)).
 - **FR-057**: Every struct type Pathling produces MUST be in canonical field
-  order. A schema obtained from storage may carry any order; FR-056 reconciles
-  it by name. Operands that already share a type are left unprojected.
+  order, except the output of a read with a defined schema, which follows that
+  schema's order (FR-008 of `specs/2881-defined-schemas/`, ADR-0008). A schema
+  obtained from storage may carry any order; FR-056 reconciles it by name.
+  Operands that already share a type are left unprojected.
 - **FR-058**: The merged type MUST be the recursive field-wise union of the
   inputs, and one implementation MUST serve both FR-056 and FR-041.
 - **FR-059**: A complex value of a FHIR type MUST leave the engine in the fitted
@@ -582,15 +597,19 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
 
 - **FR-043**: `encode`, `encodeBundle` and `decode` MUST be preserved in Java,
   Python and R, in the forms taking a resource name. Encoding a streaming
-  dataset MUST work in the dense schema mode. _Deferred: the streaming clause
-  (Scope of #2367); until then a streaming dataset is refused with a message
-  that names encoding each batch as the remedy._
+  dataset MUST work in the dense schema mode. _The streaming clause is
+  superseded by [2881](../2881-defined-schemas/spec.md): its FR-012 encodes a stream given a schema, and
+  its FR-013 keeps one without a schema refused._
 - **FR-044**: The nesting, extension and open-type options MUST bound the dense
   schema and MUST NOT apply to the fitted one. Evidence:
-  [encoder-scope.md](evidence/encoder-scope.md). _Deferred (Scope of #2367)._
+  [encoder-scope.md](evidence/encoder-scope.md). _Superseded by
+  [2881](../2881-defined-schemas/spec.md): the options become shortcuts of the schema generator
+  follow-up._
 - **FR-047**: The published documentation MUST describe the PoF layout, its
   schema modes and annotations, the refusal of the legacy layout, the legacy
-  export, and the caveat for direct SQL consumers.
+  export, and the caveat for direct SQL consumers. The schema modes are
+  superseded by [2881](../2881-defined-schemas/spec.md): its FR-022 documents defined schemas in their
+  place.
 
 ### Module boundary
 
@@ -621,8 +640,9 @@ reconciliation, legacy export, layout column.
   subject to FR-016's exceptions.
 - **SC-002**: The FHIRPath test suite, both conformance baselines and the
   SQL-on-FHIR compliance suite pass over the PoF layout with fitted schemas, and
-  a curated subset passes with dense schemas. _Deferred: the dense subset
-  (Scope of #2367)._
+  a curated subset passes with dense schemas. _The dense subset is superseded
+  by [2881](../2881-defined-schemas/spec.md): its FR-021b runs both YAML suites with defined schemas in
+  the regular build._
 - **SC-003**: The conformance exclusion baselines gain no new entries, and every
   obsolete entry is removed.
 - **SC-004**: The full engine test suite passes over files written with every
@@ -645,7 +665,8 @@ reconciliation, legacy export, layout column.
 - **SC-010**: One column expression, built without reference to any dataset,
   applied to a fitted and to a dense dataset holding the same resources, yields
   equal results for every expression in the engine's expression-level test set.
-  _Deferred (Scope of #2367)._
+  _Superseded by [2881](../2881-defined-schemas/spec.md): its FR-021, FR-021b and SC-005 show that results
+  do not depend on the stored schema._
 - **SC-011**: Encode and decode are no slower than at the PoF switch, measured on
   the same benchmark, within the measured drift of about 10%
   ([t136-benchmark.md](evidence/t136-benchmark.md)).
@@ -678,31 +699,32 @@ reconciliation, legacy export, layout column.
   ingest spike (ticket 08). Its outcome decides the following, each stated here
   as the target with today's behaviour as the fallback if the rework does not
   remove it:
-  - the decimal's lexical form (FR-002). Today a number passes through a double,
-    so trailing zeros, exponent notation and precision beyond a double are not
-    preserved;
-  - the granularity of a contradicting value (FR-063). Today a primitive
-    column that Spark widens for a contradicting value is cast to the declared
-    type one value at a time, so the conformant values in it survive, and the
-    contradicting value may become null, fail the read or be stored wrong;
-  - empty structures and null-only arrays on export (FR-019). Today what is
-    stored for a structure emptied by non-conformant content is undefined
-    (FR-063), and it may be written as `{}`;
-  - a value a converter cannot store, such as an integer beyond the range of an
-    int, which today becomes null.
+    - the decimal's lexical form (FR-002). Today a number passes through a double,
+      so trailing zeros, exponent notation and precision beyond a double are not
+      preserved;
+    - the granularity of a contradicting value (FR-063). Today a primitive
+      column that Spark widens for a contradicting value is cast to the declared
+      type one value at a time, so the conformant values in it survive, and the
+      contradicting value may become null, fail the read or be stored wrong;
+    - empty structures and null-only arrays on export (FR-019). Today what is
+      stored for a structure emptied by non-conformant content is undefined
+      (FR-063), and it may be written as `{}`;
+    - a value a converter cannot store, such as an integer beyond the range of an
+      int, which today becomes null.
 
-  _Interim answer (decision 134)_: the spike measured four candidates and
-  reported without a choice, which is deferred to ticket 16. Until then every
-  loss above is kept, as today's behaviour, on JSON and on XML alike, except
-  that XML keeps a decimal's lexical form (decision 134's note of 2026-10-22). In
-  addition, empty values are handled as Spark's reader handles them. `{}` is
-  dropped silently, and so are `null` and `[]`. In
-  a batch, `[]` can instead be stored as an empty array and `{}` as a present
-  structure holding nothing. `""` is stored. Malformed base64 becomes null. On JSON only, a malformed document is accepted silently:
-  text after the object is ignored, a top-level array becomes several
-  resources, and a duplicate key keeps its last value. XML fails the read on
-  its malformed cases, so the two formats differ here until ticket 16. The
-  per-value scope of decision 133 does not apply.
+    _Interim answer (decision 134)_: the spike measured four candidates and
+    reported without a choice, which is deferred to ticket 16. Until then every
+    loss above is kept, as today's behaviour, on JSON and on XML alike, except
+    that XML keeps a decimal's lexical form (decision 134's note of 2026-10-22). In
+    addition, empty values are handled as Spark's reader handles them. `{}` is
+    dropped silently, and so are `null` and `[]`. In
+    a batch, `[]` can instead be stored as an empty array and `{}` as a present
+    structure holding nothing. `""` is stored. Malformed base64 becomes null. On JSON only, a malformed document is accepted silently:
+    text after the object is ignored, a top-level array becomes several
+    resources, and a duplicate key keeps its last value. XML fails the read on
+    its malformed cases, so the two formats differ here until ticket 16. The
+    per-value scope of decision 133 does not apply.
+
 - **OQ-2: Are column expressions bound to a schema?** Today a column expression
   is built without a dataset and resolves presence against whatever schema it
   meets (FR-054), which lets callers combine FHIRPath and search columns with
@@ -712,7 +734,7 @@ reconciliation, legacy export, layout column.
   answer decides FR-054, SC-010 and the fitted-versus-dense parity tests. Any
   change is weighed against SC-008.
 
-  _Answer (decision 136, owner, 2026-10-23)_: no. A column expression stays
-  unbound, as FR-054 states. The question is revisited with the support of
-  extra fields, whose implementation may need a schema the definitions do not
-  give.
+    _Answer (decision 136, owner, 2026-10-23)_: no. A column expression stays
+    unbound, as FR-054 states. The question is revisited with the support of
+    extra fields, whose implementation may need a schema the definitions do not
+    give.

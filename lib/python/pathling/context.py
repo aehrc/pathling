@@ -22,6 +22,7 @@ Author: John Grimes.
 
 # noinspection PyPackageRequirements
 
+import json
 import os
 import warnings
 from typing import TYPE_CHECKING, Dict, Optional, Sequence
@@ -29,6 +30,7 @@ from typing import TYPE_CHECKING, Dict, Optional, Sequence
 from py4j.java_gateway import JavaObject
 from pyspark import SparkContext
 from pyspark.sql import Column, DataFrame, SparkSession
+from pyspark.sql.types import StructType
 
 from pathling._spark_defaults import (
     managed_spark_defaults,
@@ -54,6 +56,49 @@ def _java_map(jvm, entries: Dict[str, str]) -> JavaObject:
     for key, value in entries.items():
         java_map.put(key, value)
     return java_map
+
+
+def _java_schema_set(jvm, schemas: Dict[str, StructType]) -> JavaObject:
+    """Converts a schema set to the Java map the library API takes, keeping its order.
+
+    :param jvm: the Py4J JVM view used to construct the map
+    :param schemas: the schema set, keyed by resource type code
+    :return: a ``java.util.LinkedHashMap`` of the same schemas, as Spark struct types
+    :raises TypeError: if a schema in the set is not a StructType, naming its key
+    """
+    java_schemas = jvm.java.util.LinkedHashMap()
+    for resource_type, schema in schemas.items():
+        java_schemas.put(resource_type, _java_schema(jvm, resource_type, schema))
+    return java_schemas
+
+
+def _java_schema(jvm, resource_type: str, schema: StructType) -> JavaObject:
+    """Converts the schema of one resource type to the Spark struct type the library API takes.
+
+    :param jvm: the Py4J JVM view used to construct the struct type
+    :param resource_type: the resource type code the schema is for, named in any error
+    :param schema: the schema
+    :return: the schema as a Java ``StructType``
+    :raises TypeError: if the schema is not a StructType, naming the resource type
+    """
+    if not isinstance(schema, StructType):
+        raise TypeError(
+            f"The schema for {resource_type} is not a StructType: "
+            f"{type(schema).__name__}"
+        )
+    return jvm.org.apache.spark.sql.types.DataType.fromJson(schema.json())
+
+
+def _python_schema_set(java_schemas: JavaObject) -> Dict[str, StructType]:
+    """Converts a Java schema set from the library API to a dict, keeping its order.
+
+    :param java_schemas: a Java map of Spark struct types, keyed by resource type code
+    :return: the same schemas, keyed by resource type code
+    """
+    return {
+        entry.getKey(): StructType.fromJson(json.loads(entry.getValue().json()))
+        for entry in java_schemas.entrySet()
+    }
 
 
 def _convert_java_value(value):
@@ -753,10 +798,17 @@ class PathlingContext:
         resource_name: str,
         input_type: Optional[str] = None,
         column: Optional[str] = None,
+        schema: Optional[StructType] = None,
     ) -> DataFrame:
         """
         Takes a dataframe with a string representations of FHIR resources in the given column and
         encodes the resources of the given types as Spark dataframe.
+
+        Blank and null JSON documents are handled as Spark's JSON reader handles them in fail-fast
+        mode, with or without a schema: a blank document, one that is empty or holds only JSON
+        whitespace, gives no resource, and a null document fails the encode. With a schema, a null
+        document fails with Spark's ``USER_RAISED_EXCEPTION`` and a message naming it, where
+        without one it fails with ``MALFORMED_RECORD_IN_PARSING``.
 
         :param df: a :class:`DataFrame` containing the resources to encode.
         :param resource_name: the name of the FHIR resource to extract (Condition, Observation,
@@ -765,10 +817,23 @@ class PathlingContext:
                `application/fhir+json`.
         :param column: the column in which the resources to encode are stored. If 'None' then the
                input dataframe is assumed to have one column of type string.
+        :param schema: the schema to encode the resources with, as a :class:`StructType`, such
+               as one taken from an existing table's schemas. If 'None' then the schema is inferred
+               from the data, and a streaming dataframe is refused. With a schema, a streaming
+               dataframe is encoded as a streaming dataframe.
         :return: a :class:`DataFrame` containing the given type of resources encoded into Spark
                  columns
         """
 
+        if schema is not None:
+            return self._wrap_df(
+                self._jpc.encodeWithSchema(
+                    (df.select(column) if column is not None else df)._jdf,
+                    resource_name,
+                    input_type or MimeType.FHIR_JSON,
+                    _java_schema(self.spark._jvm, resource_name, schema),
+                )
+            )
         return self._wrap_df(
             self._jpc.encode(
                 df._jdf, resource_name, input_type or MimeType.FHIR_JSON, column
@@ -781,6 +846,7 @@ class PathlingContext:
         resource_name: str,
         input_type: Optional[str] = None,
         column: Optional[str] = None,
+        schema: Optional[StructType] = None,
     ) -> DataFrame:
         """
         Takes a dataframe with a string representations of FHIR bundles  in the given column and
@@ -793,14 +859,48 @@ class PathlingContext:
                `application/fhir+json`.
         :param column: the column in which the resources to encode are stored. If 'None' then the
                input dataframe is assumed to have one column of type string.
+        :param schema: the schema to encode the resources with, as a :class:`StructType`, such
+               as one taken from an existing table's schemas. If 'None' then the schema is inferred
+               from the data, and a streaming dataframe is refused. With a schema, a streaming
+               dataframe is encoded as a streaming dataframe.
         :return: a :class:`DataFrame` containing the given type of resources encoded into Spark
                  columns
         """
+        if schema is not None:
+            return self._wrap_df(
+                self._jpc.encodeBundleWithSchema(
+                    (df.select(column) if column is not None else df)._jdf,
+                    resource_name,
+                    input_type or MimeType.FHIR_JSON,
+                    _java_schema(self.spark._jvm, resource_name, schema),
+                )
+            )
         return self._wrap_df(
             self._jpc.encodeBundle(
                 df._jdf, resource_name, input_type or MimeType.FHIR_JSON, column
             )
         )
+
+    def canonical_schemas(
+        self, schemas: Dict[str, StructType]
+    ) -> Dict[str, StructType]:
+        """
+        Returns a schema set with each schema in canonical field order at every depth, the order
+        an inferred load gives, without reading any data.
+
+        Each field keeps its nullability and metadata. A field the FHIR definitions do not
+        describe is left out.
+
+        :param schemas: the schema set, keyed by resource type code
+        :return: the schema set in canonical order
+        :raises TypeError: if a schema in the set is not a StructType, naming its key
+        :raises py4j.protocol.Py4JJavaError: wrapping an ``IllegalArgumentException`` if a key is
+            not a resource type that can be stored, naming it, or if a field contradicts the FHIR
+            definitions in its type or cardinality, naming the resource type and the path of the
+            field
+        """
+        java_schemas = _java_schema_set(self.spark._jvm, schemas)
+        return _python_schema_set(self._jpc.canonicalSchemas(java_schemas))
 
     def annotate(self, df: DataFrame, resource_name: str) -> DataFrame:
         """

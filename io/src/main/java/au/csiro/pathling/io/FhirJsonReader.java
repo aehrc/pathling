@@ -18,7 +18,9 @@
 package au.csiro.pathling.io;
 
 import jakarta.annotation.Nonnull;
+import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import org.apache.spark.sql.Column;
 import org.apache.spark.sql.DataFrameReader;
 import org.apache.spark.sql.Dataset;
@@ -27,6 +29,7 @@ import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
 import org.apache.spark.sql.expressions.UserDefinedFunction;
 import org.apache.spark.sql.functions;
+import org.apache.spark.sql.types.DataTypes;
 import org.apache.spark.sql.types.StructType;
 
 /**
@@ -68,6 +71,24 @@ public final class FhirJsonReader implements FhirFormatReader {
    */
   @Nonnull private static final String FAIL_FAST = "FAILFAST";
 
+  /**
+   * Matches a document that holds a character other than JSON whitespace. Only the space, tab,
+   * carriage return and line feed are whitespace to JSON and to the parser Spark reads JSON with,
+   * which skips a document of nothing else and fails on any other character, such as a form feed.
+   */
+  @Nonnull private static final String NOT_BLANK = "[^ \\t\\r\\n]";
+
+  /** The message a read with a schema fails with on a null document. */
+  @Nonnull
+  private static final String NULL_DOCUMENT =
+      "Malformed record in parsing: a FHIR JSON document is null. Parse mode: FAILFAST.";
+
+  /** The shape a document is checked with where the shape it is read with has no fields. */
+  @Nonnull
+  private static final StructType CHECKED =
+      DataTypes.createStructType(
+          List.of(DataTypes.createStructField("resourceType", DataTypes.StringType, true)));
+
   /** Splits a bundle into the resources of one type it carries. */
   @Nonnull
   private static final UserDefinedFunction SPLIT = BundleResource.splitter(JsonBundles::split);
@@ -76,10 +97,15 @@ public final class FhirJsonReader implements FhirFormatReader {
 
   @Nonnull private final ResourceTransformer transformer;
 
+  @Nonnull private final DefinedSchemaLogic defined;
+
   FhirJsonReader(
-      @Nonnull final SparkSession spark, @Nonnull final ResourceTransformer transformer) {
+      @Nonnull final SparkSession spark,
+      @Nonnull final ResourceTransformer transformer,
+      @Nonnull final DefinedSchemaLogic defined) {
     this.spark = spark;
     this.transformer = transformer;
+    this.defined = defined;
   }
 
   /**
@@ -99,6 +125,24 @@ public final class FhirJsonReader implements FhirFormatReader {
   /**
    * {@inheritDoc}
    *
+   * <p>The files are newline-delimited FHIR JSON, and every resource they carry is of the type
+   * asked for.
+   */
+  @Override
+  @Nonnull
+  public Dataset<Row> read(
+      @Nonnull final String resourceType,
+      @Nonnull final String path,
+      @Nonnull final StructType schema) {
+    final StructType observed = defined.observedShape(resourceType, schema);
+    return Projection.project(
+        defined.transformer().toLayout(resourceType, json(spark).schema(observed).json(path)),
+        defined.layoutSchema(resourceType, schema));
+  }
+
+  /**
+   * {@inheritDoc}
+   *
    * <p>Every document is a resource of the type asked for, as for files.
    */
   @Override
@@ -107,6 +151,48 @@ public final class FhirJsonReader implements FhirFormatReader {
       @Nonnull final String resourceType, @Nonnull final Dataset<String> documents) {
     transformer.requireStorable(resourceType);
     return transformer.toLayout(resourceType, json(documents.sparkSession()).json(documents));
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Each document is parsed with the shape the schema gives, so nothing is inferred. Blank and
+   * null documents are handled as Spark's JSON reader handles them in fail-fast mode, as they are
+   * in a read without a schema: a document that is empty or holds only JSON whitespace (spaces,
+   * tabs, carriage returns and line feeds) gives no row, and a null document fails the read. Other
+   * documents can differ: a top-level JSON array, for one, is read without a schema but fails with
+   * one. A null document fails with Spark's {@code USER_RAISED_EXCEPTION} and a message naming it,
+   * where a read without a schema fails with {@code MALFORMED_RECORD_IN_PARSING}.
+   */
+  @Override
+  @Nonnull
+  public Dataset<Row> read(
+      @Nonnull final String resourceType,
+      @Nonnull final Dataset<String> documents,
+      @Nonnull final StructType schema) {
+    final StructType observed = defined.observedShape(resourceType, schema);
+    final Column text = functions.col(documents.columns()[0]);
+    // Parsing with a shape turns a blank or null document into a resource with every element
+    // absent, so both are dealt with first, as Spark's JSON reader deals with them: a blank
+    // document is dropped and a null one fails the read.
+    final Dataset<String> nonBlank =
+        documents.filter(
+            functions
+                .when(text.isNull(), functions.raise_error(functions.lit(NULL_DOCUMENT)))
+                .otherwise(text.rlike(NOT_BLANK)));
+    final Dataset<Row> parsed =
+        checked(nonBlank, text, observed)
+            .select(parse(text, observed).alias(BundleResource.PARSED));
+    return Projection.project(
+        parsed.select(
+            defined
+                .transformer()
+                .toLayout(
+                    resourceType,
+                    observed,
+                    functions.col(BundleResource.PARSED),
+                    UnaryOperator.identity())),
+        defined.layoutSchema(resourceType, schema));
   }
 
   /**
@@ -128,16 +214,45 @@ public final class FhirJsonReader implements FhirFormatReader {
         json(bundles.sparkSession())
             .json(resources.select(BundleResource.DOCUMENT_COLUMN).as(Encoders.STRING()))
             .schema();
+    return stored(resourceType, resources, observed, transformer);
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Each bundle is split as {@link #readBundles(String, Dataset)} splits it, and each resource
+   * is parsed with the shape the schema gives, so nothing is inferred.
+   */
+  @Override
+  @Nonnull
+  public Dataset<Row> readBundles(
+      @Nonnull final String resourceType,
+      @Nonnull final Dataset<String> bundles,
+      @Nonnull final StructType schema) {
+    final StructType observed = defined.observedShape(resourceType, schema);
+    return Projection.project(
+        stored(
+            resourceType,
+            BundleResource.resources(bundles, SPLIT, resourceType),
+            observed,
+            defined.transformer()),
+        defined.layoutSchema(resourceType, schema));
+  }
+
+  /**
+   * Stores the resources split from bundles, parsed with the given shape, resolving their
+   * references through the resolutions beside them.
+   */
+  @Nonnull
+  private static Dataset<Row> stored(
+      @Nonnull final String resourceType,
+      @Nonnull final Dataset<Row> resources,
+      @Nonnull final StructType observed,
+      @Nonnull final ResourceTransformer transformer) {
     // Each resource is parsed once, in a projection of its own, and stored from what it holds.
     final Dataset<Row> parsed =
         resources.withColumn(
-            BundleResource.PARSED,
-            observed.fields().length == 0
-                ? functions.struct()
-                : functions.from_json(
-                    functions.col(BundleResource.DOCUMENT_COLUMN),
-                    observed,
-                    Map.of(READ_MODE, FAIL_FAST)));
+            BundleResource.PARSED, parse(functions.col(BundleResource.DOCUMENT_COLUMN), observed));
     final Column references = functions.col(BundleResource.REFERENCES_COLUMN);
     return parsed.select(
         transformer.toLayout(
@@ -145,6 +260,33 @@ public final class FhirJsonReader implements FhirFormatReader {
             observed,
             functions.col(BundleResource.PARSED),
             reference -> BundleResource.resolve(reference, references)));
+  }
+
+  /**
+   * Checks that documents are JSON where the shape leaves nothing to parse, so that text which is
+   * not JSON still fails the read rather than becoming a resource with every element absent. The
+   * documents are parsed with a shape of the resource type alone, in a filter that keeps every row,
+   * because a parse whose result is not used would be optimised away. A shape with fields needs no
+   * check, as parsing with it fails on such text.
+   */
+  @Nonnull
+  private static Dataset<String> checked(
+      @Nonnull final Dataset<String> documents,
+      @Nonnull final Column text,
+      @Nonnull final StructType observed) {
+    if (observed.fields().length > 0) {
+      return documents;
+    }
+    final Column parsed = functions.from_json(text, CHECKED, Map.of(READ_MODE, FAIL_FAST));
+    return documents.filter(parsed.isNull().or(parsed.isNotNull()));
+  }
+
+  /** Parses JSON text with the given shape, failing on text that is not JSON. */
+  @Nonnull
+  private static Column parse(@Nonnull final Column text, @Nonnull final StructType observed) {
+    return observed.fields().length == 0
+        ? functions.struct()
+        : functions.from_json(text, observed, Map.of(READ_MODE, FAIL_FAST));
   }
 
   @Nonnull

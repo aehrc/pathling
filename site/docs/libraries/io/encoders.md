@@ -230,14 +230,31 @@ reading through any other data source that encodes FHIR JSON or XML.
 The schema of an encoded dataset carries only the elements that the encoded
 resources populate, so two datasets of the same resource type can have
 different columns. See
-[The schema is fitted to the data](./schema.md#the-schema-is-fitted-to-the-data).
+[Inferred schemas](./schema.md#inferred-schemas).
 FHIRPath expressions and SQL on FHIR views work over any such schema, as
 described under [FHIRPath](../fhirpath.md#absent-elements).
 
-Because the schema has to be fitted to the data, a streaming dataset cannot be
-encoded: `encode` and `encode_bundle` fail with an error when given one. Encode
-each micro-batch of the stream instead, as shown in
+Because the schema has to be fitted to the data, a streaming dataset can be
+encoded only with a schema given up front, as described under
+[Defined schemas](./schema.md#defined-schemas): without one, `encode` and
+`encode_bundle` fail with an error. Otherwise encode the stream one micro-batch
+at a time within `foreachBatch`. Both are shown in
 [Streaming queries](../examples/streaming.md).
+
+### Blank lines and null documents
+
+A JSON document that is empty or holds only whitespace, such as a blank line in
+an NDJSON file, gives no resource and is skipped. A null document fails the
+encode. This is how Spark's own JSON reader (`spark.read.json`) treats blank
+and null documents in fail-fast mode, and it holds whether or not a schema is
+given up front. Only the whitespace JSON allows counts: spaces, tabs, carriage
+returns and line feeds. A document holding any other character, such as a form
+feed, is not blank, and fails the encode as text that is not JSON.
+
+The error for a null document differs with a schema. Without one, the encode
+fails with Spark's `MALFORMED_RECORD_IN_PARSING` error. With one, it fails with
+Spark's `USER_RAISED_EXCEPTION` error, whose message says that a FHIR JSON
+document is null.
 
 ### Decimals
 
