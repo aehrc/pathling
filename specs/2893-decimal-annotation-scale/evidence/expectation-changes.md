@@ -46,6 +46,10 @@ they are. Their tests pass unchanged after T008, and they are applied with T016.
 of S3 is confirmed for the annotation: Spark's cast to `DECIMAL(38,8)` keeps `0e37` and nulls
 `0e38`, as `annotationValue` does.
 
+**Status after T016 (2026-12-01).** S2 and S3 are applied and confirmed: `read(resolved)` is
+`resolved.try_cast(SystemDecimal.TYPE)`, `decode` is `try_cast(38,8)` then `try_cast(38,6)`, and
+`decodeValue("99999999999999999999999999999999.999999")` is `null`. `DecimalNumericKindTest` passes.
+
 ## io (applied by T008)
 
 | #   | File:line                                                              | Old                                                                        | New                                           | Reason                                      |
@@ -100,10 +104,72 @@ Notes on these entries:
   313, 325, 387) and in `PrimitiveMetadataTest` (lines 513 and 518) are System.Decimal or
   System.Quantity values. They are unchanged (FR-007, R9).
 
+**Status after T020 (2026-12-01).** F1 to F8 are applied and confirmed by running the classes. The
+actual values match this document: F1 to F3 print `decimal(38,8)` and `72.50000000`; F4 gives
+`r1=null`; F5 and F8 find `value#N as decimal(38,8)` in the plan of unannotated data. F7 is revised
+to `.doesNotContain("try_cast(try_cast(try_cast(")`, because the plan decodes text as
+`try_cast(try_cast(value as decimal(38,8)) as decimal(38,6))`, two deep and no deeper. The suggested
+change to `WIDER` is applied: `DecimalCollectionTest` stores the annotation at `(38,10)` and at a
+legacy `(38,6)`, and both decode to System.Decimal.
+
 **Suggested change that is not a value change (owner decision).** `DecimalCollectionTest.java:88`
 sets `WIDER = DECIMAL(38,8)`, which is about to become the native annotation type. That leaves
 `anAnnotationStoredAtAnotherTypeIsDecodedToSystemDecimal` testing nothing (FR-009). I propose moving
 `WIDER` to `(38,10)` and adding a case for a legacy `(38,6)` annotation.
+
+### Owner-approved addition: `AnnotationLevelsTest` (2026-12-01, applied with T020)
+
+T021 found that
+`fhirpath/src/test/java/au/csiro/pathling/fhirpath/collection/AnnotationLevelsTest.java` was not in
+this list. It failed 7 of its 22 cases.
+
+- **Why it failed.** The test proved that the stored annotation was read by searching the optimised
+  plan for any `try_cast(`. Reading the `(38,8)` annotation now narrows it with
+  `try_cast(SystemDecimal.TYPE)` (S2), so every plan over annotated data that reads a decimal or a
+  quantity's value matched, although no text was decoded.
+- **The owner's decision.** Replace the plan regex with a behavioural check. The annotated fixture's
+  annotations are overwritten after they are stored, so that each one gives a value its text would
+  not. A result over annotated data that differs from the one over unannotated data shows that the
+  annotation was read.
+- **How the annotations are overwritten.** One helper, `disagreeing`, does it:
+    - a date's `__start` and `__end` move ten years later;
+    - a decimal's `__numeric` is negated;
+    - a quantity's `__canonical_code` becomes `m`;
+    - a quantity's `__canonical_value_exact` value is multiplied by ten.
+
+    A negative quantity literal is parsed as quantity arithmetic, which the engine does not support.
+    The canonical value is therefore multiplied by ten rather than negated, so the comparisons can use
+    positive literals in metres.
+
+Old and new behaviour per test:
+
+| Test                                                                                                                | Old                                                                                                        | New                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aComparisonReadsTheStoredAnnotationAndGivesTheSameResultsEitherWay`, renamed `aComparisonReadsTheStoredAnnotation` | The same results on both paths; the plan matches the regex over read data and does not over annotated data | Results follow the text over read data and the annotations over annotated data, and differ (below); no plan check                                                                        |
+| `aValueThatIsOnlyOutputComputesNothing` (dates and quantity codes)                                                  | Same output on both; the regex matches neither plan                                                        | Same output on both, the stored text, although the annotated bounds disagree; neither plan contains `date_start`, `date_end` or `quantity_canonical_`                                    |
+| `aDecimalThatIsOnlyOutputIsDecodedOnlyOverUnannotatedData`                                                          | Same output on both; the regex matches the read plan and not the annotated one                             | Read data gives `o1=[10]`, `o2=[1]` and `o1=[9, 2000]`; annotated data gives `o1=[-10]`, `o2=[-1]` and `o1=[-9, -2000]`                                                                  |
+| `aQuantityThatIsOnlyOutputComputesNoCanonicalForm`                                                                  | Same quantity on both; no `quantity_canonical_` in either plan                                             | Read data gives the text's value, for example `10.000000`; annotated data gives the stored number, `-10.000000`; neither plan contains `date_start`, `date_end` or `quantity_canonical_` |
+| `theAnnotatedDataCarriesAnAnnotationAtEachLevel`                                                                    | unchanged                                                                                                  | unchanged                                                                                                                                                                                |
+
+The comparisons, over read data and then over annotated data:
+
+| Expression                                                                 | Over read data (text) | Over annotated data  |
+| -------------------------------------------------------------------------- | --------------------- | -------------------- |
+| `effectiveDateTime > @2019`                                                | `o1=true, o2=false`   | `o1=true, o2=true`   |
+| `valueQuantity > 50 'm'` (was `> 5000 'mg'`)                               | `o1=null, o2=null`    | `o1=true, o2=false`  |
+| `valueQuantity.value > 5`                                                  | `o1=true, o2=false`   | `o1=false, o2=false` |
+| `component…ofType(dateTime).where($this > @2020).count()`                  | `o1=0, o2=1`          | `o1=1, o2=1`         |
+| `component…ofType(Quantity).where($this > 50 'm').count()` (was `> 5 'g'`) | `o1=0, o2=0`          | `o1=1, o2=0`         |
+| `component…ofType(Quantity).value.where($this > 1000).count()`             | `o1=1, o2=0`          | `o1=0, o2=0`         |
+| `extension(date)…where($this > @2020-01-01).exists()`                      | `o1=true, o2=false`   | `o1=true, o2=true`   |
+| `extension(quantity)…where($this > 10000 'm').exists()` (was `> 1 'kg'`)   | `o1=false, o2=false`  | `o1=true, o2=false`  |
+| `dosageInstruction.timing.event.where($this > @2018).count()`              | `m1=2, m2=0`          | `m1=3, m2=1`         |
+
+- **The output-only dates and codes cannot tell the two paths apart by their output.** That output
+  is the stored text on both. The disagreeing bounds show only that the output ignores them, and
+  the plan check, which no longer matches `try_cast`, shows that no bound or canonical form is
+  computed.
+- **Status.** All 22 cases pass, with the values above as the actual results.
 
 ## fhirpath, search (applied by T020)
 
@@ -136,6 +202,10 @@ e1, for example `123456789012345678901234567890.123456` and
 
 **UNSURE (Q1 to Q18).** The entries assume that every search value with 31 or 32 integer digits
 matches nothing, under `ne` too, as `ne1E40` does today (R6, "Search"). Confirm with T014.
+
+**Status after T020 (2026-12-01).** Q1 to Q18 are applied and confirmed by running
+`SearchValueSystemDecimalTest`; every actual value matches this document. The fixtures' comments are
+reworded, and T014 adds stored fixtures at 30 integer digits beside them.
 
 ## Canonical quantity (applied by T028)
 
@@ -220,6 +290,21 @@ Notes on these entries:
   goes through `QuantityEncoding.numericOf` → `decodeValue`, which takes on the 30-digit limit. So a
   31-digit quantity literal loses its value, while a 31-digit decimal literal keeps it. The owner
   should confirm this is intended, or exempt literals in `numericOf`.
+
+**Status after T020 (2026-12-01).** P12, P13, P14, P16 and P17 are applied and confirmed by running
+`QuantityNumericAnnotationTest` and `DecimalCollectionTest`; every actual value matches this
+document (`o4=null`, `o4=null`, `o4=7.000000`, `[o1]` on all three paths, and `r1=null`). P15 is
+**not applied**, by the owner's decision: a quantity literal's value is narrowed straight to
+System.Decimal (`toSystemDecimalValue`) and not decoded through the annotation, so
+`(1000000000000000000000000000000 'g').value` keeps `1000000000000000000000000000000.000000`, as a
+decimal literal does (R9). A quantity parsed from text (`toQuantity()` of a string) is decoded
+through the eight places (`decodeValue`, through `QuantityEncoding.encodeParsed`), so it takes on the
+30-integer-digit limit (FR-004). The result of a unit conversion is a computed number, so it is
+narrowed straight to System.Decimal (`toSystemDecimalValue`, FR-003), rounded once:
+`(123.456495 'mg').toQuantity('g').value` is `0.123456`, where the eight-place route would give
+`0.123457`. This matches the assumption in the P11 note, that conversion stays on the System.Decimal
+value. No listed expectation changes because of it: `AnnotatedTypesParityTest` 477-478 (P11) still
+passes with its current values, and the Phase 5 entries are not applied.
 
 ## YAML conformance expectations (need the owner's approval specifically)
 

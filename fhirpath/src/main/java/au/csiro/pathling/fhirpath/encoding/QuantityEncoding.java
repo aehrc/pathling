@@ -461,7 +461,8 @@ public final class QuantityEncoding {
    * <p>The value is not tested for presence. A stored annotation is taken as given (ticket 31), and
    * the annotation step computes it as null wherever the text is null, so it is null wherever the
    * value is absent. The annotation is read as the kind reads it, at the engine's System.Decimal
-   * type, whatever type it was stored at.
+   * type, whatever type it was stored at. Text is decoded through the annotation's eight fractional
+   * digits, so both give the same value.
    *
    * @param quantity a stored quantity, or a System quantity
    * @return the value, typed as {@link SystemDecimal#TYPE}
@@ -534,7 +535,10 @@ public final class QuantityEncoding {
   @Nonnull
   public static Column encodeLiteral(@Nonnull final FhirPathQuantity quantity) {
     final CanonicalQuantity exact = QuantityCanonicalKind.toExact(canonicalOf(quantity));
-    final Column value = lit(numericOf(quantity));
+    // A literal is not stored text, so its value is not decoded through the numeric annotation, and
+    // keeps the 32 integer digits the engine's System.Decimal holds.
+    final Column value =
+        lit(numericOf(DecimalNumericKind.toSystemDecimalValue(quantity.getValue())));
     final Column unit = lit(quantity.getUnitName());
     final Column code = lit(quantity.getCode());
     final Column system = lit(quantity.getSystem());
@@ -567,38 +571,63 @@ public final class QuantityEncoding {
         numericColumn,
         nc -> {
           final Column code = lit(UcumUnit.ONE.code());
-          // Safe cast to the decimal type so an out-of-range value yields NULL rather than raising
-          // under ANSI mode.
+          // The number is not text, so it is narrowed to the engine's System.Decimal rather than
+          // decoded through the numeric annotation. The cast is a safe one, so an out-of-range
+          // value is null rather than an error under ANSI mode.
           return when(
               nc.isNotNull(),
-              toStruct(DecimalNumericKind.decode(nc), code, code, lit(UcumUnit.UCUM_SYSTEM_URI)));
+              toStruct(
+                  DecimalNumericKind.toSystemDecimal(nc),
+                  code,
+                  code,
+                  lit(UcumUnit.UCUM_SYSTEM_URI)));
         });
   }
 
   /**
    * Encodes a FhirPathQuantity to a Row of the content of a System quantity, {@link #dataType()},
-   * as a function that builds a quantity returns it. It carries no canonical form (rule A).
+   * as a function that builds a quantity returns it. It carries no canonical form (rule A). Its
+   * value is a computed number, such as the result of a unit conversion, so it is narrowed straight
+   * to System.Decimal.
    *
    * @param quantity the FhirPathQuantity to encode
    * @return the Row representation of the quantity
    */
   @Nonnull
   public static Row encode(@Nonnull final FhirPathQuantity quantity) {
-    return RowFactory.create(
-        numericOf(quantity), quantity.getUnitName(), quantity.getCode(), quantity.getSystem());
+    return encodeWithValue(quantity, DecimalNumericKind.toSystemDecimalValue(quantity.getValue()));
   }
 
   /**
-   * Computes the numeric value of a quantity known when the plan is built, as {@link
-   * DecimalNumericKind#decode} decodes its text: the value {@link DecimalNumericKind#decodeValue}
-   * gives for it, at the scale of {@link SystemDecimal#TYPE}, and null where it does not fit.
+   * Encodes a FhirPathQuantity parsed from text, as {@link #encode(FhirPathQuantity)} does, with
+   * its value decoded from the text as a stored decimal's text is decoded.
+   *
+   * @param quantity the FhirPathQuantity parsed from text
+   * @return the Row representation of the quantity
+   */
+  @Nonnull
+  public static Row encodeParsed(@Nonnull final FhirPathQuantity quantity) {
+    return encodeWithValue(quantity, DecimalNumericKind.decodeValue(quantity.getValue()));
+  }
+
+  @Nonnull
+  private static Row encodeWithValue(
+      @Nonnull final FhirPathQuantity quantity, @Nullable final BigDecimal value) {
+    return RowFactory.create(
+        numericOf(value), quantity.getUnitName(), quantity.getCode(), quantity.getSystem());
+  }
+
+  /**
+   * Computes the numeric value of a quantity known when the plan is built from the value the
+   * engine's System.Decimal holds for it, as {@link DecimalNumericKind#decodeValue} gives it for a
+   * quantity parsed from text and {@link DecimalNumericKind#toSystemDecimalValue} for a literal or
+   * a computed number: that value at the scale of {@link SystemDecimal#TYPE}, and null where it
+   * does not fit.
    */
   @Nullable
-  private static BigDecimal numericOf(@Nonnull final FhirPathQuantity quantity) {
-    // The decoded value has no more fractional digits than the scale, so setting it is exact.
-    return Optional.ofNullable(DecimalNumericKind.decodeValue(quantity.getValue()))
-        .map(value -> value.setScale(SystemDecimal.SCALE))
-        .orElse(null);
+  private static BigDecimal numericOf(@Nullable final BigDecimal value) {
+    // The value has no more fractional digits than the scale, so setting it is exact.
+    return Optional.ofNullable(value).map(v -> v.setScale(SystemDecimal.SCALE)).orElse(null);
   }
 
   /**

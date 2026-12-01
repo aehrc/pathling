@@ -454,8 +454,8 @@ class PrimitiveMetadataTest {
             "§3.1 a decimal: its text, id, extension and number",
             annotated,
             "valueQuantity.value",
-            "struct<value:string,id:string,extension:" + extension + ",__numeric:decimal(38,6)>",
-            "[72.5,v1,ArraySeq([http://example.org/method,scale]),72.500000]"),
+            "struct<value:string,id:string,extension:" + extension + ",__numeric:decimal(38,8)>",
+            "[72.5,v1,ArraySeq([http://example.org/method,scale]),72.50000000]"),
         arguments(
             "§3.1 a code: the same shape as every type without an annotation kind",
             annotated,

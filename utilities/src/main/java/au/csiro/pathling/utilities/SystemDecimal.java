@@ -23,21 +23,21 @@ import org.apache.spark.sql.types.DecimalType;
 
 /**
  * The Spark type of the engine's System.Decimal, defined once for the engine, which computes with
- * it, for the decimal values of terminology properties, which the engine computes with, and for the
- * numeric annotation of a decimal, which is stored at it, so that reading the annotation gives
- * exactly what decoding the text gives.
+ * it, and for the decimal values of terminology properties, which the engine computes with.
  *
- * <p>It is the type the Parquet on FHIR specification gives the {@code numeric} annotation, so that
- * a stored annotation is read without a conversion. The previous layout's encoder stores decimals
- * at {@code DECIMAL(32,6)}, which it defines for itself, because that layout's data does not change
- * with this type.
+ * <p>It is not the type of the numeric annotation of a decimal, which holds eight fractional digits
+ * so that Spark's arithmetic on it is not narrowed. The engine reads the annotation at this type,
+ * rounded half up, and decodes a decimal's text through the annotation, so that both give the same
+ * value. The previous layout's encoder stores decimals at {@code DECIMAL(32,6)}, which it defines
+ * for itself, because that layout's data does not change with this type.
  *
  * <p>FHIR follows the rules for {@code xs:decimal} in XML Schema, under which a minimally
  * conforming processor supports at least 18 digits and may set a documented maximum of its own.
  * Large and highly precise values are rare in medicine. The most precise is a location's
  * coordinates, for which six fractional digits locate to within 10 cm. The type therefore holds six
- * fractional digits and 32 integer digits, as {@code DECIMAL(38,6)}. FHIRPath asks for at least
- * eight fractional digits, which is a recorded deviation.
+ * fractional digits and 32 integer digits, as {@code DECIMAL(38,6)}. Arithmetic results are rounded
+ * half up to the six fractional digits, as Spark rounds them. FHIRPath asks for at least eight
+ * fractional digits, which is a recorded deviation.
  */
 public final class SystemDecimal {
 

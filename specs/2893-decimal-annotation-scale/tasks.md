@@ -101,42 +101,42 @@ and data with the numeric annotation disabled.
 
 ### Tests for User Story 2 ⚠️ write first, confirm failing before implementing
 
-- [ ] T010 [US2] In `KIND_TEST`, assert that `decode` of every corpus text gives the reference's
+- [x] T010 [US2] In `KIND_TEST`, assert that `decode` of every corpus text gives the reference's
       six-place value (`0.123456495` → `0.123457`, 31 integer digits → null), that `read` narrows a
       `DECIMAL(38,8)` and a `DECIMAL(38,6)` annotation half-up, that `toSystemDecimal` keeps a computed
       decimal with 32 integer digits, and that `decodeValue` matches the plan for every corpus text.
-- [ ] T011 [P] [US2] In
+- [x] T011 [P] [US2] In
       `fhirpath/src/test/java/au/csiro/pathling/fhirpath/collection/AnnotatedTypesParityTest.java` and
       `fhirpath/src/test/java/au/csiro/pathling/fhirpath/column/StoredNumericAnnotationTest.java`, add
       parity cases for `0.1234565`, `0.123456495` and a 31-digit decimal over the three read paths.
-- [ ] T012 [P] [US2] In `fhirpath/src/test/java/au/csiro/pathling/fhirpath/dsl/ConversionFunctionsDslTest.java`,
+- [x] T012 [P] [US2] In `fhirpath/src/test/java/au/csiro/pathling/fhirpath/dsl/ConversionFunctionsDslTest.java`,
       assert `'0.123456495'.toDecimal()` = `0.123457`, `'0.1234565'.toDecimal()` = `0.123457`, and a
       31-integer-digit string gives empty.
-- [ ] T013 [P] [US2] In
+- [x] T013 [P] [US2] In
       `fhirpath/src/test/java/au/csiro/pathling/fhirpath/encoding/NumericQuantityCanonicalTest.java`,
       assert `encodeNumeric` of a decimal with 32 integer digits keeps its value.
-- [ ] T014 [P] [US2] In `fhirpath/src/test/java/au/csiro/pathling/search/SearchValueSystemDecimalTest.java`,
+- [x] T014 [P] [US2] In `fhirpath/src/test/java/au/csiro/pathling/search/SearchValueSystemDecimalTest.java`,
       assert a search value `0.123456495` matches as `0.123457`, and a 31-integer-digit value matches
       nothing.
-- [ ] T015 [P] [US2] In `fhirpath/src/test/java/au/csiro/pathling/fhirpath/QuantityNumericAnnotationTest.java`,
+- [x] T015 [P] [US2] In `fhirpath/src/test/java/au/csiro/pathling/fhirpath/QuantityNumericAnnotationTest.java`,
       assert a quantity's value `0.123456495` reads as `0.123457` on annotated and unannotated data.
 
 ### Implementation for User Story 2
 
-- [ ] T016 [US2] In `KIND`, add `toSystemDecimal(number)` as `try_cast` to System.Decimal and make
+- [x] T016 [US2] In `KIND`, add `toSystemDecimal(number)` as `try_cast` to System.Decimal and make
       `read` use it; make `decode(text)` `toSystemDecimal(annotate(text))`; make `decodeValue` round
       `annotationValue` half-up to six places (research R4, R6). Update the javadoc of each.
-- [ ] T017 [US2] In `fhirpath/src/main/java/au/csiro/pathling/fhirpath/function/provider/ConversionLogic.java`,
+- [x] T017 [US2] In `fhirpath/src/main/java/au/csiro/pathling/fhirpath/function/provider/ConversionLogic.java`,
       decode a `STRING` source with `DecimalNumericKind.decode`. `BOOLEAN` and `INTEGER` stay a direct
       cast.
-- [ ] T018 [US2] In `fhirpath/src/main/java/au/csiro/pathling/fhirpath/encoding/QuantityEncoding.java`,
+- [x] T018 [US2] In `fhirpath/src/main/java/au/csiro/pathling/fhirpath/encoding/QuantityEncoding.java`,
       make `encodeNumeric` use `DecimalNumericKind.toSystemDecimal`, and update the javadoc of
       `numericOf` and `numericValue`.
-- [ ] T019 [US2] Update the javadoc of `utilities/src/main/java/au/csiro/pathling/utilities/SystemDecimal.java`
+- [x] T019 [US2] Update the javadoc of `utilities/src/main/java/au/csiro/pathling/utilities/SystemDecimal.java`
       so it is the engine's type, not the annotation's, and records half-up arithmetic (FR-003).
-- [ ] T020 [US2] Apply the approved expectation changes (T002) for the `fhirpath` tests, including
+- [x] T020 [US2] Apply the approved expectation changes (T002) for the `fhirpath` tests, including
       `AnnotationPlanBaselineTest`.
-- [ ] T021 [US2] Run `scripts/mvn-isolated.sh test -pl fhirpath -am` and confirm it passes with no
+- [x] T021 [US2] Run `scripts/mvn-isolated.sh test -pl fhirpath -am` and confirm it passes with no
       conformance exclusion added.
 
 **Checkpoint**: Every read path agrees. Arithmetic and literals are unchanged.

@@ -56,9 +56,12 @@ import org.springframework.beans.factory.annotation.Autowired;
  * outside the System.Decimal's range is not available, so it matches nothing, under {@code ne} too.
  * A search on an integer element rounds its search value too, before it applies the integer rule.
  *
- * <p>The fixtures include a value with the System.Decimal's 32 integer digits and six fractional
- * digits, so that a comparison with a search value, or with the boundary of its implicit range,
- * that Spark widened beyond the System.Decimal's scale would lose it.
+ * <p>A search value, like a stored decimal, is decoded through the numeric annotation, so one with
+ * more integer digits than the annotation holds is not available either. The fixtures include
+ * values with the 30 integer digits a stored decimal decodes to and six fractional digits, so that
+ * a comparison with a search value, or with the boundary of its implicit range, that Spark widened
+ * beyond the System.Decimal's scale would lose it, and values with the System.Decimal's 32 integer
+ * digits, which neither a stored decimal nor a search value has.
  *
  * @author Piotr Szul
  */
@@ -68,8 +71,23 @@ class SearchValueSystemDecimalTest {
 
   private static final String UCUM = "http://unitsofmeasure.org";
 
-  /** A value with as many integer and fractional digits as the System.Decimal holds. */
+  /**
+   * A value with as many integer and fractional digits as the System.Decimal holds, which is more
+   * integer digits than a stored decimal or a search value decodes to.
+   */
   private static final String WIDEST = "12345678901234567890123456789012.123456";
+
+  /**
+   * A value with as many integer digits as a stored decimal decodes to, through the numeric
+   * annotation, and as many fractional digits as the System.Decimal holds.
+   */
+  private static final String WIDEST_STORED = "123456789012345678901234567890.123456";
+
+  /** The largest value a stored decimal decodes to. */
+  private static final String LARGEST_STORED = "999999999999999999999999999999.999999";
+
+  /** A value with more integer digits than a stored decimal decodes to. */
+  private static final String BEYOND_STORED = "1234567890123456789012345678901";
 
   private static final List<String> OBSERVATIONS =
       List.of(
@@ -106,6 +124,8 @@ class SearchValueSystemDecimalTest {
 
   private Dataset<Row> components;
 
+  private Dataset<Row> stored;
+
   @BeforeAll
   void setUp() {
     // The stored texts are set directly, as JSON ingest would store them through a double. d2 has
@@ -134,7 +154,8 @@ class SearchValueSystemDecimalTest {
                         integerObservation("i4", 14))),
                 tempDir.resolve("integers").toString())
             .read();
-    // e1 is the largest value the System.Decimal holds, and e2 is close below a power of ten.
+    // e1 is the largest value the System.Decimal holds, which has more integer digits than a stored
+    // decimal decodes to, and e2 is close below a power of ten.
     final Column edgeText =
         when(col("id").equalTo("e1"), lit("99999999999999999999999999999999.999999"))
             .when(col("id").equalTo("e2"), lit("999999999999999.999999"))
@@ -165,6 +186,28 @@ class SearchValueSystemDecimalTest {
                         componentObservation("c2", "3"))),
                 tempDir.resolve("components").toString())
             .read();
+    // s1 and s2 are at the edge of the range of a stored decimal, and s3 is a value that a search
+    // value with more than eight fractional digits rounds to twice.
+    final Column storedText =
+        when(col("id").equalTo("s1"), lit(LARGEST_STORED))
+            .when(col("id").equalTo("s2"), lit(WIDEST_STORED))
+            .when(col("id").equalTo("s3"), lit("0.123457"))
+            .otherwise(lit("1"));
+    stored =
+        PrunedSchemaReader.write(
+                PofDatasets.fromJson(
+                        spark,
+                        encoders.getContext(),
+                        "Observation",
+                        List.of(
+                            observation("s1", "1"),
+                            observation("s2", "1"),
+                            observation("s3", "1"),
+                            observation("s4", "1")))
+                    .withColumn(
+                        "valueQuantity", col("valueQuantity").withField("value", storedText)),
+                tempDir.resolve("stored").toString())
+            .read();
   }
 
   @Nonnull
@@ -173,9 +216,9 @@ class SearchValueSystemDecimalTest {
         // More than six fractional digits: rounded, with the range of the rounded value.
         arguments("eq0.0000002", List.of("d2", "d3")),
         arguments("eq2e-7", List.of("d2", "d3")),
-        arguments("ne0.0000002", List.of("d1", "d4")),
-        arguments("gt0.0000002", List.of("d1", "d4")),
-        arguments("ge0.0000004", List.of("d1", "d2", "d3", "d4")),
+        arguments("ne0.0000002", List.of("d1")),
+        arguments("gt0.0000002", List.of("d1")),
+        arguments("ge0.0000004", List.of("d1", "d2", "d3")),
         arguments("lt0.0000006", List.of("d2", "d3")),
         arguments("le0.0000004", List.of("d2", "d3")),
         // Six fractional digits or fewer: unchanged.
@@ -186,13 +229,14 @@ class SearchValueSystemDecimalTest {
         arguments("ne1E40", List.of()),
         arguments("gt1E40", List.of()),
         arguments("lt1E40", List.of()),
-        // The widest value, against a search value and range boundaries of its own scale and more.
-        arguments("eq" + WIDEST, List.of("d4")),
-        arguments("eq" + WIDEST + "4", List.of("d4")),
-        arguments("ne" + WIDEST, List.of("d1", "d2", "d3")),
-        arguments("ge" + WIDEST, List.of("d4")),
-        arguments("gt12345678901234567890123456789012.1234554", List.of("d4")),
-        arguments("lt" + WIDEST, List.of("d1", "d2", "d3")));
+        // The widest value the System.Decimal holds has more integer digits than a search value
+        // decodes to, so it is not available, and nothing matches.
+        arguments("eq" + WIDEST, List.of()),
+        arguments("eq" + WIDEST + "4", List.of()),
+        arguments("ne" + WIDEST, List.of()),
+        arguments("ge" + WIDEST, List.of()),
+        arguments("gt12345678901234567890123456789012.1234554", List.of()),
+        arguments("lt" + WIDEST, List.of()));
   }
 
   @ParameterizedTest(name = "value-number={0}")
@@ -211,7 +255,7 @@ class SearchValueSystemDecimalTest {
         // The value is rounded as it is written, before it is canonicalised, so 0.0002 mg is
         // exactly 0.0000002 g, which finds no 0 g.
         arguments("eq0.0002|" + UCUM + "|mg", List.of()),
-        arguments("gt0.0000002|" + UCUM + "|g", List.of("d1", "d4")),
+        arguments("gt0.0000002|" + UCUM + "|g", List.of("d1")),
         // Without a system, the value is matched with the range of the rounded value.
         arguments("eq0.0000002||g", List.of("d2", "d3")),
         arguments("lt0.0000006||g", List.of("d2", "d3")),
@@ -220,10 +264,10 @@ class SearchValueSystemDecimalTest {
         arguments("ne1E40|" + UCUM + "|g", List.of()),
         arguments("gt1E40||g", List.of()),
         arguments("ne1E40||g", List.of()),
-        // The widest value, canonicalised and not.
-        arguments("eq" + WIDEST + "|" + UCUM + "|g", List.of("d4")),
-        arguments("eq" + WIDEST + "||g", List.of("d4")),
-        arguments("ge" + WIDEST + "4||g", List.of("d4")));
+        // The widest value the System.Decimal holds, canonicalised and not, is not available.
+        arguments("eq" + WIDEST + "|" + UCUM + "|g", List.of()),
+        arguments("eq" + WIDEST + "||g", List.of()),
+        arguments("ge" + WIDEST + "4||g", List.of()));
   }
 
   @ParameterizedTest(name = "value-quantity={0}")
@@ -267,19 +311,19 @@ class SearchValueSystemDecimalTest {
   @Nonnull
   Stream<Arguments> edgeCases() {
     return Stream.of(
-        // The largest value: its range's upper boundary, 10^32, is beyond the System.Decimal, so
-        // it bounds nothing.
-        arguments("eq99999999999999999999999999999999.999999", List.of("e1")),
-        arguments("ne99999999999999999999999999999999.999999", List.of("e2", "e3", "e4")),
+        // The largest value the System.Decimal holds has more integer digits than a stored decimal
+        // or a search value decodes to, so neither is available.
+        arguments("eq99999999999999999999999999999999.999999", List.of()),
+        arguments("ne99999999999999999999999999999999.999999", List.of()),
         arguments("eq99999999999999999999999999999999.99999", List.of()),
-        arguments("ge99999999999999999999999999999999.99999", List.of("e1")),
+        arguments("ge99999999999999999999999999999999.99999", List.of()),
         // Close below a power of ten: the range is [999999999999999.9999985, 1E15 + 0.0000005),
         // which does not reach 1E15.
         arguments("eq999999999999999.999999", List.of("e2")),
         arguments("eq1000000000000000", List.of("e2", "e3")),
         // A search value with a negative scale.
-        arguments("gt1E3", List.of("e1", "e2", "e3")),
-        arguments("ge1E3", List.of("e1", "e2", "e3", "e4")),
+        arguments("gt1E3", List.of("e2", "e3")),
+        arguments("ge1E3", List.of("e2", "e3", "e4")),
         arguments("eq1E3", List.of("e4")));
   }
 
@@ -289,6 +333,42 @@ class SearchValueSystemDecimalTest {
       @Nonnull final String searchValue, @Nonnull final List<String> expectedIds) {
     assertThat(search(edges, "value-number", searchValue))
         .containsExactlyInAnyOrderElementsOf(expectedIds);
+  }
+
+  @Nonnull
+  Stream<Arguments> storedRangeCases() {
+    return Stream.of(
+        // The largest value a stored decimal decodes to.
+        arguments("value-number", "eq" + LARGEST_STORED, List.of("s1")),
+        arguments("value-number", "ne" + LARGEST_STORED, List.of("s2", "s3", "s4")),
+        arguments("value-number", "ge999999999999999999999999999999.99999", List.of("s1")),
+        // The widest value, against a search value and range boundaries of its own scale and more.
+        arguments("value-number", "eq" + WIDEST_STORED, List.of("s2")),
+        arguments("value-number", "eq" + WIDEST_STORED + "4", List.of("s2")),
+        arguments("value-number", "ne" + WIDEST_STORED, List.of("s1", "s3", "s4")),
+        arguments("value-number", "gt123456789012345678901234567890.1234554", List.of("s1", "s2")),
+        arguments("value-number", "lt" + WIDEST_STORED, List.of("s3", "s4")),
+        arguments("value-quantity", "eq" + WIDEST_STORED + "||g", List.of("s2")),
+        arguments("value-quantity", "eq" + WIDEST_STORED + "|" + UCUM + "|g", List.of("s2")),
+        // A search value is rounded to eight fractional digits, then to six, as a stored decimal's
+        // text is: 0.123456495 is 0.12345650, and then 0.123457.
+        arguments("value-number", "eq0.123456495", List.of("s3")),
+        arguments("value-number", "eq0.1234565", List.of("s3")),
+        // More integer digits than a stored decimal decodes to: not available, so nothing
+        // matches, under ne too.
+        arguments("value-number", "eq" + BEYOND_STORED, List.of()),
+        arguments("value-number", "ne" + BEYOND_STORED, List.of()),
+        arguments("value-number", "lt" + BEYOND_STORED, List.of()),
+        arguments("value-quantity", "ne" + BEYOND_STORED + "||g", List.of()));
+  }
+
+  @ParameterizedTest(name = "{0}={1}")
+  @MethodSource("storedRangeCases")
+  void searchMatchesAtTheEdgesOfTheRangeOfAStoredDecimal(
+      @Nonnull final String code,
+      @Nonnull final String searchValue,
+      @Nonnull final List<String> expectedIds) {
+    assertThat(search(stored, code, searchValue)).containsExactlyInAnyOrderElementsOf(expectedIds);
   }
 
   @Nonnull

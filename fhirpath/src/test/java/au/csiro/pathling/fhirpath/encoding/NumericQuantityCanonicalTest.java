@@ -32,6 +32,7 @@ import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
+import org.apache.spark.sql.types.DataTypes;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -112,5 +113,24 @@ class NumericQuantityCanonicalTest {
     assertThat(canonical.getStruct(0).<BigDecimal>getAs(0)).isEqualTo(new BigDecimal("125"));
     assertThat(canonical.getStruct(0).getInt(1)).isEqualTo(2);
     assertThat(canonical.getString(1)).isEqualTo(UcumUnit.ONE.code());
+  }
+
+  /**
+   * A computed number is not text, so it is not decoded through the numeric annotation, and keeps
+   * the 32 integer digits the engine's System.Decimal holds.
+   */
+  @Test
+  void aNumberWithThirtyTwoIntegerDigitsKeepsItsValue() {
+    final BigDecimal widest = new BigDecimal("99999999999999999999999999999999.999999");
+    final Column quantity =
+        QuantityEncoding.encodeNumeric(lit(widest).cast(DataTypes.createDecimalType(38, 6)));
+
+    assertThat(
+            spark
+                .range(1)
+                .select(quantity.getField(QuantityEncoding.VALUE_COLUMN))
+                .first()
+                .<BigDecimal>getAs(0))
+        .isEqualTo(widest);
   }
 }

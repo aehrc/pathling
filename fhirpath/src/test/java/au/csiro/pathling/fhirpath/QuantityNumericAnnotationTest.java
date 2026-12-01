@@ -76,14 +76,16 @@ class QuantityNumericAnnotationTest {
   /**
    * Observations whose quantities have a unit outside UCUM, and so no canonical form, with a value
    * of more than six fractional digits, one beyond the range of System.Decimal and one with more
-   * integer digits than {@code DECIMAL(32,6)} holds, and one with a UCUM unit.
+   * integer digits than the annotation's {@code DECIMAL(38,8)} holds, one with a UCUM unit, and one
+   * whose value rounds to a tie at the seventh fractional digit through eight places.
    */
   private static final List<String> OBSERVATIONS =
       List.of(
           observation("o1", "1.2345678", UNITS, "x", "2", "3"),
           observation("o2", "4", "http://unitsofmeasure.org", "g", "5", "5"),
           observation("o3", "1e33", UNITS, "x", "1e33", "1"),
-          observation("o4", "1e30", UNITS, "x", "1e30", "2e30"));
+          observation("o4", "1e30", UNITS, "x", "1e30", "2e30"),
+          observation("o5", "0.123456495", UNITS, "x", "0.123456495", "0.1234565"));
 
   @Autowired SparkSession spark;
 
@@ -137,19 +139,21 @@ class QuantityNumericAnnotationTest {
     final String value = "value.ofType(Quantity)";
     final String components = "component.value.ofType(Quantity)";
     return Stream.of(
-        arguments(value + " = " + value, List.of("o1=true", "o2=true", "o3=null", "o4=true")),
+        arguments(
+            value + " = " + value, List.of("o1=true", "o2=true", "o3=null", "o4=null", "o5=true")),
         arguments(
             components + "[0] < " + components + "[1]",
-            List.of("o1=true", "o2=false", "o3=null", "o4=true")),
+            List.of("o1=true", "o2=false", "o3=null", "o4=null", "o5=false")),
         arguments(
             value + ".combine(7 'g').value.first()",
             List.of(
                 "o1=1.234568",
                 "o2=4.000000",
-                // A bound has no System quantity, so it drops out of the combination (decision
-                // 150).
+                // A value beyond the range of the annotation has no System quantity, so it drops
+                // out of the combination (decision 150).
                 "o3=7.000000",
-                "o4=1000000000000000000000000000000.000000")),
+                "o4=7.000000",
+                "o5=0.123457")),
         // A quantity the engine builds carries its value as decoding its text gives it.
         arguments("(1.2345675 'g').value", everyObservation("1.234568")),
         arguments("'1.2345675 \\'g\\''.toQuantity().value", everyObservation("1.234568")),
@@ -162,7 +166,7 @@ class QuantityNumericAnnotationTest {
   /** The same result for every observation. */
   @Nonnull
   private static List<String> everyObservation(@Nonnull final String result) {
-    return Stream.of("o1", "o2", "o3", "o4").map(id -> id + "=" + result).toList();
+    return Stream.of("o1", "o2", "o3", "o4", "o5").map(id -> id + "=" + result).toList();
   }
 
   @Nonnull
@@ -191,8 +195,7 @@ class QuantityNumericAnnotationTest {
         .flatMap(
             dataset ->
                 Stream.of(
-                    arguments(
-                        dataset, "value-quantity=gt1.2345|" + UNITS + "|x", List.of("o1", "o4")),
+                    arguments(dataset, "value-quantity=gt1.2345|" + UNITS + "|x", List.of("o1")),
                     arguments(dataset, "value-quantity=1.234568|" + UNITS + "|x", List.of("o1")),
                     arguments(
                         dataset,
@@ -236,7 +239,7 @@ class QuantityNumericAnnotationTest {
   void theValueTakesTheAnnotationWhereTheSchemaCarriesIt(
       @Nonnull final String query, @Nonnull final Function<String, Column> filter) {
     // The text is decoded by a cast of the value field, followed by the id Spark gives it.
-    final String decodeText = "value(#\\d+)? as decimal\\(38,6\\)";
+    final String decodeText = "value(#\\d+)? as decimal\\(38,8\\)";
 
     assertThat(plan(datasets.get("annotated"), filter.apply(query)))
         .contains("__numeric")

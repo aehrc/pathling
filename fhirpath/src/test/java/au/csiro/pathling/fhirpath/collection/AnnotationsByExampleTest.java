@@ -192,8 +192,8 @@ class AnnotationsByExampleTest {
             "§3.1 a decimal: its stored text and its number",
             "annotated",
             "valueQuantity.value",
-            "struct<value:string,__numeric:decimal(38,6)>",
-            "[72.50,72.500000]"),
+            "struct<value:string,__numeric:decimal(38,8)>",
+            "[72.50,72.50000000]"),
         arguments(
             "§3.1 the same over unannotated data",
             "unannotated",
@@ -224,10 +224,10 @@ class AnnotationsByExampleTest {
             "annotated",
             "valueQuantity",
             "struct<extension:array<struct<url:string,valueString:string>>,value:string,"
-                + "_value:struct<__numeric:decimal(38,6)>,comparator:string,unit:string,system:string,"
+                + "_value:struct<__numeric:decimal(38,8)>,comparator:string,unit:string,system:string,"
                 + "code:string,__canonical_code:string,"
                 + "__canonical_value_exact:struct<value:decimal(38,0),scale:int>>",
-            "[ArraySeq([http://example.org/method,scale]),72.50,[72.500000],null,kg,"
+            "[ArraySeq([http://example.org/method,scale]),72.50,[72.50000000],null,kg,"
                 + UCUM
                 + ",kg,g,[72500,0]]"),
         arguments(

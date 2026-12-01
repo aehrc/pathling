@@ -38,7 +38,7 @@ import org.apache.spark.sql.types.DataType;
  * <p>Returns null if the string cannot be parsed as a valid quantity.
  *
  * @see FhirPathQuantity#parse(String)
- * @see QuantityEncoding#encode(FhirPathQuantity)
+ * @see QuantityEncoding#encodeParsed(FhirPathQuantity)
  */
 public class StringToQuantity implements SqlFunction1<String, Row> {
 
@@ -65,7 +65,7 @@ public class StringToQuantity implements SqlFunction1<String, Row> {
     }
     try {
       final FhirPathQuantity quantity = FhirPathQuantity.parse(quantityString);
-      return QuantityEncoding.encode(quantity);
+      return QuantityEncoding.encodeParsed(quantity);
     } catch (final IllegalArgumentException e) {
       // Invalid quantity literal format
       return null;

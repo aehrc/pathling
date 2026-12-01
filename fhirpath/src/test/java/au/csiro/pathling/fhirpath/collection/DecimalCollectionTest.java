@@ -84,8 +84,11 @@ class DecimalCollectionTest {
 
   private static final Parser PARSER = new Parser();
 
-  /** A type other than System.Decimal's, at which a numeric annotation may have been stored. */
-  private static final DecimalType WIDER = DataTypes.createDecimalType(38, 8);
+  /** A type wider than the annotation's, at which a numeric annotation may have been stored. */
+  private static final DecimalType WIDER = DataTypes.createDecimalType(38, 10);
+
+  /** The type at which an earlier version of the layout stored the numeric annotation. */
+  private static final DecimalType LEGACY = DataTypes.createDecimalType(38, 6);
 
   private static final List<String> LOCATIONS =
       List.of(
@@ -255,31 +258,41 @@ class DecimalCollectionTest {
 
   @Nonnull
   Stream<Arguments> widerAnnotationCases() {
-    return Stream.of(
-        arguments(
-            "Location", "position.latitude", List.of("l1=1.500000", "l2=9.500000", "l3=0.123457")),
-        arguments(
-            "RiskAssessment",
-            "prediction.probability.ofType(decimal).first()",
-            List.of("r1=0.250000", "r2=0.500000")),
-        arguments(
-            "ChargeItem",
-            "factorOverride",
-            List.of("c1=12345678901234567890.000000", "c2=3.000000")));
+    return Stream.of(WIDER, LEGACY)
+        .flatMap(
+            type ->
+                Stream.of(
+                    arguments(
+                        type,
+                        "Location",
+                        "position.latitude",
+                        List.of("l1=1.500000", "l2=9.500000", "l3=0.123457")),
+                    arguments(
+                        type,
+                        "RiskAssessment",
+                        "prediction.probability.ofType(decimal).first()",
+                        List.of("r1=0.250000", "r2=0.500000")),
+                    arguments(
+                        type,
+                        "ChargeItem",
+                        "factorOverride",
+                        List.of("c1=12345678901234567890.000000", "c2=3.000000"))));
   }
 
   /**
-   * A numeric annotation stored at a type other than the engine's System.Decimal is decoded to it,
-   * so the decimal has the type and value it would have had from the text.
+   * A numeric annotation stored at a type other than the annotation's, wider or as an earlier
+   * version of the layout stored it, is decoded to the engine's System.Decimal, so the decimal has
+   * the type and value it would have had from the text.
    */
-  @ParameterizedTest(name = "{1}")
+  @ParameterizedTest(name = "{2} at {0}")
   @MethodSource("widerAnnotationCases")
   void anAnnotationStoredAtAnotherTypeIsDecodedToSystemDecimal(
+      @Nonnull final DecimalType type,
       @Nonnull final String resourceType,
       @Nonnull final String expression,
       @Nonnull final List<String> expected) {
-    final Dataset<Row> wider = withWiderAnnotation(resourceType, annotated.get(resourceType));
-    assertThat(wider.schema().simpleString()).contains("__numeric:" + WIDER.simpleString());
+    final Dataset<Row> wider = withAnnotationAt(type, resourceType, annotated.get(resourceType));
+    assertThat(wider.schema().simpleString()).contains("__numeric:" + type.simpleString());
 
     assertThat(select(wider, resourceType, expression).schema().apply("x").dataType())
         .isIn(SystemDecimal.TYPE, DataTypes.createArrayType(SystemDecimal.TYPE));
@@ -287,10 +300,12 @@ class DecimalCollectionTest {
         .containsExactlyInAnyOrderElementsOf(expected);
   }
 
-  /** Stores each numeric annotation of a fixture at {@link #WIDER} rather than as encoded. */
+  /** Stores each numeric annotation of a fixture at a type rather than as encoded. */
   @Nonnull
-  private Dataset<Row> withWiderAnnotation(
-      @Nonnull final String resourceType, @Nonnull final Dataset<Row> resources) {
+  private Dataset<Row> withAnnotationAt(
+      @Nonnull final DecimalType type,
+      @Nonnull final String resourceType,
+      @Nonnull final Dataset<Row> resources) {
     final Dataset<Row> wider =
         switch (resourceType) {
           case "Location" ->
@@ -300,7 +315,7 @@ class DecimalCollectionTest {
                       .col("position")
                       .withField(
                           "_latitude.__numeric",
-                          functions.col("position._latitude.__numeric").cast(WIDER)));
+                          functions.col("position._latitude.__numeric").cast(type)));
           case "RiskAssessment" ->
               resources.withColumn(
                   "prediction",
@@ -309,18 +324,17 @@ class DecimalCollectionTest {
                       p ->
                           p.withField(
                               "_probabilityDecimal.__numeric",
-                              p.getField("_probabilityDecimal")
-                                  .getField("__numeric")
-                                  .cast(WIDER))));
+                              p.getField("_probabilityDecimal").getField("__numeric").cast(type))));
           default ->
               resources.withColumn(
                   "_factorOverride",
                   functions
                       .col("_factorOverride")
                       .withField(
-                          "__numeric", functions.col("_factorOverride.__numeric").cast(WIDER)));
+                          "__numeric", functions.col("_factorOverride.__numeric").cast(type)));
         };
-    final String directory = tempDir.resolve("wider-" + resourceType).toString();
+    final String directory =
+        tempDir.resolve("annotation-at-" + type.scale() + "-" + resourceType).toString();
     wider.write().parquet(directory);
     return spark.read().parquet(directory);
   }
@@ -357,9 +371,7 @@ class DecimalCollectionTest {
     return Stream.of(
         arguments("prediction.probability.ofType(decimal).count()", List.of("r1=3")),
         arguments("prediction.probability.ofType(decimal)[1]", List.of("r1=null")),
-        arguments(
-            "prediction.probability.ofType(decimal)[2]",
-            List.of("r1=1000000000000000000000000000000.000000")),
+        arguments("prediction.probability.ofType(decimal)[2]", List.of("r1=null")),
         arguments("prediction.probability.ofType(decimal).first()", List.of("r1=0.500000")));
   }
 
@@ -395,21 +407,21 @@ class DecimalCollectionTest {
       @Nonnull final String element) {
     // The text is decoded by a cast, which names the element, followed by the id Spark gives it, or
     // the text field of the structure a repeating decimal is held in.
-    final String decodeText = "(" + element + "|\\.value)(#\\d+)? as decimal\\(38,6\\)";
+    final String decodeText = "(" + element + "|\\.value)(#\\d+)? as decimal\\(38,8\\)";
 
     final Dataset<Row> fast = select(annotated.get(resourceType), resourceType, expression);
     assertThat(fast.queryExecution().optimizedPlan().expressions().mkString(","))
         .contains("__numeric")
         .doesNotContainPattern(decodeText);
-    assertThat(readSchema(fast)).contains("_" + element + ":struct<__numeric:decimal(38,6)>");
+    assertThat(readSchema(fast)).contains("_" + element + ":struct<__numeric:decimal(38,8)>");
 
     for (final Map<String, Dataset<Row>> unannotated : List.of(datasets, disabled)) {
       final Dataset<Row> lexical = select(unannotated.get(resourceType), resourceType, expression);
-      // The text is decoded once: reading the computed annotation as System.Decimal, its own type,
-      // leaves it as it is.
+      // The text is decoded once: annotated, then narrowed to System.Decimal, so the casts are
+      // nested two deep and no deeper.
       assertThat(lexical.queryExecution().optimizedPlan().expressions().mkString(","))
           .containsPattern(decodeText)
-          .doesNotContain("try_cast(try_cast(");
+          .doesNotContain("try_cast(try_cast(try_cast(");
       assertThat(readSchema(lexical)).doesNotContain("_" + element);
     }
   }

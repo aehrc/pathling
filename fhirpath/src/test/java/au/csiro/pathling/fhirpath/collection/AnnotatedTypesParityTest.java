@@ -162,6 +162,29 @@ class AnnotatedTypesParityTest {
 
   private Dataset<Row> roundingAnnotated;
 
+  /**
+   * Observations whose quantities have a value halfway at the seventh fractional digit, one that
+   * rounds to that halfway value at eight places, and one with more integer digits than a stored
+   * decimal decodes to.
+   */
+  private static final List<String> DECODING_OBSERVATIONS =
+      List.of(
+          "{\"resourceType\":\"Observation\",\"id\":\"o10\",\"status\":\"final\","
+              + "\"code\":{\"text\":\"x\"},\"valueQuantity\":"
+              + QUANTITY
+              + "}",
+          "{\"resourceType\":\"Observation\",\"id\":\"o11\",\"status\":\"final\","
+              + "\"code\":{\"text\":\"x\"},\"valueQuantity\":"
+              + QUANTITY
+              + "}",
+          "{\"resourceType\":\"Observation\",\"id\":\"o12\",\"status\":\"final\","
+              + "\"code\":{\"text\":\"x\"},\"valueQuantity\":"
+              + QUANTITY
+              + "}");
+
+  /** The decoding data: without annotations, with them, and with the numeric annotation off. */
+  private List<Dataset<Row>> decoding;
+
   @BeforeAll
   void setUp() {
     final Dataset<Row> parsed =
@@ -272,6 +295,34 @@ class AnnotatedTypesParityTest {
                     .annotate("Observation", resources),
                 tempDir.resolve("annotated").toString())
             .read();
+    final Dataset<Row> decodingResources =
+        PofDatasets.fromJson(spark, fhirEncoders.getContext(), "Observation", DECODING_OBSERVATIONS)
+            .withColumn(
+                "valueQuantity",
+                col("valueQuantity")
+                    .withField(
+                        "value",
+                        when(col("id").equalTo("o10"), lit("0.1234565"))
+                            .when(col("id").equalTo("o11"), lit("0.123456495"))
+                            .otherwise(lit("1234567890123456789012345678901"))));
+    decoding =
+        List.of(
+            PrunedSchemaReader.write(decodingResources, tempDir.resolve("decoding-read").toString())
+                .read(),
+            PrunedSchemaReader.write(
+                    Annotator.of(
+                            FhirDefinitionContext.of(fhirEncoders.getContext()),
+                            SchemaConfiguration.builder().build())
+                        .annotate("Observation", decodingResources),
+                    tempDir.resolve("decoding-annotated").toString())
+                .read(),
+            PrunedSchemaReader.write(
+                    Annotator.of(
+                            FhirDefinitionContext.of(fhirEncoders.getContext()),
+                            SchemaConfiguration.builder().enableNumericAnnotation(false).build())
+                        .annotate("Observation", decodingResources),
+                    tempDir.resolve("decoding-disabled").toString())
+                .read());
   }
 
   @Test
@@ -479,6 +530,27 @@ class AnnotatedTypesParityTest {
         Arguments.of("valueQuantity.toQuantity('mg') = 0.001 'mg'", List.of("o8=true", "o9=false")),
         Arguments.of("valueQuantity.toQuantity('mg') = 1000 'mg'", List.of("o8=false", "o9=true")),
         Arguments.of("valueQuantity.convertsToQuantity('mg')", List.of("o8=true", "o9=true")));
+  }
+
+  /**
+   * A stored decimal's number is its text rounded half up to eight fractional digits, then half up
+   * to six, whether it is read from the numeric annotation or decoded from the text, and is absent
+   * where the text has more integer digits than the annotation holds (FR-004 to FR-006).
+   */
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("decodingCases")
+  void aStoredDecimalDecodesThroughEightPlacesOnEveryPath(
+      @Nonnull final String expression, @Nonnull final List<String> expected) {
+    for (final Dataset<Row> data : decoding) {
+      assertThat(rows(data, expression)).containsExactlyInAnyOrderElementsOf(expected);
+    }
+  }
+
+  @Nonnull
+  Stream<Arguments> decodingCases() {
+    return Stream.of(
+        Arguments.of("valueQuantity.value = 0.123457", List.of("o10=true", "o11=true", "o12=null")),
+        Arguments.of("valueQuantity.value.exists()", List.of("o10=true", "o11=true", "o12=false")));
   }
 
   /** The value of an expression for each Observation, as {@code id=value}. */

@@ -253,6 +253,16 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testEquals(3.14, "3.14.toDecimal()", "toDecimal() returns decimal as-is")
         .testEquals(3.14159, "'3.14159'.toDecimal()", "toDecimal() converts valid string")
         .testEmpty("'notNumber'.toDecimal()", "toDecimal() returns empty for invalid string")
+        .group("toDecimal() of a string, through the numeric annotation's eight places")
+        .testTrue(
+            "'0.1234565'.toDecimal() = 0.123457",
+            "toDecimal() rounds a tie at the seventh digit half up")
+        .testTrue(
+            "'0.123456495'.toDecimal() = 0.123457",
+            "toDecimal() rounds to eight places, then to six, as a stored decimal's text is")
+        .testEmpty(
+            "'1234567890123456789012345678901'.toDecimal()",
+            "toDecimal() returns empty for a string with more than 30 integer digits")
         .group("toDecimal() with non-convertible types")
         .testEmpty("@2023-01-15.toDecimal()", "toDecimal() returns empty for Date")
         .group("toDecimal() with empty values")
@@ -909,6 +919,13 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
             toQuantity("273.15 'K'"),
             "'0 \\'Cel\\''.toQuantity('K')",
             "toQuantity() converts Celsius to Kelvin (temperature, additive)")
+        .group("toQuantity() and unit conversion - how the value reaches six places")
+        .testTrue(
+            "'0.123456495 \\'g\\''.toQuantity().value = 0.123457",
+            "toQuantity() of a string rounds its value to eight places, then to six")
+        .testTrue(
+            "(123.456495 'mg').toQuantity('g').value = 0.123456",
+            "a unit conversion rounds its exact result, 0.123456495 g, once to six places")
         .group("toQuantity(unitCode) - UCUM string sources → incompatible units")
         .testEmpty(
             "'1 \\'kg\\''.toQuantity('m')",

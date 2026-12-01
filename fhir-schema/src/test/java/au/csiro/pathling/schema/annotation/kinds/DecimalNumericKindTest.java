@@ -231,10 +231,105 @@ class DecimalNumericKindTest {
   }
 
   @Test
-  void aStoredAnnotationIsReadAtTheEnginesDecimal() {
+  void theDecodingOfTextIsItsAnnotationNarrowedToTheEnginesDecimal() {
+    final Column text = col("text");
+    assertEquals(
+        text.try_cast(ANNOTATION_TYPE).try_cast(SystemDecimal.TYPE),
+        DecimalNumericKind.decode(text));
+  }
+
+  @Test
+  void theDecodingOfEachCorpusTextIsTheReferenceAtSixPlaces() {
+    final Dataset<Row> decoded =
+        Objects.requireNonNull(spark)
+            .createDataset(ROUNDING_CORPUS.stream().map(c -> c[0]).toList(), Encoders.STRING())
+            .select(col("value"), DecimalNumericKind.decode(col("value")));
+
+    assertEquals(SystemDecimal.TYPE, decoded.schema().fields()[1].dataType());
+    for (final Row row : decoded.collectAsList()) {
+      final BigDecimal reference = referenceSystemDecimal(row.getString(0));
+      assertEquals(
+          reference == null ? null : reference.setScale(6, RoundingMode.UNNECESSARY),
+          row.getDecimal(1),
+          row.getString(0));
+    }
+  }
+
+  @Test
+  void aStoredAnnotationIsReadByCastingItSafelyToTheEnginesDecimal() {
     final Column resolved = col("resolved");
-    assertEquals(DecimalNumericKind.decode(resolved), DecimalNumericKind.INSTANCE.read(resolved));
-    assertEquals(resolved.try_cast(SystemDecimal.TYPE), DecimalNumericKind.decode(resolved));
+    assertEquals(resolved.try_cast(SystemDecimal.TYPE), DecimalNumericKind.INSTANCE.read(resolved));
+    assertEquals(
+        resolved.try_cast(SystemDecimal.TYPE), DecimalNumericKind.toSystemDecimal(resolved));
+  }
+
+  @Test
+  void aStoredAnnotationOfEitherDecimalTypeIsNarrowedHalfUp() {
+    // An annotation at the layout's type, and one at System.Decimal's type, as a pre-release build
+    // wrote it (FR-009).
+    final Dataset<Row> read =
+        Objects.requireNonNull(spark)
+            .sql(
+                "SELECT CAST('0.12345650' AS DECIMAL(38,8)) AS eight,"
+                    + " CAST('-0.12345650' AS DECIMAL(38,8)) AS negative,"
+                    + " CAST('0.123457' AS DECIMAL(38,6)) AS six")
+            .select(
+                DecimalNumericKind.INSTANCE.read(col("eight")),
+                DecimalNumericKind.INSTANCE.read(col("negative")),
+                DecimalNumericKind.INSTANCE.read(col("six")));
+
+    final Row row = read.first();
+    assertEquals(new BigDecimal("0.123457"), row.getDecimal(0));
+    assertEquals(new BigDecimal("-0.123457"), row.getDecimal(1));
+    assertEquals(new BigDecimal("0.123457"), row.getDecimal(2));
+  }
+
+  @Test
+  void aComputedDecimalWithThirtyTwoIntegerDigitsKeepsItsValue() {
+    final String widest = "9".repeat(32) + ".999999";
+    final Row row =
+        Objects.requireNonNull(spark)
+            .sql("SELECT CAST('" + widest + "' AS DECIMAL(38,6)) AS number")
+            .select(DecimalNumericKind.toSystemDecimal(col("number")))
+            .first();
+    assertEquals(new BigDecimal(widest), row.getDecimal(0));
+  }
+
+  @Test
+  void theDecodingOfEachCorpusDecimalKnownOutsideThePlanIsTheReference() {
+    // Text that is not a decimal has no number to give, so only the decimals are taken.
+    ROUNDING_CORPUS.stream()
+        .map(c -> c[0])
+        .filter(DecimalNumericKindTest::isDecimal)
+        .forEach(
+            text ->
+                assertEquals(
+                    referenceSystemDecimal(text),
+                    DecimalNumericKind.decodeValue(new BigDecimal(text)),
+                    text));
+  }
+
+  @Test
+  void aKnownNumberThatIsNotTextKeepsUpToThirtyTwoIntegerDigits() {
+    // Each number, and what the engine's System.Decimal holds for it, or null where it holds
+    // nothing, without the annotation's narrower range or its rounding to eight places.
+    final String[][] cases = {
+      {"1.0000005", "1.000001"},
+      {"0.123456495", "0.123456"},
+      {"0E+37", "0E+37"},
+      {"0E+38", null},
+      {"99999999999999999999999999999999.999999", "99999999999999999999999999999999.999999"},
+      {"99999999999999999999999999999999.9999995", null}
+    };
+    for (final String[] c : cases) {
+      final BigDecimal value = DecimalNumericKind.toSystemDecimalValue(new BigDecimal(c[0]));
+      if (c[1] == null) {
+        assertNull(value, c[0]);
+      } else {
+        assertEquals(new BigDecimal(c[1]), value, c[0]);
+      }
+    }
+    assertNull(DecimalNumericKind.toSystemDecimalValue(null));
   }
 
   @Test
@@ -254,7 +349,7 @@ class DecimalNumericKindTest {
       {"0E+38", null},
       {"0E+40", null},
       {"-0E+40", null},
-      {"99999999999999999999999999999999.999999", "99999999999999999999999999999999.999999"},
+      {"99999999999999999999999999999999.999999", null},
       {"99999999999999999999999999999999.9999995", null},
       {"1.0E32", null},
       {"1.0E33", null}
