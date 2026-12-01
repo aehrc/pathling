@@ -54,7 +54,7 @@ public class StringToQuantity implements SqlFunction1<String, Row> {
 
   @Override
   public DataType getReturnType() {
-    return QuantityEncoding.dataType();
+    return QuantityEncoding.parsedType();
   }
 
   @Override

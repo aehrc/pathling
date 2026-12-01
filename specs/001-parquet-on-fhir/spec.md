@@ -556,7 +556,8 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
   available without computing, and otherwise computed where an operation reads
   them. A canonical form is converted from the quantity's value at eight
   fractional digits, the value of the numeric annotation (FR-002), for a stored
-  quantity, a literal and a quantity search value alike. A System quantity
+  quantity, a literal, a quantity parsed from text by `toQuantity()` and a
+  quantity search value alike. A System quantity
   converted from a stored one, by `toQuantity()`, a union or `distinct()`, has
   the canonical form of its six-place value instead, and carries the stored one
   only where narrowing to six places lost no digit (#2893, owner, 2026-12-01). A

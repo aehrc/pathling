@@ -123,6 +123,10 @@ mg` canonicalises to `0.00123456789 g`, where from System.Decimal it would be `0
   canonical annotations are carried only where the stored number equals itself narrowed to six
   places, and are otherwise computed from the System.Decimal value. A stored quantity compared
   directly keeps the eight-place canonical form.
+- **Amendment (owner, 2026-12-02)**: a quantity parsed from text by `toQuantity()` is canonicalised
+  as a literal of the same text is: `QuantityEncoding.encodeParsed` carries its canonical form,
+  computed from `annotationValue`, rather than leaving it to be computed later from the six-place
+  System.Decimal value. So `'1.234567891 \'mg\''.toQuantity() = 1.234567891 'mg'` is true.
 
 ## R8. Annotations stored at another type
 

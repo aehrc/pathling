@@ -117,11 +117,14 @@ on annotated and unannotated data.
    its canonical value is `0.00123456789 g` (value 123456789, scale 11).
 2. **Given** a quantity whose value has 31 integer digits, **When** it is encoded, **Then** its
    canonical annotations are both null.
-3. **Given** a stored quantity `1.234567891 mg`, **When** it is compared with a stored quantity
-   `0.00123456789 g`, **Then** they are equal on annotated and unannotated data alike, because both
-   canonicalise to `0.00123456789 g`.
-4. **Given** a stored quantity `0.00123456789 g`, **When** it is searched for with the quantity
-   `1.234567891||mg`, **Then** it matches, and a stored `0.001234568 g` does not.
+3. **Given** a stored quantity `1.0000001 g`, **When** it is compared with a stored quantity
+   `1000.0001 mg`, **Then** they are equal on annotated and unannotated data alike, because both
+   canonicalise to `1.0000001 g`, where from the six-place System.Decimal they would be `1 g` and
+   `1.0000001 g`.
+4. **Given** stored quantities `1 m`, `1.0000001 m` and `1000.0001 mm`, **When** they are searched
+   for with `gt1|http://unitsofmeasure.org|m`, **Then** `1.0000001 m` and `1000.0001 mm` match and
+   `1 m` does not, because the stored values and the search value are canonicalised at eight
+   fractional digits.
 
 ---
 

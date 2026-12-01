@@ -46,7 +46,8 @@ View output and `getOutputColumn` stay the number, until ticket 16.
 **System.Quantity.** `{value DECIMAL(38,6), unit, code, system}`, with `__canonical_code` and
 `__canonical_value_exact` flat beside them only where available: kept from a stored quantity whose
 schema has them, or constants for a literal. A function result (`toQuantity()`, a unit conversion,
-a promoted number) carries none (rule A). A stored quantity with a comparator has no System form,
+a promoted number) carries none (rule A), except a quantity parsed from text by `toQuantity()`, which
+carries the canonical form a literal of the same text has (#2893, owner, 2026-12-02). A stored quantity with a comparator has no System form,
 and converts to null, so it leaves a union or combination with a System quantity. Merges intersect
 the canonical fields (`QuantityEncoding.STRUCTURE`). A returned System quantity is its content
 only (`QuantityCollection.getOutputColumn`). The canonical accessor (`QuantityEncoding.canonical`)
@@ -173,17 +174,17 @@ up to `DECIMAL(38,6)` as the engine decodes it, and its unit, at ingest and in t
 **Tests.**
 
 - Approved changes (owner, 2026-11-12):
-  - `AnnotatedTypesParityTest`, o2 (stored `1.0000001 g`): `(valueQuantity | 1 'g').count()` 2 to 1,
-    `valueQuantity.toQuantity() = 1 'g'` false to true, and `valueQuantity > 1 'g'` and
-    `valueQuantity > 1000 'mg'` true to false;
-  - `SystemQuantityShapeTest` and `AnnotationPlanBaselineTest` back to no canonical fields on a merge
-    over unannotated data;
-  - `QuantityCollectionTest` (stored `0.0000002 kg`, now 0 kg): `= 0.2 'mg'` and `> 0.1 'mg'` true
-    to false, in the test renamed `canonicalisationIsOfTheSystemDecimalValue`;
-  - `QuantitySearchPrecisionTest`, renamed `searchMatchesTheSystemDecimalValue`, the same stored
-    value: `eq0.0000002|…|kg` and `eq2e-7|…|kg` still find q2, now because both are 0 kg;
-    `eq0.2|…|mg` and `eq200|…|ug` find nothing; `gt0.1|…|mg` finds q1 alone; `lt0.3|…|mg` still finds
-    q2.
+    - `AnnotatedTypesParityTest`, o2 (stored `1.0000001 g`): `(valueQuantity | 1 'g').count()` 2 to 1,
+      `valueQuantity.toQuantity() = 1 'g'` false to true, and `valueQuantity > 1 'g'` and
+      `valueQuantity > 1000 'mg'` true to false;
+    - `SystemQuantityShapeTest` and `AnnotationPlanBaselineTest` back to no canonical fields on a merge
+      over unannotated data;
+    - `QuantityCollectionTest` (stored `0.0000002 kg`, now 0 kg): `= 0.2 'mg'` and `> 0.1 'mg'` true
+      to false, in the test renamed `canonicalisationIsOfTheSystemDecimalValue`;
+    - `QuantitySearchPrecisionTest`, renamed `searchMatchesTheSystemDecimalValue`, the same stored
+      value: `eq0.0000002|…|kg` and `eq2e-7|…|kg` still find q2, now because both are 0 kg;
+      `eq0.2|…|mg` and `eq200|…|ug` find nothing; `gt0.1|…|mg` finds q1 alone; `lt0.3|…|mg` still finds
+      q2.
 - At the agent's discretion: `AnnotatedTypesParityTest`'s own literal pins, created in this ticket,
   now expect `valueQuantity = 0.000000001 's'` and `1 'ns' = 0.000000001 's'` to be false, with
   `0.000000001 's' = 0 's'` true.
@@ -219,8 +220,7 @@ rather than `0.000200`, because the conversion takes its System.Decimal value, 0
 
 **Test runs.** `mvn verify -pl library-api,legacy-export -am -Dmaven.test.failure.ignore=true` at
 `f63e825b3b`: utilities 40, fhir-schema 100, encoders 620, io 797 (1 skipped), legacy-export 38,
-terminology 926, fhirpath 8128 (888 skipped) with the two failures above and no others, library-api
-380.
+terminology 926, fhirpath 8128 (888 skipped) with the two failures above and no others, library-api 380.
 
 With that expectation changed, `mvn verify -pl library-api,legacy-export -am` at `e53fbaf27f` was all
 green: utilities 40, fhir-schema 100, encoders 620, io 797 (1 skipped), legacy-export 38, terminology

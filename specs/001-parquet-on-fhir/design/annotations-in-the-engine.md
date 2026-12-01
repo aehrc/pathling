@@ -748,7 +748,9 @@ to validation and `trust` (tickets 31 and 38) under any layout.
       literal constants, or by a merge (§4.4); any other result is `value` only, and an
       accessor computes an annotation where it is read. The one value-changing function
       on an annotated type today, `toQuantity(unit)`, may instead carry the canonical
-      form over, because a change of unit leaves it unchanged.
+      form over, because a change of unit leaves it unchanged. A quantity parsed from text by
+      `toQuantity()` carries the canonical form computed as a literal's is, from its value at
+      eight fractional digits, which its six-place value has lost (#2893, owner, 2026-12-02).
     - **Quantity, to consider:** a two-way form. `unit`, `code` and `system` are
       required; `value` and the canonical form are each optional, at least one present,
       and each derived from the other where absent (UCUM in either direction). An

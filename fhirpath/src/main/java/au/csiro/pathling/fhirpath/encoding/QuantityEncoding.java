@@ -69,10 +69,11 @@ import org.apache.spark.sql.types.StructType;
  *
  * <p>Beside them, flat, it carries its canonical form, {@code __canonical_code} and {@code
  * __canonical_value_exact}, where its source has them: taken from a stored quantity whose schema
- * carries them, or constants for a literal. Otherwise they are computed where a comparison reads
- * them ({@link #canonical}). A stored quantity compared directly is compared by its canonical form
- * at eight fractional digits (FR-008), but the canonical form of the System quantity it converts to
- * follows its System.Decimal value (owner, 2026-12-01): where digits were lost in narrowing to the
+ * carries them, constants for a literal, or computed as a literal's are for a quantity parsed from
+ * text ({@link #encodeParsed}). Otherwise they are computed where a comparison reads them ({@link
+ * #canonical}). A stored quantity compared directly is compared by its canonical form at eight
+ * fractional digits (FR-008), but the canonical form of the System quantity it converts to follows
+ * its System.Decimal value (owner, 2026-12-01): where digits were lost in narrowing to the
  * System.Decimal, it is computed from the narrowed value ({@link #fromStored}). It has no {@code
  * id}, no {@code comparator} and no {@code _value} group: a stored quantity with a comparator has
  * no System form.
@@ -694,26 +695,44 @@ public final class QuantityEncoding {
    */
   @Nonnull
   public static Row encode(@Nonnull final FhirPathQuantity quantity) {
-    return encodeWithValue(quantity, DecimalNumericKind.toSystemDecimalValue(quantity.getValue()));
+    return RowFactory.create(
+        numericOf(DecimalNumericKind.toSystemDecimalValue(quantity.getValue())),
+        quantity.getUnitName(),
+        quantity.getCode(),
+        quantity.getSystem());
   }
 
   /**
-   * Encodes a FhirPathQuantity parsed from text, as {@link #encode(FhirPathQuantity)} does, with
-   * its value decoded from the text as a stored decimal's text is decoded.
+   * Returns the type of a System quantity parsed from text, as {@link #encodeParsed} encodes it:
+   * its content and both of its canonical annotations.
+   *
+   * @return the {@link StructType} of a quantity parsed from text
+   */
+  @Nonnull
+  public static StructType parsedType() {
+    return ANNOTATED_TYPE;
+  }
+
+  /**
+   * Encodes a FhirPathQuantity parsed from text to a Row of {@link #parsedType()}, with its value
+   * decoded from the text as a stored decimal's text is decoded. It carries its canonical form,
+   * computed as a literal's is, from its value rounded to eight fractional digits (FR-008), so that
+   * a quantity parsed from text is canonicalised as a literal of the same text is. The canonical
+   * fields are null where the quantity has no canonical form.
    *
    * @param quantity the FhirPathQuantity parsed from text
    * @return the Row representation of the quantity
    */
   @Nonnull
   public static Row encodeParsed(@Nonnull final FhirPathQuantity quantity) {
-    return encodeWithValue(quantity, DecimalNumericKind.decodeValue(quantity.getValue()));
-  }
-
-  @Nonnull
-  private static Row encodeWithValue(
-      @Nonnull final FhirPathQuantity quantity, @Nullable final BigDecimal value) {
+    final CanonicalQuantity exact = QuantityCanonicalKind.toExact(canonicalOf(quantity));
     return RowFactory.create(
-        numericOf(value), quantity.getUnitName(), quantity.getCode(), quantity.getSystem());
+        numericOf(DecimalNumericKind.decodeValue(quantity.getValue())),
+        quantity.getUnitName(),
+        quantity.getCode(),
+        quantity.getSystem(),
+        exact == null ? null : exact.getCode(),
+        QuantityCanonicalKind.toValueExactRow(exact));
   }
 
   /**

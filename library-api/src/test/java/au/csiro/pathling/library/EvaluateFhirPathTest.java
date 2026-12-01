@@ -479,7 +479,8 @@ public class EvaluateFhirPathTest {
         "value.ofType(Quantity)",
         "7.5 'mg'",
         "value.ofType(Quantity).toQuantity('mm[Hg]')",
-        "(value.ofType(Quantity) | 7 'g').first()"
+        "(value.ofType(Quantity) | 7 'g').first()",
+        "'5.5 \\'mg\\''.toQuantity()"
       })
   void quantityResultCarriesNoCanonicalAnnotation(@Nonnull final String expression) {
     // A quantity, stored or built by the engine, carries its canonical annotations, which belong to

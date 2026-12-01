@@ -215,7 +215,9 @@ and R:
   eighth digits: a stored `1.0000001 g` is no longer equal to `1 'g'`, and a
   stored `0.0000002 kg` now matches `0.2 'mg'`. A stored quantity converted to a
   System quantity, by `toQuantity()`, a union or `distinct()`, compares by its
-  six-place value, so `valueQuantity.toQuantity() = 1 'g'` stays true.
+  six-place value, so `valueQuantity.toQuantity() = 1 'g'` stays true. A
+  quantity parsed from a string by `toQuantity()` compares as a literal of the
+  same text does, so `'1.0000001 \'g\''.toQuantity() = 1 'g'` is now false.
 
 ### A Coding the engine builds has six fields
 

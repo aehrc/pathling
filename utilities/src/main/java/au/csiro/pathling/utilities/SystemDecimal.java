@@ -26,10 +26,11 @@ import org.apache.spark.sql.types.DecimalType;
  * it, and for the decimal values of terminology properties, which the engine computes with.
  *
  * <p>It is not the type of the numeric annotation of a decimal, which holds eight fractional digits
- * so that Spark's arithmetic on it is not narrowed. The engine reads the annotation at this type,
- * rounded half up, and decodes a decimal's text through the annotation, so that both give the same
- * value. The previous layout's encoder stores decimals at {@code DECIMAL(32,6)}, which it defines
- * for itself, because that layout's data does not change with this type.
+ * because the Parquet on FHIR specification gives it the type {@code DECIMAL(38,8)}. The engine
+ * reads the annotation at this type, rounded half up, and decodes a decimal's text through the
+ * annotation, so that both give the same value. The previous layout's encoder stores decimals at
+ * {@code DECIMAL(32,6)}, which it defines for itself, because that layout's data does not change
+ * with this type.
  *
  * <p>FHIR follows the rules for {@code xs:decimal} in XML Schema, under which a minimally
  * conforming processor supports at least 18 digits and may set a documented maximum of its own.

@@ -203,9 +203,12 @@ for a stored `1.0000001 g`, `valueQuantity = 1 'g'` is false, while
 is 1. Only `toString()` gives the stored text. A stored value outside the System.Decimal's range is not
 available, so the quantity is not compared or converted, and its `toString()` is
 empty. A
-`System.Quantity` a function builds from anything but a stored quantity, such as
-`toQuantity(unit)` or `toQuantity()` of a string or number, carries no canonical
-annotations (rule A).
+`System.Quantity` parsed from a string by `toQuantity()` carries its canonical
+annotations, computed from its value at eight fractional digits as a literal's
+are, so that it is canonicalised as a literal of the same text is (#2893, owner,
+2026-12-02). Any other `System.Quantity` a function builds from anything but a
+stored quantity, such as `toQuantity(unit)` or `toQuantity()` of a number,
+carries no canonical annotations (rule A).
 
 Comparison across units uses the canonical annotations when present and
 computes the canonicalisation when not. Their precision preserves magnitude, so

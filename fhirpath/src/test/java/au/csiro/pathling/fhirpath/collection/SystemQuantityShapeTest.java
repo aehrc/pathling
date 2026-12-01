@@ -58,9 +58,10 @@ import org.springframework.beans.factory.annotation.Autowired;
  * value}, the engine's System.Decimal, then {@code unit}, {@code code} and {@code system}. Beside
  * them, flat, it carries its canonical annotations, {@code __canonical_code} and {@code
  * __canonical_value_exact}, only where they are available without computing (decision 152): a
- * literal has them as constants, and a function result, or a merge with an operand that lacks them,
- * has none. It has no {@code id}, {@code comparator} or {@code _value}, and none of the previous
- * layout's companions. Returned to a caller, it has its content only.
+ * literal has them as constants, a quantity parsed from text has them as a literal of the same text
+ * does (FR-008 of #2893, owner, 2026-12-02), and any other function result, or a merge with an
+ * operand that lacks them, has none. It has no {@code id}, {@code comparator} or {@code _value},
+ * and none of the previous layout's companions. Returned to a caller, it has its content only.
  *
  * @author Piotr Szul
  */
@@ -121,8 +122,10 @@ class SystemQuantityShapeTest {
   /**
    * Each producer, and whether its quantity carries the canonical annotations: a literal with a
    * canonical form carries them as constants; a calendar duration longer than a second has no
-   * canonical form; a function result carries none (rule A); and a merge keeps them only where
-   * every operand has them, which the unannotated stored quantity here does not (decision 142, D9).
+   * canonical form; a quantity parsed from text by {@code toQuantity()} carries them as a literal
+   * of the same text does (owner, 2026-12-02); any other function result carries none (rule A); and
+   * a merge keeps them only where every operand has them, which the unannotated stored quantity
+   * here does not (decision 142, D9).
    */
   @Nonnull
   Stream<Arguments> producers() {
@@ -132,7 +135,7 @@ class SystemQuantityShapeTest {
         arguments("an arithmetic result promoted to a quantity", "(1 + 2).toQuantity()", false),
         arguments(
             "a decimal arithmetic result promoted to a quantity", "(1.5 * 2).toQuantity()", false),
-        arguments("a string converted to a quantity", "'5.5 \\'mg\\''.toQuantity()", false),
+        arguments("a string converted to a quantity", "'5.5 \\'mg\\''.toQuantity()", true),
         arguments("a unit conversion", "(1 'g').toQuantity('mg')", false),
         arguments(
             "a stored quantity converted to a unit",

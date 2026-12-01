@@ -165,9 +165,13 @@ half-up value, on annotated and unannotated data alike.
       assert a search for `1.234567891||mg` matches a stored `0.00123456789 g` and does not match a
       stored `0.001234568 g`.
     - Note (T023, T024): the examples in the task text contradicted FR-008, which rounds the value to
-      eight fractional digits before it is canonicalised, so `1.234567891 mg` cannot keep its ninth
-      digit. The tests use `1.0000001 g` against `1000.0001 mg` instead, and, for the search, metres
-      with the UCUM system.
+      eight fractional digits before it is canonicalised, so a stored `0.00123456789 g` is
+      `0.00123457 g` and cannot equal `1.234567891 mg`. The tests use `1.0000001 g` against
+      `1000.0001 mg` instead, and, for the search, metres with the UCUM system; US3 acceptance
+      scenarios 3 and 4 were corrected to these cases. The `toQuantity()` half is covered in
+      `AnnotatedTypesParityTest` (`storedCanonicalCases`, and `parsedCanonicalCases`, which asserts
+      that a quantity parsed from text with seven or more fractional digits, such as
+      `'1.234567891 \'mg\''.toQuantity()`, is canonicalised as a literal of the same text is).
 
 ### Implementation for User Story 3
 

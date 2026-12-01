@@ -577,6 +577,33 @@ class AnnotatedTypesParityTest {
   }
 
   /**
+   * A quantity built from text by {@code toQuantity()} is canonicalised as a literal of the same
+   * text is, from its value rounded half up to eight fractional digits (FR-008), though its value
+   * is the System.Decimal: {@code '1.0000001 \'g\''.toQuantity()} is 1.0000001 g, not 1 g, and
+   * equals the stored 1.0000001 g of o9.
+   */
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("parsedCanonicalCases")
+  void aQuantityParsedFromTextIsCanonicalisedFromEightPlaces(
+      @Nonnull final String expression, @Nonnull final List<String> expected) {
+    assertThat(rows(conversionRead, expression)).containsExactlyInAnyOrderElementsOf(expected);
+    assertThat(rows(conversionAnnotated, expression)).containsExactlyInAnyOrderElementsOf(expected);
+  }
+
+  @Nonnull
+  Stream<Arguments> parsedCanonicalCases() {
+    return Stream.of(
+        Arguments.of(
+            "'1.0000001 \\'g\\''.toQuantity() = 1.0000001 'g'", List.of("o8=true", "o9=true")),
+        Arguments.of("'1.0000001 \\'g\\''.toQuantity() = 1 'g'", List.of("o8=false", "o9=false")),
+        Arguments.of(
+            "'1.234567891 \\'mg\\''.toQuantity() = 1.234567891 'mg'",
+            List.of("o8=true", "o9=true")),
+        Arguments.of(
+            "'1.0000001 \\'g\\''.toQuantity() = valueQuantity", List.of("o8=false", "o9=true")));
+  }
+
+  /**
    * A stored decimal's number is its text rounded half up to eight fractional digits, then half up
    * to six, whether it is read from the numeric annotation or decoded from the text, and is absent
    * where the text has more integer digits than the annotation holds (FR-004 to FR-006).
