@@ -57,11 +57,20 @@ def upstream(module: str, direct: dict[str, set[str]]) -> set[str]:
     return found
 
 
+def read_pom(path: Path) -> ET.Element:
+    """Return the root element of a POM, which must be in the namespace that is searched."""
+    pom = ET.parse(path).getroot()
+    # A POM in any other namespace would yield no dependencies, and so silently lose its edges.
+    if pom.tag != f"{NS}project":
+        sys.exit(f"{path} is not a POM in the namespace {NS[1:-1]}.")
+    return pom
+
+
 def main(root: Path) -> None:
     """Print the graph of the reactor whose root POM is in the given directory."""
-    parent = ET.parse(root / "pom.xml").getroot()
+    parent = read_pom(root / "pom.xml")
     modules = [module.text for module in parent.iter(f"{NS}module")]
-    poms = {module: ET.parse(root / module / "pom.xml").getroot() for module in modules}
+    poms = {module: read_pom(root / module / "pom.xml") for module in modules}
     directory_of = {
         pom.findtext(f"{NS}artifactId"): module for module, pom in poms.items()
     }

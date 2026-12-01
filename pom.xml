@@ -73,6 +73,9 @@
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <!-- The scripts of the CI workflows are tested by running in them, so no coverage is measured
+         for them. They are still analysed for issues. -->
+    <sonar.coverage.exclusions>.github/**</sonar.coverage.exclusions>
 
     <pathling.sparkVersion>4.1.0</pathling.sparkVersion>
     <pathling.scalaVersion>2.13</pathling.scalaVersion>

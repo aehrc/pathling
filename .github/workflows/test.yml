@@ -87,8 +87,15 @@ jobs:
             jq --exit-status --args 'index("all") or any(.[]; IN($ARGS.positional[]))' \
               "$@" <<<"${CHANGES}" >/dev/null
           }
+          # The graph is read before the loop, because the exit status of a process substitution is
+          # ignored, and a graph that failed to read would otherwise skip every suite.
+          graph=$(python3 .github/scripts/module_graph.py)
+          if [ -z "${graph}" ]; then
+            echo "::error::The module graph is empty."
+            exit 1
+          fi
           # Every affected module is also listed by its directory, including those without a suite,
-          # so that the test jobs can check the selection against Maven.
+          # so that the selection can be checked against Maven.
           affected=()
           modules=()
           python=false
@@ -106,7 +113,7 @@ jobs:
                 *) modules+=("\"${module}\"") ;;
               esac
             fi
-          done < <(python3 .github/scripts/module_graph.py)
+          done <<<"${graph}"
           echo "modules=[$(IFS=,; echo "${modules[*]}")]" >> "${GITHUB_OUTPUT}"
           echo "python=${python}" >> "${GITHUB_OUTPUT}"
           echo "r=${r}" >> "${GITHUB_OUTPUT}"
@@ -422,6 +429,9 @@ jobs:
           mkdir -p ~/.m2/repository
           tar --extract --file pathling-repository.tar --directory ~/.m2/repository
 
+      # The Scala source roots are registered by the build, which does not run in this job, so they
+      # are registered first without compiling anything. The scanner skips the roots that this adds
+      # to modules without Scala sources, because they do not exist.
       - name: Run SonarCloud analysis
         # Secrets are not available for pull requests from forks.
         if: env.SONAR_TOKEN != ''
@@ -429,6 +439,7 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
           mvn --batch-mode \
+          net.alchim31.maven:scala-maven-plugin:add-source \
           org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
           -Dsonar.projectKey=aehrc_pathling -Dsonar.organization=aehrc \
           -Dsonar.host.url=https://sonarcloud.io \

@@ -77,6 +77,16 @@ jobs:
         run: mvn --batch-mode dependency:go-offline -f server/pom.xml
         timeout-minutes: 15
 
+      # The release and pre-release builds run the deploy phase with profiles that bind further
+      # plugins, such as those that sign and publish the artifacts and that build the server image.
+      - name: Resolve the plugins of the release builds
+        continue-on-error: true
+        run: |
+          mvn --batch-mode dependency:resolve-plugins \
+          -Pdocs,mavenRelease,mavenPreRelease,check,sofComplianceReport,pythonRelease,pythonPreRelease
+          mvn --batch-mode dependency:resolve-plugins -Pdocker,dockerPreRelease -f server/pom.xml
+        timeout-minutes: 15
+
       # The cache must not carry Pathling's own artifacts, which would shadow the build under test.
       - name: Remove Pathling artifacts
         run: rm -rf ~/.m2/repository/au/csiro/pathling
