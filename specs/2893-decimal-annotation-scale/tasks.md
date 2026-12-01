@@ -152,30 +152,34 @@ half-up value, on annotated and unannotated data alike.
 
 ### Tests for User Story 3 ⚠️ write first, confirm failing before implementing
 
-- [ ] T022 [P] [US3] In
+- [x] T022 [P] [US3] In
       `fhir-schema/src/test/java/au/csiro/pathling/schema/annotation/kinds/QuantityCanonicalKindTest.java`,
       assert `1.234567891 mg` canonicalises to value 123456789, scale 11, and a 31-integer-digit value
       to null code and value.
-- [ ] T023 [P] [US3] In
+- [x] T023 [P] [US3] In
       `fhirpath/src/test/java/au/csiro/pathling/fhirpath/encoding/NumericQuantityCanonicalTest.java`,
       assert stored `1.234567891 mg` equals stored `0.00123456789 g` on annotated and unannotated data,
       and that a quantity built by `toQuantity()` from `'1.234567891 \'mg\''` has the same canonical
       value.
-- [ ] T024 [P] [US3] In `fhirpath/src/test/java/au/csiro/pathling/search/UcumQuantityRangeSearchTest.java`,
+- [x] T024 [P] [US3] In `fhirpath/src/test/java/au/csiro/pathling/search/UcumQuantityRangeSearchTest.java`,
       assert a search for `1.234567891||mg` matches a stored `0.00123456789 g` and does not match a
       stored `0.001234568 g`.
+    - Note (T023, T024): the examples in the task text contradicted FR-008, which rounds the value to
+      eight fractional digits before it is canonicalised, so `1.234567891 mg` cannot keep its ninth
+      digit. The tests use `1.0000001 g` against `1000.0001 mg` instead, and, for the search, metres
+      with the UCUM system.
 
 ### Implementation for User Story 3
 
-- [ ] T025 [US3] In
+- [x] T025 [US3] In
       `fhir-schema/src/main/java/au/csiro/pathling/schema/annotation/kinds/QuantityCanonicalKind.java`,
       make `canonicalise` take `DecimalNumericKind.annotationValue`, and update its javadoc.
-- [ ] T026 [US3] In `fhirpath/src/main/java/au/csiro/pathling/fhirpath/encoding/QuantityEncoding.java`,
+- [x] T026 [US3] In `fhirpath/src/main/java/au/csiro/pathling/fhirpath/encoding/QuantityEncoding.java`,
       make `canonicalOf` take `DecimalNumericKind.annotationValue`, and update its javadoc.
-- [ ] T027 [US3] In `fhirpath/src/main/java/au/csiro/pathling/search/filter/QuantityMatcher.java`,
+- [x] T027 [US3] In `fhirpath/src/main/java/au/csiro/pathling/search/filter/QuantityMatcher.java`,
       make `buildUcumMatch` canonicalise the search value from `DecimalNumericKind.annotationValue` in
       place of `NumericMatchingSupport.systemValue`, and update its comment (research R7).
-- [ ] T028 [US3] Apply the approved expectation changes (T002) for the canonical tests, and run
+- [x] T028 [US3] Apply the approved expectation changes (T002) for the canonical tests, and run
       `scripts/mvn-isolated.sh test -pl fhir-schema,fhirpath -am`.
 
 **Checkpoint**: Canonical and numeric annotations come from the same value.

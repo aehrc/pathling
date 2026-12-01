@@ -144,17 +144,28 @@ class AnnotatedTypesParityTest {
 
   private Dataset<Row> roundingRead;
 
-  /** Quantities whose stored texts have more fractional digits than the System.Decimal keeps. */
+  private static final String MILLIGRAM_COMPONENT =
+      "{\"code\":{\"text\":\"c\"},\"valueQuantity\":{\"value\":1,\"unit\":\"mg\","
+          + "\"system\":\"http://unitsofmeasure.org\",\"code\":\"mg\"}}";
+
+  /**
+   * Quantities whose stored texts have more fractional digits than the System.Decimal keeps, each
+   * with a component that is the same quantity in milligrams.
+   */
   private static final List<String> CONVERSION_OBSERVATIONS =
       List.of(
           "{\"resourceType\":\"Observation\",\"id\":\"o8\",\"status\":\"final\","
               + "\"code\":{\"text\":\"x\"},\"valueQuantity\":"
               + QUANTITY
-              + "}",
+              + ",\"component\":["
+              + MILLIGRAM_COMPONENT
+              + "]}",
           "{\"resourceType\":\"Observation\",\"id\":\"o9\",\"status\":\"final\","
               + "\"code\":{\"text\":\"x\"},\"valueQuantity\":"
               + QUANTITY
-              + "}");
+              + ",\"component\":["
+              + MILLIGRAM_COMPONENT
+              + "]}");
 
   private Dataset<Row> conversionRead;
 
@@ -276,7 +287,15 @@ class AnnotatedTypesParityTest {
                 col("valueQuantity")
                     .withField(
                         "value",
-                        when(col("id").equalTo("o8"), lit("0.0000005")).otherwise("1.0000001")));
+                        when(col("id").equalTo("o8"), lit("0.0000005")).otherwise("1.0000001")))
+            .withColumn(
+                "component",
+                transform(
+                    col("component"),
+                    component ->
+                        component.withField(
+                            "valueQuantity.value",
+                            when(col("id").equalTo("o8"), lit("0.0005")).otherwise("1000.0001"))));
     conversionRead =
         PrunedSchemaReader.write(conversion, tempDir.resolve("conversion-read").toString()).read();
     conversionAnnotated =
@@ -379,19 +398,18 @@ class AnnotatedTypesParityTest {
         Arguments.of("(1.5 | valueQuantity.value)[1].toString()", List.of("o1=10", "o2=1")),
         Arguments.of("(1.0 | 1.00).count()", List.of("o1=1", "o2=1")),
         Arguments.of("1.0 = 1.00", List.of("o1=true", "o2=true")),
-        // Quantities: compared by their canonical forms, computed from the System.Decimal value
-        // where
-        // the stored annotation is absent, as ingest computes it (owner, 2026-11-12).
+        // Quantities: compared by their canonical forms, computed from the value rounded to eight
+        // fractional digits where the stored annotation is absent, as ingest computes it (FR-008).
         Arguments.of("valueQuantity > 9 'g'", List.of("o1=true", "o2=false")),
-        // The stored "1.0000001 g" is 1 g (owner, 2026-11-12, decision 153).
-        Arguments.of("valueQuantity > 1 'g'", List.of("o1=true", "o2=false")),
-        Arguments.of("valueQuantity > 1000 'mg'", List.of("o1=true", "o2=false")),
+        // The stored "1.0000001 g" keeps its seventh fractional digit in its canonical form.
+        Arguments.of("valueQuantity > 1 'g'", List.of("o1=true", "o2=true")),
+        Arguments.of("valueQuantity > 1000 'mg'", List.of("o1=true", "o2=true")),
         Arguments.of(
             "component.valueQuantity[0] < component.valueQuantity[3]",
             List.of("o1=true", "o2=null")),
-        // The canonical form of a stored quantity is that of its System.Decimal value, so the
-        // stored "1.0000001 g" canonicalises to 1 g, whether it is stored or computed, and however
-        // the quantity is reached (owner, 2026-11-12).
+        // Once converted to a System quantity, by a union or toQuantity(), the stored "1.0000001
+        // g" is 1 g, and its canonical form follows that six-place value (owner, 2026-12-01), as
+        // a conversion to a unit, and its value, do.
         Arguments.of("(valueQuantity | 1 'g').count()", List.of("o1=2", "o2=1")),
         Arguments.of("valueQuantity.toQuantity() = 1 'g'", List.of("o1=false", "o2=true")),
         Arguments.of("valueQuantity.toQuantity('g') = 1 'g'", List.of("o1=false", "o2=true")),
@@ -458,15 +476,15 @@ class AnnotatedTypesParityTest {
   }
 
   /**
-   * The canonical form of a stored quantity is a function of its System.Decimal value and its unit
-   * (owner, 2026-11-12): digits of the stored text beyond those the System.Decimal holds do not
-   * take part, a value the System.Decimal cannot hold has no canonical form even where the
-   * canonical form would fit, and the exact canonical value still keeps the canonicalisation of a
-   * small unit from losing digits.
+   * The canonical form of a stored quantity is a function of its value rounded to eight fractional
+   * digits and its unit (FR-008): digits of the stored text beyond those do not take part, a value
+   * the numeric annotation cannot hold has no canonical form even where the canonical form would
+   * fit, and the exact canonical value still keeps the canonicalisation of a small unit from losing
+   * digits.
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("roundingCases")
-  void theCanonicalFormIsThatOfTheSystemDecimalOverAnnotatedAndUnannotatedData(
+  void theCanonicalFormIsThatOfTheValueRoundedToEightPlacesOverAnnotatedAndUnannotatedData(
       @Nonnull final String expression, @Nonnull final List<String> expected) {
     assertThat(rows(roundingRead, expression)).containsExactlyInAnyOrderElementsOf(expected);
     assertThat(rows(roundingAnnotated, expression)).containsExactlyInAnyOrderElementsOf(expected);
@@ -489,18 +507,21 @@ class AnnotatedTypesParityTest {
             "component.valueQuantity[0].toString()",
             List.of("o5=1.0000001 'g'", "o6=0.000001 'ns'")),
         Arguments.of("valueQuantity.toQuantity('kg').exists()", List.of("o5=false", "o6=false")),
-        // "1.0000001 g" and "1 g" are one System quantity, and "0.1234567 g" is 0.123457 g, so a
-        // union keeps one more item than the distinct quantities, whether or not the merge keeps
-        // the canonical forms.
-        Arguments.of("component.valueQuantity.distinct().count()", List.of("o5=2", "o6=1")),
-        Arguments.of("(component.valueQuantity | 1 month).count()", List.of("o5=3", "o6=2")),
+        // "1.0000001 g", "1 g" and "0.1234567 g" are three canonical values, though the
+        // System.Decimal holds "0.1234567 g" as 0.123457 g.
+        Arguments.of("component.valueQuantity.distinct().count()", List.of("o5=3", "o6=1")),
+        Arguments.of("component.valueQuantity[2] = 0.123457 'g'", List.of("o5=false", "o6=null")),
+        // In a union, "1.0000001 g" is the System quantity 1 g, whose canonical form follows its
+        // six-place value (owner, 2026-12-01), so it is one item with "1 g".
         Arguments.of("(component.valueQuantity | 1 'g').count()", List.of("o5=2", "o6=2")),
-        Arguments.of("component.valueQuantity[2] = 0.123457 'g'", List.of("o5=true", "o6=null")),
+        // A union with a calendar duration keeps one item fewer than the distinct quantities.
+        Arguments.of("(component.valueQuantity | 1 month).count()", List.of("o5=3", "o6=2")),
         // "1 ns" canonicalises to 0.000000001 s, and "0.000001 ns" to 0.000000000000001 s, beyond
         // the scale of the System.Decimal.
         Arguments.of("valueQuantity = 1000 'ps'", List.of("o5=null", "o6=true")),
-        // A literal is canonicalised from its System.Decimal value too, so 0.000000001 's' is 0 s:
-        // a known limitation of the six fractional digits, though 1 'ns' is exactly 1e-9 s.
+        // A literal is canonicalised from its value rounded to eight places too, so 0.000000001 's'
+        // is 0 s: a known limitation of the eight fractional digits, though 1 'ns' is exactly 1e-9
+        // s.
         Arguments.of("valueQuantity = 0.000000001 's'", List.of("o5=null", "o6=false")),
         Arguments.of("1 'ns' = 0.000000001 's'", List.of("o5=false", "o6=false")),
         Arguments.of("0.000000001 's' = 0 's'", List.of("o5=true", "o6=true")),
@@ -510,9 +531,10 @@ class AnnotatedTypesParityTest {
   }
 
   /**
-   * A unit conversion computes from the System.Decimal value, as every computation does (owner,
-   * 2026-11-12, decision 153): the stored 0.0000005 g of o8 is 0.000001 g, and the stored 1.0000001
-   * g of o9 is 1 g, before either is converted.
+   * A unit conversion computes from the System.Decimal value, as every computation does (decision
+   * 153), while a stored quantity is canonicalised from its value rounded to eight fractional
+   * digits (FR-008): the stored 0.0000005 g of o8 is 0.000001 g, and the stored 1.0000001 g of o9
+   * is 1 g, before either is converted, so neither converted quantity equals the stored one.
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("conversionCases")
@@ -526,10 +548,32 @@ class AnnotatedTypesParityTest {
   Stream<Arguments> conversionCases() {
     return Stream.of(
         Arguments.of(
-            "valueQuantity.toQuantity('mg') = valueQuantity", List.of("o8=true", "o9=true")),
+            "valueQuantity.toQuantity('mg') = valueQuantity", List.of("o8=false", "o9=false")),
         Arguments.of("valueQuantity.toQuantity('mg') = 0.001 'mg'", List.of("o8=true", "o9=false")),
         Arguments.of("valueQuantity.toQuantity('mg') = 1000 'mg'", List.of("o8=false", "o9=true")),
         Arguments.of("valueQuantity.convertsToQuantity('mg')", List.of("o8=true", "o9=true")));
+  }
+
+  /**
+   * The canonical form of a stored quantity is that of its value rounded half up to eight
+   * fractional digits (FR-008): the stored 0.0000005 g of o8 is 0.0005 mg, and the stored 1.0000001
+   * g of o9 is 1000.0001 mg, though the System.Decimal holds 0.000001 g and 1 g. A quantity built
+   * from text by {@code toQuantity()} is canonicalised from its value too.
+   */
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("storedCanonicalCases")
+  void aStoredQuantityIsCanonicalisedFromEightPlacesOverAnnotatedAndUnannotatedData(
+      @Nonnull final String expression, @Nonnull final List<String> expected) {
+    assertThat(rows(conversionRead, expression)).containsExactlyInAnyOrderElementsOf(expected);
+    assertThat(rows(conversionAnnotated, expression)).containsExactlyInAnyOrderElementsOf(expected);
+  }
+
+  @Nonnull
+  Stream<Arguments> storedCanonicalCases() {
+    return Stream.of(
+        Arguments.of("valueQuantity = component.valueQuantity", List.of("o8=true", "o9=true")),
+        Arguments.of(
+            "'1000.0001 \\'mg\\''.toQuantity() = valueQuantity", List.of("o8=false", "o9=true")));
   }
 
   /**

@@ -212,7 +212,10 @@ schema page and the release notes against the requirements.
   eight fractional digits by FR-002, for stored quantities and for quantities the engine builds
   (literals, `toQuantity()`, unit conversion) alike, and the value of a quantity search parameter MUST
   be canonicalised the same way. Where that value is null, the quantity MUST have no canonical
-  annotations.
+  annotations. The eight places apply to a stored quantity compared directly; once a stored quantity
+  is converted to a System quantity (`toQuantity()`, a union, `distinct()`), its canonical form MUST
+  follow its six-place System.Decimal value, carrying the stored canonical form where no digit was
+  lost in narrowing (owner decision 2026-12-01).
 
 **Data written before this change**
 

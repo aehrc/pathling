@@ -102,6 +102,30 @@ public final class NumericMatchingSupport {
   }
 
   /**
+   * Returns the implicit range of a search value as it is canonicalised: the range of the number
+   * rounded half up to the eight fractional digits of the numeric annotation, as {@link
+   * #implicitRange} gives the range of the System.Decimal value (FR-008). A value with no more
+   * fractional digits keeps its own text, so that {@code 0.0000002} has the range [1.5e-7, 2.5e-7).
+   *
+   * @param numericValue the numeric search value (without prefix)
+   * @return the number with its range, or null where it is outside the range the numeric annotation
+   *     holds
+   * @throws InvalidSearchParameterException if the value is not a number
+   */
+  @Nullable
+  public static FhirPathNumber annotationRange(@Nonnull final String numericValue) {
+    final BigDecimal parsed = parseNumber(numericValue);
+    final BigDecimal value = DecimalNumericKind.annotationValue(parsed);
+    if (value == null) {
+      return null;
+    }
+    return FhirPathNumber.parse(
+        parsed.scale() > DecimalNumericKind.SCALE
+            ? nonNegativeScale(value).toPlainString()
+            : numericValue);
+  }
+
+  /**
    * Matches using range semantics based on significant figures.
    *
    * <p>For resource values (treated as points with infinite precision):

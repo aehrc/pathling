@@ -42,6 +42,9 @@ decimal text ──annotate──▶ numeric annotation ──narrow──▶ Sy
 - **Source**: the quantity's value as the numeric annotation, the eight-place value, for stored
   quantities, quantities the engine builds and the values of quantity search parameters alike.
 - **Null when**: that value is null, or the unit has no canonical form, as today.
+- **Once converted to a System quantity** (`toQuantity()`, a union, `distinct()`): the canonical form
+  follows the six-place System.Decimal value, and the stored one is carried only where narrowing lost
+  no digit (owner, 2026-12-01).
 
 ## State transitions
 

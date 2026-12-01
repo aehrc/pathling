@@ -31,6 +31,7 @@ import static org.junit.jupiter.params.provider.Arguments.arguments;
 import au.csiro.pathling.encoders.FhirEncoders;
 import au.csiro.pathling.io.source.DataSource;
 import au.csiro.pathling.schema.SchemaConfiguration;
+import au.csiro.pathling.schema.annotation.kinds.QuantityCanonicalKind;
 import au.csiro.pathling.search.SearchColumnBuilder;
 import au.csiro.pathling.test.SpringBootUnitTest;
 import au.csiro.pathling.test.layout.AnnotatedDatasets;
@@ -349,7 +350,9 @@ class AnnotationLevelsTest {
    * A quantity that is only output, as a caller is given it, computes no canonical form at the
    * root, under a repeating parent or in an extension. Its value is the System.Decimal, so it is
    * decoded from the text over unannotated data, and is the stored number over annotated data, as
-   * an output decimal is.
+   * an output decimal is. Over annotated data, the plan holds a canonicalisation for a stored
+   * number that loses digits when narrowed to the System.Decimal (owner, 2026-12-01), so it is the
+   * run that shows none is made for these numbers, which lose none.
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("quantityOutputs")
@@ -360,9 +363,11 @@ class AnnotationLevelsTest {
     final Dataset<Row> overRead = quantityOf(read, expression);
     final Dataset<Row> overAnnotated = quantityOf(annotated, expression);
     assertThat(String.valueOf(overRead.first().get(0))).isEqualTo(overText);
+    final long canonicalisations = QuantityCanonicalKind.getCanonicalisationCount();
     assertThat(String.valueOf(overAnnotated.first().get(0))).isEqualTo(overAnnotations);
+    assertThat(QuantityCanonicalKind.getCanonicalisationCount()).isEqualTo(canonicalisations);
     assertThat(plan(overRead)).doesNotContain(COMPUTATIONS);
-    assertThat(plan(overAnnotated)).doesNotContain(COMPUTATIONS);
+    assertThat(plan(overAnnotated)).doesNotContain("date_start", "date_end");
   }
 
   /** The quantity an expression gives for the first observation, as a caller is given it. */

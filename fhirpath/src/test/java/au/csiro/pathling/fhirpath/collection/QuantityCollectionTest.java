@@ -214,24 +214,22 @@ class QuantityCollectionTest {
 
   @Nonnull
   Stream<Arguments> precisionCases() {
-    // A quantity is canonicalised from its System.Decimal value, its value rounded to six
-    // fractional
-    // digits, not from every digit of its stored text (owner, 2026-11-12, decision 153). So the
-    // stored 0.0000002 kg of o5 is 0 kg, which is neither 0.2 mg nor more than 0.1 mg, over
-    // annotated data as over unannotated data.
+    // A quantity is canonicalised from its value rounded to eight fractional digits, not from every
+    // digit of its stored text (FR-008). So the stored 0.0000002 kg of o5 is 0.2 mg, which is more
+    // than 0.1 mg, over annotated data as over unannotated data.
     return Stream.of(
         arguments(
             "value.ofType(Quantity) = 0.2 'mg'",
             List.of(
-                "o1=false", "o2=false", "o3=false", "o4=null", "o5=false", "o6=null", "o7=null")),
+                "o1=false", "o2=false", "o3=false", "o4=null", "o5=true", "o6=null", "o7=null")),
         arguments(
             "value.ofType(Quantity) > 0.1 'mg'",
-            List.of("o1=true", "o2=true", "o3=true", "o4=null", "o5=false", "o6=null", "o7=null")));
+            List.of("o1=true", "o2=true", "o3=true", "o4=null", "o5=true", "o6=null", "o7=null")));
   }
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("precisionCases")
-  void canonicalisationIsOfTheSystemDecimalValue(
+  void canonicalisationIsOfTheValueRoundedToEightPlaces(
       @Nonnull final String expression, @Nonnull final List<String> expected) {
     assertThat(evaluate(dataset, expression)).containsExactlyInAnyOrderElementsOf(expected);
     assertThat(evaluate(annotated, expression)).containsExactlyInAnyOrderElementsOf(expected);

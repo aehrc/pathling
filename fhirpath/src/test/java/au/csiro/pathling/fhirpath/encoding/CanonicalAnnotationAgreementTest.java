@@ -37,15 +37,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Tests that the canonical form of a stored quantity is computed from the value the engine's
- * System.Decimal holds for its text (owner, 2026-11-12): that the decoding of a known number agrees
- * with the decoding of the text in the plan, and that the canonical form computed from a text is
- * the one computed from that decoded value.
+ * Tests that the canonical form of a stored quantity is computed from its text rounded to eight
+ * fractional digits, as its numeric annotation holds it (FR-008): that the decoding of a known
+ * number agrees with the decoding of the text in the plan, and that the canonical form computed
+ * from a text is the one computed from that annotation value.
  *
  * @author Piotr Szul
  */
 @SpringBootUnitTest
-class CanonicalDecimalAgreementTest {
+class CanonicalAnnotationAgreementTest {
 
   private static final List<String> TEXTS =
       List.of(
@@ -93,7 +93,7 @@ class CanonicalDecimalAgreementTest {
   }
 
   @Test
-  void theCanonicalFormOfATextIsThatOfItsDecodedValue() {
+  void theCanonicalFormOfATextIsThatOfItsAnnotationValue() {
     final Dataset<Row> quantities =
         spark
             .createDataset(TEXTS, Encoders.STRING())
@@ -117,7 +117,7 @@ class CanonicalDecimalAgreementTest {
       final CanonicalQuantity expected =
           QuantityCanonicalKind.toExact(
               QuantityCanonicalKind.canonicalOf(
-                  DecimalNumericKind.decodeValue(
+                  DecimalNumericKind.annotationValue(
                       QuantityCanonicalKind.parseValue(row.getString(0))),
                   QuantityCanonicalKind.UCUM_SYSTEM,
                   "g"));
@@ -128,8 +128,8 @@ class CanonicalDecimalAgreementTest {
           .as(row.getString(0))
           .isEqualTo(QuantityCanonicalKind.toValueExactRow(expected));
     }
-    // The digits beyond the scale of the System.Decimal do not take part.
-    assertThat(exactValue(rows.get(2))).isEqualByComparingTo(exactValue(rows.get(0)));
+    // The seventh fractional digit takes part, though the System.Decimal does not hold it.
+    assertThat(exactValue(rows.get(2))).isEqualByComparingTo(new BigDecimal("1.0000001"));
   }
 
   /** The exact canonical value of a row, from its unscaled value and its scale. */

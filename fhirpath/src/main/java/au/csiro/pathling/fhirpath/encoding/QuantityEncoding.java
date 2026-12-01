@@ -64,12 +64,14 @@ import org.apache.spark.sql.types.StructType;
  * </ul>
  *
  * <p>Beside them, flat, it carries its canonical form, {@code __canonical_code} and {@code
- * __canonical_value_exact}, only where they are available without computing: copied from a stored
- * quantity whose schema carries them, or constants for a literal. Otherwise they are computed where
- * a comparison reads them ({@link #canonical}). Wherever it comes from, the canonical form is a
- * function of the quantity's System.Decimal value and its unit, never of digits of a stored text
- * beyond those the System.Decimal holds (owner, 2026-11-12). It has no {@code id}, no {@code
- * comparator} and no {@code _value} group: a stored quantity with a comparator has no System form.
+ * __canonical_value_exact}, where its source has them: taken from a stored quantity whose schema
+ * carries them, or constants for a literal. Otherwise they are computed where a comparison reads
+ * them ({@link #canonical}). A stored quantity compared directly is compared by its canonical form
+ * at eight fractional digits (FR-008), but the canonical form of the System quantity it converts to
+ * follows its System.Decimal value (owner, 2026-12-01): where digits were lost in narrowing to the
+ * System.Decimal, it is computed from the narrowed value ({@link #fromStored}). It has no {@code
+ * id}, no {@code comparator} and no {@code _value} group: a stored quantity with a comparator has
+ * no System form.
  *
  * <p>A System quantity returned to a caller, or given to a function that formats or converts it,
  * has its content only, in the fixed shape {@link #dataType()}.
@@ -206,11 +208,18 @@ public final class QuantityEncoding {
 
   /**
    * Takes a stored quantity as the System quantity it converts to (decision 142, D8; decision 150):
-   * its value as the engine's System.Decimal, its unit, code and system, and those of its canonical
-   * annotations that its schema carries. Nothing is computed: the value is read from its numeric
-   * annotation or else decoded from its text where it is read, and a canonical form the schema does
-   * not carry is computed where a comparison reads it, from that value. Its id, comparator and
-   * extensions are dropped.
+   * its value as the engine's System.Decimal, its unit, code and system, and its canonical form
+   * where its schema carries its canonical annotations. The value is read from its numeric
+   * annotation or else decoded from its text where it is read. Its id, comparator and extensions
+   * are dropped.
+   *
+   * <p>The canonical form of a System quantity follows its own six-place value (owner, 2026-12-01),
+   * so that it is the same over annotated and unannotated data. The stored canonical annotations,
+   * which follow the value rounded to eight fractional digits (FR-008), are carried where no digit
+   * was lost in narrowing the value to the System.Decimal, and are otherwise computed from the
+   * System.Decimal value, as {@link #canonical} would compute them. Where the schema does not carry
+   * them, nothing is computed here: the canonical form is computed where a comparison reads it,
+   * from the System.Decimal value.
    *
    * <p>A null quantity is null, and so is a quantity with a comparator, which records a bound
    * rather than a value and has no System form. So is a quantity whose stored value the engine's
@@ -221,23 +230,70 @@ public final class QuantityEncoding {
    */
   @Nonnull
   public static Column fromStored(@Nonnull final Column stored) {
-    // The stored quantity is bound once, because it is read once per field, and a traced value
-    // must be evaluated once (#2594).
-    return let(
-        stored,
-        s ->
-            when(
-                hasSystemForm(s),
-                ColumnFunctions.resolveOrNone(
-                    s,
-                    QuantityCanonicalKind.INSTANCE.getFields(),
-                    CONTENT,
-                    List.of(
-                        numericValue(s),
-                        field(s, UNIT_COLUMN),
-                        field(s, CODE_COLUMN),
-                        field(s, SYSTEM_COLUMN)),
-                    false)));
+    // The stored quantity and its number are each bound once, because each is read more than once,
+    // and a traced value must be evaluated once (#2594).
+    return let(stored, s -> when(hasSystemForm(s), let(storedNumber(s), n -> fromStored(s, n))));
+  }
+
+  /**
+   * Takes a stored quantity that has a System form as the System quantity it converts to, given its
+   * number as its numeric annotation holds it.
+   */
+  @Nonnull
+  private static Column fromStored(@Nonnull final Column stored, @Nonnull final Column number) {
+    final Column value = DecimalNumericKind.INSTANCE.read(number);
+    final List<Column> content =
+        List.of(
+            value,
+            field(stored, UNIT_COLUMN),
+            field(stored, CODE_COLUMN),
+            field(stored, SYSTEM_COLUMN));
+    // The stored canonical annotations, those of them that the schema carries.
+    final Column carried =
+        ColumnFunctions.resolveOrNone(
+            stored, QuantityCanonicalKind.INSTANCE.getFields(), CONTENT, content, false);
+    // The canonical form computed from the System.Decimal value. It is projected into the type of
+    // the carried form, so that it is left out of the plan where the schema carries no canonical
+    // annotations.
+    // The fields of both structures are named by literals rather than aliases. Spark names an
+    // unaliased column from the SQL of its expression, and the SQL of the canonicalisation forces
+    // the type of every alias within it, which a schema-conditional field cannot give once Spark
+    // has replaced the literals of a structure built for it with placeholders.
+    final Column plain =
+        functions
+            .named_struct(
+                lit(VALUE_COLUMN),
+                content.get(0),
+                lit(UNIT_COLUMN),
+                content.get(1),
+                lit(CODE_COLUMN),
+                content.get(2),
+                lit(SYSTEM_COLUMN),
+                content.get(3))
+            .cast(DATA_TYPE);
+    final Column computed =
+        functions.named_struct(
+            lit(VALUE_COLUMN),
+            content.get(0),
+            lit(UNIT_COLUMN),
+            content.get(1),
+            lit(CODE_COLUMN),
+            content.get(2),
+            lit(SYSTEM_COLUMN),
+            content.get(3),
+            lit(CANONICAL_CODE_COLUMN),
+            canonicalCode(plain),
+            lit(CANONICAL_VALUE_EXACT_COLUMN),
+            canonicalValueExact(plain));
+    // A digit was lost where the number differs from the value narrowed from it. Both are compared
+    // at the annotation's type, because Spark would compare them at the narrower System.Decimal
+    // scale, where they never differ. A null number has lost nothing.
+    final Column lossy =
+        number.try_cast(DecimalNumericKind.TYPE).notEqual(value.try_cast(DecimalNumericKind.TYPE));
+    return ColumnFunctions.mergeCombination(
+        List.of(carried, computed),
+        STRUCTURE,
+        forms -> when(lossy, forms.get(1)).otherwise(forms.get(0)));
   }
 
   /** Reads a text field of a quantity, or null where its schema does not carry it. */
@@ -305,16 +361,26 @@ public final class QuantityEncoding {
   @Nonnull
   private static Column asTextWith(
       @Nonnull final Column quantity, @Nonnull final UnaryOperator<Column> valueText) {
+    // The fields are named by literals rather than aliases. Spark names an unaliased column from
+    // the SQL of its expression, and the SQL of a conversion forces the type of every alias within
+    // it, which a field read from a quantity built by fromStored cannot give once Spark has
+    // replaced
+    // the literals naming that quantity's fields with placeholders.
     return let(
         quantity,
         q ->
             when(
                 hasSystemForm(q),
-                struct(
-                        valueText.apply(q).as(VALUE_COLUMN),
-                        field(q, UNIT_COLUMN).as(UNIT_COLUMN),
-                        field(q, CODE_COLUMN).as(CODE_COLUMN),
-                        field(q, SYSTEM_COLUMN).as(SYSTEM_COLUMN))
+                functions
+                    .named_struct(
+                        lit(VALUE_COLUMN),
+                        valueText.apply(q),
+                        lit(UNIT_COLUMN),
+                        field(q, UNIT_COLUMN),
+                        lit(CODE_COLUMN),
+                        field(q, CODE_COLUMN),
+                        lit(SYSTEM_COLUMN),
+                        field(q, SYSTEM_COLUMN))
                     .cast(TEXT_TYPE)));
   }
 
@@ -353,11 +419,11 @@ public final class QuantityEncoding {
   /**
    * Returns one canonical annotation of a quantity, stored or System: the annotation where the
    * quantity carries it, and otherwise the annotation computed from its value, system and code
-   * (FR-022, FR-023). It is computed from the quantity's System.Decimal value, as ingest computes
-   * it (owner, 2026-11-12): a stored quantity's text is passed to the computation, which takes the
-   * value the System.Decimal holds for it, so that its canonical form agrees with its numeric
-   * annotation, and a System quantity's decimal is that value already. The two annotations computed
-   * from one quantity share one memoised canonicalisation of it (decision 145).
+   * (FR-022, FR-023). It is computed as ingest computes it (FR-008): a stored quantity's text is
+   * passed to the computation, which rounds it to eight fractional digits, so that its canonical
+   * form agrees with its numeric annotation, and a System quantity's decimal, which has no more
+   * than six, is its value already. The two annotations computed from one quantity share one
+   * memoised canonicalisation of it (decision 145).
    *
    * @param annotation the annotation, {@link #CANONICAL_CODE_COLUMN} or {@link
    *     #CANONICAL_VALUE_EXACT_COLUMN}
@@ -469,13 +535,21 @@ public final class QuantityEncoding {
    */
   @Nonnull
   public static Column numericValue(@Nonnull final Column quantity) {
-    final DecimalNumericKind kind = DecimalNumericKind.INSTANCE;
-    return kind.read(
-        kind.apply(
-            LayoutFields.NUMERIC_ANNOTATION,
-            ColumnFunctions.resolveOrNull(quantity, VALUE_COLUMN, DataTypes.StringType),
-            ColumnFunctions.resolveOrNull(quantity, VALUE_GROUP_COLUMN, DataTypes.NullType),
-            ColumnFunctions::resolveOrElse));
+    return DecimalNumericKind.INSTANCE.read(storedNumber(quantity));
+  }
+
+  /**
+   * The number of a quantity, stored or System, as its numeric annotation holds it, with up to
+   * eight fractional digits: the annotation where the schema carries it, and otherwise the
+   * annotation computed from its text. A System quantity's number is its decimal.
+   */
+  @Nonnull
+  private static Column storedNumber(@Nonnull final Column quantity) {
+    return DecimalNumericKind.INSTANCE.apply(
+        LayoutFields.NUMERIC_ANNOTATION,
+        ColumnFunctions.resolveOrNull(quantity, VALUE_COLUMN, DataTypes.StringType),
+        ColumnFunctions.resolveOrNull(quantity, VALUE_GROUP_COLUMN, DataTypes.NullType),
+        ColumnFunctions::resolveOrElse);
   }
 
   /**
@@ -631,16 +705,17 @@ public final class QuantityEncoding {
   }
 
   /**
-   * Computes the canonical form of a quantity known when the plan is built, from its System.Decimal
-   * value, as the canonical form of any other quantity is computed (owner, 2026-11-12, decision
-   * 153), so that a literal's value and its canonical form agree. A literal with more fractional
-   * digits than the System.Decimal holds loses them: {@code 0.000000001 's'} is 0 s, although
-   * {@code 1 'ns'} canonicalises to exactly 0.000000001 s.
+   * Computes the canonical form of a quantity known when the plan is built, from its value rounded
+   * to eight fractional digits, as a stored quantity's canonical form is computed (FR-008). A
+   * literal with more fractional digits loses them: {@code 0.000000001 's'} is 0 s, although {@code
+   * 1 'ns'} canonicalises to exactly 0.000000001 s. A value with more integer digits than the
+   * numeric annotation holds, such as {@code 1e30}, has no canonical form, though the literal keeps
+   * its value.
    */
   @Nullable
   private static CanonicalQuantity canonicalOf(@Nonnull final FhirPathQuantity quantity) {
     return QuantityCanonicalKind.canonicalOf(
-        DecimalNumericKind.decodeValue(quantity.getValue()),
+        DecimalNumericKind.annotationValue(quantity.getValue()),
         quantity.getSystem(),
         quantity.getCode());
   }

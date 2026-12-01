@@ -117,6 +117,12 @@ mg` canonicalises to `0.00123456789 g`, where from System.Decimal it would be `0
 - **Alternatives considered**: From System.Decimal, as today. Rejected: throws away two digits the
   layout now stores. From the full text. Rejected: the canonical value would then disagree with the
   numeric annotation for long values.
+- **Amendment (owner, 2026-12-01)**: once a stored quantity is converted to a System quantity
+  (`QuantityEncoding.fromStored`: `toQuantity()`, a union, `distinct()`), its canonical form follows
+  its six-place System.Decimal value, so that annotated and unannotated data agree. The stored
+  canonical annotations are carried only where the stored number equals itself narrowed to six
+  places, and are otherwise computed from the System.Decimal value. A stored quantity compared
+  directly keeps the eight-place canonical form.
 
 ## R8. Annotations stored at another type
 

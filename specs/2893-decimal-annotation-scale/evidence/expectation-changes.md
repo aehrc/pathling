@@ -234,31 +234,39 @@ of the System.Decimal value.
 **UNSURE (C6, C7).** These assume that `eq` with a UCUM system compares the canonical range of the
 search value, `[1.5e-7, 2.5e-7)` g, which leaves out d3 at 0 g. Confirm with T024/T027.
 
+**Status after T028 (2026-12-01).** C1 to C7 are applied and confirmed by running
+`CanonicalAnnotationAgreementTest` (renamed from `CanonicalDecimalAgreementTest`),
+`QuantitySearchPrecisionTest` and `SearchValueSystemDecimalTest`. C6 was first left at `[d2, d3]`,
+because the implicit range of an `eq` search was built from the search value's System.Decimal value
+(0 for `0.0000002`). It is now applied as `[d2]`: a UCUM search value is canonicalised at eight
+places (FR-008), so its range `[1.5e-7, 2.5e-7)` g leaves out the 0 g of d3. The test method is
+renamed `quantitySearchCanonicalisesAUcumValueAtEightPlacesAndRoundsAnyOtherToTheSystemDecimal`.
+
 ## FHIRPath-layer expectations (need the owner's approval specifically)
 
 These are FHIRPath results, so the owner approves each one. Rows P1 to P11 are canonical-quantity
 changes (R7, FR-008) applied by T028. Rows P12 to P17 are range changes (FR-004, FR-006) applied by
 T020.
 
-| #   | File:line                                                                                          | Expression                                                   | Old                                                | New                  | Reason                                                                     |
-| --- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------- | -------------------- | -------------------------------------------------------------------------- |
-| P1  | `fhirpath/src/test/java/au/csiro/pathling/fhirpath/collection/QuantityCollectionTest.java:224-226` | `value.ofType(Quantity) = 0.2 'mg'`                          | `o5=false`                                         | `o5=true`            | R7 (stored 0.0000002 kg is 0.0002 g)                                       |
-| P2  | `QuantityCollectionTest.java:228-229`                                                              | `value.ofType(Quantity) > 0.1 'mg'`                          | `o5=false`                                         | `o5=true`            | R7                                                                         |
-| P3  | `fhirpath/src/test/java/au/csiro/pathling/fhirpath/collection/AnnotatedTypesParityTest.java:336`   | `valueQuantity > 1 'g'`                                      | `o2=false`                                         | `o2=true`            | R7 (stored `1.0000001 g` keeps its seventh digit)                          |
-| P4  | `AnnotatedTypesParityTest.java:337`                                                                | `valueQuantity > 1000 'mg'`                                  | `o2=false`                                         | `o2=true`            | R7                                                                         |
-| P5  | `AnnotatedTypesParityTest.java:344`                                                                | `(valueQuantity \| 1 'g').count()`                           | `o2=1`                                             | `o2=2`               | R7                                                                         |
-| P6  | `AnnotatedTypesParityTest.java:345`                                                                | `valueQuantity.toQuantity() = 1 'g'`                         | `o2=true`                                          | `o2=false`           | R7                                                                         |
-| P7  | `AnnotatedTypesParityTest.java:444`                                                                | `component.valueQuantity.distinct().count()`                 | `o5=2`                                             | `o5=3`               | R7 (`1.0000001 g`, `1 g` and `0.1234567 g` are now three canonical values) |
-| P8  | `AnnotatedTypesParityTest.java:445`                                                                | `(component.valueQuantity \| 1 month).count()`               | `o5=3`                                             | `o5=4`               | R7                                                                         |
-| P9  | `AnnotatedTypesParityTest.java:446`                                                                | `(component.valueQuantity \| 1 'g').count()`                 | `o5=2`                                             | `o5=3`               | R7                                                                         |
-| P10 | `AnnotatedTypesParityTest.java:447`                                                                | `component.valueQuantity[2] = 0.123457 'g'`                  | `o5=true`                                          | `o5=false`           | R7 (0.1234567 g against 0.123457 g)                                        |
-| P11 | `AnnotatedTypesParityTest.java:477-478`                                                            | `valueQuantity.toQuantity('mg') = valueQuantity`             | `o8=true, o9=true`                                 | `o8=false, o9=false` | R7 on the right side; conversion stays on System.Decimal                   |
-| P12 | `fhirpath/src/test/java/au/csiro/pathling/fhirpath/QuantityNumericAnnotationTest.java:140`         | `value = value`                                              | `o4=true`                                          | `o4=null`            | FR-006 (1e30, 31 integer digits)                                           |
-| P13 | `QuantityNumericAnnotationTest.java:141-143`                                                       | `components[0] < components[1]`                              | `o4=true`                                          | `o4=null`            | FR-006                                                                     |
-| P14 | `QuantityNumericAnnotationTest.java:145-152`                                                       | `value.combine(7 'g').value.first()`                         | `o4=1000000000000000000000000000000.000000`        | `o4=7.000000`        | FR-006 (no System quantity, so it drops out as o3 does)                    |
-| P15 | `QuantityNumericAnnotationTest.java:157-158`                                                       | `(1000000000000000000000000000000 'g').value`                | every row `1000000000000000000000000000000.000000` | every row `null`     | FR-004 via `decodeValue` of a quantity literal                             |
-| P16 | `QuantityNumericAnnotationTest.java:195`                                                           | search `value-quantity=gt1.2345\|units\|x` (all three paths) | `[o1, o4]`                                         | `[o1]`               | FR-006                                                                     |
-| P17 | `DecimalCollectionTest.java:362`                                                                   | out-of-range case (also F4)                                  | `r1=1000000000000000000000000000000.000000`        | `r1=null`            | FR-006                                                                     |
+| #   | File:line                                                                                          | Expression                                                   | Old                                                | New                   | Reason                                                                                     |
+| --- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------ |
+| P1  | `fhirpath/src/test/java/au/csiro/pathling/fhirpath/collection/QuantityCollectionTest.java:224-226` | `value.ofType(Quantity) = 0.2 'mg'`                          | `o5=false`                                         | `o5=true`             | R7 (stored 0.0000002 kg is 0.0002 g)                                                       |
+| P2  | `QuantityCollectionTest.java:228-229`                                                              | `value.ofType(Quantity) > 0.1 'mg'`                          | `o5=false`                                         | `o5=true`             | R7                                                                                         |
+| P3  | `fhirpath/src/test/java/au/csiro/pathling/fhirpath/collection/AnnotatedTypesParityTest.java:336`   | `valueQuantity > 1 'g'`                                      | `o2=false`                                         | `o2=true`             | R7 (stored `1.0000001 g` keeps its seventh digit)                                          |
+| P4  | `AnnotatedTypesParityTest.java:337`                                                                | `valueQuantity > 1000 'mg'`                                  | `o2=false`                                         | `o2=true`             | R7                                                                                         |
+| P5  | `AnnotatedTypesParityTest.java:344`                                                                | `(valueQuantity \| 1 'g').count()`                           | `o2=1`                                             | `o2=1` (unchanged)    | owner decision 2026-12-01: canonical form of a System quantity follows its six-place value |
+| P6  | `AnnotatedTypesParityTest.java:345`                                                                | `valueQuantity.toQuantity() = 1 'g'`                         | `o2=true`                                          | `o2=true` (unchanged) | owner decision 2026-12-01: canonical form of a System quantity follows its six-place value |
+| P7  | `AnnotatedTypesParityTest.java:444`                                                                | `component.valueQuantity.distinct().count()`                 | `o5=2`                                             | `o5=3`                | R7 (`1.0000001 g`, `1 g` and `0.1234567 g` are now three canonical values)                 |
+| P8  | `AnnotatedTypesParityTest.java:445`                                                                | `(component.valueQuantity \| 1 month).count()`               | `o5=3`                                             | `o5=3` (unchanged)    | owner decision 2026-12-01: canonical form of a System quantity follows its six-place value |
+| P9  | `AnnotatedTypesParityTest.java:446`                                                                | `(component.valueQuantity \| 1 'g').count()`                 | `o5=2`                                             | `o5=2` (unchanged)    | owner decision 2026-12-01: canonical form of a System quantity follows its six-place value |
+| P10 | `AnnotatedTypesParityTest.java:447`                                                                | `component.valueQuantity[2] = 0.123457 'g'`                  | `o5=true`                                          | `o5=false`            | R7 (0.1234567 g against 0.123457 g)                                                        |
+| P11 | `AnnotatedTypesParityTest.java:477-478`                                                            | `valueQuantity.toQuantity('mg') = valueQuantity`             | `o8=true, o9=true`                                 | `o8=false, o9=false`  | R7 on the right side; conversion stays on System.Decimal                                   |
+| P12 | `fhirpath/src/test/java/au/csiro/pathling/fhirpath/QuantityNumericAnnotationTest.java:140`         | `value = value`                                              | `o4=true`                                          | `o4=null`             | FR-006 (1e30, 31 integer digits)                                                           |
+| P13 | `QuantityNumericAnnotationTest.java:141-143`                                                       | `components[0] < components[1]`                              | `o4=true`                                          | `o4=null`             | FR-006                                                                                     |
+| P14 | `QuantityNumericAnnotationTest.java:145-152`                                                       | `value.combine(7 'g').value.first()`                         | `o4=1000000000000000000000000000000.000000`        | `o4=7.000000`         | FR-006 (no System quantity, so it drops out as o3 does)                                    |
+| P15 | `QuantityNumericAnnotationTest.java:157-158`                                                       | `(1000000000000000000000000000000 'g').value`                | every row `1000000000000000000000000000000.000000` | every row `null`      | FR-004 via `decodeValue` of a quantity literal                                             |
+| P16 | `QuantityNumericAnnotationTest.java:195`                                                           | search `value-quantity=gt1.2345\|units\|x` (all three paths) | `[o1, o4]`                                         | `[o1]`                | FR-006                                                                                     |
+| P17 | `DecimalCollectionTest.java:362`                                                                   | out-of-range case (also F4)                                  | `r1=1000000000000000000000000000000.000000`        | `r1=null`             | FR-006                                                                                     |
 
 Notes on these entries:
 
@@ -290,6 +298,18 @@ Notes on these entries:
   goes through `QuantityEncoding.numericOf` → `decodeValue`, which takes on the 30-digit limit. So a
   31-digit quantity literal loses its value, while a 31-digit decimal literal keeps it. The owner
   should confirm this is intended, or exempt literals in `numericOf`.
+
+**Status after T028 (2026-12-01).** P1 to P4, P7, P10 and P11 are applied and confirmed by every
+run. P5, P6 and P9 were unstable (the documented and the old values in about half the runs each).
+By the owner's decision of 2026-12-01 (the canonical form of a System quantity follows its six-place
+value), they keep their old values: `(valueQuantity | 1 'g').count()` is `o2=1`,
+`valueQuantity.toQuantity() = 1 'g'` is `o2=true`, and `(component.valueQuantity | 1 'g').count()`
+is `o5=2`, on annotated and unannotated data. A stored quantity converted to a System quantity
+carries its stored canonical form only where narrowing `__numeric` to six places loses nothing, and
+otherwise computes it from the six-place value (`QuantityEncoding.fromStored`). Compared directly,
+a stored quantity keeps its eight-place form (P3, P4, P10). P8 keeps its old
+value by the same decision: `(component.valueQuantity | 1 month).count()` is `o5=3`, because the
+converted `1.0000001 g` follows its six-place value, 1 g, and merges with the stored `1 g`.
 
 **Status after T020 (2026-12-01).** P12, P13, P14, P16 and P17 are applied and confirmed by running
 `QuantityNumericAnnotationTest` and `DecimalCollectionTest`; every actual value matches this

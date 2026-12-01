@@ -54,7 +54,9 @@ import org.springframework.beans.factory.annotation.Autowired;
  * holds it, as it takes the element (owner, 2026-11-12, decision 153): a value with more than six
  * fractional digits is rounded to six, its implicit range is that of the rounded value, and a value
  * outside the System.Decimal's range is not available, so it matches nothing, under {@code ne} too.
- * A search on an integer element rounds its search value too, before it applies the integer rule.
+ * A search on an integer element rounds its search value too, before it applies the integer rule. A
+ * quantity search value with the UCUM system is the exception: it is canonicalised at the eight
+ * fractional digits of the numeric annotation (FR-008), as a stored quantity is.
  *
  * <p>A search value, like a stored decimal, is decoded through the numeric annotation, so one with
  * more integer digits than the annotation holds is not available either. The fixtures include
@@ -250,11 +252,12 @@ class SearchValueSystemDecimalTest {
   @Nonnull
   Stream<Arguments> quantityCases() {
     return Stream.of(
-        // Canonicalised from the rounded value: 0.0000002 g is 0 g, as d2 is.
-        arguments("eq0.0000002|" + UCUM + "|g", List.of("d2", "d3")),
+        // With the UCUM system, the value is canonicalised at eight fractional digits, so it is
+        // exactly 0.0000002 g, as d2 is, and not the 0 g of d3.
+        arguments("eq0.0000002|" + UCUM + "|g", List.of("d2")),
         // The value is rounded as it is written, before it is canonicalised, so 0.0002 mg is
-        // exactly 0.0000002 g, which finds no 0 g.
-        arguments("eq0.0002|" + UCUM + "|mg", List.of()),
+        // exactly 0.0000002 g, as d2 is.
+        arguments("eq0.0002|" + UCUM + "|mg", List.of("d2")),
         arguments("gt0.0000002|" + UCUM + "|g", List.of("d1")),
         // Without a system, the value is matched with the range of the rounded value.
         arguments("eq0.0000002||g", List.of("d2", "d3")),
@@ -272,7 +275,7 @@ class SearchValueSystemDecimalTest {
 
   @ParameterizedTest(name = "value-quantity={0}")
   @MethodSource("quantityCases")
-  void quantitySearchTakesTheSearchValueAsTheSystemDecimal(
+  void quantitySearchCanonicalisesAUcumValueAtEightPlacesAndRoundsAnyOtherToTheSystemDecimal(
       @Nonnull final String searchValue, @Nonnull final List<String> expectedIds) {
     assertThat(search("value-quantity", searchValue))
         .containsExactlyInAnyOrderElementsOf(expectedIds);
