@@ -36,15 +36,19 @@ import au.csiro.pathling.utilities.SystemDecimal;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.apache.spark.sql.Column;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.RowFactory;
 import org.apache.spark.sql.api.java.UDF2;
+import org.apache.spark.sql.classic.ColumnConversions$;
 import org.apache.spark.sql.expressions.UserDefinedFunction;
 import org.apache.spark.sql.functions;
 import org.apache.spark.sql.types.DataTypes;
@@ -248,29 +252,21 @@ public final class QuantityEncoding {
             field(stored, UNIT_COLUMN),
             field(stored, CODE_COLUMN),
             field(stored, SYSTEM_COLUMN));
-    // The stored canonical annotations, those of them that the schema carries.
+    // The content, with the stored canonical annotations that the schema carries.
     final Column carried =
         ColumnFunctions.resolveOrNone(
             stored, QuantityCanonicalKind.INSTANCE.getFields(), CONTENT, content, false);
-    // The canonical form computed from the System.Decimal value. It is projected into the type of
-    // the carried form, so that it is left out of the plan where the schema carries no canonical
-    // annotations.
-    // The fields of both structures are named by literals rather than aliases. Spark names an
-    // unaliased column from the SQL of its expression, and the SQL of the canonicalisation forces
-    // the type of every alias within it, which a schema-conditional field cannot give once Spark
-    // has replaced the literals of a structure built for it with placeholders.
-    final Column plain =
-        functions
-            .named_struct(
-                lit(VALUE_COLUMN),
-                content.get(0),
-                lit(UNIT_COLUMN),
-                content.get(1),
-                lit(CODE_COLUMN),
-                content.get(2),
-                lit(SYSTEM_COLUMN),
-                content.get(3))
-            .cast(DATA_TYPE);
+    // The canonical form computed from the System.Decimal value, from its text and the stored
+    // system and code, each passed to the computation as a column of its own. It is projected into
+    // the type of the carried form, so that it is left out of the plan where the schema carries no
+    // canonical annotations.
+    // The fields are named by literals rather than aliases. Spark names an unaliased column from
+    // the SQL of its expression, and the SQL of the canonicalisation forces the type of every alias
+    // within it, which a schema-conditional field cannot give once Spark has replaced the literals
+    // of a structure built for it with placeholders.
+    final Function<String, Column> fieldOf =
+        name -> VALUE_COLUMN.equals(name) ? value.cast(DataTypes.StringType) : field(stored, name);
+    final QuantityCanonicalKind kind = QuantityCanonicalKind.INSTANCE;
     final Column computed =
         functions.named_struct(
             lit(VALUE_COLUMN),
@@ -282,9 +278,9 @@ public final class QuantityEncoding {
             lit(SYSTEM_COLUMN),
             content.get(3),
             lit(CANONICAL_CODE_COLUMN),
-            canonicalCode(plain),
+            kind.compute(CANONICAL_CODE_COLUMN, stored, fieldOf),
             lit(CANONICAL_VALUE_EXACT_COLUMN),
-            canonicalValueExact(plain));
+            kind.compute(CANONICAL_VALUE_EXACT_COLUMN, stored, fieldOf));
     // A digit was lost where the number differs from the value narrowed from it. Both are compared
     // at the annotation's type, because Spark would compare them at the narrower System.Decimal
     // scale, where they never differ. A null number has lost nothing.
@@ -293,7 +289,36 @@ public final class QuantityEncoding {
     return ColumnFunctions.mergeCombination(
         List.of(carried, computed),
         STRUCTURE,
-        forms -> when(lossy, forms.get(1)).otherwise(forms.get(0)));
+        forms -> selectCanonical(forms.get(0), forms.get(1), lossy));
+  }
+
+  /**
+   * Builds a System quantity from its carried form, taking each canonical annotation from the
+   * computed form where a digit was lost. Both forms have the same resolved type, so the
+   * annotations chosen are those that the schema carries.
+   *
+   * <p>The annotations are chosen field by field, rather than by choosing between the two
+   * structures. Spark cannot take apart a structure chosen by a condition, so every field read from
+   * it would hold both forms, with the canonicalisation of the computed one, and a quantity read
+   * many times by the operations it is given to would grow the generated code beyond the limit of a
+   * Java method (#2893). A field read from a structure built of fields is that field, so a read of
+   * the content holds neither the choice nor the canonicalisation.
+   */
+  @Nonnull
+  private static Column selectCanonical(
+      @Nonnull final Column carried, @Nonnull final Column computed, @Nonnull final Column lossy) {
+    final StructType type = (StructType) ColumnConversions$.MODULE$.expression(carried).dataType();
+    final List<String> canonicalFields = QuantityCanonicalKind.INSTANCE.getFields();
+    return functions.named_struct(
+        Arrays.stream(type.fieldNames())
+            .flatMap(
+                name ->
+                    Stream.of(
+                        lit(name),
+                        canonicalFields.contains(name)
+                            ? when(lossy, computed.getField(name)).otherwise(carried.getField(name))
+                            : carried.getField(name)))
+            .toArray(Column[]::new));
   }
 
   /** Reads a text field of a quantity, or null where its schema does not carry it. */
