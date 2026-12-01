@@ -52,9 +52,8 @@ export type UseSaveSqlQueryLibraryResult = UseMutationResult<
 /**
  * Saves an inline SQLQuery Library to the server.
  *
- * On success, the new resource is appended to the cached
- * `SQL_QUERY_LIBRARIES_QUERY_KEY` list and a background refresh is
- * triggered so other consumers see the update.
+ * On success, wait for the active stored query list to refresh before callers
+ * try to select the newly saved resource.
  *
  * @param options - Optional callbacks for success and error.
  * @returns Mutation result for saving SQLQuery Libraries.
@@ -83,8 +82,8 @@ export function useSaveSqlQueryLibrary(
       }
       return { id, title: summary.title };
     },
-    onSuccess: (result) => {
-      void queryClient.invalidateQueries({
+    onSuccess: async (result) => {
+      await queryClient.invalidateQueries({
         queryKey: SQL_QUERY_LIBRARIES_QUERY_KEY,
       });
       options?.onSuccess?.(result);
