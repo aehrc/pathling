@@ -65,26 +65,26 @@ edited (FR-012).
 
 ### Tests for User Story 1 ⚠️ write first, confirm failing before implementing
 
-- [ ] T004 [US1] In `KIND_TEST`, assert that `compute` gives `DECIMAL(38,8)` and, for every corpus
+- [x] T004 [US1] In `KIND_TEST`, assert that `compute` gives `DECIMAL(38,8)` and, for every corpus
       text, the reference's eight-place value evaluated by Spark, and that the static
       `annotationValue` gives the same values outside the plan.
-- [ ] T005 [P] [US1] In `io/src/test/java/au/csiro/pathling/io/DecimalTransformTest.java`, assert
+- [x] T005 [P] [US1] In `io/src/test/java/au/csiro/pathling/io/DecimalTransformTest.java`, assert
       `_valueDecimal.__numeric` and a quantity's `_value.__numeric` are `DECIMAL(38,8)`, with
       `1.123456785` → `1.12345679`, `0.000000005` → `0.00000001`, and 31 integer digits → null with
       the text unchanged.
-- [ ] T006 [P] [US1] In `io/src/test/java/au/csiro/pathling/io/DefinedSchemaReadTest.java`, assert that
+- [x] T006 [P] [US1] In `io/src/test/java/au/csiro/pathling/io/DefinedSchemaReadTest.java`, assert that
       a defined schema with the numeric annotation declares and stores it at `DECIMAL(38,8)`.
 
 ### Implementation for User Story 1
 
-- [ ] T007 [US1] In `KIND`, add the annotation's precision (38), scale (8), integer digits (30) and
+- [x] T007 [US1] In `KIND`, add the annotation's precision (38), scale (8), integer digits (30) and
       type; add `annotate(text)` as `try_cast` to that type and make `compute` return it; add
       `annotationValue(BigDecimal)` (research R5, R6). Leave `read`, `decode` and `decodeValue` as they
       are.
-- [ ] T008 [US1] Apply the approved expectation changes (T002) for the `fhir-schema` and `io` tests,
+- [x] T008 [US1] Apply the approved expectation changes (T002) for the `fhir-schema` and `io` tests,
       and fix any place found by T005 or T006 that declares the annotation's type other than through
       `compute`, in `io/src/main/java/au/csiro/pathling/io/DefinedSchemaLogic.java`.
-- [ ] T009 [US1] Run `scripts/mvn-isolated.sh test -pl fhir-schema,io -am` and confirm it passes.
+- [x] T009 [US1] Run `scripts/mvn-isolated.sh test -pl fhir-schema,io -am` and confirm it passes.
 
 **Checkpoint**: Written tables comply. Unannotated stored decimals already decode through eight
 places, because the engine reads a computed annotation with `read`.

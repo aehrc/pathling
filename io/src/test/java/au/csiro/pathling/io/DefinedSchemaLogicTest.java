@@ -69,7 +69,7 @@ class DefinedSchemaLogicTest {
           "resourceType STRING, id STRING, status STRING, code STRUCT<text: STRING>,"
               + " effectiveDateTime STRING,"
               + " _effectiveDateTime STRUCT<__start: TIMESTAMP, __end: TIMESTAMP>,"
-              + " valueQuantity STRUCT<value: STRING, _value: STRUCT<__numeric: DECIMAL(38,6)>,"
+              + " valueQuantity STRUCT<value: STRING, _value: STRUCT<__numeric: DECIMAL(38,8)>,"
               + " unit: STRING, system: STRING, code: STRING, __canonical_code: STRING,"
               + " __canonical_value_exact: STRUCT<value: DECIMAL(38,0), scale: INT>>");
 
@@ -197,7 +197,7 @@ class DefinedSchemaLogicTest {
     assertEquals(
         "struct<id:string,effectiveDateTime:string,"
             + "_effectiveDateTime:struct<__start:timestamp,__end:timestamp>,resourceType:string,"
-            + "valueQuantity:struct<unit:string,value:string,_value:struct<__numeric:decimal(38,6)>,"
+            + "valueQuantity:struct<unit:string,value:string,_value:struct<__numeric:decimal(38,8)>,"
             + "code:string,system:string,__canonical_code:string,"
             + "__canonical_value_exact:struct<value:decimal(38,0),scale:int>>,status:string>",
         annotated.catalogString());

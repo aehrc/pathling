@@ -30,9 +30,10 @@ the YAML conformance suites as a regression check.
 **Project Type**: Library.
 **Performance Goals**: No new cost beyond one extra native cast per decoded decimal. No UDF on the
 decoding path.
-**Constraints**: `fhir-schema` and `io` use the Spark SQL API only, not Catalyst. Results must not
-depend on the session's ANSI setting, so every cast is a `try_cast`. Maven in this worktree runs
-through `scripts/mvn-isolated.sh`.
+**Constraints**: The main code of `fhir-schema` and `io` uses the Spark SQL API only, not Catalyst
+(FR-048). The tests of `fhir-schema` may use `spark-sql` at test scope, to evaluate columns in a
+local session (owner, 2026-12-01). Results must not depend on the session's ANSI setting, so every
+cast is a `try_cast`. Maven in this worktree runs through `scripts/mvn-isolated.sh`.
 **Scale/Scope**: About 6 production files in `fhir-schema` and `fhirpath`, a javadoc in
 `utilities`, the tests that pin `(38,6)` annotations, and the documents listed in FR-010.
 

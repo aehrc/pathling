@@ -39,6 +39,13 @@ The other `decodeValue` cases do not change: `1.0000001` → `1.000000`, `1.0000
 so `0E+37` is kept. R6 says the probe confirms that `0e35` fits and `0e40` does not. `0e37` itself
 was not probed. Confirm it with T003/T007.
 
+**Status after T008 (2026-12-01).** S1 is applied and confirmed: `compute` is
+`value.try_cast(DECIMAL(38,8))`, and the test passes. S2 and S3 are not applied in T008, because
+they follow from the changes to `read`, `decode` and `decodeValue` in T016, which T007 leaves as
+they are. Their tests pass unchanged after T008, and they are applied with T016. The UNSURE boundary
+of S3 is confirmed for the annotation: Spark's cast to `DECIMAL(38,8)` keeps `0e37` and nulls
+`0e38`, as `annotationValue` does.
+
 ## io (applied by T008)
 
 | #   | File:line                                                              | Old                                                                        | New                                           | Reason                                      |
@@ -62,6 +69,12 @@ Notes on the io entries:
   annotation off, so it may pass with `(38,6)` left in place. The change is proposed so that the
   fixture states the new layout.
 - `DecimalTransformTest.java:182-186` (33 integer digits → null) is unchanged.
+
+**Status after T008 (2026-12-01).** I1 to I10 are applied and confirmed by running
+`DefinedSchemaLogicTest`, `DecimalTransformTest` and `DefinedSchemaReadTest`, with the comment and
+the helper's Javadoc reworded to eight places. I1 and I10 are input fixtures and pass with either type; I10's test was
+run with `(38,6)` before the change and passed, as the note above expected. The actual values
+matched this document in every entry, and no unlisted expectation needed changing.
 
 ## fhirpath, engine and plan level (applied by T020)
 

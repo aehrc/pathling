@@ -30,10 +30,45 @@ import java.math.RoundingMode;
 import java.util.List;
 import java.util.Objects;
 import org.apache.spark.sql.Column;
+import org.apache.spark.sql.Dataset;
+import org.apache.spark.sql.Encoders;
+import org.apache.spark.sql.Row;
+import org.apache.spark.sql.SparkSession;
+import org.apache.spark.sql.types.DataTypes;
+import org.apache.spark.sql.types.DecimalType;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** Tests that the numeric annotation of a decimal is the decimal at the engine's type. */
+/**
+ * Tests that the numeric annotation of a decimal is its text rounded half up to eight fractional
+ * digits, and that it is read at the engine's type.
+ */
 class DecimalNumericKindTest {
+
+  /** The type of the annotation, {@code DECIMAL(38,8)}, written out independently of the kind. */
+  private static final DecimalType ANNOTATION_TYPE = DataTypes.createDecimalType(38, 8);
+
+  /** A local session, in which the plan's decoding of the corpus is evaluated. */
+  @Nullable private static SparkSession spark;
+
+  @BeforeAll
+  static void startSpark() {
+    spark =
+        SparkSession.builder()
+            .master("local[1]")
+            .appName("fhir-schema-testing")
+            .config("spark.driver.bindAddress", "localhost")
+            .config("spark.driver.host", "localhost")
+            .config("spark.ui.enabled", "false")
+            .config("spark.sql.shuffle.partitions", "1")
+            .getOrCreate();
+  }
+
+  @AfterAll
+  static void stopSpark() {
+    Objects.requireNonNull(spark).stop();
+  }
 
   /** Thirty nines, the largest integer part a non-zero annotation holds. */
   private static final String THIRTY_NINES = "9".repeat(30);
@@ -141,11 +176,58 @@ class DecimalNumericKindTest {
   }
 
   @Test
-  void theAnnotationIsTheStoredTextCastSafelyToTheEnginesDecimal() {
+  void theAnnotationIsTheStoredTextCastSafelyToTheAnnotationType() {
     final Column value = col("value");
     assertEquals(
-        value.try_cast(SystemDecimal.TYPE),
+        value.try_cast(ANNOTATION_TYPE),
         DecimalNumericKind.INSTANCE.compute(NUMERIC_ANNOTATION, value));
+  }
+
+  @Test
+  void theComputedAnnotationOfEachCorpusTextIsTheReferenceAtEightPlaces() {
+    final Dataset<Row> computed =
+        Objects.requireNonNull(spark)
+            .createDataset(ROUNDING_CORPUS.stream().map(c -> c[0]).toList(), Encoders.STRING())
+            .select(
+                col("value"),
+                DecimalNumericKind.INSTANCE.compute(NUMERIC_ANNOTATION, col("value")));
+
+    assertEquals(ANNOTATION_TYPE, computed.schema().fields()[1].dataType());
+    for (final Row row : computed.collectAsList()) {
+      final BigDecimal reference = referenceAnnotation(row.getString(0));
+      assertEquals(
+          reference == null ? null : reference.setScale(8, RoundingMode.UNNECESSARY),
+          row.getDecimal(1),
+          row.getString(0));
+    }
+  }
+
+  @Test
+  void theAnnotationOfEachCorpusDecimalKnownOutsideThePlanIsTheReference() {
+    // Text that is not a decimal has no number to give, so only the decimals are taken.
+    ROUNDING_CORPUS.stream()
+        .map(c -> c[0])
+        .filter(DecimalNumericKindTest::isDecimal)
+        .forEach(
+            text ->
+                assertEquals(
+                    referenceAnnotation(text),
+                    DecimalNumericKind.annotationValue(new BigDecimal(text)),
+                    text));
+  }
+
+  @Test
+  void noNumberHasNoAnnotation() {
+    assertNull(DecimalNumericKind.annotationValue(null));
+  }
+
+  private static boolean isDecimal(@Nonnull final String text) {
+    try {
+      new BigDecimal(text);
+      return true;
+    } catch (final NumberFormatException e) {
+      return false;
+    }
   }
 
   @Test
