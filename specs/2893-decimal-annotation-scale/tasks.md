@@ -28,14 +28,14 @@ Shorthand used below:
 **Purpose**: Know which existing expectations change, and have them approved, before any test is
 edited (FR-012).
 
-- [ ] T001 List every existing test expectation that this feature changes, with its file, its old
+- [x] T001 List every existing test expectation that this feature changes, with its file, its old
       value and its new value, in `specs/2893-decimal-annotation-scale/evidence/expectation-changes.md`.
       Find them by searching the tests of `fhir-schema`, `io`, `fhirpath` and `library-api` for the
       annotation's `(38,6)` type and for decimals with more than six fractional digits or more than 30
       integer digits, and by running the affected classes after T006, T014 and T025 if a list built by
       reading is incomplete. Include the plan baseline in `AnnotationPlanBaselineTest`. Exclude the
       schema-equality tests, whose `DECIMAL(38,6)` is an arbitrary annotation field (research R10).
-- [ ] T002 Ask the owner to approve the list in
+- [x] T002 Ask the owner to approve the list in
       `specs/2893-decimal-annotation-scale/evidence/expectation-changes.md`, and record the decision and
       date there. No expectation listed is changed before this.
 
