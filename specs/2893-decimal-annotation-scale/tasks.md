@@ -45,7 +45,7 @@ edited (FR-012).
 
 **Purpose**: The shared rounding corpus every story's tests use.
 
-- [ ] T003 Add the rounding corpus and an independent `BigDecimal` reference (half-up to 8, then
+- [x] T003 Add the rounding corpus and an independent `BigDecimal` reference (half-up to 8, then
       half-up to 6, with the 30- and 38-digit range rules written out in the test) to `KIND_TEST`. The
       corpus holds ties at the seventh and ninth digits of both signs (`1.123456785`, `-0.000000005`,
       `0.1234565`), double rounding (`0.123456495`), a value just past a tie (`1.1234567851`), the carry

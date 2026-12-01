@@ -23,12 +23,122 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import au.csiro.pathling.utilities.SystemDecimal;
+import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+import java.util.Objects;
 import org.apache.spark.sql.Column;
 import org.junit.jupiter.api.Test;
 
 /** Tests that the numeric annotation of a decimal is the decimal at the engine's type. */
 class DecimalNumericKindTest {
+
+  /** Thirty nines, the largest integer part a non-zero annotation holds. */
+  private static final String THIRTY_NINES = "9".repeat(30);
+
+  /**
+   * The rounding corpus: each decimal text, with the annotation an independent half-up rounding to
+   * eight places gives for it and the System.Decimal that rounding again to six places gives, or
+   * null where there is none. The expected values are worked out by hand, and {@link
+   * #theReferenceGivesTheCorpusValues} checks the reference against them.
+   */
+  static final List<String[]> ROUNDING_CORPUS =
+      List.of(
+          // A tie at the ninth fractional digit, of both signs.
+          new String[] {"1.123456785", "1.12345679", "1.123457"},
+          new String[] {"-1.123456785", "-1.12345679", "-1.123457"},
+          new String[] {"0.000000005", "0.00000001", "0.000000"},
+          new String[] {"-0.000000005", "-0.00000001", "0.000000"},
+          // A tie at the seventh fractional digit, of both signs, which the annotation keeps.
+          new String[] {"0.1234565", "0.1234565", "0.123457"},
+          new String[] {"-0.1234565", "-0.1234565", "-0.123457"},
+          // Double rounding: through eight places the value becomes a tie at the seventh digit.
+          new String[] {"0.123456495", "0.12345650", "0.123457"},
+          new String[] {"-0.123456495", "-0.12345650", "-0.123457"},
+          // A value just past a tie at the ninth digit.
+          new String[] {"1.1234567851", "1.12345679", "1.123457"},
+          // The carry from rounding to eight places, past 30 integer digits.
+          new String[] {THIRTY_NINES + ".999999995", null, null},
+          // The carry from rounding to six places, which System.Decimal's 32 integer digits hold.
+          new String[] {
+            THIRTY_NINES + ".99999999", THIRTY_NINES + ".99999999", "1" + "0".repeat(30) + ".000000"
+          },
+          // Thirty integer digits fit, and 31 do not.
+          new String[] {
+            "123456789012345678901234567890.123456789",
+            "123456789012345678901234567890.12345679",
+            "123456789012345678901234567890.123457"
+          },
+          new String[] {"1234567890123456789012345678901", null, null},
+          new String[] {"-1234567890123456789012345678901", null, null},
+          // A zero fits up to 38 integer digits, whatever its exponent.
+          new String[] {"0e35", "0E+35", "0E+35"},
+          new String[] {"0e40", null, null},
+          // A small exponent.
+          new String[] {"1e-9", "0E-8", "0E-6"},
+          // Text that is not a decimal.
+          new String[] {"abc", null, null},
+          new String[] {"1.2.3", null, null});
+
+  /**
+   * The annotation of a decimal's text, worked out independently of the kind: the text rounded half
+   * up to eight fractional digits where it has more, and null where it is not a decimal, where the
+   * rounded value is not zero and is 10^30 or more in magnitude, or where it is written with more
+   * than 38 integer digits.
+   *
+   * @param text the decimal text
+   * @return the annotation, or null where there is none
+   */
+  @Nullable
+  static BigDecimal referenceAnnotation(@Nonnull final String text) {
+    final BigDecimal value;
+    try {
+      value = new BigDecimal(text);
+    } catch (final NumberFormatException e) {
+      return null;
+    }
+    final BigDecimal rounded = value.scale() > 8 ? value.setScale(8, RoundingMode.HALF_UP) : value;
+    // A non-zero value has at most 30 integer digits when it is less than 10^30 in magnitude.
+    if (rounded.signum() != 0 && rounded.abs().compareTo(BigDecimal.TEN.pow(30)) >= 0) {
+      return null;
+    }
+    // A zero has as many integer digits as it is written with: its one digit, and its exponent.
+    if (rounded.signum() == 0 && 1 - rounded.scale() > 38) {
+      return null;
+    }
+    return rounded;
+  }
+
+  /**
+   * The System.Decimal of a decimal's text, worked out independently of the kind: the {@link
+   * #referenceAnnotation} rounded half up to six fractional digits where it has more.
+   *
+   * @param text the decimal text
+   * @return the System.Decimal, or null where there is none
+   */
+  @Nullable
+  static BigDecimal referenceSystemDecimal(@Nonnull final String text) {
+    final BigDecimal annotation = referenceAnnotation(text);
+    if (annotation == null) {
+      return null;
+    }
+    return annotation.scale() > 6 ? annotation.setScale(6, RoundingMode.HALF_UP) : annotation;
+  }
+
+  @Test
+  void theReferenceGivesTheCorpusValues() {
+    for (final String[] c : ROUNDING_CORPUS) {
+      assertEquals(toBigDecimal(c[1]), referenceAnnotation(c[0]), c[0]);
+      assertEquals(toBigDecimal(c[2]), referenceSystemDecimal(c[0]), c[0]);
+    }
+  }
+
+  @Nullable
+  private static BigDecimal toBigDecimal(@Nullable final String value) {
+    return Objects.isNull(value) ? null : new BigDecimal(value);
+  }
 
   @Test
   void theAnnotationIsTheStoredTextCastSafelyToTheEnginesDecimal() {
