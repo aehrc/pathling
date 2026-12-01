@@ -215,11 +215,11 @@ annotation's type, and each document names the divergence.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T034 Run `scripts/mvn-isolated.sh install -pl library-runtime -am` and confirm the full core
+- [x] T034 Run `scripts/mvn-isolated.sh install -pl library-runtime -am` and confirm the full core
       build passes, with no conformance exclusion added and no `Excluded test passed` failure (SC-004).
-- [ ] T035 Run the Python and R tests through `scripts/mvn-isolated.sh install -pl lib/python,lib/R -am`
+- [x] T035 Run the Python and R tests through `scripts/mvn-isolated.sh install -pl lib/python,lib/R -am`
       and confirm they pass.
-- [ ] T036 Walk through `quickstart.md` and confirm every step.
+- [x] T036 Walk through `quickstart.md` and confirm every step.
 
 ---
 
