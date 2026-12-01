@@ -113,6 +113,31 @@ jobs:
           echo "affected=${affected[*]}" >> "${GITHUB_OUTPUT}"
           cat "${GITHUB_OUTPUT}"
 
+  # The suites are selected from a module graph that is read from the POMs without Maven. This
+  # checks the selection against Maven, alongside the suites rather than ahead of them, so that it
+  # adds nothing to the time that they take.
+  check-selection:
+    name: Check the selection of suites
+    runs-on: ubuntu-latest
+    needs: detect-changes
+    if: needs.detect-changes.outputs.affected != ''
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up build environment
+        uses: ./.github/actions/setup-build-tools
+        with:
+          java: "true"
+
+      - name: Check the selection against Maven
+        env:
+          AFFECTED: ${{ needs.detect-changes.outputs.affected }}
+        run: .github/scripts/check_dependents.sh ${AFFECTED}
+        timeout-minutes: 5
+
   # Produces the JARs that the server and benchmark workflows consume. This is deliberately
   # separate from the test jobs so that downstream workflows do not wait on the test suites.
   build-core:
@@ -212,15 +237,6 @@ jobs:
         uses: ./.github/actions/setup-build-tools
         with:
           java: "true"
-
-      # Fails if Maven finds a module that depends on this one but was not selected, which would
-      # let a change skip a suite that it can affect. Every module that a change reaches has its
-      # dependents checked here, as its own suite runs too.
-      - name: Check the selection against Maven
-        env:
-          AFFECTED: ${{ needs.detect-changes.outputs.affected }}
-        run: .github/scripts/check_dependents.sh "${{ matrix.module }}" ${AFFECTED}
-        timeout-minutes: 5
 
       - name: Build dependencies
         run: |
