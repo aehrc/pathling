@@ -20,6 +20,7 @@ jobs:
       modules: ${{ steps.affected.outputs.modules }}
       python: ${{ steps.affected.outputs.python }}
       r: ${{ steps.affected.outputs.r }}
+      affected: ${{ steps.affected.outputs.affected }}
       ui: ${{ steps.filter.outputs.ui }}
       server: ${{ steps.filter.outputs.server }}
       site: ${{ steps.filter.outputs.site }}
@@ -73,9 +74,9 @@ jobs:
             site:
               - 'site/**'
 
-      # A suite runs when its own module, or any module it depends upon, has changed. Each entry
-      # lists a module followed by every module it depends upon, directly or transitively, as
-      # declared in the module POMs, including the dependencies used only by the tests.
+      # A suite runs when its own module, or any module it depends upon, has changed. The
+      # dependencies between the modules are read from their POMs, including the dependencies
+      # used only by the tests.
       - name: Select the affected suites
         id: affected
         env:
@@ -86,27 +87,30 @@ jobs:
             jq --exit-status --args 'index("all") or any(.[]; IN($ARGS.positional[]))' \
               "$@" <<<"${CHANGES}" >/dev/null
           }
-          runtime="library-runtime library-api fhirpath terminology io fhir-schema encoders utilities"
+          # Every affected module is also listed by its directory, including those without a suite,
+          # so that the test jobs can check the selection against Maven.
+          affected=()
           modules=()
+          python=false
+          r=false
           while read -r module upstream; do
-            if changed "${module}" ${upstream}; then
-              modules+=("\"${module}\"")
+            # The filters are named after the module directories, except for the language
+            # libraries.
+            if changed $(sed 's|lib/python|python|g; s|lib/R|r|g' <<<"${module} ${upstream}"); then
+              affected+=("${module}")
+              case "${module}" in
+                lib/python) python=true ;;
+                lib/R) r=true ;;
+                # These modules have no suite in this workflow.
+                library-runtime | site | benchmark) ;;
+                *) modules+=("\"${module}\"") ;;
+              esac
             fi
-          done <<'GRAPH'
-          utilities
-          fhir-schema utilities
-          encoders utilities
-          io fhir-schema utilities
-          legacy-export encoders io fhir-schema utilities
-          terminology encoders utilities
-          fhirpath fhir-schema io terminology encoders utilities
-          library-api fhirpath fhir-schema io terminology encoders utilities
-          GRAPH
+          done < <(python3 .github/scripts/module_graph.py)
           echo "modules=[$(IFS=,; echo "${modules[*]}")]" >> "${GITHUB_OUTPUT}"
-          if changed python ${runtime}; then python=true; else python=false; fi
-          if changed r ${runtime}; then r=true; else r=false; fi
           echo "python=${python}" >> "${GITHUB_OUTPUT}"
           echo "r=${r}" >> "${GITHUB_OUTPUT}"
+          echo "affected=${affected[*]}" >> "${GITHUB_OUTPUT}"
           cat "${GITHUB_OUTPUT}"
 
   # Produces the JARs that the server and benchmark workflows consume. This is deliberately
@@ -208,6 +212,15 @@ jobs:
         uses: ./.github/actions/setup-build-tools
         with:
           java: "true"
+
+      # Fails if Maven finds a module that depends on this one but was not selected, which would
+      # let a change skip a suite that it can affect. Every module that a change reaches has its
+      # dependents checked here, as its own suite runs too.
+      - name: Check the selection against Maven
+        env:
+          AFFECTED: ${{ needs.detect-changes.outputs.affected }}
+        run: .github/scripts/check_dependents.sh "${{ matrix.module }}" ${AFFECTED}
+        timeout-minutes: 5
 
       - name: Build dependencies
         run: |
