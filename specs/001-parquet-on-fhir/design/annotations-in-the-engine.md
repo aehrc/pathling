@@ -6,6 +6,11 @@ FR-004, FR-005, FR-021–FR-023, FR-059 · **Decisions:** 140–152 in
 `evidence/decisions.md`; the full record is `evidence/annotations-decision-record.md` ·
 **Examples:** [`annotations-by-example.md`](annotations-by-example.md)
 
+> **Amended by #2893 (2026-12-01):** the numeric annotation `__numeric` is now `DECIMAL(38,8)`,
+> rounded half-up, and canonical quantities are computed from the value at eight places. The
+> `(38,6)` annotation values in this document predate that change; see
+> `specs/001-parquet-on-fhir/contracts/storage-layout.md` and `engine-semantics.md`.
+
 ## Summary
 
 1. **One column per element stays.** A FHIR primitive is held in the engine as one
@@ -64,8 +69,14 @@ Parquet on FHIR stores a primitive's value and its metadata in **separate fields
 FHIR JSON does: `x` holds the value, and `_x` holds its id, extensions and annotations.
 
 ```json
-{ "birthDate": "1970-03",
-  "_birthDate": { "extension": [ { "url": "…/birthTime", "valueDateTime": "1970-03-30T14:00" } ] } }
+{
+    "birthDate": "1970-03",
+    "_birthDate": {
+        "extension": [
+            { "url": "…/birthTime", "valueDateTime": "1970-03-30T14:00" }
+        ]
+    }
+}
 ```
 
 ```
@@ -87,13 +98,13 @@ iterate over only one.
 
 ## 2. What clients need from the engine
 
-| Client | Needs |
-|---|---|
-| `forEach`, `forEachOrNull`, `where`, `select` | One column per element |
-| `repeat` | One column per element, closed under the path |
-| View columns (`Materializable.toExternalValue`), `$fhirpath` (`getOutputColumn`) | The **external value** of each element |
-| Search (`SearchColumnBuilder`, `DateMatcher`) | Predicates on stored bounds that Parquet can push down |
-| All | A traced operand fires once (#2594); `%rowIndex` advances once per element; an element's output type and its results do not depend on which annotations exist (FR-022, FR-023); its internal type may (§4.1), and where shapes meet, the merge rule reconciles them (§4.4), so `unionAll` sees consistent types |
+| Client                                                                           | Needs                                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `forEach`, `forEachOrNull`, `where`, `select`                                    | One column per element                                                                                                                                                                                                                                                                                          |
+| `repeat`                                                                         | One column per element, closed under the path                                                                                                                                                                                                                                                                   |
+| View columns (`Materializable.toExternalValue`), `$fhirpath` (`getOutputColumn`) | The **external value** of each element                                                                                                                                                                                                                                                                          |
+| Search (`SearchColumnBuilder`, `DateMatcher`)                                    | Predicates on stored bounds that Parquet can push down                                                                                                                                                                                                                                                          |
+| All                                                                              | A traced operand fires once (#2594); `%rowIndex` advances once per element; an element's output type and its results do not depend on which annotations exist (FR-022, FR-023); its internal type may (§4.1), and where shapes meet, the merge rule reconciles them (§4.4), so `unionAll` sees consistent types |
 
 No client reads the engine's internal form. **It is free to change**, as long as the
 needs above still hold.
@@ -124,11 +135,11 @@ repeating primitives below a repeating parent, are listed under §6, question 5.
 The engine already pairs `x` with `_x` at traversal, inside the parent's lambda, where
 both are fields of one parent struct. What it builds from the pair differs by type:
 
-| Type | Engine form | Output |
-|---|---|---|
-| decimal | A numeric scalar; **the text is dropped** | Re-rendered from the numeric value |
-| date, dateTime, instant | `struct(value, range{__start, __end})`, computed **eagerly** | `value` |
-| Quantity | The stored struct, converted when used (`toEngineForm`) | Fitted shape (FR-059) |
+| Type                    | Engine form                                                  | Output                             |
+| ----------------------- | ------------------------------------------------------------ | ---------------------------------- |
+| decimal                 | A numeric scalar; **the text is dropped**                    | Re-rendered from the numeric value |
+| date, dateTime, instant | `struct(value, range{__start, __end})`, computed **eagerly** | `value`                            |
+| Quantity                | The stored struct, converted when used (`toEngineForm`)      | Fitted shape (FR-059)              |
 
 The eager date range has costs, recorded in tickets 42 and 43:
 
@@ -189,10 +200,10 @@ raw `_x` read 182.4 MB against 17.6 MB for the named fields
 **Primitive ids and extensions are behind a switch, off by default (D14, decision
 141).**
 
-| Switch | The element carries | `x.extension(…)`, `x.id` on a primitive |
-|---|---|---|
-| Off (default) | `value` and annotations | Empty, as if `_x.id` and `_x.extension` were absent from the JSON; no error |
-| On | `value`, `id`, `extension` and annotations | As stored. `id` and `extension` are read from `_x` by name, never the whole group, wherever the element is read, because they decide whether a position without a value is an element. The cost falls only on users who opt in (ticket 52) |
+| Switch        | The element carries                        | `x.extension(…)`, `x.id` on a primitive                                                                                                                                                                                                    |
+| ------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Off (default) | `value` and annotations                    | Empty, as if `_x.id` and `_x.extension` were absent from the JSON; no error                                                                                                                                                                |
+| On            | `value`, `id`, `extension` and annotations | As stored. `id` and `extension` are read from `_x` by name, never the whole group, wherever the element is read, because they decide whether a position without a value is an element. The cost falls only on users who opt in (ticket 52) |
 
 Annotations are never switched off in the engine; FR-021's switch governs only what ingest
 stores (decision 135). The switch is configuration, not an analysis of
@@ -231,22 +242,22 @@ name.given                                             // outputs value only
 
 ### 4.2 FHIR and System values
 
-| | FHIR primitive | System value |
-|---|---|---|
-| Comes from | Traversal of stored data | Conversion from FHIR, literals, functions |
-| Element | `struct(value, …)`, flat (§4.1) | `struct(value, …)`, flat |
-| Ids and extensions | Only with the switch on (D14), as content fields | No |
-| Annotations | Yes: the stored ones as `__` fields, the rest on demand | Yes: the available ones as `__` fields, the rest on demand |
-| Schema | Varies by path (fitted to the data) | Varies with which annotations are available |
+|                    | FHIR primitive                                          | System value                                               |
+| ------------------ | ------------------------------------------------------- | ---------------------------------------------------------- |
+| Comes from         | Traversal of stored data                                | Conversion from FHIR, literals, functions                  |
+| Element            | `struct(value, …)`, flat (§4.1)                         | `struct(value, …)`, flat                                   |
+| Ids and extensions | Only with the switch on (D14), as content fields        | No                                                         |
+| Annotations        | Yes: the stored ones as `__` fields, the rest on demand | Yes: the available ones as `__` fields, the rest on demand |
+| Schema             | Varies by path (fitted to the data)                     | Varies with which annotations are available                |
 
 A System value carries only the annotation fields that are available without
 computing. Where they come from depends on how the System value was made:
 
-| System value comes from | Its annotations |
-|---|---|
-| Conversion from FHIR (D8, decision 142) | `resolve_or_none(e, [annotation fields])`: the stored annotation fields that exist; `id`, `extension` and any content the System type lacks are dropped |
-| A literal, `@2000` | Constants built at plan time |
-| A function, such as `toDate()`, date arithmetic or `now()` | Computed on demand from `value`, or supplied directly by a function that already knows them |
+| System value comes from                                    | Its annotations                                                                                                                                         |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Conversion from FHIR (D8, decision 142)                    | `resolve_or_none(e, [annotation fields])`: the stored annotation fields that exist; `id`, `extension` and any content the System type lacks are dropped |
+| A literal, `@2000`                                         | Constants built at plan time                                                                                                                            |
+| A function, such as `toDate()`, date arithmetic or `now()` | Computed on demand from `value`, or supplied directly by a function that already knows them                                                             |
 
 An operator or function that accepts System types converts a FHIR operand to System
 first, as FHIRPath's implicit conversion requires, whatever the other operand is.
@@ -274,65 +285,67 @@ is not kept as an annotation when it converts.
 annotations follow the same rules as a primitive's: flat `__` fields where available
 without computing, otherwise computed by an accessor where an operation reads them.
 
-| Type | Content fields | Annotation fields |
-|---|---|---|
-| System.Quantity | `value` (`DECIMAL(38,6)`), `unit`, `code`, `system` | `__canonical_code`, `__canonical_value_exact` |
-| System.Coding | `system`, `code`, `version`, `display`, `userSelected` | None |
+| Type            | Content fields                                         | Annotation fields                             |
+| --------------- | ------------------------------------------------------ | --------------------------------------------- |
+| System.Quantity | `value` (`DECIMAL(38,6)`), `unit`, `code`, `system`    | `__canonical_code`, `__canonical_value_exact` |
+| System.Coding   | `system`, `code`, `version`, `display`, `userSelected` | None                                          |
 
 - **System.Quantity:**
-  - `value` is a System.Decimal, so it is a bare `DECIMAL(38,6)` (D13, decision 147). It
-    is the number, so there is no `__numeric`.
-  - `unit` is the unit as written (`days` in `4 days`) and `code` its code (`day`). The
-    exact-unit match reads `unit`.
-  - `system` is implied by the literal's form: a quoted unit is UCUM, a calendar keyword
-    is a calendar duration (`https://hl7.org/fhirpath/N1/calendar-duration`,
-    `CalendarDurationUnit.FHIRPATH_CALENDAR_DURATION_SYSTEM_URI`), and no unit is UCUM
-    `'1'`.
-  - There is no `id`, and no `comparator`: a FHIR quantity with a comparator has no
-    System form. Nor does one whose `value` the System.Decimal cannot hold, such as
-    `1.0E33`: its value is absent, as any such decimal is (§4.1), so it converts to null,
-    is not compared, and formats and converts to no unit, so its `toString()` is empty
-    (ticket 50, owner, 2026-11-12).
-  - Converting a FHIR quantity keeps its stored canonical fields and computes no
-    annotation (D8). Its `value` is `numeric` of the stored `value`. They are flat on the FHIR Quantity (§4.7) and stay flat on the System one, so
-    the accessor is `resolve_or_else(e, "__canonical_code", …)` on either.
-  - **The canonical form is a function of the quantity's System.Decimal value and its
-    unit, at ingest and in the engine (owner, 2026-11-12, ticket 50).** The value is the
-    quantity's `value` as the System.Decimal holds it, rounded half up to six fractional
-    digits: the stored `__numeric` where there is one, else the stored text decoded, which
-    gives the same number. Digits of a stored text beyond the sixth fractional one take
-    no part, so a stored `0.1234567 g` canonicalises to 0.123457 g and `1.0000001 g` to
-    1 g, and a value the System.Decimal cannot hold, such as `1.0E33`, has no canonical
-    form even where the canonical form would fit. `__canonical_value_exact` exists only so
-    that canonicalisation itself loses nothing: `1 ns` is 0.000000001 s, not 0 s. Because
-    ingest and the engine compute the same function, annotated and unannotated data
-    compare the same, and a quantity compares the same whether it is converted before it
-    is compared or not.
+    - `value` is a System.Decimal, so it is a bare `DECIMAL(38,6)` (D13, decision 147). It
+      is the number, so there is no `__numeric`.
+    - `unit` is the unit as written (`days` in `4 days`) and `code` its code (`day`). The
+      exact-unit match reads `unit`.
+    - `system` is implied by the literal's form: a quoted unit is UCUM, a calendar keyword
+      is a calendar duration (`https://hl7.org/fhirpath/N1/calendar-duration`,
+      `CalendarDurationUnit.FHIRPATH_CALENDAR_DURATION_SYSTEM_URI`), and no unit is UCUM
+      `'1'`.
+    - There is no `id`, and no `comparator`: a FHIR quantity with a comparator has no
+      System form. Nor does one whose `value` the System.Decimal cannot hold, such as
+      `1.0E33`: its value is absent, as any such decimal is (§4.1), so it converts to null,
+      is not compared, and formats and converts to no unit, so its `toString()` is empty
+      (ticket 50, owner, 2026-11-12).
+    - Converting a FHIR quantity keeps its stored canonical fields and computes no
+      annotation (D8). Its `value` is `numeric` of the stored `value`. They are flat on the FHIR Quantity (§4.7) and stay flat on the System one, so
+      the accessor is `resolve_or_else(e, "__canonical_code", …)` on either.
+    - **The canonical form is a function of the quantity's System.Decimal value and its
+      unit, at ingest and in the engine (owner, 2026-11-12, ticket 50).** The value is the
+      quantity's `value` as the System.Decimal holds it, rounded half up to six fractional
+      digits: the stored `__numeric` where there is one, else the stored text decoded, which
+      gives the same number. Digits of a stored text beyond the sixth fractional one take
+      no part, so a stored `0.1234567 g` canonicalises to 0.123457 g and `1.0000001 g` to
+      1 g, and a value the System.Decimal cannot hold, such as `1.0E33`, has no canonical
+      form even where the canonical form would fit. `__canonical_value_exact` exists only so
+      that canonicalisation itself loses nothing: `1 ns` is 0.000000001 s, not 0 s. Because
+      ingest and the engine compute the same function, annotated and unannotated data
+      compare the same, and a quantity compares the same whether it is converted before it
+      is compared or not.
 
-    | Quantity from | Canonical form from |
-    |---|---|
-    | Stored data | The stored annotation, or else computed from its System.Decimal value where an operation reads it (`QuantityEncoding.canonical`, read by `QuantityComparator` and the quantity search) |
-    | A literal | Its value rounded to `DECIMAL(38,6)`, the same rounding, as constants at plan time, so that its value and canonical form agree. A known limitation: `0.000000001 's'` is 0 s, so `1 'ns' = 0.000000001 's'` is false, though `1 'ns'` is exactly 0.000000001 s |
-    | Arithmetic or a function | Its `DECIMAL(38,6)` value, where an operation reads it |
+        | Quantity from            | Canonical form from                                                                                                                                                                                                                                            |
+        | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+        | Stored data              | The stored annotation, or else computed from its System.Decimal value where an operation reads it (`QuantityEncoding.canonical`, read by `QuantityComparator` and the quantity search)                                                                         |
+        | A literal                | Its value rounded to `DECIMAL(38,6)`, the same rounding, as constants at plan time, so that its value and canonical form agree. A known limitation: `0.000000001 's'` is 0 s, so `1 'ns' = 0.000000001 's'` is false, though `1 'ns'` is exactly 0.000000001 s |
+        | Arithmetic or a function | Its `DECIMAL(38,6)` value, where an operation reads it                                                                                                                                                                                                         |
 
-    Any operation that converts a FHIR quantity before it is compared keeps the stored
-    canonical fields it has: a merge (`a | 5 'kg'`; only if every side has them, §4.4),
-    `toQuantity()`, or another function that accepts System types (decision 152). Where
-    they are absent, the canonical form is computed from the System.Decimal value where
-    it is read, which is the value the stored annotation was computed from.
+        Any operation that converts a FHIR quantity before it is compared keeps the stored
+        canonical fields it has: a merge (`a | 5 'kg'`; only if every side has them, §4.4),
+        `toQuantity()`, or another function that accepts System types (decision 152). Where
+        they are absent, the canonical form is computed from the System.Decimal value where
+        it is read, which is the value the stored annotation was computed from.
 
-    A quantity search canonicalises its search value rounded the same way, and a number
-    search matches its rounded value: the implicit range of `eq` and `ne` is that of the
-    rounded value, so `eq0.0000002` searches as `eq0.000000`. A search on an integer
-    element rounds its search value too, before the integer rule for `eq` and `ne`, so
-    `eq1.0000001` finds 1. A quantity search value is rounded in its own unit, before it is
-    canonicalised. A search value outside the range matches nothing, under `ne` as well
-    (owner, 2026-11-12).
+        A quantity search canonicalises its search value rounded the same way, and a number
+        search matches its rounded value: the implicit range of `eq` and `ne` is that of the
+        rounded value, so `eq0.0000002` searches as `eq0.000000`. A search on an integer
+        element rounds its search value too, before the integer rule for `eq` and `ne`, so
+        `eq1.0000001` finds 1. A quantity search value is rounded in its own unit, before it is
+        canonicalised. A search value outside the range matches nothing, under `ne` as well
+        (owner, 2026-11-12).
 
-    The canonical form follows the System.Decimal's scale, so widening it, as
-    aehrc/pathling#2893, Consider 8 fractional digits for System.Decimal, proposes, would
-    change the canonical form of stored values with more than six fractional digits too.
-  - The canonical form is no longer always filled, which amends FR-059.
+        The canonical form follows the System.Decimal's scale, so widening it, as
+        aehrc/pathling#2893, Consider 8 fractional digits for System.Decimal, proposes, would
+        change the canonical form of stored values with more than six fractional digits too.
+
+    - The canonical form is no longer always filled, which amends FR-059.
+
 - **System.Coding:** a FHIR Coding's `id` and `extension` are dropped when it converts,
   as a primitive's are.
 
@@ -355,16 +368,16 @@ System fills a required field from the stored annotation, or computes it where n
 is stored. It sets an optional field to null where nothing is stored, and a null then
 means "not available: use the algorithm that does not need it". Suggested shapes:
 
-| Type | Shape |
-|---|---|
-| FHIR primitive | `struct(value, …)`, flat, as in §4.1 |
-| System.Date, DateTime, Instant | `{value, __start, __end}`, all required |
-| System.Time | `{value}`; the layout has no range for it |
-| System.Decimal | A bare `DECIMAL(38,6)` (D13) |
-| System.String | `{value, __hash}`, with `__hash` optional (the owner's example) |
-| System.Integer, System.Boolean | Bare scalars |
-| System.Quantity | `{value, unit, code, system}` with `value` a `DECIMAL(38,6)` (decision 150), and `__canonical_code` and `__canonical_value_exact` as required fields |
-| System.Coding | `{system, code, version, display, userSelected}` (decision 150) |
+| Type                           | Shape                                                                                                                                                |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FHIR primitive                 | `struct(value, …)`, flat, as in §4.1                                                                                                                 |
+| System.Date, DateTime, Instant | `{value, __start, __end}`, all required                                                                                                              |
+| System.Time                    | `{value}`; the layout has no range for it                                                                                                            |
+| System.Decimal                 | A bare `DECIMAL(38,6)` (D13)                                                                                                                         |
+| System.String                  | `{value, __hash}`, with `__hash` optional (the owner's example)                                                                                      |
+| System.Integer, System.Boolean | Bare scalars                                                                                                                                         |
+| System.Quantity                | `{value, unit, code, system}` with `value` a `DECIMAL(38,6)` (decision 150), and `__canonical_code` and `__canonical_value_exact` as required fields |
+| System.Coding                  | `{system, code, version, display, userSelected}` (decision 150)                                                                                      |
 
 To settle in the follow-up:
 
@@ -454,11 +467,11 @@ constant.
 
 An operation asks only for what it needs:
 
-| Expression | Builds |
-|---|---|
-| `Patient.birthDate` (output) | `value` |
-| `Patient.birthDate > @2000` | The bounds the comparison needs: stored fields on the left, constants on the right |
-| `birthdate=ge2000` (search) | `__start` and `__end` as plain attributes, so they can be pushed down. `ge` follows the FHIR R4 prefix table: the target's upper bound is after the parameter's, or the parameter contains the target (#2915). A plain conjunct on the upper bound sits beside it (decision 144) |
+| Expression                   | Builds                                                                                                                                                                                                                                                                           |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Patient.birthDate` (output) | `value`                                                                                                                                                                                                                                                                          |
+| `Patient.birthDate > @2000`  | The bounds the comparison needs: stored fields on the left, constants on the right                                                                                                                                                                                               |
+| `birthdate=ge2000` (search)  | `__start` and `__end` as plain attributes, so they can be pushed down. `ge` follows the FHIR R4 prefix table: the target's upper bound is after the parameter's, or the parameter contains the target (#2915). A plain conjunct on the upper bound sits beside it (decision 144) |
 
 Unused annotations are never computed. A stored one can still be read where the plan
 stops Spark from pruning it. A plain `select` of `birthDate` reads `birthDate` only. The
@@ -483,14 +496,14 @@ ever computes one. Traversal, conversion to System, crossing a lambda and mergin
 fill an annotation in. An absent annotation stays absent; it is never filled with null,
 because a null stored annotation is read as an absent value.
 
-| Step | Annotations | Computes an annotation |
-|---|---|---|
-| Traversal | `struct(value, …)`, flat, with the named stored annotations (§4.1) | No |
-| FHIR → System | `resolve_or_none`: stored annotation fields only; `id` and `extension` dropped. A decimal's value becomes `numeric(e)`, deferred | No |
-| Crossing a lambda | The element struct crosses | No |
-| Merge | `resolve_or_none` over the fields every side has; a literal's are constants | No |
-| Function result, such as `toDate()` | `value` only (rule A, §6 question 6) | No |
-| Accessor, such as `start(e)` in a comparison | `resolve_or_else(e, "__start", date_start(e.value))` | Only where nothing is stored |
+| Step                                         | Annotations                                                                                                                      | Computes an annotation       |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| Traversal                                    | `struct(value, …)`, flat, with the named stored annotations (§4.1)                                                               | No                           |
+| FHIR → System                                | `resolve_or_none`: stored annotation fields only; `id` and `extension` dropped. A decimal's value becomes `numeric(e)`, deferred | No                           |
+| Crossing a lambda                            | The element struct crosses                                                                                                       | No                           |
+| Merge                                        | `resolve_or_none` over the fields every side has; a literal's are constants                                                      | No                           |
+| Function result, such as `toDate()`          | `value` only (rule A, §6 question 6)                                                                                             | No                           |
+| Accessor, such as `start(e)` in a comparison | `resolve_or_else(e, "__start", date_start(e.value))`                                                                             | Only where nothing is stored |
 
 1. **Within one expression:** the accessors build only what the operation reads.
 2. **Across a lambda:** only the element struct crosses. Inside, the accessors emit
@@ -505,69 +518,69 @@ because a null stored annotation is read as an absent value.
    not a merge here: the engine does not implement it (ticket 50); were it added, its
    branches would merge in the same way.
 
-   The planner cannot tell whether shapes differ, so the existing deferred reconciler
-   (`MergeCast` and `UnresolvedMergeCombination`, ADR-0002) decides, with one new rule:
-   **annotation fields are intersected, not unioned.** It finds the annotation fields
-   every operand has, and projects each operand with `resolve_or_none` over that set.
-   `id` and `extension` are unioned for a FHIR result, and dropped for a System one (the drop
-   is built with the switch, ticket 17). A structure that the intersection leaves with no fields,
-   such as a metadata group that held only an annotation, is left out too, because nothing is
-   stored in it and Parquet cannot write an empty structure (owner, 2026-11-11). Unioning an annotation would fill it
-   with null on the side that lacks it, and a null stored annotation is read as an absent
-   value. That would be silently wrong. A null `id` or `extension` is safe, because it
-   means what an absent one means: no id, no extensions. A null annotation hides the
-   value it should have described.
+    The planner cannot tell whether shapes differ, so the existing deferred reconciler
+    (`MergeCast` and `UnresolvedMergeCombination`, ADR-0002) decides, with one new rule:
+    **annotation fields are intersected, not unioned.** It finds the annotation fields
+    every operand has, and projects each operand with `resolve_or_none` over that set.
+    `id` and `extension` are unioned for a FHIR result, and dropped for a System one (the drop
+    is built with the switch, ticket 17). A structure that the intersection leaves with no fields,
+    such as a metadata group that held only an annotation, is left out too, because nothing is
+    stored in it and Parquet cannot write an empty structure (owner, 2026-11-11). Unioning an annotation would fill it
+    with null on the side that lacks it, and a null stored annotation is read as an absent
+    value. That would be silently wrong. A null `id` or `extension` is safe, because it
+    means what an absent one means: no id, no extensions. A null annotation hides the
+    value it should have described.
+
 4. **Comparing and deduplicating** (`=`, `distinct()`, a union's deduplication) uses a
    key the type defines, never the element struct as such (decision 151). Spark's own
    equality over the struct would compare stored annotations, another producer's
    included, and equal values could compare unequal. An annotation enters a key only
    through its accessor.
 
-   | Value | Compared as |
-   |---|---|
-   | FHIR primitive | As if converted to its System type; the FHIR value may be read directly where the result is the same. `id` and `extension` take no part, whatever the switch (D14) |
-   | FHIR Quantity, FHIR Coding | As if converted to System. A union returns the FHIR elements, first occurrence kept. `id` and `extension` take no part, as on main |
-   | Other complex FHIR value | The element struct, with another producer's `__` fields stripped at every depth. Recognised annotations and nested `id` and `extension` stay |
-
-   - **Quantity keeps main's semantics.** There is no rounding to `DECIMAL(38,6)`. A
-     comparator gives empty. UCUM against non-UCUM is empty. Two non-UCUM quantities
-     compare values where `code` and `system` are identical; a null `system` never
-     matches.
-   - **A complex value's children are still in the stored layout.** Only the root
-     element is in engine form; a nested primitive is a plain value beside its stored
-     `_x`. Recognised annotations can stay in the struct because the value determines
-     them. That holds under `trust` and while the annotation step fills a whole dataset
-     or none of it. Per-row fill (ticket 38) would require stripping them too.
-   - **Stripping is planned from the schema.** It touches only the paths that carry
-     foreign fields, and in data Pathling wrote it does nothing.
-   - **A key is computed once per operation.** Deduplication pairs each element with its
-     key, `transform(a, e -> struct(key(e), e))`, then deduplicates on the key, keeping
-     the first element. A key of plain types can use Spark's own equality. Recovering the
-     first occurrence without a pairwise pass is left to implementation.
-   - **Deferred to an equality review** (ticket 26), with main's behaviour kept: primitive
-     `id` and `extension`; FHIR quantities without a System form compared structurally
-     (option C); nested-primitive deviations such as decimal scale; the fhirpath.js
-     cases moved from 3.16.4 to 5.1.0.
+    | Value                      | Compared as                                                                                                                                                        |
+    | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+    | FHIR primitive             | As if converted to its System type; the FHIR value may be read directly where the result is the same. `id` and `extension` take no part, whatever the switch (D14) |
+    | FHIR Quantity, FHIR Coding | As if converted to System. A union returns the FHIR elements, first occurrence kept. `id` and `extension` take no part, as on main                                 |
+    | Other complex FHIR value   | The element struct, with another producer's `__` fields stripped at every depth. Recognised annotations and nested `id` and `extension` stay                       |
+    - **Quantity keeps main's semantics.** There is no rounding to `DECIMAL(38,6)`. A
+      comparator gives empty. UCUM against non-UCUM is empty. Two non-UCUM quantities
+      compare values where `code` and `system` are identical; a null `system` never
+      matches.
+    - **A complex value's children are still in the stored layout.** Only the root
+      element is in engine form; a nested primitive is a plain value beside its stored
+      `_x`. Recognised annotations can stay in the struct because the value determines
+      them. That holds under `trust` and while the annotation step fills a whole dataset
+      or none of it. Per-row fill (ticket 38) would require stripping them too.
+    - **Stripping is planned from the schema.** It touches only the paths that carry
+      foreign fields, and in data Pathling wrote it does nothing.
+    - **A key is computed once per operation.** Deduplication pairs each element with its
+      key, `transform(a, e -> struct(key(e), e))`, then deduplicates on the key, keeping
+      the first element. A key of plain types can use Spark's own equality. Recovering the
+      first occurrence without a pairwise pass is left to implementation.
+    - **Deferred to an equality review** (ticket 26), with main's behaviour kept: primitive
+      `id` and `extension`; FHIR quantities without a System form compared structurally
+      (option C); nested-primitive deviations such as decimal scale; the fhirpath.js
+      cases moved from 3.16.4 to 5.1.0.
 
 ### 4.5 External output
 
-| Value | Output |
-|---|---|
-| System value | Its value |
-| FHIR primitive | `value` as stored (D10, decision 142), whether the switch is on or off |
-| A primitive's annotation fields | **Never** output as part of the primitive |
+| Value                                | Output                                                                                                                                    |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| System value                         | Its value                                                                                                                                 |
+| FHIR primitive                       | `value` as stored (D10, decision 142), whether the switch is on or off                                                                    |
+| A primitive's annotation fields      | **Never** output as part of the primitive                                                                                                 |
 | A System.Quantity's canonical fields | **Never** output: a returned System.Quantity is `{value, unit, code, system}` (decision 150, amended 2026-11-10; for review in ticket 40) |
-| Ids and extensions | Only when navigated to (`.extension(…)`, `.id`, switch on), or inside a complex value output in its fitted shape (FR-059), `_x` included |
+| Ids and extensions                   | Only when navigated to (`.extension(…)`, `.id`, switch on), or inside a complex value output in its fitted shape (FR-059), `_x` included  |
 
 **Decimals** are output by result type (D13, decision 147). The engine tells a stored decimal from a
 computed one by the collection's definition, as it does for Quantity. It does not
 inspect the schema. A union is stored only if all its operands are.
 
-| Path | Stored decimal (`FHIR.decimal`) | Computed decimal (`System.Decimal`) |
-|---|---|---|
-| View column (already `STRING`) | Today: the trimmed `DECIMAL(38,6)` text, so a stored `1.50` gives `"1.5"`. With ticket 16 (lexical decimals): **its stored text**, `"1.50"`. Only the values change, not the column type | The trimmed `DECIMAL(38,6)` text |
-| `fhirPathToColumn`, `$fhirpath` | `DECIMAL(38,6)` | `DECIMAL(38,6)` |
-| `toString()` | Its stored text | As today |
+| Path                            | Stored decimal (`FHIR.decimal`)                                                                                                                                                          | Computed decimal (`System.Decimal`) |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| View column (already `STRING`)  | Today: the trimmed `DECIMAL(38,6)` text, so a stored `1.50` gives `"1.5"`. With ticket 16 (lexical decimals): **its stored text**, `"1.50"`. Only the values change, not the column type | The trimmed `DECIMAL(38,6)` text    |
+| `fhirPathToColumn`, `$fhirpath` | `DECIMAL(38,6)`                                                                                                                                                                          | `DECIMAL(38,6)`                     |
+| `toString()`                    | Its stored text                                                                                                                                                                          | As today                            |
 
 Keys and comparisons stay numeric. The detection of stored against computed decimals is
 built now (ticket 41), and the view output switches to the stored text in one change when ticket 16
@@ -614,22 +627,22 @@ A miss costs one extra parse, never a wrong result.
 
 Every annotation is one scalar field, in the container its element owns (decision 135).
 
-| Type | Fields | Example |
-|---|---|---|
-| date, dateTime, instant | `__start`, `__end` (upstream names) | `_birthDate.__start` |
-| decimal | `__numeric` | `_valueDecimal.__numeric` |
-| Quantity | `__canonical_code`, `__canonical_value_exact` (FlexiDecimal). Pathling does not write `__canonical_value` at the spec's fixed scale (§6, question 4) | `valueQuantity.__canonical_value_exact` |
+| Type                    | Fields                                                                                                                                               | Example                                 |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| date, dateTime, instant | `__start`, `__end` (upstream names)                                                                                                                  | `_birthDate.__start`                    |
+| decimal                 | `__numeric`                                                                                                                                          | `_valueDecimal.__numeric`               |
+| Quantity                | `__canonical_code`, `__canonical_value_exact` (FlexiDecimal). Pathling does not write `__canonical_value` at the spec's fixed scale (§6, question 4) | `valueQuantity.__canonical_value_exact` |
 
 The quantity follows the legacy (Bunsen) line, which already stores the canonical form
 flat, exact and inside the element:
 
-| Legacy | Proposed |
-|---|---|
-| `_code_canonicalized` (string) | `__canonical_code` |
+| Legacy                                | Proposed                  |
+| ------------------------------------- | ------------------------- |
+| `_code_canonicalized` (string)        | `__canonical_code`        |
 | `_value_canonicalized` (FlexiDecimal) | `__canonical_value_exact` |
 
 This replaces today's `__canonical_exact: struct<value FlexiDecimal, code>`, and
-supersedes decision 137. The name says *code*, not *unit*: in FHIR, `Quantity.unit` is
+supersedes decision 137. The name says _code_, not _unit_: in FHIR, `Quantity.unit` is
 the display text, and canonicalisation yields a UCUM code.
 
 **There is no canonical system field.** Only a quantity whose system is UCUM, or a definite
@@ -656,13 +669,13 @@ to validation and `trust` (tickets 31 and 38) under any layout.
 
 ## 5. Alternatives
 
-| Option | Idea | Why not now |
-|---|---|---|
-| **B: several columns** | A representation holds parallel `values` and `groups` arrays and zips them only at lambda boundaries | It zips at every `where`, `forEach` and `repeat` anyway, because of closure. It must keep positions aligned through `removeNulls` and `flatten`, handle `_x` without `x` (decision 72), and must not duplicate traced operands. Held as a fallback if A is markedly slower. |
-| **C: a Catalyst rule** | Keep A, and add a rule that simplifies a field read through the engine's struct and `CASE WHEN` builders | Adds a custom rule to maintain across Spark upgrades. Held as a fallback if A cannot prune or push down. |
-| **D: store pre-zipped** | Store `array<struct{value, id, extension, …}>` | Breaks the PoF spec's JSON-shaped layout, the JSON projection (ticket 35) and legacy parity. |
-| **Grouped annotations** *(for review)* | `__bounds{low, upper}` and `__canonical{value, code}` as structs | The struct guarantees that both fields are in the schema, but its fields are still nullable in every row, and it brings back grouping in the engine. It deviates from upstream's flat `start` and `end`. **To discuss.** |
-| **Renaming to `__bound_low` and `__bound_upper`** | Match FHIRPath's `lowBoundary()` and `highBoundary()` | Deviates from upstream with no functional gain. |
+| Option                                            | Idea                                                                                                     | Why not now                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **B: several columns**                            | A representation holds parallel `values` and `groups` arrays and zips them only at lambda boundaries     | It zips at every `where`, `forEach` and `repeat` anyway, because of closure. It must keep positions aligned through `removeNulls` and `flatten`, handle `_x` without `x` (decision 72), and must not duplicate traced operands. Held as a fallback if A is markedly slower. |
+| **C: a Catalyst rule**                            | Keep A, and add a rule that simplifies a field read through the engine's struct and `CASE WHEN` builders | Adds a custom rule to maintain across Spark upgrades. Held as a fallback if A cannot prune or push down.                                                                                                                                                                    |
+| **D: store pre-zipped**                           | Store `array<struct{value, id, extension, …}>`                                                           | Breaks the PoF spec's JSON-shaped layout, the JSON projection (ticket 35) and legacy parity.                                                                                                                                                                                |
+| **Grouped annotations** _(for review)_            | `__bounds{low, upper}` and `__canonical{value, code}` as structs                                         | The struct guarantees that both fields are in the schema, but its fields are still nullable in every row, and it brings back grouping in the engine. It deviates from upstream's flat `start` and `end`. **To discuss.**                                                    |
+| **Renaming to `__bound_low` and `__bound_upper`** | Match FHIRPath's `lowBoundary()` and `highBoundary()`                                                    | Deviates from upstream with no functional gain.                                                                                                                                                                                                                             |
 
 ## 6. Open questions
 
@@ -670,32 +683,32 @@ to validation and `trust` (tickets 31 and 38) under any layout.
    discuss (§5). Left as flat for now (owner, 2026-11-10), with the owner's argument for
    grouping recorded. The measurement below does not gate ticket 42, which builds flat;
    the question is parked (owner, 2026-11-10):
-   - **For grouping, one annotation per kind** (`__range{start, end}`,
-     `__canonical{code, value}`): the engine needs both fields of a kind, and one alone
-     is of little value. Every date comparison reads both bounds of each operand, and a
-     canonical code without its value is useless. Grouping removes the partial schema,
-     makes FR-023 and the merge rule work per kind, and matches today's stored
-     `__canonical_exact`. Decision 152's rule still holds: a `__` field's value may be a
-     struct.
-   - **Against:** it deviates from upstream's flat `start` and `end`, a second
-     amendment through ticket 46; grouping by use partly reverses ticket 42's case for
-     freeing the layout from the computation; the struct still allows a null field in a
-     row; and decisions 135, 149 and 152, §4.7, FR-005 and the examples change. Inside a
-     lambda, `date_range(v).start` and `.end` still need the per-thread memoisation
-     (§4.6), as flat fields do.
-   - **To measure before deciding:** search reads one bound (`ge` reads `__end`) and
-     relies on Parquet pushdown. Spark pushes down predicates on nested struct fields
-     (`nestedPredicatePushdownEnabled`, Spark 3.1 and later), but this is not measured
-     for `_birthDate.__range.end`. If it pushes down, grouping per kind is the better
-     fit.
-   - **A cost of flat annotations at ingest (owner, 2026-11-10).** Computing a quantity's
-     canonical code and value as two scalar functions over one memoised canonicalisation costs
-     about 9–11% more at ingest than one grouped function returning both, once the fields are
-     passed as columns: the second call's cache work and input conversion, while encoding the
-     output is negligible
-     ([evidence](../evidence/ticket-42-memoisation.md#profiling-the-quantity-slowdown-owner-2026-11-10)).
-     A grouped annotation would be computed by one call. The cost falls on ingest only; the engine
-     reads stored annotations where they are present.
+    - **For grouping, one annotation per kind** (`__range{start, end}`,
+      `__canonical{code, value}`): the engine needs both fields of a kind, and one alone
+      is of little value. Every date comparison reads both bounds of each operand, and a
+      canonical code without its value is useless. Grouping removes the partial schema,
+      makes FR-023 and the merge rule work per kind, and matches today's stored
+      `__canonical_exact`. Decision 152's rule still holds: a `__` field's value may be a
+      struct.
+    - **Against:** it deviates from upstream's flat `start` and `end`, a second
+      amendment through ticket 46; grouping by use partly reverses ticket 42's case for
+      freeing the layout from the computation; the struct still allows a null field in a
+      row; and decisions 135, 149 and 152, §4.7, FR-005 and the examples change. Inside a
+      lambda, `date_range(v).start` and `.end` still need the per-thread memoisation
+      (§4.6), as flat fields do.
+    - **To measure before deciding:** search reads one bound (`ge` reads `__end`) and
+      relies on Parquet pushdown. Spark pushes down predicates on nested struct fields
+      (`nestedPredicatePushdownEnabled`, Spark 3.1 and later), but this is not measured
+      for `_birthDate.__range.end`. If it pushes down, grouping per kind is the better
+      fit.
+    - **A cost of flat annotations at ingest (owner, 2026-11-10).** Computing a quantity's
+      canonical code and value as two scalar functions over one memoised canonicalisation costs
+      about 9–11% more at ingest than one grouped function returning both, once the fields are
+      passed as columns: the second call's cache work and input conversion, while encoding the
+      output is negligible
+      ([evidence](../evidence/ticket-42-memoisation.md#profiling-the-quantity-slowdown-owner-2026-11-10)).
+      A grouped annotation would be computed by one call. The cost falls on ingest only; the engine
+      reads stored annotations where they are present.
 2. **`$fhirpath` results on the server.** Decided (owner, 2026-11-06): a FHIR primitive
    in a typed `Parameters` result carries its value only, as every other external
    output does (§4.5). Its extensions are returned only when the expression asks for
@@ -709,48 +722,48 @@ to validation and `trust` (tickets 31 and 38) under any layout.
    candidate for the performance follow-up raised through ticket 26.
 5. **How the element meets the §2 constraint on unused metadata.** Decided in decisions
    140, 141 and 143:
-   - The element carries the named annotations, not the raw `_x` (D2), and ids and
-     extensions only with the switch on (D14). The engine does no FHIRPath-level
-     analysis of which fields an expression uses (P0), so shaping each element per
-     expression (L1) is not built.
-   - Reads are pruned by the shapes the engine emits (L2, decision 143): compute-first (deferred
-     until Pathling builds on a Spark that prunes through it; §8), existence rewrites, and pairing a repeating primitive with
-     `arrays_zip(x, _x.__start, _x.__end)`, each extracted array guarded with
-     `coalesce(x, array())`. Tests assert the plan shape and equal results.
-   - Known exceptions: a singular annotated output reads its annotation fields;
-     `period.start` reads `_start`; a repeating primitive below a repeating parent reads
-     its whole `_x`; and on Spark 4.0–4.2 most views still read their repeating parents
-     whole (on 4.0.2 these shapes pruned 4 of 26 views).
-   - A Catalyst rule that prunes through higher-order functions (option C, D3b) is a
-     separate optimisation experiment, tried regardless, and not the remedy for an H1
-     regression ([evidence](../evidence/annotations-design-lambda-pruning-rule.md)).
+    - The element carries the named annotations, not the raw `_x` (D2), and ids and
+      extensions only with the switch on (D14). The engine does no FHIRPath-level
+      analysis of which fields an expression uses (P0), so shaping each element per
+      expression (L1) is not built.
+    - Reads are pruned by the shapes the engine emits (L2, decision 143): compute-first (deferred
+      until Pathling builds on a Spark that prunes through it; §8), existence rewrites, and pairing a repeating primitive with
+      `arrays_zip(x, _x.__start, _x.__end)`, each extracted array guarded with
+      `coalesce(x, array())`. Tests assert the plan shape and equal results.
+    - Known exceptions: a singular annotated output reads its annotation fields;
+      `period.start` reads `_start`; a repeating primitive below a repeating parent reads
+      its whole `_x`; and on Spark 4.0–4.2 most views still read their repeating parents
+      whole (on 4.0.2 these shapes pruned 4 of 26 views).
+    - A Catalyst rule that prunes through higher-order functions (option C, D3b) is a
+      separate optimisation experiment, tried regardless, and not the remedy for an H1
+      regression ([evidence](../evidence/annotations-design-lambda-pruning-rule.md)).
 6. **Which form is the truth for a computed System value.** Deferred (owner,
    2026-11-06) until quantity or date arithmetic is designed; neither is implemented
    (`MathOperator` rejects both). A System value with annotations holds two forms of
    one value, and an operation that changes `value` but passes its operand's annotation
    fields through leaves a stale annotation. The accessor prefers a present annotation, so
    later comparisons would be silently wrong.
-   - **Default until then, rule A:** an operation that produces a new value produces no
-     annotations. Annotations enter a System value only by conversion from FHIR, as
-     literal constants, or by a merge (§4.4); any other result is `value` only, and an
-     accessor computes an annotation where it is read. The one value-changing function
-     on an annotated type today, `toQuantity(unit)`, may instead carry the canonical
-     form over, because a change of unit leaves it unchanged.
-   - **Quantity, to consider:** a two-way form. `unit`, `code` and `system` are
-     required; `value` and the canonical form are each optional, at least one present,
-     and each derived from the other where absent (UCUM in either direction). An
-     operation writes only the form it computed: cross-unit `+` and `-` in canonical
-     space write the canonical form, and the value is derived where read. A quantity
-     with no canonical form (not UCUM, or a calendar duration above seconds) must carry
-     `value`. This would amend decision 150's rule that arithmetic takes its canonical
-     form from the decimal.
-   - **Dates, to consider:** the range cannot be the truth. It loses the offset and the
-     absence of a timezone, and date arithmetic is not closed over ranges
-     (`@2024-02 + 1 month`, and the clamping of Jan 31 + 1 month). A structured form,
-     `{local timestamp, precision, offset}`, from which both the range and the text
-     derive, is the candidate.
-   - **Tests:** the ticket that builds the arithmetic adds a test-time check that every
-     System value it produces has annotation fields equal to what its accessor would compute.
+    - **Default until then, rule A:** an operation that produces a new value produces no
+      annotations. Annotations enter a System value only by conversion from FHIR, as
+      literal constants, or by a merge (§4.4); any other result is `value` only, and an
+      accessor computes an annotation where it is read. The one value-changing function
+      on an annotated type today, `toQuantity(unit)`, may instead carry the canonical
+      form over, because a change of unit leaves it unchanged.
+    - **Quantity, to consider:** a two-way form. `unit`, `code` and `system` are
+      required; `value` and the canonical form are each optional, at least one present,
+      and each derived from the other where absent (UCUM in either direction). An
+      operation writes only the form it computed: cross-unit `+` and `-` in canonical
+      space write the canonical form, and the value is derived where read. A quantity
+      with no canonical form (not UCUM, or a calendar duration above seconds) must carry
+      `value`. This would amend decision 150's rule that arithmetic takes its canonical
+      form from the decimal.
+    - **Dates, to consider:** the range cannot be the truth. It loses the offset and the
+      absence of a timezone, and date arithmetic is not closed over ranges
+      (`@2024-02 + 1 month`, and the clamping of Jan 31 + 1 month). A structured form,
+      `{local timestamp, precision, offset}`, from which both the range and the text
+      derive, is the candidate.
+    - **Tests:** the ticket that builds the arithmetic adds a test-time check that every
+      System value it produces has annotation fields equal to what its accessor would compute.
 
 ## 7. How the design is validated
 
@@ -775,7 +788,7 @@ If A is markedly slower than B or C on these, those options are reconsidered.
 
 - **Spec:** FR-005 is rewritten as flat quantity fields, and decision 137 is superseded.
   FR-059's System types are amended by decision 150: System.Quantity is `{value, unit,
-  code, system}`, its `value` a `DECIMAL(38,6)` with no `_value` group, its flat canonical
+code, system}`, its `value` a `DECIMAL(38,6)` with no `_value` group, its flat canonical
   annotations available or computed on demand rather than always filled, and with no `id`
   or `comparator`; System.Coding has no `id`. In code, `QuantityEncoding` changes its value
   type, and the canonical accessor is emitted on the FHIR operand. Decision 135 is kept

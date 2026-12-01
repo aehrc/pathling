@@ -81,11 +81,15 @@ the source but not lexically identical to it:
 A decimal read from XML is stored as the text the source used.
 
 If you query decimals directly, parse them as numbers rather than comparing
-their text. Pathling's own queries decode the text to a decimal with a
-precision of 38 and a scale of 6, the type the specification gives the numeric
-annotation of a decimal, or read that annotation where it is stored (see
-[Annotations](#annotations)). A decimal column in a query's output has this
-type.
+their text. Pathling's own queries compute with decimals at a precision of 38
+and a scale of 6, and a decimal column in a query's output has this type. They
+read a decimal's numeric annotation where it is stored (see
+[Annotations](#annotations)), or otherwise decode the text to the value the
+annotation would hold, and then round that value half-up to six fractional
+digits. Because the value is rounded twice, first to eight fractional digits
+and then to six, text that rounds up to a tie at eight places moves away from
+zero: `0.123456495` gives `0.123457`. A stored decimal with more than 30
+integer digits has no value in a query.
 
 ### What is not stored
 
@@ -158,10 +162,14 @@ The options are named in the Python and R form; in Java they are
 `enableNumericAnnotation`, `enableRangeAnnotation` and
 `enableCanonicalAnnotation` on the schema configuration.
 
-- **Numeric.** The decimal's value as a `DECIMAL(38,6)`, Pathling's own decoding
-  of the stored text. It is stored as the last field of the decimal's
-  `_`-prefixed structure, for example `_factorOverride.__numeric`, rather than
-  as the specification's sibling field `__factorOverride_numeric`.
+- **Numeric.** The decimal's value as a `DECIMAL(38,8)`, the type the
+  specification gives it: the stored text rounded to eight fractional digits,
+  or null where the text is not a decimal or the rounded value has more than 30
+  integer digits. A defined schema that includes the annotation declares it at
+  this type. It is stored as the last field of the decimal's `_`-prefixed
+  structure, for example `_factorOverride.__numeric`, rather than as the
+  specification's sibling field `__factorOverride_numeric`. See
+  [Rounding of the numeric annotation](#rounding-of-the-numeric-annotation).
 - **Range.** The earliest and the latest instant that the precision of the value
   allows, as timestamps adjusted to UTC. `1980` has the range
   `1980-01-01T00:00:00Z` to `1980-12-31T23:59:59.999999Z`, and a value stated to
@@ -170,13 +178,37 @@ The options are named in the Python and R form; in Java they are
   `_`-prefixed structure, for example `_birthDate.__start` and
   `_birthDate.__end`.
 - **Canonical.** A quantity's unit code and value, converted to the base units
-  of [UCUM](https://ucum.org/): `__canonical_code` is the canonical unit code,
+  of [UCUM](https://ucum.org/) from the value rounded to eight fractional
+  digits, as the numeric annotation holds it: `__canonical_code` is the canonical unit code,
   and `__canonical_value_exact` is the value in that unit, as a structure of an
   unscaled `DECIMAL(38,0)` and a scale, so that quantities that differ by orders
   of magnitude stay distinct. They are stored as the last fields of the
   quantity's own structure, and are null for a quantity whose unit UCUM cannot
   convert. They replace the specification's fixed-scale `__canonical`, which is
   not stored.
+
+### Rounding of the numeric annotation
+
+The specification rounds the numeric annotation half to even. Pathling rounds
+it half away from zero, because that is what a cast from text to a decimal does
+in Spark and in other SQL engines, and Spark has no native way to round text
+half to even exactly. The two differ only where the text is exactly halfway at
+the ninth fractional digit:
+
+| Text           | Pathling      | Specification |
+| -------------- | ------------- | ------------- |
+| `1.123456785`  | `1.12345679`  | `1.12345678`  |
+| `0.000000005`  | `0.00000001`  | `0.00000000`  |
+| `-0.000000005` | `-0.00000001` | `0.00000000`  |
+| `1.1234567851` | `1.12345679`  | `1.12345679`  |
+
+A proposal to change the specification is
+[aehrc/parquet-on-fhir#17](https://github.com/aehrc/parquet-on-fhir/issues/17).
+
+Pre-release builds of Pathling stored the numeric annotation as a
+`DECIMAL(38,6)`. Such data is still read, but query results over it, and over a
+table that mixes it with data stored as a `DECIMAL(38,8)`, are not supported.
+Encode the data again, or pass it through `annotate` with `recompute_annotations`.
 
 ### Timestamps
 

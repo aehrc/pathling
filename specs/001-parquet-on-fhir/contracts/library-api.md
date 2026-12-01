@@ -5,16 +5,16 @@ Python and R.
 
 ## Preserved unchanged
 
-| Surface | Note |
-| --- | --- |
-| Encoding resources from strings | Signature and semantics preserved in all three languages. |
-| Encoding bundles | Preserved. Bundles remain transport carriers, exploded to per-type tables. |
-| Decoding resources to strings | Preserved. |
-| XML input | Preserved, by converting to JSON before ingest. |
-| Reading and writing Parquet, Delta, catalog tables and NDJSON | Preserved. |
-| Terminology operations on Coding columns | Signatures and behaviour unchanged for correctly shaped input. |
-| Evaluating FHIRPath to a column, and against a single resource | Signatures preserved. |
-| Running ViewDefinitions | Preserved. |
+| Surface                                                        | Note                                                                       |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Encoding resources from strings                                | Signature and semantics preserved in all three languages.                  |
+| Encoding bundles                                               | Preserved. Bundles remain transport carriers, exploded to per-type tables. |
+| Decoding resources to strings                                  | Preserved.                                                                 |
+| XML input                                                      | Preserved, by converting to JSON before ingest.                            |
+| Reading and writing Parquet, Delta, catalog tables and NDJSON  | Preserved.                                                                 |
+| Terminology operations on Coding columns                       | Signatures and behaviour unchanged for correctly shaped input.             |
+| Evaluating FHIRPath to a column, and against a single resource | Signatures preserved.                                                      |
+| Running ViewDefinitions                                        | Preserved.                                                                 |
 
 No public signature is removed or narrowed, with one exception (decision 87): the
 Java `encode` and `encodeBundle` overloads that return a dataset typed by a HAPI
@@ -24,12 +24,12 @@ streaming dataset fails until the dense schema arrives, after #2367 (owner,
 
 ## Options added
 
-| Option | Meaning | Default |
-| --- | --- | --- |
-| Schema mode | Whether the stored schema is fitted to the data or comprises every defined element. Dense arrives in M6; until then fitted is the only value and the option is not offered. | Fitted |
-| Annotation toggles | Enable or disable each annotation individually. | All enabled |
-| Layout detection opt-out | Per source, for conforming data the detector misclassifies; the data is then read as it is. | Detection enabled |
-| Read schema supply | Per source. Supplies the schema a read uses instead of merging every file's. | Unset, so schemas are merged |
+| Option                   | Meaning                                                                                                                                                                     | Default                      |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| Schema mode              | Whether the stored schema is fitted to the data or comprises every defined element. Dense arrives in M6; until then fitted is the only value and the option is not offered. | Fitted                       |
+| Annotation toggles       | Enable or disable each annotation individually.                                                                                                                             | All enabled                  |
+| Layout detection opt-out | Per source, for conforming data the detector misclassifies; the data is then read as it is.                                                                                 | Detection enabled            |
+| Read schema supply       | Per source. Supplies the schema a read uses instead of merging every file's.                                                                                                | Unset, so schemas are merged |
 
 All are surfaced in Java, Python and R.
 
@@ -108,7 +108,7 @@ and a dense one once that mode arrives.
 Where the element is absent from a dataset's schema, the column is a null of the
 type the definitions give that element — not an untyped column. So it can be
 written to Parquet, and its reported type is the element's FHIR type rather than
-the null type. Absent *complex* elements are represented internally by the bottom
+the null type. Absent _complex_ elements are represented internally by the bottom
 type. That can reach a caller through the expression-to-column API — an
 expression whose result is a complex element the dataset does not carry — and a
 bottom-typed column **cannot be written to Parquet or ORC**, and is **omitted**
@@ -124,7 +124,7 @@ column and required a ViewDefinition to declare a type to recover one.
 A ViewDefinition column that declares a FHIR type produces an output column of
 that type whether or not the element is present in the data — unchanged.
 
-A column that declares *no* type, over an absent element, now also succeeds: the
+A column that declares _no_ type, over an absent element, now also succeeds: the
 definitions supply the type. Declaring column types remains good practice and is
 what shareable views do, but it is no longer the difference between a view that
 runs and one that fails on fitted data.
@@ -183,8 +183,39 @@ How the number reaches a caller depends on the path, in Java, Python and R:
   keeps a decimal's lexical form, a stored decimal will be output as its stored
   text instead. The column stays a string, and only values change.
 - **The expression-to-column API**, `fhirPathToColumn`, returns the value as
-  `DECIMAL(38,6)`. What it and `$fhirpath` return is to be specified by ticket
-  40.
+  `DECIMAL(38,6)`. What it and `$fhirpath` return is to be specified by ticket 40.
+
+### The numeric annotation is stored as DECIMAL(38,8)
+
+**Behaviour change (#2893).** These go in the release notes, in Java, Python
+and R:
+
+- **The annotation's type and rounding.** A decimal's `__numeric` annotation,
+  on a decimal element and on a quantity's `_value`, and as a defined schema
+  declares it, is stored as `DECIMAL(38,8)`, the type the Parquet on FHIR
+  specification gives it. It was `DECIMAL(38,6)` in pre-release builds. It holds
+  the text rounded to eight fractional digits, with a halfway value rounded away
+  from zero, where the specification rounds half-even: a documented divergence,
+  which differs only for text exactly halfway at the ninth fractional digit
+  (aehrc/parquet-on-fhir#17). Results over data annotated at `DECIMAL(38,6)`
+  are not supported.
+- **Decoding through eight places.** The engine still computes a decimal as
+  `DECIMAL(38,6)`. A decimal's text, stored or given to `toDecimal()`,
+  `toQuantity()` or a search parameter, is rounded half-up to eight fractional
+  digits and then to six. Text that rounds up to a tie at eight places therefore
+  moves by `0.000001` away from zero: `0.123456495` gives `0.123457`, where it
+  gave `0.123456`.
+- **Stored decimals with 31 or 32 integer digits are empty.** The annotation
+  holds at most 30 integer digits, so such a stored or decoded decimal, and a
+  quantity with such a value, now has no value, where since ticket 41 it had
+  one. A computed number and a literal keep up to 32.
+- **Quantities compare at eight places.** A quantity's canonical form is
+  converted from its value at eight fractional digits, so a stored quantity
+  compared directly, or matched by a quantity search, keeps its seventh and
+  eighth digits: a stored `1.0000001 g` is no longer equal to `1 'g'`, and a
+  stored `0.0000002 kg` now matches `0.2 'mg'`. A stored quantity converted to a
+  System quantity, by `toQuantity()`, a union or `distinct()`, compares by its
+  six-place value, so `valueQuantity.toQuantity() = 1 'g'` stays true.
 
 ### A Coding the engine builds has six fields
 

@@ -48,7 +48,12 @@ FR-002, FR-035 and FR-059, `data-model.md`, the site's schema page and ADR 0003 
 for the annotation and the half-up divergence, and that none names `DECIMAL(38,6)` as its type:
 
 ```bash
-grep -rn "38, *6" site/docs specs/001-parquet-on-fhir docs/adr | grep -i "numeric\|annotation"
+grep -rn "38, *6" site/docs docs/adr specs/001-parquet-on-fhir/spec.md \
+  specs/001-parquet-on-fhir/data-model.md specs/001-parquet-on-fhir/contracts \
+  | grep -i "numeric\|annotation"
 ```
 
-Expect no line describing the annotation.
+Expect no line giving `DECIMAL(38,6)` as the annotation's type: the remaining lines name
+System.Decimal, or the type the annotation had before this change. The evidence records, issues
+and dated design documents under `specs/001-parquet-on-fhir/` are history and are not checked; the
+two design documents carry a note pointing here.

@@ -194,17 +194,17 @@ FR-011, FR-013).
 **Independent Test**: The grep in step 5 of `quickstart.md` finds no line giving `(38,6)` as the
 annotation's type, and each document names the divergence.
 
-- [ ] T029 [P] [US4] Fold `contracts/numeric-annotation.md` into the decimal section of
+- [x] T029 [P] [US4] Fold `contracts/numeric-annotation.md` into the decimal section of
       `specs/001-parquet-on-fhir/contracts/storage-layout.md`: type, half-up rounding as a divergence
       linking aehrc/parquet-on-fhir#17, range, and reading other types as unsupported (FR-009, FR-013).
-- [ ] T030 [P] [US4] Update `specs/001-parquet-on-fhir/contracts/engine-semantics.md` and
+- [x] T030 [P] [US4] Update `specs/001-parquet-on-fhir/contracts/engine-semantics.md` and
       `specs/001-parquet-on-fhir/data-model.md` with the decoding rule through eight places and the
       30-digit range.
-- [ ] T031 [P] [US4] Amend FR-002, FR-035 (half-up arithmetic stated) and FR-059 of
+- [x] T031 [P] [US4] Amend FR-002, FR-035 (half-up arithmetic stated) and FR-059 of
       `specs/001-parquet-on-fhir/spec.md`, and any `(38,6)` annotation entry in `SPEC_CLARIFICATIONS.md`.
-- [ ] T032 [P] [US4] Update `site/docs/libraries/io/schema.md` and
+- [x] T032 [P] [US4] Update `site/docs/libraries/io/schema.md` and
       `docs/adr/0003-annotations-are-optional.md`.
-- [ ] T033 [P] [US4] Record the release-notes items in
+- [x] T033 [P] [US4] Record the release-notes items in
       `specs/001-parquet-on-fhir/contracts/library-api.md` (annotation type and rounding, decoding
       through eight places and its double-rounding change, 31- and 32-digit stored decimals now empty)
       and add a line for them to `specs/001-parquet-on-fhir/issues/28-completion-checklist.md` (FR-011).

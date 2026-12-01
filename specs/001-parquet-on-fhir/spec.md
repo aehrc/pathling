@@ -330,7 +330,18 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
 - **FR-002**: Decimals MUST be stored as text, accompanied by a numeric
   annotation. The stored text MUST be numerically equal to the source, as a
   double holds it until OQ-1 is answered; whether it preserves the source's
-  lexical form, and its precision beyond a double, is OQ-1.
+  lexical form, and its precision beyond a double, is OQ-1. The annotation MUST
+  be the specification's `DECIMAL(38,8)`, holding the text rounded to eight
+  fractional digits with a halfway value rounded away from zero, and MUST be
+  null where the text is not a decimal or the rounded value has more than 30
+  integer digits (#2893). **Known deviation.** The specification rounds
+  half-even; the two differ only for text exactly halfway at the ninth
+  fractional digit, and aehrc/parquet-on-fhir#17 asks the specification to
+  change. Every conversion of a decimal's text to the engine's System.Decimal
+  MUST go through the annotation's value and then round half-up to six
+  fractional digits (FR-035), so that annotated and unannotated data agree. An
+  annotation stored at another decimal type is still read, but results over
+  such data are not supported.
 - **FR-003**: Primitive element ids and extensions MUST be stored in the
   primitive metadata group beside the element, when the ingest option that
   stores them is on; it is off by default, and they are then dropped silently
@@ -493,16 +504,23 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
 - **FR-034**: The engine MUST be able to navigate to a primitive element's id
   and extensions.
 - **FR-035**: Query-time decimal precision MUST be the engine's System.Decimal,
-  `DECIMAL(38,6)`, the type the Parquet on FHIR specification gives the
-  `numeric` annotation, and the cap MUST be documented. It was `DECIMAL(32,6)`
+  `DECIMAL(38,6)`, and the cap MUST be documented. It is narrower than the
+  `numeric` annotation, `DECIMAL(38,8)` (FR-002), which the engine narrows to it,
+  rounding half-up (#2893). It was `DECIMAL(32,6)`
   before ticket 41, which keeps the six fractional digits and widens the range
   to 32 integer digits, so a value with 27 to 32 integer digits, null before,
   now has a value (owner, 2026-10-26). **Known deviation.** FHIRPath requires a
   Decimal to provide at least the range (-10^28+1)/10^8 to (10^28-1)/10^8 with a
   step of 10^-8, which is `DECIMAL(28,8)`. `DECIMAL(38,6)` covers the range but
-  keeps 6 fractional digits. Whether to move to `DECIMAL(38,8)`, with an
-  upstream proposal for the annotation's type, is a follow-up issue that ticket
-  26 raises.
+  keeps 6 fractional digits, and arithmetic results are rounded half-up to six
+  fractional digits, as Spark rounds them. #2893 kept the System.Decimal at
+  `DECIMAL(38,6)` and moved only the annotation to `DECIMAL(38,8)`, because Spark
+  narrows the result of arithmetic on `DECIMAL(38,8)` operands to six or seven
+  fractional digits, so an eight-digit System.Decimal would not give eight-digit
+  arithmetic (owner, 2026-12-01). A decimal decoded from stored text, or from a
+  string, therefore has at most 30 integer digits, the annotation's range, and
+  is rounded twice, to eight places and then to six; a computed number and a
+  decimal literal keep up to 32.
 - **FR-036**: Unnesting MUST NOT reduce a read to a single leaf of a repeated
   element, because that drops rows from files lacking that leaf.
 - **FR-054**: A column expression MUST be valid over every schema conforming to
@@ -536,7 +554,14 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
   group. Its annotations, `__canonical_code` and `__canonical_value_exact`, are
   flat fields beside its content (decision 152), present where they are
   available without computing, and otherwise computed where an operation reads
-  them. Its annotations do not leave the engine: a `System.Quantity` returned
+  them. A canonical form is converted from the quantity's value at eight
+  fractional digits, the value of the numeric annotation (FR-002), for a stored
+  quantity, a literal and a quantity search value alike. A System quantity
+  converted from a stored one, by `toQuantity()`, a union or `distinct()`, has
+  the canonical form of its six-place value instead, and carries the stored one
+  only where narrowing to six places lost no digit (#2893, owner, 2026-12-01). A
+  quantity literal with more than 30 integer digits keeps its value and has no
+  canonical form. Its annotations do not leave the engine: a `System.Quantity` returned
   to a caller as a column has its content fields only (owner, 2026-11-10, for
   review in ticket 40). `System.Coding` is
   `{system, code, version, display, userSelected}`. Distinguishing

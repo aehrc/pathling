@@ -35,14 +35,14 @@ An absent element is a null typed by one principle: **the definitions' type wher
 that type is unambiguous, the bottom type where a concrete shape would
 over-constrain later combination.**
 
-| Absent element | Type |
-| --- | --- |
-| Singular primitive | the type the definitions give it |
-| Repeating primitive | an array of that type |
-| Singular complex | the bottom type |
-| Repeating complex | an array of the bottom type |
+| Absent element      | Type                             |
+| ------------------- | -------------------------------- |
+| Singular primitive  | the type the definitions give it |
+| Repeating primitive | an array of that type            |
+| Singular complex    | the bottom type                  |
+| Repeating complex   | an array of the bottom type      |
 
-A concrete minimal structure is *not* used for complex elements. It looks
+A concrete minimal structure is _not_ used for complex elements. It looks
 harmless and is not: only the bottom type widens against an arbitrary structure,
 so a minimal structure fails the moment an absent complex element has to be
 combined with a populated one.
@@ -76,18 +76,18 @@ made at planning time.
 
 ## Result types
 
-| Result | Type behaviour |
-| --- | --- |
-| Primitive, element present | The Spark type for its FHIR type. |
-| Primitive, element absent from the schema | The same type, with a null value. |
-| Complex, element present | Reflects the stored schema, which is fitted to the data. |
-| `System.Quantity`, built by the engine | One fixed shape, whatever produced it (see [Quantities](#quantities)). |
-| `System.Coding`, built by the engine | One fixed shape, whatever produced it (see [Coding and terminology](#coding-and-terminology)). |
-| Complex, element absent | The bottom type, which never reaches a view column. |
-| View column declaring a FHIR type | That type, present or absent. |
-| View column declaring no type, primitive element absent | The definitions' type for the element. |
-| Search filter | Boolean, always. |
-| Single-resource evaluation | Materialised values with FHIRPath type names; no Spark type is exposed. |
+| Result                                                  | Type behaviour                                                                                 |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Primitive, element present                              | The Spark type for its FHIR type.                                                              |
+| Primitive, element absent from the schema               | The same type, with a null value.                                                              |
+| Complex, element present                                | Reflects the stored schema, which is fitted to the data.                                       |
+| `System.Quantity`, built by the engine                  | One fixed shape, whatever produced it (see [Quantities](#quantities)).                         |
+| `System.Coding`, built by the engine                    | One fixed shape, whatever produced it (see [Coding and terminology](#coding-and-terminology)). |
+| Complex, element absent                                 | The bottom type, which never reaches a view column.                                            |
+| View column declaring a FHIR type                       | That type, present or absent.                                                                  |
+| View column declaring no type, primitive element absent | The definitions' type for the element.                                                         |
+| Search filter                                           | Boolean, always.                                                                               |
+| Single-resource evaluation                              | Materialised values with FHIRPath type names; no Spark type is exposed.                        |
 
 So no untyped column reaches a caller for an absent primitive, and the type a
 caller sees does not depend on whether the dataset happens to populate the
@@ -106,14 +106,40 @@ Stored as text and computed at the documented cap, the engine's System.Decimal,
 ordering behave as they did, except that a value with 27 to 32 integer digits,
 null at the earlier cap, now has a value, and a decimal leaves the engine as
 `DECIMAL(38,6)`. FHIRPath asks for eight fractional digits; the six kept here
-are a known deviation (FR-035).
+are a known deviation (FR-035). Arithmetic results are rounded half-up to six
+fractional digits, as Spark rounds them.
+
+The stored `numeric` annotation is wider than the System.Decimal:
+`DECIMAL(38,8)`, the decimal's text rounded half-up to eight fractional digits,
+or null where the rounded value has more than 30 integer digits (#2893, see the
+storage-layout contract). Every conversion of a decimal's text to a
+System.Decimal goes through that value: the text is rounded half-up to eight
+fractional digits, then half-up to six. This holds for a stored decimal read
+from its annotation or decoded from its text, for `toDecimal()` and the other
+conversions of a string, for a quantity parsed from text, and for the values of
+search parameters, so annotated and unannotated data give the same result. Two
+consequences follow:
+
+- **Double rounding.** Text that rounds up to a tie at eight places moves by
+  `0.000001` away from zero: `0.123456495` gives `0.123457`, where a single
+  rounding to six places would give `0.123456`.
+- **The range of stored text.** A stored or decoded decimal with 31 or 32
+  integer digits has no annotation and is empty, although the System.Decimal
+  could hold it.
+
+A number that is not text, such as an integer, a computed decimal or the result
+of a unit conversion, is narrowed straight to the System.Decimal, rounded once,
+and keeps up to 32 integer digits. A decimal literal is unchanged: it allows at
+most six fractional digits and keeps up to 32 integer digits. An annotation
+stored at another decimal type is narrowed to the System.Decimal the same way,
+but results over such data are not supported.
 
 The stored text is not the source's lexical form (decision 68). Ingest reads a
 number with standard JSON inference, which yields a double, and stores its
 text; a value beyond a double's precision is therefore stored at a double's
-precision rather than exactly. Computation is unaffected — it reads the text and
-decodes at the cap, as before — so what changed is how much precision reaches
-storage, not how much survives a calculation.
+precision rather than exactly. Computation is unaffected — it reads the
+annotation, or decodes the text through it to the cap — so what changed is how
+much precision reaches storage, not how much survives a calculation.
 
 ## Quantities
 
@@ -123,12 +149,12 @@ a literal, a number promoted to a quantity, the result of `toQuantity()`, or a
 stored quantity combined with one of these — has the fields its literal can set,
 whatever produced it (FR-059, decision 150):
 
-| Field | Type | Holds |
-| --- | --- | --- |
-| `value` | decimal(38,6) | The value as the engine's System.Decimal. A stored quantity's value is read from its `_value.__numeric`, or else decoded from its text. |
-| `unit` | string | The unit as written, such as `days` in `4 days`. The exact-unit match reads it. |
-| `code` | string | The unit's code, such as `day`. |
-| `system` | string | The system of the unit's code. A literal implies it: a quoted unit is UCUM, a calendar keyword is a calendar duration, and no unit is UCUM `'1'`. |
+| Field    | Type          | Holds                                                                                                                                                                                         |
+| -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`  | decimal(38,6) | The value as the engine's System.Decimal. A stored quantity's value is its `_value.__numeric` narrowed to six places, or else decoded from its text through the eight-place annotation value. |
+| `unit`   | string        | The unit as written, such as `days` in `4 days`. The exact-unit match reads it.                                                                                                               |
+| `code`   | string        | The unit's code, such as `day`.                                                                                                                                                               |
+| `system` | string        | The system of the unit's code. A literal implies it: a quoted unit is UCUM, a calendar keyword is a calendar duration, and no unit is UCUM `'1'`.                                             |
 
 There is no `id`, no `comparator` and no `_value` group. A stored quantity with a
 comparator has no System form, and converting it gives empty. A System quantity
@@ -141,9 +167,11 @@ annotations beside these fields (decision 152), `__canonical_code` and
 from a stored quantity whose schema carries them, or constants for a literal.
 Otherwise they are computed where a comparison reads them, by the quantity kind
 that ingest stores them with (decision 135), from the most exact source: the
-stored text for a stored quantity, the literal's text for a literal, and the
+stored text, rounded to the eight places of the numeric annotation, for a stored
+quantity; the literal's value at eight places for a literal; and the
 `DECIMAL(38,6)` value for arithmetic or a quantity converted before it is
-compared.
+compared (#2893). A literal with more than 30 integer digits keeps its value
+but has no canonical form.
 
 **The canonical annotations do not leave the engine (owner, 2026-11-10).** A
 `System.Quantity` returned to a caller as a column has only the four fields
@@ -159,15 +187,25 @@ SQL output is specified by ticket 40.
 annotations and the four-field return replace the interim shape of ticket 42,
 in which a `System.Quantity` carried `id`, `value` as text, `_value` and
 `comparator` beside its canonical annotations, always filled. Every computation
-on a quantity, comparison included, works on its System.Decimal value, its
-`value` rounded to `DECIMAL(38,6)` (decision 153, owner, 2026-11-12): it is
-compared by the canonical form of that value, stored by ingest or computed where
-it is read, and `toQuantity(unit)` converts that value. Only `toString()` gives
-the stored text. A stored value outside the System.Decimal's range is not
+on a quantity works on its System.Decimal value, its `value` rounded to
+`DECIMAL(38,6)` (decision 153, owner, 2026-11-12), and `toQuantity(unit)`
+converts that value. Comparison is the exception (#2893, amending decision 153):
+a quantity is compared by its canonical form, which is converted from its value
+at eight fractional digits, the value of its numeric annotation, whether stored
+by ingest or computed where it is read. A search value of a quantity search
+parameter is canonicalised the same way. Once a stored quantity is converted to
+a System quantity, by `toQuantity()`, a union or `distinct()`, its canonical
+form follows its six-place System.Decimal value instead, so that it is the same
+over annotated and unannotated data; the stored canonical form is carried only
+where narrowing the value to six places lost no digit (owner, 2026-12-01). So
+for a stored `1.0000001 g`, `valueQuantity = 1 'g'` is false, while
+`valueQuantity.toQuantity() = 1 'g'` is true and `(valueQuantity | 1 'g').count()`
+is 1. Only `toString()` gives the stored text. A stored value outside the System.Decimal's range is not
 available, so the quantity is not compared or converted, and its `toString()` is
 empty. A
-`System.Quantity` a function builds, such as the result of `toQuantity()`,
-carries no canonical annotations (rule A).
+`System.Quantity` a function builds from anything but a stored quantity, such as
+`toQuantity(unit)` or `toQuantity()` of a string or number, carries no canonical
+annotations (rule A).
 
 Comparison across units uses the canonical annotations when present and
 computes the canonicalisation when not. Their precision preserves magnitude, so
@@ -192,14 +230,14 @@ Coding literal, the result of a terminology function such as `translate()` or
 `property()`, or the Coding a quantity's coded unit is taken as — has one fixed,
 complete shape, whatever produced it (FR-059):
 
-| Field | Type | Holds |
-| --- | --- | --- |
-| `id` | string | The element id, null unless the source Coding had one. |
-| `system` | string | The code system. |
-| `version` | string | The version of the code system. |
-| `code` | string | The code. |
-| `display` | string | The display text. |
-| `userSelected` | boolean | Whether the Coding was chosen directly by the user. |
+| Field          | Type    | Holds                                                  |
+| -------------- | ------- | ------------------------------------------------------ |
+| `id`           | string  | The element id, null unless the source Coding had one. |
+| `system`       | string  | The code system.                                       |
+| `version`      | string  | The version of the code system.                        |
+| `code`         | string  | The code.                                              |
+| `display`      | string  | The display text.                                      |
+| `userSelected` | boolean | Whether the Coding was chosen directly by the user.    |
 
 These are the elements of a FHIR Coding other than `extension`, in definition
 order, and every one is present. A System Coding has no extensions and no field
@@ -263,7 +301,7 @@ appear in **definition order**, restricted to those present.
 
 This is load-bearing, not cosmetic. Field order is part of a structure's type, so
 two orderings of the same fields have no common type and cannot be combined. Worse,
-they *can* be compared: structure equality coerces positionally and ignores field
+they _can_ be compared: structure equality coerces positionally and ignores field
 names, so two values whose schemas order fields differently compare equal when
 they are not. Canonical order makes that unreachable within Pathling. Data written
 elsewhere may still be ordered differently, which is why reconciliation projects
@@ -276,7 +314,7 @@ be reshaped so that the read is reduced to a single leaf of the element.
 
 This is not a style preference. Where files within a table differ — the steady
 state once schemas are fitted to data — a read reduced to a leaf that some file
-lacks returns *no rows at all* for that file's resources, silently, because the
+lacks returns _no rows at all_ for that file's resources, silently, because the
 array's shape is reconstructed from the repetition levels of the leaves actually
 read. Whole-element access keeps those levels available.
 

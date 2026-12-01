@@ -12,12 +12,12 @@ One per FHIR resource type. Its schema is derived by walking the FHIR structural
 definitions for that type, then optionally pruned to the elements the data
 populates.
 
-| Property | Source | Notes |
-| --- | --- | --- |
-| Field set | Definitions, pruned by data | Pruning removes branches; it never adds, retypes or re-orders. |
-| Field order | Definitions | Identical in pruned and dense modes. |
-| Element types | Definitions | Never inferred from data. |
-| Cardinality | Definitions | Never inferred from data. |
+| Property      | Source                      | Notes                                                          |
+| ------------- | --------------------------- | -------------------------------------------------------------- |
+| Field set     | Definitions, pruned by data | Pruning removes branches; it never adds, retypes or re-orders. |
+| Field order   | Definitions                 | Identical in pruned and dense modes.                           |
+| Element types | Definitions                 | Never inferred from data.                                      |
+| Cardinality   | Definitions                 | Never inferred from data.                                      |
 
 A resource table never carries `contained` resources, and `Bundle` is never a
 resource table.
@@ -60,10 +60,10 @@ definitions, and is either present in or absent from a given schema.
 A primitive element's `id` and `extension`, stored in a group named after the
 element with a leading underscore, beside the element itself.
 
-| | |
-| --- | --- |
-| Named | `_<element>` |
-| Contains | `id`, `extension`, then the element's annotations |
+|              |                                                                                              |
+| ------------ | -------------------------------------------------------------------------------------------- |
+| Named        | `_<element>`                                                                                 |
+| Contains     | `id`, `extension`, then the element's annotations                                            |
 | Present when | The source carried an id or an extension for that element, or an annotation is stored for it |
 
 What tests for metadata tests for `id` and `extension` inside the group, not for
@@ -78,11 +78,11 @@ carry one.
 A derived value stored with the element it annotates, accelerating a
 computation the engine can also perform from the element itself.
 
-| Annotation | Annotates | Carries |
-| --- | --- | --- |
-| Numeric | `decimal` | The numeric value of the stored text, at the engine's System.Decimal type, `DECIMAL(38,6)`, as the engine decodes the text |
-| Range start / end | `date`, `dateTime`, `instant` | The bounds implied by the stated precision, from one parse of the text, as Spark timestamps, as the engine computes them |
-| Canonical exact | `Quantity` | The canonicalised value and unit, at a precision that preserves magnitude |
+| Annotation        | Annotates                     | Carries                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Numeric           | `decimal`                     | The numeric value of the stored text at the specification's `DECIMAL(38,8)`: the text rounded half-up to eight fractional digits, or null where the rounded value has more than 30 integer digits (#2893). The engine narrows it, half-up, to its System.Decimal, `DECIMAL(38,6)`, and decodes unannotated text through the same eight-place value, so both give the same number. The specification rounds half-even, a documented divergence (aehrc/parquet-on-fhir#17) |
+| Range start / end | `date`, `dateTime`, `instant` | The bounds implied by the stated precision, from one parse of the text, as Spark timestamps, as the engine computes them                                                                                                                                                                                                                                                                                                                                                 |
+| Canonical exact   | `Quantity`                    | The canonicalised value and unit, at a precision that preserves magnitude, converted from the value at eight fractional digits, the value of the numeric annotation (#2893)                                                                                                                                                                                                                                                                                              |
 
 Properties that hold for every annotation:
 
@@ -147,7 +147,7 @@ mode is not a setting because there is nothing to set it to.
 
 ### Strictness switch
 
-*Withdrawn by decision 68.* There is no setting and no failing mode. Ingest
+_Withdrawn by decision 68._ There is no setting and no failing mode. Ingest
 runs in `trust` and checks and reports nothing: what it stores for content
 outside the definition set is undefined, and `contained` resources are dropped
 silently (FR-006, FR-063, ticket 37). Restoring a failing mode, and validation
@@ -155,24 +155,24 @@ of values against their declared types, is a named follow-up (T134g).
 
 ## Type mapping
 
-| FHIR type | Stored as | Annotation |
-| --- | --- | --- |
-| `decimal` | Text, numerically equal to the source but not in its lexical form | Numeric |
-| `integer`, `unsignedInt`, `positiveInt` | Integer | — |
-| `integer64` | Long | — |
-| `boolean` | Boolean | — |
-| `date`, `dateTime`, `instant`, `time` | Text, in the lexical form of the source | Range start and end (not for `time`) |
-| `string`, `code`, `uri`, `url`, `canonical`, `oid`, `uuid`, `id`, `markdown` | Text | — |
-| `base64Binary` | Binary, decoded from the source's base64 | — |
-| `Quantity` | The FHIR structure | Canonical exact |
-| `Coding`, `CodeableConcept` | The FHIR structure | — |
-| `Reference` | The FHIR structure | — |
-| Complex and backbone types | A structure of their elements | — |
+| FHIR type                                                                    | Stored as                                                         | Annotation                           |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------ |
+| `decimal`                                                                    | Text, numerically equal to the source but not in its lexical form | Numeric                              |
+| `integer`, `unsignedInt`, `positiveInt`                                      | Integer                                                           | —                                    |
+| `integer64`                                                                  | Long                                                              | —                                    |
+| `boolean`                                                                    | Boolean                                                           | —                                    |
+| `date`, `dateTime`, `instant`, `time`                                        | Text, in the lexical form of the source                           | Range start and end (not for `time`) |
+| `string`, `code`, `uri`, `url`, `canonical`, `oid`, `uuid`, `id`, `markdown` | Text                                                              | —                                    |
+| `base64Binary`                                                               | Binary, decoded from the source's base64                          | —                                    |
+| `Quantity`                                                                   | The FHIR structure                                                | Canonical exact                      |
+| `Coding`, `CodeableConcept`                                                  | The FHIR structure                                                | —                                    |
+| `Reference`                                                                  | The FHIR structure                                                | —                                    |
+| Complex and backbone types                                                   | A structure of their elements                                     | —                                    |
 
 Notes:
 
 - **Decimals are text** because that is what the Parquet on FHIR specification
-  stores, and the numeric annotation supplies the value. The *source's* lexical
+  stores, and the numeric annotation supplies the value. The _source's_ lexical
   form does not survive (decision 68): ingest reads a number with standard JSON
   inference, which yields a double, and stores its text; egress casts that text
   back to a double, so the writer emits a bare number. `1.50` stores as `1.5`
@@ -212,7 +212,7 @@ Notes:
 For input conforming to the active definition set, `JSON -> storage -> JSON`
 produces a semantically equal resource: object key order ignored, array order
 significant, numbers compared **numerically** (decision 68), subject to the
-exceptions listed under *What the guarantee covers* below.
+exceptions listed under _What the guarantee covers_ below.
 
 Rules the round trip depends on. Each is a defect if violated, except rules 2
 and 3, which decision 71 defers:
@@ -220,10 +220,10 @@ and 3, which decision 71 defers:
 1. An element absent from the source is **absent** from the output — not present
    and null.
 2. A structure whose every field is null in a given row is **omitted**, not
-   serialised as an empty object. *Deferred by decision 71, and not checked in
-   M1.*
+   serialised as an empty object. _Deferred by decision 71, and not checked in
+   M1._
 3. An array whose every element is null is **omitted**, not serialised as an
-   array of nulls. *Deferred by decision 71, and not checked in M1.*
+   array of nulls. _Deferred by decision 71, and not checked in M1._
 4. A decimal is emitted as a bare number, not as a quoted string. The stored
    text is cast to a double for the writer, so the emitted form is that
    double's, not the source's.
@@ -242,10 +242,10 @@ can a value in another document that re-types a shared column.
 
 ## What the guarantee covers
 
-| Mode | Guarantee |
-| --- | --- |
-| Pruned | For conformant input, subject to the exceptions below. |
-| Dense | The same, and additionally within the configured nesting, extension and open-type bounds. Not available before M6 (decision 69). |
+| Mode   | Guarantee                                                                                                                        |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Pruned | For conformant input, subject to the exceptions below.                                                                           |
+| Dense  | The same, and additionally within the configured nesting, extension and open-type bounds. Not available before M6 (decision 69). |
 
 Excluded in both modes, and none of it reported (FR-016, ticket 37):
 
