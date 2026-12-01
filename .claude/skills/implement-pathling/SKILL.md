@@ -16,7 +16,7 @@ Repository: `aehrc/pathling`, default branch `main`.
 /implement-pathling <issue-number> [--worktree] [--unattended] [--base <ref>]
 ```
 
-- `--worktree` — work in an isolated worktree at `.claude/worktrees/issue/<issue-number>`. Use when
+- `--worktree` — work in an isolated git worktree on branch `issue/<issue-number>`. Use when
   several issues are in flight at once.
 - `--unattended` — no user is available. Every gate becomes an abort, except the test-matrix review
   and review triage (see table below), which proceed and report instead — though an uncertain case
@@ -77,7 +77,7 @@ Gate behaviour by mode:
 the decision needed. Do not guess past a gate.
 
 Print, for example:
-`Mode: worktree=.claude/worktrees/issue/2385, unattended=false, base=origin/main — will stop after
+`Mode: worktree=on, branch=issue/2385, unattended=false, base=origin/main — will stop after
 the PR is opened.`
 
 ## Step 1 — Read the issue and confirm it is actionable
@@ -145,6 +145,10 @@ left has to be established before implementing. That is the decision the gate ex
 
 Pathling's convention (CONTRIBUTING.md) is `issue/<number>` — no slug.
 
+With `--worktree`, first move into a new worktree, unless Step 0 found the session already in one.
+Prefer the `EnterWorktree` tool, which places it wherever this environment keeps worktrees. Then
+create the branch inside it:
+
 ```bash
 git fetch origin
 git switch -c issue/<N> <base>
@@ -160,16 +164,8 @@ on `main` — see the flag description above.
 local branches; silently reusing one builds on the wrong base. Report what exists; interactively,
 let the user decide whether to resume, rename, or delete it.
 
-With `--worktree`, create the worktree and branch together:
-
-```bash
-git worktree add .claude/worktrees/issue/<N> -b issue/<N> <base>
-cd .claude/worktrees/issue/<N>
-```
-
-In the worktree, follow `docs/agents/local-and-worktrees.md`, if the base branch has it: run every
-Maven command through `scripts/mvn-isolated.sh` in place of `mvn`, and keep working files in
-`.local/work/<branch-name>/`.
+In a worktree, run every Maven command through `scripts/mvn-isolated.sh` in place of `mvn`, if
+the base branch has it.
 
 ## Step 3 — Research the specification
 

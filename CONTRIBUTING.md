@@ -272,27 +272,6 @@ If you set `SPARK_CONF_DIR` yourself, the files in it are carried over to these
 test runs, and your `spark-defaults.conf` keeps its settings, except that the
 script's `spark.jars.ivy` and `spark.jars.ivySettings` take precedence.
 
-### Local files and worktrees
-
-Two gitignored directories at the root of a checkout hold files that are never
-committed:
-
-- `.local` holds anything that should be reachable at the same path from every
-  checkout of the repository, such as working notes. In a linked git worktree it
-  is a symbolic link to the main checkout's `.local`, so all worktrees share it.
-- `.private` holds state that belongs to one checkout and must not be shared,
-  such as the repository and caches of `scripts/mvn-isolated.sh`.
-
-The `post-checkout` hook in `.githooks` creates the link when `git worktree add`
-checks out a new worktree, once the hooks directory is enabled as described in
-[Formatting](#formatting). Without the hook, create it by hand from the new
-worktree:
-
-```bash
-main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
-mkdir -p "$main/.local" && ln -s "$main/.local" .local
-```
-
 ## Server
 
 The server module is a FHIR server implementation built on top of the core
@@ -493,10 +472,8 @@ This repository uses multiple code formatters:
 - [EditorConfig](https://editorconfig.org/) for all other languages
 
 A pre-commit hook is provided in the `.githooks` directory that automatically
-formats staged files before each commit, alongside a post-checkout hook that
-links `.local` in new worktrees (see
-[Local files and worktrees](#local-files-and-worktrees)). To enable them,
-configure git to use the hooks directory:
+formats staged files before each commit. To enable it, configure git to use the
+hooks directory:
 
 ```bash
 git config core.hooksPath .githooks

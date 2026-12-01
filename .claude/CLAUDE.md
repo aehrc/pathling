@@ -39,11 +39,9 @@ Build:
 
 Tooling:
 
-- **Untracked files and worktrees follow `docs/agents/local-and-worktrees.md`** — read it before
-  writing outside the source tree or working in a worktree. In short: per-branch scratch work goes
-  in `.local/work/<branch-name>/`, `.local` is shared by every checkout, `.private` belongs to one,
-  worktrees live under `.claude/worktrees/`, and Maven in a linked worktree runs through
-  `scripts/mvn-isolated.sh`.
+- **In a linked git worktree, run Maven through `scripts/mvn-isolated.sh`** in place of `mvn`, or
+  its installs replace the SNAPSHOT artifacts every other checkout builds against. See "Isolated
+  builds" in CONTRIBUTING.md.
 
 - **Specifications live under `specs/`**, tracked, one `<issue>-short-name` directory per spec,
   named by its GitHub issue, with `archive/` holding the implemented ones. This overrides the `ssh:spec` and `ssh:build` skills,
