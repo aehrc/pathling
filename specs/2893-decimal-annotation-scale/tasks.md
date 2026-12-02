@@ -436,20 +436,31 @@ defect of this phase.
 
 ## Phase 12: Arithmetic at Spark's precision, pinned (FR-014, US5)
 
-- [ ] T056 Write a DSL test class (for example `DecimalArithmeticPrecisionTest`) that pins, for `+`,
+- [x] T056 Write a DSL test class (for example `DecimalArithmeticPrecisionTest`) that pins, for `+`,
       `-`, `*`, `/` and `mod`, with each kind of right and left operand (a stored decimal, a computed
       decimal, a decimal literal, an integer), the result type (`DECIMAL(38,8)`) and value for operands
       with a nonzero seventh and eighth digit, per the decision of T042 on literal operands (every
       literal and integer operand is converted to System.Decimal, OQ1 reading B). Include
       `x + 0 = x` false, `x * 1 = x` false, `x / 2` at six places (`1.12345678 / 2` =
       `0.56172800`), and a result of `1e30` or more empty. Use the `fhirpath-test-designer` skill.
-- [ ] T057 In `IntegerCollection.java:229-235`, cast a division result back to System.Decimal with
+      _Done: `fhirpath/.../operator/DecimalArithmeticPrecisionTest`, 56 cases, a JUnit class
+      beside `DecimalCollectionTest` rather than a DSL test, because the DSL cannot assert the SQL
+      type or the scale of a result. The precision table is in research R13._
+- [x] T057 In `IntegerCollection.java:229-235`, cast a division result back to System.Decimal with
       `try_cast`, as `DC:251-262` does, so `Integer / Decimal` is `DECIMAL(38,8)`. Decimal
       literals are already cast to System.Decimal (Phase 9). `Integer / Integer` casts only the
       numerator today, so it keeps eight places (`1 / 3` = `0.33333333`); OQ1's decision covers an
       integer operand of decimal arithmetic, not this case, so ask the owner before converting the
       denominator too (which would give `0.33333300`).
-- [ ] T058 Run `scripts/mvn-isolated.sh install -pl library-runtime -am`. Commit:
+      _Decided (owner, 2026-12-02): `Integer / Integer` keeps today's behaviour, converting only
+      the numerator, so `1 / 3` is `0.33333333` and `10 / 4` is `2.50000000` (research R13)._
+      _Done, with no code change: measured first, no path returns a decimal that is not
+      System.Decimal. `Integer / Decimal` does not reach `IntegerCollection`: `MathOperator`
+      promotes the integer to System.Decimal, and `DecimalCollection` casts the result back.
+      `Integer / Integer` divides a `DECIMAL(38,8)` numerator by a `BIGINT`, which Spark types
+      `DECIMAL(38,8)` already, and cannot overflow it. `DecimalArithmeticPrecisionTest` pins the
+      type of every case, these included._
+- [x] T058 Run `scripts/mvn-isolated.sh install -pl library-runtime -am`. Commit:
       `test: Pin the precision of decimal arithmetic at eight places`.
 
 ---

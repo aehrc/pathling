@@ -284,6 +284,29 @@ need eight-place arithmetic are excluded rather than passing.
   `3.16666700`), and with `x = 1.12345678`, `x / 2` is `0.56172800`. An earlier draft of this
   entry assumed the integer reached Spark as `INT`, which would keep eight places (`0.56172839`);
   that is reading A of OQ1 in `evidence/expectation-changes.md`, which the owner did not choose.
+- **Decided (owner, 2026-12-02), Integer / Integer**: the division of two integers keeps today's
+  behaviour. Only the numerator is converted to System.Decimal; the denominator reaches Spark as an
+  integer (`BIGINT`, `DECIMAL(20,0)`), and Spark types the quotient `DECIMAL(38,8)`, so it keeps
+  eight places: `1 / 3` is `0.33333333` and `10 / 4` is `2.50000000`. Converting the denominator
+  too would give `0.33333300`, and was not chosen.
+- **The precision of each operator** (pinned by `DecimalArithmeticPrecisionTest`, Phase 12). Every
+  result is System.Decimal, `DECIMAL(38,8)`; the places are those Spark keeps before the cast back,
+  rounded half away from zero, and a result of `1e30` or more is empty. A decimal operand is a
+  stored decimal, a computed decimal (`toDecimal()`, or the result of arithmetic) or a decimal
+  literal; all three are `(38,8)` and give the same result. With `x = 1.12345678` and
+  `y = -1.12345675`:
+
+    | Operator | decimal ∘ decimal             | decimal ∘ integer            | integer ∘ decimal           | integer ∘ integer         |
+    | -------- | ----------------------------- | ---------------------------- | --------------------------- | ------------------------- |
+    | `+`      | 7: `x + 0.7` = `1.82345680`   | 7: `y + 2` = `0.87654330`    | 7: `2 + x` = `3.12345680`   | Integer                   |
+    | `-`      | 7: `x - y` = `2.24691350`     | 7: `y - 2` = `-3.12345680`   | 7: `2 - x` = `0.87654320`   | Integer                   |
+    | `*`      | 6: `x * 0.7` = `0.78642000`   | 6: `x * 2` = `2.24691400`    | 6: `2 * x` = `2.24691400`   | Integer                   |
+    | `/`      | 6: `x / 0.7` = `1.60493800`   | 6: `x / 2` = `0.56172800`    | 6: `2 / x` = `1.78022000`   | 8: `1 / 3` = `0.33333333` |
+    | `mod`    | 8: `x mod 0.7` = `0.42345678` | 8: `y mod 2` = `-1.12345675` | 8: `2 mod x` = `0.87654322` | Integer                   |
+
+    So `x + 0 = x`, `x - 0.0 = x`, `x * 1 = x` and `x / 1.0 = x` are false, and `x mod 2 = x` is
+    true. `y + 2` and `y - 2` show a tie at the eighth digit rounding away from zero.
+    `999999999999999999999999999999.5 + 0.5` and `100000000000000000000000000000.0 * 10` are empty.
 
 ## R14. Literals and the integer range
 
