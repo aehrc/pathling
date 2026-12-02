@@ -32,6 +32,7 @@ import au.csiro.pathling.fhirpath.comparison.ColumnComparator;
 import au.csiro.pathling.fhirpath.comparison.Comparable;
 import au.csiro.pathling.fhirpath.comparison.DecimalComparator;
 import au.csiro.pathling.fhirpath.comparison.StoredDecimalComparator;
+import au.csiro.pathling.schema.annotation.kinds.DecimalNumericKind;
 import au.csiro.pathling.sql.misc.DecimalToLiteral;
 import au.csiro.pathling.utilities.SystemDecimal;
 import jakarta.annotation.Nonnull;
@@ -125,14 +126,22 @@ public class DecimalCollection extends Collection
   }
 
   /**
-   * Returns a new instance based upon a {@link DecimalType}.
+   * Returns a new instance based upon a {@link DecimalType}, such as a view's constant. The value
+   * is System.Decimal, {@link SystemDecimal#TYPE}, as a literal is: rounded once, half up, to its
+   * scale, and empty where it has more integer digits than the type holds. Unlike a literal, it is
+   * a value rather than an expression, so it is not an error where it does not fit.
    *
    * @param value The value to use
    * @return A new instance of {@link DecimalCollection}
    */
   @Nonnull
   public static DecimalCollection fromValue(@Nonnull final DecimalType value) {
-    return DecimalCollection.build(DefaultRepresentation.literal(value.getValue()));
+    // The annotation's value fits the type, or is null, so the cast is exact.
+    return DecimalCollection.build(
+        new DefaultRepresentation(
+            functions
+                .lit(DecimalNumericKind.annotationValue(value.getValue()))
+                .cast(getDecimalType())));
   }
 
   /**

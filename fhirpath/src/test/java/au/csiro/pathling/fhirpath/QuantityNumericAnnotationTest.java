@@ -76,6 +76,9 @@ class QuantityNumericAnnotationTest {
 
   private static final String UNITS = "http://example.org/units";
 
+  /** The text of a quantity whose value has more integer digits than System.Decimal holds. */
+  private static final String BEYOND_THE_RANGE = "'12345678901234567890123456789012 \\'g\\''";
+
   /**
    * Observations whose quantities have a unit outside UCUM, and so no canonical form, with a value
    * of more than six fractional digits, two with more integer digits than System.Decimal's {@code
@@ -159,7 +162,17 @@ class QuantityNumericAnnotationTest {
                 "o5=0.12345650")),
         // A quantity the engine builds carries its value as decoding its text gives it.
         arguments("(1.2345675 'g').value", everyObservation("1.23456750")),
-        arguments("'1.2345675 \\'g\\''.toQuantity().value", everyObservation("1.23456750")));
+        arguments("'1.2345675 \\'g\\''.toQuantity().value", everyObservation("1.23456750")),
+        // A quantity parsed from text with a value beyond System.Decimal has no System form, as a
+        // stored one has not, so it is empty and drops out of a combination as o3 and o4 do.
+        arguments(BEYOND_THE_RANGE + ".toQuantity().exists()", everyObservation("false")),
+        arguments(BEYOND_THE_RANGE + ".toQuantity().combine(7 'g').count()", everyObservation("1")),
+        arguments(
+            value + ".combine(7 'g').count()", List.of("o1=2", "o2=2", "o3=1", "o4=1", "o5=2")),
+        // Whether text converts is decided by its form, as for convertsToDecimal().
+        arguments(BEYOND_THE_RANGE + ".convertsToQuantity()", everyObservation("true")),
+        arguments(
+            "'12345678901234567890123456789012'.convertsToDecimal()", everyObservation("true")));
   }
 
   /**

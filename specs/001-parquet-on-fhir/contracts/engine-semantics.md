@@ -151,7 +151,10 @@ System.Decimal (owner, 2026-12-02). Every result is System.Decimal, and one of
 a nonzero seventh or eighth fractional digit. The FHIRPath conformance cases
 that need eight-place arithmetic are excluded in one block, and
 [#3050](https://github.com/aehrc/pathling/issues/3050), "Make FHIRPath decimal
-arithmetic exact at eight fractional digits", removes the deviation.
+arithmetic exact at eight fractional digits", removes the deviation. Unary minus
+on a value with more than 34 significant digits loses digits, because Spark
+negates a decimal in its DECIMAL128 context; this predates System.Decimal at
+eight places.
 
 The result of a unit conversion is rounded once, to eight fractional digits.
 

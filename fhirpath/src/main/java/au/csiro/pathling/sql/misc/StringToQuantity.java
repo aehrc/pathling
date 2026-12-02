@@ -35,7 +35,8 @@ import org.apache.spark.sql.types.DataType;
  *   <li>Calendar duration units: {@code "value unit"} (e.g., {@code "4 days"}, {@code "1 year"})
  * </ul>
  *
- * <p>Returns null if the string cannot be parsed as a valid quantity.
+ * <p>Returns null if the string cannot be parsed as a valid quantity, or if its value has more
+ * integer digits than System.Decimal holds.
  *
  * @see FhirPathQuantity#parse(String)
  * @see QuantityEncoding#encodeParsed(FhirPathQuantity)

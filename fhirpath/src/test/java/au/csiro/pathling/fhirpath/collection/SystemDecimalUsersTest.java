@@ -49,6 +49,7 @@ import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
 import org.apache.spark.sql.functions;
 import org.apache.spark.sql.types.DataTypes;
+import org.hl7.fhir.r4.model.DecimalType;
 import org.hl7.fhir.r4.model.Enumerations.ResourceType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -145,6 +146,33 @@ class SystemDecimalUsersTest {
         .hasToString("[1.12345678,1.12345679,1.1234568,2.5]");
   }
 
+  /**
+   * A view's decimal constant is System.Decimal, as a literal is: rounded once, half up, to eight
+   * places, and empty where it has more than 30 integer digits. Arithmetic on it keeps the
+   * precision that arithmetic on a literal of the same value keeps.
+   */
+  @Test
+  void aViewConstantIsSystemDecimal() {
+    final Dataset<Row> result =
+        view(
+            FhirView.ofResource("Location")
+                .constant("c", new DecimalType("1.123456789"))
+                .constant("h", new DecimalType("1.5"))
+                .constant("big", new DecimalType("1234567890123456789012345678901"))
+                .select(
+                    columns(
+                        Column.single("c", "%c"),
+                        Column.single("c_equals", "%c = 1.12345679"),
+                        Column.single("by_constant", "position.latitude / %h"),
+                        Column.single("by_literal", "position.latitude / 1.5"),
+                        Column.single("big", "%big"),
+                        Column.single("big_exists", "%big.exists()")))
+                .build());
+    assertThat(result.collectAsList())
+        .singleElement()
+        .hasToString("[1.12345679,true,0.748971,0.748971,null,false]");
+  }
+
   @Nonnull
   Stream<Arguments> text() {
     return Stream.of(
@@ -221,6 +249,12 @@ class SystemDecimalUsersTest {
   /** Runs a view of the given columns over the locations. */
   @Nonnull
   private Dataset<Row> view(@Nonnull final Column... selected) {
+    return view(FhirView.ofResource("Location").select(columns(selected)).build());
+  }
+
+  /** Runs a view over the locations. */
+  @Nonnull
+  private Dataset<Row> view(@Nonnull final FhirView view) {
     final DataSource source =
         new DataSource() {
           @Nonnull
@@ -235,7 +269,6 @@ class SystemDecimalUsersTest {
             return Set.of("Location");
           }
         };
-    return new FhirViewExecutor(fhirEncoders.getContext(), source)
-        .buildQuery(FhirView.ofResource("Location").select(columns(selected)).build());
+    return new FhirViewExecutor(fhirEncoders.getContext(), source).buildQuery(view);
   }
 }

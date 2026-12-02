@@ -302,7 +302,9 @@ whatever its operands. With `x` equal to `1.12345678`:
 As a result, `x + 0 = x` and `x * 1 = x` are `false` when `x` has a nonzero
 seventh or eighth fractional digit. Making decimal arithmetic exact at eight
 fractional digits is tracked by
-[#3050](https://github.com/aehrc/pathling/issues/3050).
+[#3050](https://github.com/aehrc/pathling/issues/3050). Unary minus on a value
+with more than 34 significant digits also loses digits, because Spark negates a
+decimal with 34 digits of precision.
 
 The result of a unit conversion with `toQuantity(unit)` is rounded once, to
 eight fractional digits.

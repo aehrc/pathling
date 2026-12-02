@@ -497,8 +497,7 @@ public class EvaluateFhirPathTest {
   @Test
   void computedDecimalIsReturnedAtEightFractionalDigits() {
     // A computed decimal is returned as the engine's System.Decimal, at its eight fractional
-    // digits,
-    // as a System quantity's value is rendered.
+    // digits, as a System quantity's value is rendered.
     final SingleInstanceEvaluationResult result =
         pathling.evaluateFhirPath("Patient", PATIENT_JSON, "7.5 + 0");
 

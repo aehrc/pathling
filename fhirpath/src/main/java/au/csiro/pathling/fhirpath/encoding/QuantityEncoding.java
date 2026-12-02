@@ -311,10 +311,9 @@ public final class QuantityEncoding {
   private static Column asTextWith(
       @Nonnull final Column quantity, @Nonnull final UnaryOperator<Column> valueText) {
     // The fields are named by literals rather than aliases. Spark names an unaliased column from
-    // the SQL of its expression, and the SQL of a conversion forces the type of every alias within
-    // it, which a field read from a quantity built by fromStored cannot give once Spark has
-    // replaced
-    // the literals naming that quantity's fields with placeholders.
+    // the SQL of its expression, and the SQL of a conversion forces the type of every alias
+    // within it, which a field read from a quantity built by fromStored cannot give once Spark
+    // has replaced the literals naming that quantity's fields with placeholders.
     return let(
         quantity,
         q ->
@@ -625,16 +624,22 @@ public final class QuantityEncoding {
    * decoded from the text as a stored decimal's text is decoded. It carries its canonical form,
    * computed as a literal's is, from its value rounded to eight fractional digits (FR-008), so that
    * a quantity parsed from text is canonicalised as a literal of the same text is. The canonical
-   * fields are null where the quantity has no canonical form.
+   * fields are null where the quantity has no canonical form. A quantity whose value does not fit
+   * System.Decimal has no System form, as a stored quantity with such a value has not, so it is
+   * null.
    *
    * @param quantity the FhirPathQuantity parsed from text
-   * @return the Row representation of the quantity
+   * @return the Row representation of the quantity, or null where its value does not fit
    */
-  @Nonnull
+  @Nullable
   public static Row encodeParsed(@Nonnull final FhirPathQuantity quantity) {
+    final BigDecimal value = numericOf(quantity.getValue());
+    if (value == null) {
+      return null;
+    }
     final CanonicalQuantity exact = QuantityCanonicalKind.toExact(canonicalOf(quantity));
     return RowFactory.create(
-        numericOf(quantity.getValue()),
+        value,
         quantity.getUnitName(),
         quantity.getCode(),
         quantity.getSystem(),

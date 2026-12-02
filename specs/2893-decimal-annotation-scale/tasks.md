@@ -576,6 +576,17 @@ digits`._
 
 ---
 
+## Review round 3 fixes
+
+- [x] T075 A view's decimal constant is System.Decimal, as a literal is (FR-003, FR-004, FR-014):
+      rounded once to eight places, empty with more than 30 integer digits, and arithmetic on it
+      keeps a literal's precision. Test: `SystemDecimalUsersTest.aViewConstantIsSystemDecimal`.
+- [x] T076 A quantity parsed from text with a value of `1e30` or more is empty, as a stored one is
+      (FR-003); `convertsToQuantity()` stays decided by the text's form, as `convertsToDecimal()`
+      is. Tests: new cases in `QuantityNumericAnnotationTest`.
+
+---
+
 ## Dependencies & Execution Order
 
 - **Setup (T001, T002)**: first. T002 gates every task that changes an existing expectation (T008,
