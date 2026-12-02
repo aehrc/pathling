@@ -1,6 +1,6 @@
 # Data Model: Decimal annotation at eight fractional digits
 
-**Revised 2026-12-02** by [ADR-0009](../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md):
+**Revised 2026-12-02** by [ADR-0009](../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md):
 System.Decimal is the annotation's type, so a stored decimal has one number, not two. The model of
 the first design is kept at the end as history.
 

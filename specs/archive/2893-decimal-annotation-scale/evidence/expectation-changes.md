@@ -1,7 +1,7 @@
 # Existing test expectations this feature changes
 
 > **Revised design, 2026-12-02.** This list was built and approved for the two-scale design, which
-> [ADR-0009](../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md) replaces with
+> [ADR-0009](../../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md) replaces with
 > System.Decimal at `DECIMAL(38,8)`. Phase 8 of `tasks.md` (T037 to T042) rechecks every row below,
 > adds the rows the new design changes, and returns the list to the owner. Until that gate, the
 > approvals below apply only to what is already applied. The Phase 8 list follows; the sections

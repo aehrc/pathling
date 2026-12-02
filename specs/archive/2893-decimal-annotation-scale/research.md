@@ -2,7 +2,7 @@
 
 Each entry records a resolved question. The measurements cited are in `evidence/README.md`.
 
-**Revised 2026-12-02.** [ADR-0009](../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md),
+**Revised 2026-12-02.** [ADR-0009](../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md),
 "System.Decimal holds eight fractional digits; arithmetic follows Spark", replaces the two-scale
 design of R1 to R10: System.Decimal becomes `DECIMAL(38,8)`, the annotation's type, and arithmetic
 uses Spark's operators as they are. Entries built on the two-scale design are kept below as history

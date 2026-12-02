@@ -16,7 +16,7 @@ stores `__numeric` at `DECIMAL(38,6)`, so the tables it writes do not comply.
 
 **Revision of 2026-12-02.** The engine's System.Decimal moves to `DECIMAL(38,8)` with the
 annotation
-([ADR-0009](../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md), "System.Decimal
+([ADR-0009](../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md), "System.Decimal
 holds eight fractional digits; arithmetic follows Spark"). The first version of this specification
 kept System.Decimal at `DECIMAL(38,6)` under the eight-place annotation (owner, 2026-12-01). That
 gave every decimal two values, an eight-place stored one and a six-place computed one, and every

@@ -60,7 +60,7 @@ to both.
 ## System.Decimal at eight places (ADR-0009, 2026-12-02)
 
 The two-scale design that the probes above support was replaced by
-[ADR-0009](../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md). The measurements
+[ADR-0009](../../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md). The measurements
 behind that decision (operand-cast arithmetic, a custom Catalyst multiply, the range at `(38,8)`,
 codegen growth, and benchmarks locally and on Databricks with and without Photon) are kept in the
 project home, at `<project home>/shared/2893-decimal-arithmetic-evidence/README.md`, because their

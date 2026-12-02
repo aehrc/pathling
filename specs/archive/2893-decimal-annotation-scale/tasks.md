@@ -11,7 +11,7 @@ independently. Paths are relative to the repository root. Maven runs through
 `scripts/mvn-isolated.sh`, and `mvn spotless:apply -pl <module>` runs before each build.
 
 **Revision of 2026-12-02.** Phases 1 to 7 implemented the two-scale design, which
-[ADR-0009](../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md) replaces. They are
+[ADR-0009](../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md) replaces. They are
 kept, checked, as history. The rework is Phases 8 to 15: Phase 8 measures and ends at an owner
 gate, and no later phase changes an existing expectation before that gate is passed. Each later
 phase is one bounded unit for one implementation agent and ends in one commit.

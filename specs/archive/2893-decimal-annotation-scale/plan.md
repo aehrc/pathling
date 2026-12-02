@@ -2,7 +2,7 @@
 
 **Feature**: `2893-decimal-annotation-scale` | **Date**: 2026-12-01, revised 2026-12-02 |
 **Spec**: [spec.md](spec.md) | **Decision**:
-[ADR-0009](../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md)
+[ADR-0009](../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md)
 
 ## Summary
 

@@ -167,7 +167,7 @@ much precision reaches storage, not how much survives a calculation.
 
 `sum()`, `avg()`, `round()` and `truncate()` are not implemented, nor is
 arithmetic on quantities. Whoever adds one follows the rule for decimal
-arithmetic (FR-014 of `specs/2893-decimal-annotation-scale/spec.md`,
+arithmetic (FR-014 of `specs/archive/2893-decimal-annotation-scale/spec.md`,
 ADR-0009): compute with Spark's own decimal operators, cast the result back to
 System.Decimal with a safe cast, and pin and document the fractional digits the
 operation keeps.
