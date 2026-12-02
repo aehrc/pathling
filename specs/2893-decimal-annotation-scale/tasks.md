@@ -422,14 +422,14 @@ defect of this phase.
 
 ## Phase 11: Generated code in unit conversion (research R17)
 
-- [ ] T053 Measure: over stored quantities with and without canonical annotations, print the
+- [x] T053 Measure: over stored quantities with and without canonical annotations, print the
       executed plans of `toQuantity('mg')` and `convertsToQuantity('mg')` and check the logs for
       whole-stage codegen fallback (`Found too long generated codes`, the `64 KB` method limit). The
       earlier fix (`76e9896e3f`) added no test, so add one that fails on fallback.
-- [ ] T054 Only if T053 finds a fallback: in `QuantityValue.toUnit`, bind the quantity once with
+- [x] T054 Only if T053 finds a fallback: in `QuantityValue.toUnit`, bind the quantity once with
       `element_at(transform(array(q), b -> ...), 1)` in place of `let`, which inlines a deterministic
       value; re-run T053. Otherwise record "no fallback" in `evidence/README.md` and skip.
-- [ ] T055 Run `scripts/mvn-isolated.sh install -pl library-runtime -am`. Commit, if anything changed:
+- [x] T055 Run `scripts/mvn-isolated.sh install -pl library-runtime -am`. Commit, if anything changed:
       `fix: Read a quantity once when converting its unit`, or `test: ...` for the guard alone.
 
 ---

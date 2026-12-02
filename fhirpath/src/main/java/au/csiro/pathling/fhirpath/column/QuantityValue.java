@@ -18,10 +18,13 @@
 package au.csiro.pathling.fhirpath.column;
 
 import static au.csiro.pathling.sql.SqlFunctions.let;
+import static org.apache.spark.sql.functions.array;
 import static org.apache.spark.sql.functions.callUDF;
 import static org.apache.spark.sql.functions.coalesce;
+import static org.apache.spark.sql.functions.element_at;
 import static org.apache.spark.sql.functions.lit;
 import static org.apache.spark.sql.functions.not;
+import static org.apache.spark.sql.functions.transform;
 import static org.apache.spark.sql.functions.when;
 
 import au.csiro.pathling.encoders.ColumnFunctions;
@@ -31,6 +34,7 @@ import au.csiro.pathling.fhirpath.unit.UcumUnit;
 import au.csiro.pathling.sql.misc.ConvertQuantityToUnit;
 import jakarta.annotation.Nonnull;
 import java.util.function.BinaryOperator;
+import java.util.function.UnaryOperator;
 import org.apache.spark.sql.Column;
 
 /**
@@ -272,7 +276,12 @@ public class QuantityValue {
    */
   @Nonnull
   public Column toUnit(@Nonnull final Column targetUnit) {
-    return let(
+    // The quantity is bound once, in a lambda, because the conversion reads it many times. A
+    // deterministic quantity is otherwise repeated wherever it is read (SqlFunctions.let does not
+    // bind it), and one that is itself a computation, such as a stored quantity converted to a
+    // System quantity or one parsed from text, then multiplies into generated code beyond the 64 KB
+    // limit of a Java method, from which Spark falls back to interpreted execution (#2893).
+    return bindOnce(
         quantityColumn,
         qc -> {
           final QuantityValue bound = new QuantityValue(qc);
@@ -353,5 +362,12 @@ public class QuantityValue {
                   .and(QuantityEncoding.hasDecodableValue(qc))
                   .or(ucumConvertible));
         });
+  }
+
+  /** Evaluates a value once per row, deterministic or not, and passes it to a body. */
+  @Nonnull
+  private static Column bindOnce(
+      @Nonnull final Column value, @Nonnull final UnaryOperator<Column> body) {
+    return element_at(transform(array(value), body::apply), 1);
   }
 }

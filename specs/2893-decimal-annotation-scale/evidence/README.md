@@ -106,3 +106,39 @@ operands, as the specification's `5 + 10.0` example requires. So every operand o
 arithmetic is `(38,8)`, and each operator has one precision: `+` and `-` seven places, `*` and `/`
 six, `mod` eight. Measured, `position.latitude / 3` keeps six places, and with `x = 1.12345678`,
 `x / 2` is `0.56172800`.
+
+## Generated code in unit conversion (R17, Phase 11, 2026-12-02)
+
+Measured with `debug.codegenStringSeq` over the executed plan, in
+`QuantityCollectionTest.unitConversionStaysWithinWholeStageCodegen`, over the stored fixtures
+without and with canonical annotations (Spark 4.1.0). Source is the generated Java in characters,
+method is the largest method's bytecode in bytes, and `-1` means the code did not compile ("Code
+grows beyond 64 KB"), so whole-stage codegen was disabled for the plan and Spark ran it interpreted.
+Each expression produced one whole-stage subtree.
+
+| Expression                                            | Before: source, method | After: source, method |
+| ----------------------------------------------------- | ---------------------- | --------------------- |
+| `value.ofType(Quantity).toQuantity('g')`              | 2.70 MB, -1 (fallback) | 7.4 KB, 502           |
+| `'1.0000001 \'g\''.toQuantity().toQuantity('mg')`     | 750 KB, 48909          | 4.5 KB, 219           |
+| text parsed per row, `.toQuantity().toQuantity('g')`  | 782 KB, 54154          | 6.8 KB, 418           |
+| `value.ofType(Quantity).toQuantity('mg') = 1500 'mg'` | 7.4 KB, 502            | 7.4 KB, 502           |
+| `value.ofType(Quantity).toQuantity('mg') > 1 'g'`     | 3.53 MB, -1 (fallback) | 7.4 KB, 502           |
+| `value.ofType(Quantity).convertsToQuantity('mg')`     | 300 KB, 18535          | unchanged (not fixed) |
+
+The figures are for the stored fixtures. The annotated ones are within 10% of them, and the results
+of both are the same. So removing the two-scale choice (R12) did not remove the fallback. `let`
+inlining a deterministic quantity in `QuantityValue.toUnit` caused it on its own, and binding the
+quantity once with `element_at(transform(array(q), ...), 1)` (T054) fixes it. The guard fails on
+four of its five expressions without the fix. It asserts that every stage compiles and that its
+largest method stays within 8000 bytes, the largest the JVM compiles to native code. Two of the
+expressions compiled before the fix, but their methods of about 50 KB were close to the 64 KB limit
+and too large to be compiled to native code. `convertsToQuantity(unit)` compiles but is above
+8000 bytes. It does not use `toUnit` and is out of scope here, so it may be a follow-up.
+
+After the fix, a `install -pl library-runtime -am` log has one codegen fallback, down from two. The
+`library-api` one, a `toQuantity` plan logged while `LocalTerminologyRelationsTest` was running, is
+gone. The one left is an expression codegen error that `SafeProjection` reports in
+`NarrowEncoderDecodingTest.fieldSharingANameButNotATypeFails` (encoders). That test sets out to
+decode a field whose type does not match (`IntegerType` from a string) and expects it to fail. Its
+log had been attributed to `ResolveOrNoneTest`. Nothing under `encoders/src/main` has changed on
+this branch, so the fallback predates it.

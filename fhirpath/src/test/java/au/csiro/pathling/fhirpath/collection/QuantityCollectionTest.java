@@ -40,6 +40,8 @@ import java.util.stream.Stream;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
+import org.apache.spark.sql.catalyst.expressions.codegen.ByteCodeStats;
+import org.apache.spark.sql.execution.debug.package$;
 import org.apache.spark.sql.functions;
 import org.hl7.fhir.r4.model.Enumerations.ResourceType;
 import org.junit.jupiter.api.BeforeAll;
@@ -50,6 +52,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import scala.Tuple3;
+import scala.jdk.javaapi.CollectionConverters;
 
 /**
  * Tests that cross-unit quantity comparison computes canonicalisation when no annotation is present
@@ -81,6 +85,9 @@ class QuantityCollectionTest {
   private static final String CANONICAL_VALUE_EXACT = "__canonical_value_exact";
 
   private static final String CANONICAL_CODE = "__canonical_code";
+
+  /** The largest method the JVM compiles to native code, in bytes of bytecode. */
+  private static final int MAX_METHOD_CODE_SIZE = 8000;
 
   private static final List<String> OBSERVATIONS =
       List.of(
@@ -278,6 +285,62 @@ class QuantityCollectionTest {
   }
 
   @Nonnull
+  Stream<String> conversionCases() {
+    // A stored quantity, a quantity literal parsed from text, a quantity parsed from text computed
+    // per row, and a converted quantity that is then compared.
+    return Stream.of(
+        "value.ofType(Quantity).toQuantity('g')",
+        "'1.0000001 \\'g\\''.toQuantity().toQuantity('mg')",
+        "(value.ofType(Quantity).value.toString() + ' \\'' + value.ofType(Quantity).code + '\\'')"
+            + ".toQuantity().toQuantity('g')",
+        "value.ofType(Quantity).toQuantity('mg') = 1500 'mg'",
+        "value.ofType(Quantity).toQuantity('mg') > 1 'g'");
+  }
+
+  /**
+   * A unit conversion stays within whole-stage code generation. The conversion reads its quantity
+   * many times, and repeating the quantity's own computation at each read once produced methods
+   * beyond the 64 KB limit, from which Spark falls back to interpreted execution (#2893). The
+   * generated code must compile, and its largest method must stay within the size the JVM will
+   * compile to native code (8000 bytes).
+   */
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("conversionCases")
+  void unitConversionStaysWithinWholeStageCodegen(@Nonnull final String expression) {
+    for (final Dataset<Row> resources : List.of(dataset, annotated)) {
+      final List<ByteCodeStats> stages =
+          CollectionConverters.asJava(
+                  package$.MODULE$.codegenStringSeq(
+                      result(resources, expression).queryExecution().executedPlan()))
+              .stream()
+              .map(Tuple3::_3)
+              .toList();
+      // A stage whose code fails to compile has no statistics, and a negative method size.
+      assertThat(stages)
+          .isNotEmpty()
+          .allSatisfy(
+              stats -> assertThat(stats.maxMethodCodeSize()).isBetween(0, MAX_METHOD_CODE_SIZE));
+    }
+  }
+
+  /** Evaluates an expression over each resource, giving a dataset of its id and the result. */
+  @Nonnull
+  private Dataset<Row> result(
+      @Nonnull final Dataset<Row> dataset, @Nonnull final String expression) {
+    final DatasetEvaluator evaluator =
+        DatasetEvaluatorBuilder.create(ResourceType.OBSERVATION, fhirEncoders.getContext())
+            .withDataset(dataset)
+            .build();
+    final CollectionDataset result = evaluator.evaluate(PARSER.parse(expression)).toCanonical();
+    // The value is read as a caller is given it, so that a stored decimal is its number.
+    return result
+        .getDataset()
+        .select(
+            functions.col(CollectionDataset.ID_COLUMN),
+            result.getValue().getOutputColumn().getValue());
+  }
+
+  @Nonnull
   private String plan(@Nonnull final Dataset<Row> resources, @Nonnull final String expression) {
     return resources
         .select(
@@ -316,19 +379,7 @@ class QuantityCollectionTest {
   @Nonnull
   private List<String> evaluate(
       @Nonnull final Dataset<Row> dataset, @Nonnull final String expression) {
-    final DatasetEvaluator evaluator =
-        DatasetEvaluatorBuilder.create(ResourceType.OBSERVATION, fhirEncoders.getContext())
-            .withDataset(dataset)
-            .build();
-    final CollectionDataset result = evaluator.evaluate(PARSER.parse(expression)).toCanonical();
-    // The value is read as a caller is given it, so that a stored decimal is its number.
-    return result
-        .getDataset()
-        .select(
-            functions.col(CollectionDataset.ID_COLUMN),
-            result.getValue().getOutputColumn().getValue())
-        .collectAsList()
-        .stream()
+    return result(dataset, expression).collectAsList().stream()
         .map(row -> row.getString(0) + "=" + Objects.toString(row.get(1)))
         .toList();
   }

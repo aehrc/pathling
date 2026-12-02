@@ -337,8 +337,13 @@ need eight-place arithmetic are excluded rather than passing.
 - **Rationale**: the fallback found during the first design had two causes: the choice between the
   carried and computed forms (removed by R12), and `SqlFunctions.let`, which inlines a deterministic
   value, so `toUnit` read its input about 116 times. Binding the input once fixed it in the held
-  round-2 change, which the owner discarded. Whether the second cause alone still crosses the limit
-  is unknown.
+  round-2 change, which the owner discarded.
+- **Measured (Phase 11, 2026-12-02)**: the second cause alone still crosses the limit. With one scale,
+  `toQuantity('g')` over stored quantities generated 2.7 MB of code that failed to compile ("Code
+  grows beyond 64 KB"), and Spark ran it interpreted. A comparison after a conversion failed in the
+  same way. Binding the quantity once brings every conversion measured to under 12 KB, with no method
+  above 502 bytes. The fix is applied, and a guard test fails if a conversion falls back
+  (`evidence/README.md`).
 
 ## R18. One scale simplifies search
 
