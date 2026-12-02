@@ -635,8 +635,8 @@ public final class QuantityEncoding {
   @Nonnull
   public static Column encodeLiteral(@Nonnull final FhirPathQuantity quantity) {
     final CanonicalQuantity exact = QuantityCanonicalKind.toExact(canonicalOf(quantity));
-    // A literal is not stored text, so its value is not decoded through the numeric annotation, and
-    // keeps the 32 integer digits the engine's System.Decimal holds.
+    // A literal is not stored text, so its value is not decoded through the numeric annotation. Its
+    // integer digits fit System.Decimal, as the parser checks.
     final Column value =
         lit(numericOf(DecimalNumericKind.toSystemDecimalValue(quantity.getValue())));
     final Column unit = lit(quantity.getUnitName());
@@ -753,8 +753,8 @@ public final class QuantityEncoding {
    * to eight fractional digits, as a stored quantity's canonical form is computed (FR-008). A
    * literal with more fractional digits loses them: {@code 0.000000001 's'} is 0 s, although {@code
    * 1 'ns'} canonicalises to exactly 0.000000001 s. A value with more integer digits than the
-   * numeric annotation holds, such as {@code 1e30}, has no canonical form, though the literal keeps
-   * its value.
+   * numeric annotation holds, such as {@code 1e30} parsed from text, has no canonical form; a
+   * literal with such a value is an error before it is encoded.
    */
   @Nullable
   private static CanonicalQuantity canonicalOf(@Nonnull final FhirPathQuantity quantity) {

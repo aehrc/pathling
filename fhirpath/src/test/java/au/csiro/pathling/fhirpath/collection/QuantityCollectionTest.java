@@ -153,13 +153,13 @@ class QuantityCollectionTest {
         arguments(
             "value.ofType(Quantity).value",
             List.of(
-                "o1=1.500000",
-                "o2=1500.000000",
-                "o3=2.000000",
-                "o4=3.000000",
-                "o5=0.000000",
-                "o6=37.000000",
-                "o7=2.000000")),
+                "o1=1.50000000",
+                "o2=1500.00000000",
+                "o3=2.00000000",
+                "o4=3.00000000",
+                "o5=2.0E-7",
+                "o6=37.00000000",
+                "o7=2.00000000")),
         arguments(
             "value.ofType(Quantity).code",
             List.of("o1=g", "o2=mg", "o3=kg", "o4=tab", "o5=kg", "o6=Cel", "o7=kg")),
@@ -177,16 +177,16 @@ class QuantityCollectionTest {
                 "o5=0.0000002 'kg'",
                 "o6=37 'Cel'",
                 "o7=null")),
-        // toQuantity() converts the System.Decimal value, so the stored 0.0000002 kg of o5 is 0 kg
-        // before it converts (owner, 2026-11-12, decision 153).
+        // toQuantity() converts the System.Decimal value, which keeps the seventh fractional digit
+        // of the stored 0.0000002 kg of o5 (owner, 2026-11-12, decision 153).
         arguments(
             "value.ofType(Quantity).toQuantity('g').value",
             List.of(
-                "o1=1.500000",
-                "o2=1.500000",
-                "o3=2000.000000",
+                "o1=1.50000000",
+                "o2=1.50000000",
+                "o3=2000.00000000",
                 "o4=null",
-                "o5=0.000000",
+                "o5=0.00020000",
                 "o6=null",
                 "o7=null")),
         arguments(

@@ -110,10 +110,10 @@ public final class DecimalNumericKind extends AnnotationKind {
    * annotation: the text is annotated, then narrowed, so that its number is the one read from the
    * annotation computed from it (FR-004).
    *
-   * <p>The value is rounded half up to the annotation's eight fractional digits, then half up to
-   * the six of the type, and is null where the text is not a decimal or has more integer digits
-   * than the annotation holds. The casts are safe ones, so the result does not depend on the
-   * session's ANSI setting.
+   * <p>The value is rounded half up to the annotation's eight fractional digits, which the type
+   * also holds, so it is rounded once, and is null where the text is not a decimal or has more
+   * integer digits than the annotation holds. The casts are safe ones, so the result does not
+   * depend on the session's ANSI setting.
    *
    * @param text the text of a decimal
    * @return the value, typed as {@link SystemDecimal#TYPE}

@@ -331,10 +331,12 @@ edited (FR-012, research R15). This phase changes no committed code or test.
       and `x / 2` eight, where two `(38,8)` operands keep six (research R13). Pin the precision as
       Spark gives it per operand kind, or cast literals to System.Decimal first so each operator
       has one precision (and `x / 2` then keeps six)?
-- [ ] T042 **OWNER GATE.** Ask the owner to approve `XC` and the questions of T041, and record the
+- [x] T042 **OWNER GATE.** Ask the owner to approve `XC` and the questions of T041, and record the
       decision and date in `XC`. **Stop here.** No existing expectation, exclusion or documentation
       example is changed before this gate. Commit `XC` alone:
       `docs: List the test expectations System.Decimal at eight places moves`.
+      _Done: approved on 2026-12-02 (groups A to I, OQ1 reading B), recorded in `XC` and committed
+      with Phase 9._
 
 **Checkpoint**: An approved list. Nothing else changed.
 
@@ -346,28 +348,33 @@ edited (FR-012, research R15). This phase changes no committed code or test.
 two-scale code still runs but has become a no-op: `toSystemDecimal` casts to the same type, the
 `lossy` test of `fromStored` is never true, and `decodeValue` equals `annotationValue`.
 
-- [ ] T043 Write the failing tests first: in `KIND_TEST`, that `decode` of every corpus text equals
+- [x] T043 Write the failing tests first: in `KIND_TEST`, that `decode` of every corpus text equals
       `annotate` (the reference becomes half-up to eight only, so `0.123456495` → `0.12345650`); a
       test that `SystemDecimal.TYPE` equals `DecimalNumericKind.TYPE` (research R5); in
       `DecimalCollectionTest`, that a literal with eight fractional digits is accepted, nine is an
       error, and 30 integer digits is accepted and 31 an error.
-- [ ] T044 Set `SD` `SCALE` to 8 and rewrite its javadoc: the engine's type and the annotation's are
+- [x] T044 Set `SD` `SCALE` to 8 and rewrite its javadoc: the engine's type and the annotation's are
       the same; 30 integer digits; arithmetic follows Spark, a recorded deviation (ADR-0009). Update
       the literal error messages in `DC:146-160` if they name six places.
-- [ ] T045 Apply the quantity-literal and decimal-literal range decisions of T042 in
+- [x] T045 Apply the quantity-literal and decimal-literal range decisions of T042 in
       `QE:636-700` (`encodeLiteral`, `encode`, `numericOf`).
-- [ ] T046 Add the parity tests of SC-007 to `AnnotatedTypesParityTest`: for a stored `1.0000001 g`,
+- [x] T046 Add the parity tests of SC-007 to `AnnotatedTypesParityTest`: for a stored `1.0000001 g`,
       `valueQuantity = 1 'g'` false, `valueQuantity.toQuantity() = 1 'g'` false,
       `valueQuantity.toQuantity() = valueQuantity` true, `(valueQuantity | 1 'g').count()` 2, and
       `'1.0000001 \'g\''.toQuantity().toQuantity('mg') = 1000.0001 'mg'` true, on annotated and
       unannotated data and with the numeric annotation disabled.
-- [ ] T047 Apply every expectation change approved at T042, in every module, the YAML exclusion
+- [x] T047 Apply every expectation change approved at T042, in every module, the YAML exclusion
       changes of T040, and the Python and R expectations. Any result that differs from `XC`, or any
       change not in it, goes back to the owner before it is applied.
-- [ ] T048 Run `scripts/mvn-isolated.sh install -pl library-runtime -am` and
+- [x] T048 Run `scripts/mvn-isolated.sh install -pl library-runtime -am` and
       `scripts/mvn-isolated.sh install -pl lib/python,lib/R -am`; both pass with no
       `Excluded test passed` failure. Commit:
       `feat: Hold System.Decimal at eight fractional digits`.
+      _Done 2026-12-02, committed as `feat: Evaluate System.Decimal at eight fractional digits`.
+      The quantity-literal range check is in `QuantityCollection.fromLiteral`, beside the parse,
+      rather than in `QE`. `1.00000001.truncate() = 1` is skipped as unsupported with no exclusion.
+      Python ran with the unrelated `test_verbose_mode_surfaces_pathling_info_logging` deselected,
+      and R's packaging step fails as before ("A zip file cannot include itself")._
 
 **Checkpoint**: One value per decimal. Results are final; what follows removes dead code, measures,
 pins and documents.
@@ -416,12 +423,16 @@ defect of this phase.
 - [ ] T056 Write a DSL test class (for example `DecimalArithmeticPrecisionTest`) that pins, for `+`,
       `-`, `*`, `/` and `mod`, with each kind of right and left operand (a stored decimal, a computed
       decimal, a decimal literal, an integer), the result type (`DECIMAL(38,8)`) and value for operands
-      with a nonzero seventh and eighth digit, per the decision of T042 on literal operands. Include
-      `x + 0 = x` false, `x * 1 = x` false, `x / 2` at eight places, and a result of `1e30` or more
-      empty. Use the `fhirpath-test-designer` skill.
+      with a nonzero seventh and eighth digit, per the decision of T042 on literal operands (every
+      literal and integer operand is converted to System.Decimal, OQ1 reading B). Include
+      `x + 0 = x` false, `x * 1 = x` false, `x / 2` at six places (`1.12345678 / 2` =
+      `0.56172800`), and a result of `1e30` or more empty. Use the `fhirpath-test-designer` skill.
 - [ ] T057 In `IntegerCollection.java:229-235`, cast a division result back to System.Decimal with
-      `try_cast`, as `DC:251-262` does, so `Integer / Decimal` is `DECIMAL(38,8)`; and apply the
-      literal-operand decision of T042 if it casts literals.
+      `try_cast`, as `DC:251-262` does, so `Integer / Decimal` is `DECIMAL(38,8)`. Decimal
+      literals are already cast to System.Decimal (Phase 9). `Integer / Integer` casts only the
+      numerator today, so it keeps eight places (`1 / 3` = `0.33333333`); OQ1's decision covers an
+      integer operand of decimal arithmetic, not this case, so ask the owner before converting the
+      denominator too (which would give `0.33333300`).
 - [ ] T058 Run `scripts/mvn-isolated.sh install -pl library-runtime -am`. Commit:
       `test: Pin the precision of decimal arithmetic at eight places`.
 

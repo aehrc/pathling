@@ -18,9 +18,11 @@
 package au.csiro.pathling.fhirpath;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import au.csiro.pathling.encoders.FhirEncoders;
+import au.csiro.pathling.errors.InvalidUserInputError;
 import au.csiro.pathling.fhirpath.evaluation.DatasetEvaluator;
 import au.csiro.pathling.fhirpath.evaluation.DatasetEvaluatorBuilder;
 import au.csiro.pathling.fhirpath.parser.Parser;
@@ -52,6 +54,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
@@ -75,9 +78,9 @@ class QuantityNumericAnnotationTest {
 
   /**
    * Observations whose quantities have a unit outside UCUM, and so no canonical form, with a value
-   * of more than six fractional digits, one beyond the range of System.Decimal and one with more
-   * integer digits than the annotation's {@code DECIMAL(38,8)} holds, one with a UCUM unit, and one
-   * whose value rounds to a tie at the seventh fractional digit through eight places.
+   * of more than six fractional digits, two with more integer digits than System.Decimal's {@code
+   * DECIMAL(38,8)} holds, one with a UCUM unit, and one whose value rounds to a tie at the seventh
+   * fractional digit through eight places.
    */
   private static final List<String> OBSERVATIONS =
       List.of(
@@ -147,20 +150,30 @@ class QuantityNumericAnnotationTest {
         arguments(
             value + ".combine(7 'g').value.first()",
             List.of(
-                "o1=1.234568",
-                "o2=4.000000",
+                "o1=1.23456780",
+                "o2=4.00000000",
                 // A value beyond the range of the annotation has no System quantity, so it drops
                 // out of the combination (decision 150).
-                "o3=7.000000",
-                "o4=7.000000",
-                "o5=0.123457")),
+                "o3=7.00000000",
+                "o4=7.00000000",
+                "o5=0.12345650")),
         // A quantity the engine builds carries its value as decoding its text gives it.
-        arguments("(1.2345675 'g').value", everyObservation("1.234568")),
-        arguments("'1.2345675 \\'g\\''.toQuantity().value", everyObservation("1.234568")),
-        arguments(
-            "(1000000000000000000000000000000 'g').value",
-            everyObservation("1000000000000000000000000000000.000000")),
-        arguments("(123456789012345678901234567890123 'g').value", everyObservation("null")));
+        arguments("(1.2345675 'g').value", everyObservation("1.23456750")),
+        arguments("'1.2345675 \\'g\\''.toQuantity().value", everyObservation("1.23456750")));
+  }
+
+  /**
+   * A quantity literal with more integer digits than System.Decimal holds is an error when the
+   * expression is built, as a decimal literal is (FR-015), rather than a quantity with no value.
+   */
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(
+      strings = {"1000000000000000000000000000000 'g'", "123456789012345678901234567890123 'g'"})
+  void aQuantityLiteralBeyondTheRangeIsAnError(@Nonnull final String literal) {
+    final Dataset<Row> data = Objects.requireNonNull(datasets.get("read"));
+    assertThatThrownBy(() -> evaluate(data, "(" + literal + ").value"))
+        .isInstanceOf(InvalidUserInputError.class)
+        .hasMessage("Quantity literal exceeded maximum integer digits supported (30): " + literal);
   }
 
   /** The same result for every observation. */

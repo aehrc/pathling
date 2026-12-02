@@ -495,14 +495,15 @@ public class EvaluateFhirPathTest {
   }
 
   @Test
-  void computedDecimalIsReturnedAtSixFractionalDigits() {
-    // A computed decimal is returned as the engine's System.Decimal, at its six fractional digits,
+  void computedDecimalIsReturnedAtEightFractionalDigits() {
+    // A computed decimal is returned as the engine's System.Decimal, at its eight fractional
+    // digits,
     // as a System quantity's value is rendered.
     final SingleInstanceEvaluationResult result =
         pathling.evaluateFhirPath("Patient", PATIENT_JSON, "7.5 + 0");
 
     assertEquals(1, result.getResults().size());
-    assertEquals(new BigDecimal("7.500000"), result.getResults().getFirst().getValue());
+    assertEquals(new BigDecimal("7.50000000"), result.getResults().getFirst().getValue());
   }
 
   @Test
@@ -514,30 +515,30 @@ public class EvaluateFhirPathTest {
         singleObject(pathling.evaluateFhirPath("Patient", PATIENT_JSON, "7.5 'mg'"));
 
     assertEquals(Set.of("value", "unit", "system", "code"), quantity.keySet());
-    assertNumber("7.500000", quantity.get("value"));
+    assertNumber("7.50000000", quantity.get("value"));
     assertEquals("mg", quantity.get("code").getAsString());
   }
 
   @Test
   void systemQuantityIsRenderedWithItsValueAsSystemDecimal() {
     // A System quantity holds its value as the engine's System.Decimal (decision 150), so the value
-    // is rendered at its six fractional digits, without a scale companion.
+    // is rendered at its eight fractional digits, without a scale companion.
     final JsonObject quantity =
         singleObject(pathling.evaluateFhirPath("Patient", PATIENT_JSON, "1.50 'mg'"));
 
     assertEquals(Set.of("value", "unit", "system", "code"), quantity.keySet());
-    assertNumber("1.500000", quantity.get("value"));
+    assertNumber("1.50000000", quantity.get("value"));
   }
 
   @Test
   void numberPromotedToAQuantityIsRenderedAsAQuantity() {
     // A quantity built from the result of an arithmetic operation has the same shape as a literal,
-    // and is rendered as a quantity, its value at System.Decimal's six fractional digits.
+    // and is rendered as a quantity, its value at System.Decimal's eight fractional digits.
     final JsonObject quantity =
         singleObject(pathling.evaluateFhirPath("Patient", PATIENT_JSON, "(1 + 2).toQuantity()"));
 
     assertEquals(Set.of("value", "unit", "system", "code"), quantity.keySet());
-    assertNumber("3.000000", quantity.get("value"));
+    assertNumber("3.00000000", quantity.get("value"));
     assertEquals("1", quantity.get("code").getAsString());
   }
 

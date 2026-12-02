@@ -42,8 +42,9 @@ decimal text ──annotate──▶ numeric annotation = System.Decimal ──c
   literal is an error.
 - **Arithmetic**: Spark's operators, the result cast back to System.Decimal. With both operands at
   `DECIMAL(38,8)`, `+` and `-` keep seven fractional digits, `*` and `/` six, rounded half away from
-  zero, and `mod` eight. A literal or integer operand changes the result type (research R13). A
-  documented FHIRPath deviation until #3050.
+  zero, and `mod` eight. A decimal literal is System.Decimal, and an integer operand is converted to
+  it (owner, 2026-12-02), so every operand is `(38,8)` and each operator has this one precision
+  (research R13). A documented FHIRPath deviation until #3050.
 - **Comparison and equality**: at eight places, on the one value.
 
 ## Canonical quantity (`__canonical_code`, `__canonical_value_exact`)

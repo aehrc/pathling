@@ -332,18 +332,18 @@ class AnnotationLevelsTest {
     return Stream.of(
         arguments(
             "valueQuantity",
-            "[10.000000,g,g,http://unitsofmeasure.org]",
-            "[-10.000000,g,g,http://unitsofmeasure.org]"),
+            "[10.00000000,g,g,http://unitsofmeasure.org]",
+            "[-10.00000000,g,g,http://unitsofmeasure.org]"),
         arguments(
             "component.value.ofType(Quantity)",
-            "ArraySeq([9.000000,g,g,http://unitsofmeasure.org], [2000.000000,mg,mg,"
+            "ArraySeq([9.00000000,g,g,http://unitsofmeasure.org], [2000.00000000,mg,mg,"
                 + "http://unitsofmeasure.org])",
-            "ArraySeq([-9.000000,g,g,http://unitsofmeasure.org], [-2000.000000,mg,mg,"
+            "ArraySeq([-9.00000000,g,g,http://unitsofmeasure.org], [-2000.00000000,mg,mg,"
                 + "http://unitsofmeasure.org])"),
         arguments(
             "extension('" + QUANTITY_URL + "').value.ofType(Quantity)",
-            "ArraySeq([3.000000,kg,kg,http://unitsofmeasure.org])",
-            "ArraySeq([-3.000000,kg,kg,http://unitsofmeasure.org])"));
+            "ArraySeq([3.00000000,kg,kg,http://unitsofmeasure.org])",
+            "ArraySeq([-3.00000000,kg,kg,http://unitsofmeasure.org])"));
   }
 
   /**

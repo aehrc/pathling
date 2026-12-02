@@ -27,6 +27,7 @@ import au.csiro.pathling.schema.annotation.kinds.QuantityCanonicalKind;
 import au.csiro.pathling.test.SpringBootUnitTest;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.stream.Stream;
 import org.apache.spark.sql.Column;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
@@ -117,20 +118,26 @@ class NumericQuantityCanonicalTest {
 
   /**
    * A computed number is not text, so it is not decoded through the numeric annotation, and keeps
-   * the 32 integer digits the engine's System.Decimal holds.
+   * up to the 30 integer digits the engine's System.Decimal holds; a number with more has no value.
    */
   @Test
-  void aNumberWithThirtyTwoIntegerDigitsKeepsItsValue() {
-    final BigDecimal widest = new BigDecimal("99999999999999999999999999999999.999999");
-    final Column quantity =
-        QuantityEncoding.encodeNumeric(lit(widest).cast(DataTypes.createDecimalType(38, 6)));
+  void aNumberKeepsUpToThirtyIntegerDigits() {
+    final BigDecimal widest = new BigDecimal("999999999999999999999999999999.999999");
+    final BigDecimal tooWide = new BigDecimal("99999999999999999999999999999999.999999");
+    final List<BigDecimal> values =
+        Stream.of(widest, tooWide)
+            .map(
+                number ->
+                    spark
+                        .range(1)
+                        .select(
+                            QuantityEncoding.encodeNumeric(
+                                    lit(number).cast(DataTypes.createDecimalType(38, 6)))
+                                .getField(QuantityEncoding.VALUE_COLUMN))
+                        .first()
+                        .<BigDecimal>getAs(0))
+            .toList();
 
-    assertThat(
-            spark
-                .range(1)
-                .select(quantity.getField(QuantityEncoding.VALUE_COLUMN))
-                .first()
-                .<BigDecimal>getAs(0))
-        .isEqualTo(widest);
+    assertThat(values).containsExactly(widest.setScale(8), null);
   }
 }

@@ -94,6 +94,9 @@ differ only where an Integer is divided into, or divides, a Decimal, and for Int
 Which reading does the owner choose? The rows below are measured under reading B, because that is
 what the code does. Under reading A, rows E4 change as the row says (predicted).
 
+**Decided (owner, 2026-12-02): reading B.** The integer is converted, as the specification
+requires; no code change for a mixed operation.
+
 ### Recheck of the rows below (T038)
 
 | Row                      | Status under ADR-0009                                                                                                                                                                                                                                                                                                          |
@@ -340,7 +343,23 @@ Phase 11 (T053) measures `toQuantity(unit)` and `convertsToQuantity(unit)` direc
 
 ### Owner decision on this list (T042)
 
-Pending.
+**Approved by the owner on 2026-12-02**, applied in Phase 9:
+
+- Groups A, B, C, D, E, F and G are approved as listed. In group G the #2144 block is deleted, and
+  the #3050 block, "Make FHIRPath decimal arithmetic exact at eight fractional digits", is added
+  with the single case `1.2 / 1.8 = 0.66666667`, `outcome: failure`. `1.00000001.truncate() = 1`
+  is handled as unsupported, as `testTruncate1` and `testTruncate3` are, with no exclusion.
+- Group I is approved; the site documentation edit is Phase 14's (T070).
+- **OQ1: reading B.** An integer operand of decimal arithmetic stays converted to System.Decimal,
+  `DECIMAL(38,8)`, by the existing type promotion, as the specification's `5 + 10.0` example
+  requires. With `x = 1.12345678`, `x / 2` is `0.56172800`. Row E4 stands as measured.
+- The range decision stands: a decimal literal and a quantity literal of `1e30` or more are errors
+  when the expression is built; a stored or computed value out of range is empty. The quantity
+  literal's message follows the decimal literal's: "Quantity literal exceeded maximum integer
+  digits supported (30): `<literal>`".
+- Only the expectations in this list change. Any other change to a YAML, FHIRPath-layer or higher
+  expectation returns to the owner, and no conformance exclusion other than the #3050 block is
+  added.
 
 ---
 

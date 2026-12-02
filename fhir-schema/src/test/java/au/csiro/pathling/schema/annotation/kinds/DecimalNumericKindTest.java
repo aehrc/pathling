@@ -42,7 +42,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Tests that the numeric annotation of a decimal is its text rounded half up to eight fractional
- * digits, and that it is read at the engine's type.
+ * digits, and that the engine's System.Decimal is the annotation's type, so that a decimal's text
+ * is decoded to its annotation and a stored annotation is read unchanged.
  */
 class DecimalNumericKindTest {
 
@@ -75,47 +76,42 @@ class DecimalNumericKindTest {
 
   /**
    * The rounding corpus: each decimal text, with the annotation an independent half-up rounding to
-   * eight places gives for it and the System.Decimal that rounding again to six places gives, or
-   * null where there is none. The expected values are worked out by hand, and {@link
-   * #theReferenceGivesTheCorpusValues} checks the reference against them.
+   * eight places gives for it, or null where there is none. The expected values are worked out by
+   * hand, and {@link #theReferenceGivesTheCorpusValues} checks the reference against them.
    */
   static final List<String[]> ROUNDING_CORPUS =
       List.of(
           // A tie at the ninth fractional digit, of both signs.
-          new String[] {"1.123456785", "1.12345679", "1.123457"},
-          new String[] {"-1.123456785", "-1.12345679", "-1.123457"},
-          new String[] {"0.000000005", "0.00000001", "0.000000"},
-          new String[] {"-0.000000005", "-0.00000001", "0.000000"},
+          new String[] {"1.123456785", "1.12345679"},
+          new String[] {"-1.123456785", "-1.12345679"},
+          new String[] {"0.000000005", "0.00000001"},
+          new String[] {"-0.000000005", "-0.00000001"},
           // A tie at the seventh fractional digit, of both signs, which the annotation keeps.
-          new String[] {"0.1234565", "0.1234565", "0.123457"},
-          new String[] {"-0.1234565", "-0.1234565", "-0.123457"},
-          // Double rounding: through eight places the value becomes a tie at the seventh digit.
-          new String[] {"0.123456495", "0.12345650", "0.123457"},
-          new String[] {"-0.123456495", "-0.12345650", "-0.123457"},
+          new String[] {"0.1234565", "0.1234565"},
+          new String[] {"-0.1234565", "-0.1234565"},
+          // A value rounded once, to eight places, not again to six.
+          new String[] {"0.123456495", "0.12345650"},
+          new String[] {"-0.123456495", "-0.12345650"},
           // A value just past a tie at the ninth digit.
-          new String[] {"1.1234567851", "1.12345679", "1.123457"},
+          new String[] {"1.1234567851", "1.12345679"},
           // The carry from rounding to eight places, past 30 integer digits.
-          new String[] {THIRTY_NINES + ".999999995", null, null},
-          // The carry from rounding to six places, which System.Decimal's 32 integer digits hold.
-          new String[] {
-            THIRTY_NINES + ".99999999", THIRTY_NINES + ".99999999", "1" + "0".repeat(30) + ".000000"
-          },
+          new String[] {THIRTY_NINES + ".999999995", null},
+          // The widest value with eight fractional digits.
+          new String[] {THIRTY_NINES + ".99999999", THIRTY_NINES + ".99999999"},
           // Thirty integer digits fit, and 31 do not.
           new String[] {
-            "123456789012345678901234567890.123456789",
-            "123456789012345678901234567890.12345679",
-            "123456789012345678901234567890.123457"
+            "123456789012345678901234567890.123456789", "123456789012345678901234567890.12345679"
           },
-          new String[] {"1234567890123456789012345678901", null, null},
-          new String[] {"-1234567890123456789012345678901", null, null},
+          new String[] {"1234567890123456789012345678901", null},
+          new String[] {"-1234567890123456789012345678901", null},
           // A zero fits up to 38 integer digits, whatever its exponent.
-          new String[] {"0e35", "0E+35", "0E+35"},
-          new String[] {"0e40", null, null},
+          new String[] {"0e35", "0E+35"},
+          new String[] {"0e40", null},
           // A small exponent.
-          new String[] {"1e-9", "0E-8", "0E-6"},
+          new String[] {"1e-9", "0E-8"},
           // Text that is not a decimal.
-          new String[] {"abc", null, null},
-          new String[] {"1.2.3", null, null});
+          new String[] {"abc", null},
+          new String[] {"1.2.3", null});
 
   /**
    * The annotation of a decimal's text, worked out independently of the kind: the text rounded half
@@ -146,28 +142,17 @@ class DecimalNumericKindTest {
     return rounded;
   }
 
-  /**
-   * The System.Decimal of a decimal's text, worked out independently of the kind: the {@link
-   * #referenceAnnotation} rounded half up to six fractional digits where it has more.
-   *
-   * @param text the decimal text
-   * @return the System.Decimal, or null where there is none
-   */
-  @Nullable
-  static BigDecimal referenceSystemDecimal(@Nonnull final String text) {
-    final BigDecimal annotation = referenceAnnotation(text);
-    if (annotation == null) {
-      return null;
-    }
-    return annotation.scale() > 6 ? annotation.setScale(6, RoundingMode.HALF_UP) : annotation;
-  }
-
   @Test
   void theReferenceGivesTheCorpusValues() {
     for (final String[] c : ROUNDING_CORPUS) {
       assertEquals(toBigDecimal(c[1]), referenceAnnotation(c[0]), c[0]);
-      assertEquals(toBigDecimal(c[2]), referenceSystemDecimal(c[0]), c[0]);
     }
+  }
+
+  @Test
+  void theEnginesDecimalIsTheAnnotationsType() {
+    assertEquals(DecimalNumericKind.TYPE, SystemDecimal.TYPE);
+    assertEquals(ANNOTATION_TYPE, SystemDecimal.TYPE);
   }
 
   @Nullable
@@ -239,19 +224,23 @@ class DecimalNumericKindTest {
   }
 
   @Test
-  void theDecodingOfEachCorpusTextIsTheReferenceAtSixPlaces() {
+  void theDecodingOfEachCorpusTextIsItsAnnotation() {
     final Dataset<Row> decoded =
         Objects.requireNonNull(spark)
             .createDataset(ROUNDING_CORPUS.stream().map(c -> c[0]).toList(), Encoders.STRING())
-            .select(col("value"), DecimalNumericKind.decode(col("value")));
+            .select(
+                col("value"),
+                DecimalNumericKind.decode(col("value")),
+                DecimalNumericKind.annotate(col("value")));
 
     assertEquals(SystemDecimal.TYPE, decoded.schema().fields()[1].dataType());
     for (final Row row : decoded.collectAsList()) {
-      final BigDecimal reference = referenceSystemDecimal(row.getString(0));
+      final BigDecimal reference = referenceAnnotation(row.getString(0));
       assertEquals(
-          reference == null ? null : reference.setScale(6, RoundingMode.UNNECESSARY),
+          reference == null ? null : reference.setScale(8, RoundingMode.UNNECESSARY),
           row.getDecimal(1),
           row.getString(0));
+      assertEquals(row.getDecimal(2), row.getDecimal(1), row.getString(0));
     }
   }
 
@@ -264,7 +253,7 @@ class DecimalNumericKindTest {
   }
 
   @Test
-  void aStoredAnnotationOfEitherDecimalTypeIsNarrowedHalfUp() {
+  void aStoredAnnotationOfEitherDecimalTypeIsReadAtEightPlaces() {
     // An annotation at the layout's type, and one at System.Decimal's type, as a pre-release build
     // wrote it (FR-009).
     final Dataset<Row> read =
@@ -279,20 +268,29 @@ class DecimalNumericKindTest {
                 DecimalNumericKind.INSTANCE.read(col("six")));
 
     final Row row = read.first();
-    assertEquals(new BigDecimal("0.123457"), row.getDecimal(0));
-    assertEquals(new BigDecimal("-0.123457"), row.getDecimal(1));
-    assertEquals(new BigDecimal("0.123457"), row.getDecimal(2));
+    assertEquals(new BigDecimal("0.12345650"), row.getDecimal(0));
+    assertEquals(new BigDecimal("-0.12345650"), row.getDecimal(1));
+    assertEquals(new BigDecimal("0.12345700"), row.getDecimal(2));
   }
 
   @Test
-  void aComputedDecimalWithThirtyTwoIntegerDigitsKeepsItsValue() {
-    final String widest = "9".repeat(32) + ".999999";
+  void aComputedDecimalKeepsUpToThirtyIntegerDigits() {
+    final String widest = THIRTY_NINES + ".999999";
+    final String tooWide = "9".repeat(32) + ".999999";
     final Row row =
         Objects.requireNonNull(spark)
-            .sql("SELECT CAST('" + widest + "' AS DECIMAL(38,6)) AS number")
-            .select(DecimalNumericKind.toSystemDecimal(col("number")))
+            .sql(
+                "SELECT CAST('"
+                    + widest
+                    + "' AS DECIMAL(38,6)) AS widest, CAST('"
+                    + tooWide
+                    + "' AS DECIMAL(38,6)) AS tooWide")
+            .select(
+                DecimalNumericKind.toSystemDecimal(col("widest")),
+                DecimalNumericKind.toSystemDecimal(col("tooWide")))
             .first();
-    assertEquals(new BigDecimal(widest), row.getDecimal(0));
+    assertEquals(new BigDecimal(widest).setScale(8), row.getDecimal(0));
+    assertNull(row.getDecimal(1));
   }
 
   @Test
@@ -304,21 +302,23 @@ class DecimalNumericKindTest {
         .forEach(
             text ->
                 assertEquals(
-                    referenceSystemDecimal(text),
+                    referenceAnnotation(text),
                     DecimalNumericKind.decodeValue(new BigDecimal(text)),
                     text));
   }
 
   @Test
-  void aKnownNumberThatIsNotTextKeepsUpToThirtyTwoIntegerDigits() {
+  void aKnownNumberThatIsNotTextKeepsUpToThirtyIntegerDigits() {
     // Each number, and what the engine's System.Decimal holds for it, or null where it holds
-    // nothing, without the annotation's narrower range or its rounding to eight places.
+    // nothing.
     final String[][] cases = {
-      {"1.0000005", "1.000001"},
-      {"0.123456495", "0.123456"},
+      {"1.0000005", "1.0000005"},
+      {"0.123456495", "0.12345650"},
       {"0E+37", "0E+37"},
       {"0E+38", null},
-      {"99999999999999999999999999999999.999999", "99999999999999999999999999999999.999999"},
+      {THIRTY_NINES + ".99999999", THIRTY_NINES + ".99999999"},
+      {THIRTY_NINES + ".999999995", null},
+      {"99999999999999999999999999999999.999999", null},
       {"99999999999999999999999999999999.9999995", null}
     };
     for (final String[] c : cases) {
@@ -339,11 +339,11 @@ class DecimalNumericKindTest {
     final String[][] cases = {
       {"1", "1"},
       {"1.0", "1.0"},
-      {"1.0000001", "1.000000"},
-      {"1.0000005", "1.000001"},
-      {"-1.0000005", "-1.000001"},
-      {"0.1234567", "0.123457"},
-      {"1E-7", "0.000000"},
+      {"1.0000001", "1.0000001"},
+      {"1.0000005", "1.0000005"},
+      {"-1.0000005", "-1.0000005"},
+      {"0.1234567", "0.1234567"},
+      {"1E-7", "1E-7"},
       {"7.25E+4", "7.25E+4"},
       {"0E+37", "0E+37"},
       {"0E+38", null},

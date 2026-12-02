@@ -313,7 +313,7 @@ class ConversionLogic {
    * <ul>
    *   <li>BOOLEAN/INTEGER: Direct cast to Decimal
    *   <li>STRING: Decoded through the numeric annotation, as the text of a stored decimal is, so
-   *       that it is rounded to eight fractional digits, then to six (FR-004)
+   *       that it is rounded once, to eight fractional digits (FR-004)
    * </ul>
    *
    * @param sourceType The source FHIRPath type

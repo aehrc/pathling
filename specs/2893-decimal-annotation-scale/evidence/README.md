@@ -75,8 +75,9 @@ Databricks job definitions name a personal workspace. Their conclusions:
 - Spark's `MINIMUM_ADJUSTED_SCALE = 6` is a constant at v4.3.0; SPARK-26664 is unresolved.
 
 `spark_operand_types_probe.sql` (Spark 4.1.1, 2026-12-02) adds the result types when the other
-operand is not `(38,8)`. Pathling types a decimal literal by its own digits and an integer as
-`INT`, so the precision of a FHIRPath operator depends on its operands, not on the operator alone:
+operand is not `(38,8)`, as it would be if Pathling typed a decimal literal by its own digits and
+an integer as `INT`. Pathling does neither (below), so the rows with a literal or an integer operand
+show what Spark would do, not what Pathling does:
 
 | Expression, `x` at `(38,8)`         | Result type      | Value                         |
 | ----------------------------------- | ---------------- | ----------------------------- |
@@ -99,6 +100,9 @@ cast back to System.Decimal today (`IntegerCollection.java:229-235`).
 
 `spark_literal_operands_probe.sql` (Spark 4.1.1, 2026-12-02) is the worked example of the owner's
 decision that every decimal operand, literal included, is `DECIMAL(38,8)`, with an integer operand
-both kept as an integer and converted to `(38,8)`. Pathling converts it today (`MathOperator` unifies
-its operands), so the integer rows of the table above, which assume a raw `INT`, do not describe
-Pathling: measured, `position.latitude / 3` keeps six places. See OQ1 in `expectation-changes.md`.
+both kept as an integer and converted to `(38,8)`. The owner chose conversion (OQ1 in
+`expectation-changes.md`, reading B), which is what `MathOperator` already does by unifying its
+operands, as the specification's `5 + 10.0` example requires. So every operand of Pathling's decimal
+arithmetic is `(38,8)`, and each operator has one precision: `+` and `-` seven places, `*` and `/`
+six, `mod` eight. Measured, `position.latitude / 3` keeps six places, and with `x = 1.12345678`,
+`x / 2` is `0.56172800`.

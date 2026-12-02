@@ -510,13 +510,13 @@ class PrimitiveMetadataTest {
         arguments(
             "a decimal converted is a bare System.Decimal",
             "valueQuantity.value.toDecimal()",
-            "decimal(38,6)",
-            "72.500000"),
+            "decimal(38,8)",
+            "72.50000000"),
         arguments(
             "a decimal computed with is a bare System.Decimal",
             "valueQuantity.value + 0",
-            "decimal(38,6)",
-            "72.500000"),
+            "decimal(38,8)",
+            "72.50000000"),
         arguments("a code converted is its value", "status.toString()", "string", "final"),
         arguments(
             "a merge with a System value drops id and extension",

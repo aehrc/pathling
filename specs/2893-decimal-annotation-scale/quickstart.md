@@ -45,7 +45,7 @@ scripts/mvn-isolated.sh test -pl fhirpath -am -Dtest='DecimalArithmeticPrecision
 
 Expect each operator's result to be System.Decimal, with the digits Spark keeps: for `x =
 1.00000001`, `x + 0` is `1.00000000`; for `x = 1.12345679`, `x * 1` is `1.12345700` and `x / 2` is
-`0.56172840`. The class name is the one the arithmetic phase of `tasks.md` gives it.
+`0.56172800`, as the integer is converted to System.Decimal first. The class name is the one the arithmetic phase of `tasks.md` gives it.
 
 ## 4. Nothing else moved
 

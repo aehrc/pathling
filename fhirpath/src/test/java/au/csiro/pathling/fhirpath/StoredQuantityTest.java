@@ -150,7 +150,7 @@ class StoredQuantityTest {
         arguments("(" + components + " | " + components + ").count()", "q1=2", "q2=1"),
         // Operations that compute with the quantity decode it. A bound has no System quantity.
         arguments(value + ".toString()", "q1=null", "q2=4 'g'"),
-        arguments(value + ".toQuantity('mg').value", "q1=null", "q2=4000.000000"),
+        arguments(value + ".toQuantity('mg').value", "q1=null", "q2=4000.00000000"),
         arguments(value + ".toQuantity().extension.exists()", "q1=false", "q2=false"),
         // The stored quantity carries an id and a comparator.
         arguments(value + ".comparator", "q1=<", "q2=null"),

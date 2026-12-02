@@ -62,8 +62,8 @@ import org.springframework.beans.factory.annotation.Autowired;
  * more integer digits than the annotation holds is not available either. The fixtures include
  * values with the 30 integer digits a stored decimal decodes to and six fractional digits, so that
  * a comparison with a search value, or with the boundary of its implicit range, that Spark widened
- * beyond the System.Decimal's scale would lose it, and values with the System.Decimal's 32 integer
- * digits, which neither a stored decimal nor a search value has.
+ * beyond the System.Decimal's scale would lose it, and values with 32 integer digits, which neither
+ * a stored decimal nor a search value has.
  *
  * @author Piotr Szul
  */
@@ -74,14 +74,14 @@ class SearchValueSystemDecimalTest {
   private static final String UCUM = "http://unitsofmeasure.org";
 
   /**
-   * A value with as many integer and fractional digits as the System.Decimal holds, which is more
-   * integer digits than a stored decimal or a search value decodes to.
+   * A value with 32 integer digits, more than a stored decimal or a search value decodes to, and
+   * six fractional digits.
    */
   private static final String WIDEST = "12345678901234567890123456789012.123456";
 
   /**
    * A value with as many integer digits as a stored decimal decodes to, through the numeric
-   * annotation, and as many fractional digits as the System.Decimal holds.
+   * annotation, and six fractional digits.
    */
   private static final String WIDEST_STORED = "123456789012345678901234567890.123456";
 
@@ -215,15 +215,15 @@ class SearchValueSystemDecimalTest {
   @Nonnull
   Stream<Arguments> numberCases() {
     return Stream.of(
-        // More than six fractional digits: rounded, with the range of the rounded value.
-        arguments("eq0.0000002", List.of("d2", "d3")),
-        arguments("eq2e-7", List.of("d2", "d3")),
-        arguments("ne0.0000002", List.of("d1")),
+        // Up to eight fractional digits: unchanged, with the range of the value.
+        arguments("eq0.0000002", List.of("d2")),
+        arguments("eq2e-7", List.of("d2")),
+        arguments("ne0.0000002", List.of("d1", "d3")),
         arguments("gt0.0000002", List.of("d1")),
-        arguments("ge0.0000004", List.of("d1", "d2", "d3")),
+        arguments("ge0.0000004", List.of("d1")),
         arguments("lt0.0000006", List.of("d2", "d3")),
         arguments("le0.0000004", List.of("d2", "d3")),
-        // Six fractional digits or fewer: unchanged.
+        // Fewer fractional digits: a wider range.
         arguments("eq0", List.of("d2", "d3")),
         arguments("eq1.5", List.of("d1")),
         // Outside the System.Decimal's range: not available, so nothing matches.
@@ -231,7 +231,7 @@ class SearchValueSystemDecimalTest {
         arguments("ne1E40", List.of()),
         arguments("gt1E40", List.of()),
         arguments("lt1E40", List.of()),
-        // The widest value the System.Decimal holds has more integer digits than a search value
+        // A value with 32 integer digits has more integer digits than a search value
         // decodes to, so it is not available, and nothing matches.
         arguments("eq" + WIDEST, List.of()),
         arguments("eq" + WIDEST + "4", List.of()),
@@ -259,15 +259,15 @@ class SearchValueSystemDecimalTest {
         // exactly 0.0000002 g, as d2 is.
         arguments("eq0.0002|" + UCUM + "|mg", List.of("d2")),
         arguments("gt0.0000002|" + UCUM + "|g", List.of("d1")),
-        // Without a system, the value is matched with the range of the rounded value.
-        arguments("eq0.0000002||g", List.of("d2", "d3")),
+        // Without a system, the value is matched with the range of the value.
+        arguments("eq0.0000002||g", List.of("d2")),
         arguments("lt0.0000006||g", List.of("d2", "d3")),
         // Outside the System.Decimal's range: not available, so nothing matches.
         arguments("eq1E40|" + UCUM + "|g", List.of()),
         arguments("ne1E40|" + UCUM + "|g", List.of()),
         arguments("gt1E40||g", List.of()),
         arguments("ne1E40||g", List.of()),
-        // The widest value the System.Decimal holds, canonicalised and not, is not available.
+        // A value with 32 integer digits, canonicalised and not, is not available.
         arguments("eq" + WIDEST + "|" + UCUM + "|g", List.of()),
         arguments("eq" + WIDEST + "||g", List.of()),
         arguments("ge" + WIDEST + "4||g", List.of()));
@@ -287,16 +287,16 @@ class SearchValueSystemDecimalTest {
         arguments("eq1", List.of("i1")),
         // The integer rule is exact: the implicit range of 1e1, [5, 15), would find 14 too.
         arguments("eq1e1", List.of("i3")),
-        // Rounded to six fractional digits first: 1.0000001 is 1, and 1.0000005 is 1.000001, which
-        // no integer equals.
-        arguments("eq1.0000001", List.of("i1")),
-        arguments("ne1.0000001", List.of("i2", "i3", "i4")),
+        // Taken at eight fractional digits: 1.0000001 and 1.0000005 keep their seventh digit, so no
+        // integer equals either.
+        arguments("eq1.0000001", List.of()),
+        arguments("ne1.0000001", List.of("i1", "i2", "i3", "i4")),
         arguments("eq1.0000005", List.of()),
         arguments("ne1.0000005", List.of("i1", "i2", "i3", "i4")),
         arguments("gt1.0000001", List.of("i2", "i3", "i4")),
-        // At a rounding boundary: 2.0000004 and 1.9999996 are both 2.
-        arguments("ge2.0000004", List.of("i2", "i3", "i4")),
-        arguments("le1.9999996", List.of("i1", "i2")),
+        // Close to an integer: 2.0000004 is above 2, and 1.9999996 below it.
+        arguments("ge2.0000004", List.of("i3", "i4")),
+        arguments("le1.9999996", List.of("i1")),
         // Outside the System.Decimal's range: not available, so nothing matches.
         arguments("eq1E40", List.of()),
         arguments("ne1E40", List.of()),
@@ -314,7 +314,7 @@ class SearchValueSystemDecimalTest {
   @Nonnull
   Stream<Arguments> edgeCases() {
     return Stream.of(
-        // The largest value the System.Decimal holds has more integer digits than a stored decimal
+        // The largest value of DECIMAL(38,6) has more integer digits than a stored decimal
         // or a search value decodes to, so neither is available.
         arguments("eq99999999999999999999999999999999.999999", List.of()),
         arguments("ne99999999999999999999999999999999.999999", List.of()),
@@ -347,16 +347,17 @@ class SearchValueSystemDecimalTest {
         arguments("value-number", "ge999999999999999999999999999999.99999", List.of("s1")),
         // The widest value, against a search value and range boundaries of its own scale and more.
         arguments("value-number", "eq" + WIDEST_STORED, List.of("s2")),
-        arguments("value-number", "eq" + WIDEST_STORED + "4", List.of("s2")),
+        arguments("value-number", "eq" + WIDEST_STORED + "4", List.of()),
         arguments("value-number", "ne" + WIDEST_STORED, List.of("s1", "s3", "s4")),
         arguments("value-number", "gt123456789012345678901234567890.1234554", List.of("s1", "s2")),
         arguments("value-number", "lt" + WIDEST_STORED, List.of("s3", "s4")),
         arguments("value-quantity", "eq" + WIDEST_STORED + "||g", List.of("s2")),
         arguments("value-quantity", "eq" + WIDEST_STORED + "|" + UCUM + "|g", List.of("s2")),
-        // A search value is rounded to eight fractional digits, then to six, as a stored decimal's
-        // text is: 0.123456495 is 0.12345650, and then 0.123457.
-        arguments("value-number", "eq0.123456495", List.of("s3")),
-        arguments("value-number", "eq0.1234565", List.of("s3")),
+        // A search value is rounded once, to eight fractional digits, as a stored decimal's text
+        // is:
+        // 0.123456495 is 0.12345650, whose range does not reach the stored 0.123457.
+        arguments("value-number", "eq0.123456495", List.of()),
+        arguments("value-number", "eq0.1234565", List.of()),
         // More integer digits than a stored decimal decodes to: not available, so nothing
         // matches, under ne too.
         arguments("value-number", "eq" + BEYOND_STORED, List.of()),
@@ -381,7 +382,7 @@ class SearchValueSystemDecimalTest {
         arguments("eq1.0000001", List.of("c1")),
         arguments("gt4", List.of("c1")),
         arguments("eq3", List.of("c2")),
-        arguments("lt1.0000004", List.of()),
+        arguments("lt1.0000004", List.of("c1")),
         arguments("eq1E40", List.of()));
   }
 

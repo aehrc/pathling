@@ -19,10 +19,12 @@ package au.csiro.pathling.fhirpath.collection;
 
 import static au.csiro.pathling.test.layout.AnnotatedDatasets.readSchema;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import au.csiro.pathling.encoders.ColumnFunctions;
 import au.csiro.pathling.encoders.FhirEncoders;
+import au.csiro.pathling.errors.InvalidUserInputError;
 import au.csiro.pathling.fhirpath.evaluation.CollectionDataset;
 import au.csiro.pathling.fhirpath.evaluation.DatasetEvaluator;
 import au.csiro.pathling.fhirpath.evaluation.DatasetEvaluatorBuilder;
@@ -54,7 +56,9 @@ import org.junit.jupiter.api.TestInstance.Lifecycle;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
@@ -71,7 +75,7 @@ import org.springframework.beans.factory.annotation.Autowired;
  * way as text and the other as numbers. The schema is also pruned to the elements the fixtures
  * populate.
  *
- * <p>The query-time value is {@code DECIMAL(38,6)} and is rendered with its trailing zeros
+ * <p>The query-time value is {@code DECIMAL(38,8)} and is rendered with its trailing zeros
  * stripped, so the scale of the source is not observable through FHIRPath. It is asserted on the
  * text that the traversal expression yields before the engine decodes it, which is the double round
  * trip's.
@@ -109,9 +113,9 @@ class DecimalCollectionTest {
               + "\"prediction\":[{\"probabilityDecimal\":0.5}]}");
 
   /**
-   * A decimal beyond the range of {@code DECIMAL(38,6)} under a repeating parent, and one within it
-   * that has more integer digits than {@code DECIMAL(32,6)} holds, kept apart from the fixtures
-   * above so that their expected values stay as T086 pins them.
+   * Two decimals beyond the range of {@code DECIMAL(38,8)} under a repeating parent, {@code 1e33}
+   * and {@code 1e30}, which has one integer digit more than the type holds, kept apart from the
+   * fixtures above so that their expected values stay as T086 pins them.
    */
   private static final List<String> OUT_OF_RANGE =
       List.of(
@@ -156,15 +160,17 @@ class DecimalCollectionTest {
     return Stream.of(
         // Decimals under a singular parent.
         arguments(
-            "Location", "position.latitude", List.of("l1=1.500000", "l2=9.500000", "l3=0.123457")),
+            "Location",
+            "position.latitude",
+            List.of("l1=1.50000000", "l2=9.50000000", "l3=0.12345670")),
         arguments(
             "Location",
             "position.longitude",
-            List.of("l1=-2.250000", "l2=10.000000", "l3=0.000000")),
+            List.of("l1=-2.25000000", "l2=10.00000000", "l3=1.0E-7")),
         arguments(
             "Location",
             "position.altitude",
-            List.of("l1=100.000000", "l2=7.000000", "l3=0.000000")),
+            List.of("l1=100.00000000", "l2=7.00000000", "l3=0E-8")),
         // Comparison, against literals and integers, and between two decimals.
         arguments(
             "Location", "position.latitude = 1.5", List.of("l1=true", "l2=false", "l3=false")),
@@ -172,7 +178,7 @@ class DecimalCollectionTest {
             "Location", "position.latitude != 1.5", List.of("l1=false", "l2=true", "l3=true")),
         arguments(
             "Location", "position.altitude = 100", List.of("l1=true", "l2=false", "l3=false")),
-        arguments("Location", "position.longitude > 0", List.of("l1=false", "l2=true", "l3=false")),
+        arguments("Location", "position.longitude > 0", List.of("l1=false", "l2=true", "l3=true")),
         // Ordering, where text and numbers disagree for 9.5 and 10.0.
         arguments("Location", "position.latitude > 2", List.of("l1=false", "l2=true", "l3=false")),
         arguments(
@@ -187,19 +193,19 @@ class DecimalCollectionTest {
         arguments(
             "Location",
             "position.latitude + 1",
-            List.of("l1=2.500000", "l2=10.500000", "l3=1.123457")),
+            List.of("l1=2.50000000", "l2=10.50000000", "l3=1.12345670")),
         arguments(
             "Location",
             "position.latitude - position.longitude",
-            List.of("l1=3.750000", "l2=-0.500000", "l3=0.123457")),
+            List.of("l1=3.75000000", "l2=-0.50000000", "l3=0.12345660")),
         arguments(
             "Location",
             "position.latitude * position.longitude",
-            List.of("l1=-3.375000", "l2=95.000000", "l3=0.000000")),
+            List.of("l1=-3.37500000", "l2=95.00000000", "l3=0E-8")),
         arguments(
             "Location",
             "position.latitude / 3",
-            List.of("l1=0.500000", "l2=3.166667", "l3=0.041152")),
+            List.of("l1=0.50000000", "l2=3.16666700", "l3=0.04115200")),
         // Rendering as a string: a stored decimal gives its stored text (decision 147).
         arguments(
             "Location",
@@ -209,7 +215,7 @@ class DecimalCollectionTest {
         arguments(
             "RiskAssessment",
             "prediction.probability.ofType(decimal).first()",
-            List.of("r1=0.250000", "r2=0.500000")),
+            List.of("r1=0.25000000", "r2=0.50000000")),
         arguments(
             "RiskAssessment",
             "prediction.probability.ofType(decimal).where($this > 0.3).count()",
@@ -217,7 +223,7 @@ class DecimalCollectionTest {
         arguments(
             "RiskAssessment",
             "prediction.probability.ofType(decimal)[1] * 2",
-            List.of("r1=1.500000", "r2=null")),
+            List.of("r1=1.50000000", "r2=null")),
         arguments(
             "RiskAssessment",
             "prediction.probability.ofType(decimal) contains 0.75",
@@ -226,12 +232,12 @@ class DecimalCollectionTest {
         arguments(
             "ChargeItem",
             "factorOverride",
-            List.of("c1=12345678901234567890.000000", "c2=3.000000")),
+            List.of("c1=12345678901234567890.00000000", "c2=3.00000000")),
         arguments("ChargeItem", "factorOverride > 100", List.of("c1=true", "c2=false")),
         arguments(
             "ChargeItem",
             "factorOverride * 2",
-            List.of("c1=24691357802469135780.000000", "c2=6.000000")),
+            List.of("c1=24691357802469135780.00000000", "c2=6.00000000")),
         arguments(
             "ChargeItem", "factorOverride.toString()", List.of("c1=12345678901234567890", "c2=3")));
   }
@@ -266,17 +272,21 @@ class DecimalCollectionTest {
                         type,
                         "Location",
                         "position.latitude",
-                        List.of("l1=1.500000", "l2=9.500000", "l3=0.123457")),
+                        // An annotation stored at six places has lost the seventh digit.
+                        List.of(
+                            "l1=1.50000000",
+                            "l2=9.50000000",
+                            type.equals(LEGACY) ? "l3=0.12345700" : "l3=0.12345670")),
                     arguments(
                         type,
                         "RiskAssessment",
                         "prediction.probability.ofType(decimal).first()",
-                        List.of("r1=0.250000", "r2=0.500000")),
+                        List.of("r1=0.25000000", "r2=0.50000000")),
                     arguments(
                         type,
                         "ChargeItem",
                         "factorOverride",
-                        List.of("c1=12345678901234567890.000000", "c2=3.000000"))));
+                        List.of("c1=12345678901234567890.00000000", "c2=3.00000000"))));
   }
 
   /**
@@ -372,7 +382,50 @@ class DecimalCollectionTest {
         arguments("prediction.probability.ofType(decimal).count()", List.of("r1=3")),
         arguments("prediction.probability.ofType(decimal)[1]", List.of("r1=null")),
         arguments("prediction.probability.ofType(decimal)[2]", List.of("r1=null")),
-        arguments("prediction.probability.ofType(decimal).first()", List.of("r1=0.500000")));
+        arguments("prediction.probability.ofType(decimal).first()", List.of("r1=0.50000000")));
+  }
+
+  /**
+   * A decimal literal is accepted with up to the eight fractional digits and 30 integer digits that
+   * System.Decimal holds, and is typed as System.Decimal whatever its own digits (FR-015).
+   */
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(
+      strings = {
+        "1.5",
+        "0.00000001",
+        "1.12345678",
+        "123456789012345678901234567890",
+        "123456789012345678901234567890.12345678"
+      })
+  void aDecimalLiteralWithinTheRangeIsSystemDecimal(@Nonnull final String literal) {
+    assertThat(DecimalCollection.parseLiteral(literal)).isEqualByComparingTo(literal);
+    assertThat(
+            spark
+                .range(1)
+                .select(DecimalCollection.fromLiteral(literal).getColumnValue().alias("x"))
+                .schema()
+                .apply("x")
+                .dataType())
+        .isEqualTo(SystemDecimal.TYPE);
+  }
+
+  /**
+   * A decimal literal with more fractional or integer digits than System.Decimal holds is an error.
+   */
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({
+    "0.000000001, Decimal literal exceeded maximum scale supported (8): 0.000000001",
+    "1.123456789, Decimal literal exceeded maximum scale supported (8): 1.123456789",
+    "1234567890123456789012345678901,"
+        + " Decimal literal exceeded maximum integer digits supported (30):"
+        + " 1234567890123456789012345678901"
+  })
+  void aDecimalLiteralBeyondTheRangeIsAnError(
+      @Nonnull final String literal, @Nonnull final String message) {
+    assertThatThrownBy(() -> DecimalCollection.parseLiteral(literal))
+        .isInstanceOf(InvalidUserInputError.class)
+        .hasMessage(message);
   }
 
   @ParameterizedTest(name = "{1}")

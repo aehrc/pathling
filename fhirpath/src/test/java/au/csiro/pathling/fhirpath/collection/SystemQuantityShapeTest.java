@@ -75,7 +75,7 @@ class SystemQuantityShapeTest {
   private static final StructType CONTENT =
       new StructType(
           new StructField[] {
-            DataTypes.createStructField("value", DataTypes.createDecimalType(38, 6), true),
+            DataTypes.createStructField("value", DataTypes.createDecimalType(38, 8), true),
             DataTypes.createStructField("unit", DataTypes.StringType, true),
             DataTypes.createStructField("code", DataTypes.StringType, true),
             DataTypes.createStructField("system", DataTypes.StringType, true)
@@ -187,22 +187,22 @@ class SystemQuantityShapeTest {
   @Nonnull
   Stream<Arguments> values() {
     return Stream.of(
-        // .value is the engine's decimal, at six places.
-        arguments("(1.50 'mg').value", "1.500000"),
-        // The value is the engine's System.Decimal, at six places.
-        arguments("1.50 'mg'", "[1.500000,mg,mg,http://unitsofmeasure.org]"),
-        arguments("(1 + 2).toQuantity()", "[3.000000,1,1,http://unitsofmeasure.org]"),
-        arguments("(1.5 * 2).toQuantity()", "[3.000000,1,1,http://unitsofmeasure.org]"),
-        arguments("1.25.toQuantity()", "[1.250000,1,1,http://unitsofmeasure.org]"),
-        arguments("100.toQuantity()", "[100.000000,1,1,http://unitsofmeasure.org]"),
-        arguments("0.toQuantity()", "[0.000000,1,1,http://unitsofmeasure.org]"),
-        arguments("true.toQuantity()", "[1.000000,1,1,http://unitsofmeasure.org]"),
-        arguments("(1 'g').toQuantity('mg')", "[1000.000000,mg,mg,http://unitsofmeasure.org]"),
+        // .value is the engine's decimal, at eight places.
+        arguments("(1.50 'mg').value", "1.50000000"),
+        // The value is the engine's System.Decimal, at eight places.
+        arguments("1.50 'mg'", "[1.50000000,mg,mg,http://unitsofmeasure.org]"),
+        arguments("(1 + 2).toQuantity()", "[3.00000000,1,1,http://unitsofmeasure.org]"),
+        arguments("(1.5 * 2).toQuantity()", "[3.00000000,1,1,http://unitsofmeasure.org]"),
+        arguments("1.25.toQuantity()", "[1.25000000,1,1,http://unitsofmeasure.org]"),
+        arguments("100.toQuantity()", "[100.00000000,1,1,http://unitsofmeasure.org]"),
+        arguments("0.toQuantity()", "[0E-8,1,1,http://unitsofmeasure.org]"),
+        arguments("true.toQuantity()", "[1.00000000,1,1,http://unitsofmeasure.org]"),
+        arguments("(1 'g').toQuantity('mg')", "[1000.00000000,mg,mg,http://unitsofmeasure.org]"),
         // A stored quantity with a comparator has no System form, so it drops out of a merge with
         // a System quantity, and the literal is first.
         arguments(
             "(value.ofType(Quantity) | 1 'g').first()",
-            "[1.000000,g,g,http://unitsofmeasure.org]"));
+            "[1.00000000,g,g,http://unitsofmeasure.org]"));
   }
 
   @ParameterizedTest(name = "{0}")

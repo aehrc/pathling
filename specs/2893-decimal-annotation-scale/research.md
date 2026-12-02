@@ -258,10 +258,11 @@ need eight-place arithmetic are excluded rather than passing.
   result would need more than 38 digits. With both operands at `(38,8)`, `+` and `-` keep seven
   fractional digits, `*` and `/` six, rounded half away from zero, and `mod` eight. So `x + 0 = x`
   and `x * 1 = x` are false where `x` has a nonzero seventh or eighth digit. The precision depends
-  on the operands' declared types, not on the operator alone: a decimal literal is typed by its own
-  digits and an integer as `INT`, so `x / 2` keeps eight places and `x / 1.5` seven, while `x * 2`
-  keeps six. The tests pin the precision for each operator and each kind of operand, and the
-  documentation states it.
+  on the operands' declared types, not on the operator alone. Pathling makes every operand
+  `(38,8)`: a decimal literal is typed as System.Decimal, and an integer operand is converted to it
+  by the type promotion of `MathOperator`, so each operator has one precision, whatever its other
+  operand: `x / 2` keeps six places, as `x / y` does. The tests pin the precision for each operator
+  and each kind of operand, and the documentation states it.
 - **Rationale**: arithmetic stays within Spark's built-in expressions, so it adds no fallback from
   Photon (#3051, "Evaluate FHIRPath and views in Photon"). The exact options cost more than this
   feature should carry: operand casts are exact only within about 20 integer digits and grow the
@@ -272,18 +273,17 @@ need eight-place arithmetic are excluded rather than passing.
   division at `(38,8)`; waiting for SPARK-26664, unresolved and absent from Spark 4.3.0.
 - **Decided (owner, 2026-12-02), operand types**: decimal literals and FHIRPath conversions to
   Decimal (`toDecimal()`, and any implicit Integer to Decimal conversion the specification defines
-  for an operation) are `DECIMAL(38,8)`, so every decimal operand is `(38,8)`; integer operands of
-  arithmetic stay integers. Tests pin the precision per operator and operand kind, including `mod`.
+  for an operation) are `DECIMAL(38,8)`, so every decimal operand is `(38,8)`. Tests pin the
+  precision per operator and operand kind, including `mod`.
   With `x = 1.12345678`: `x * 1.0` is `1.12345700`, `x / 1.5` is `0.74897100`, `x + 0.0` is
   `1.12345680` and `x mod 0.3` is `0.22345678` (`evidence/spark_literal_operands_probe.sql`).
-- **Measured in Phase 8, open for the owner (OQ1)**: the "What it gives" paragraph above assumed an
-  integer operand reaches Spark as `INT`. It does not: `MathOperator` unifies its operands
-  (`CombiningLogic.promoteTypes`), so in `x / 2` the `2` is already cast to System.Decimal, as the
-  specification's implicit conversion requires (§ Conversion, `5 + 10.0`). Measured,
-  `position.latitude / 3` keeps six places (`9.5 / 3` = `3.16666700`). So `x / 2` gives
-  `0.56172800`, not `0.56172840`, unless integer operands are kept as integers against the
-  specification. The two readings, with a worked example, are OQ1 in
-  `evidence/expectation-changes.md`.
+- **Decided (owner, 2026-12-02), integer operands (OQ1, reading B)**: an integer operand of decimal
+  arithmetic is converted to System.Decimal, as it is today: `MathOperator` unifies its operands
+  (`CombiningLogic.promoteTypes`), as the specification's implicit conversion requires (§
+  Conversion, `5 + 10.0`). Measured, `position.latitude / 3` keeps six places (`9.5 / 3` =
+  `3.16666700`), and with `x = 1.12345678`, `x / 2` is `0.56172800`. An earlier draft of this
+  entry assumed the integer reached Spark as `INT`, which would keep eight places (`0.56172839`);
+  that is reading A of OQ1 in `evidence/expectation-changes.md`, which the owner did not choose.
 
 ## R14. Literals and the integer range
 

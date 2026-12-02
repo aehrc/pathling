@@ -107,7 +107,9 @@ public class DecimalCollection extends Collection
   }
 
   /**
-   * Returns a new instance, parsed from a FHIRPath literal.
+   * Returns a new instance, parsed from a FHIRPath literal. The literal is typed as System.Decimal,
+   * {@link SystemDecimal#TYPE}, whatever its own digits, so that arithmetic on it keeps the
+   * precision it keeps for any other decimal (ADR-0009).
    *
    * @param literal the FHIRPath representation of the literal
    * @return a new instance of {@link DecimalCollection}
@@ -117,7 +119,9 @@ public class DecimalCollection extends Collection
   public static DecimalCollection fromLiteral(@Nonnull final String literal)
       throws NumberFormatException {
     final BigDecimal value = parseLiteral(literal);
-    return DecimalCollection.build(DefaultRepresentation.literal(value));
+    // The literal fits the type, as parseLiteral checks, so the cast is exact.
+    return DecimalCollection.build(
+        new DefaultRepresentation(functions.lit(value).cast(getDecimalType())));
   }
 
   /**

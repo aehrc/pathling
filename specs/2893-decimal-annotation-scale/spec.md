@@ -195,11 +195,10 @@ type and value with the documented precision.
 2. **Given** `x = 1.12345679` at System.Decimal, **When** `x * 1` and `x / y` with `y = 1` at
    System.Decimal are evaluated, **Then** each gives `1.12345700`: six places rounded half up, cast
    back to System.Decimal.
-3. **Given** `x = 1.12345679`, **When** `x / 2` is evaluated with an integer `2`, **Then** the
-   result keeps eight places, `0.56172840`, as Spark types a division by an integer.
-   _Open (OQ1 in `evidence/expectation-changes.md`, measured 2026-12-02): Pathling converts the
-   integer to System.Decimal before dividing, as FHIRPath's implicit conversion requires, which
-   gives `0.56172800`. The owner decides which reading this scenario states._
+3. **Given** `x = 1.12345678`, **When** `x / 2` is evaluated with an integer `2`, **Then** the
+   integer is converted to System.Decimal before dividing, as FHIRPath's implicit conversion
+   requires, so the result keeps six places, `0.56172800`, as `x / y` with `y = 2` at
+   System.Decimal does (owner, 2026-12-02, OQ1 in `evidence/expectation-changes.md`).
 4. **Given** two decimals whose sum is `1e30` or more, **When** they are added, **Then** the result
    is empty.
 5. **Given** the result of any operator, **When** its type is read, **Then** it is System.Decimal,

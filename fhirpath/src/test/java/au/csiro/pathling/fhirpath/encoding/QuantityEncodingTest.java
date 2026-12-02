@@ -70,7 +70,7 @@ class QuantityEncodingTest {
   @Test
   void encodedQuantityIsItsContentAtSystemDecimal() {
     final Row encoded = QuantityEncoding.encode(FhirPathQuantity.parse("1.50 'mg'"));
-    assertThat(encoded.get(0)).isEqualTo(new BigDecimal("1.500000"));
+    assertThat(encoded.get(0)).isEqualTo(new BigDecimal("1.50000000"));
     assertThat(encoded.toSeq().drop(1).mkString(",")).isEqualTo("mg,mg,http://unitsofmeasure.org");
   }
 
@@ -81,10 +81,10 @@ class QuantityEncodingTest {
   @ParameterizedTest(name = "{0} encodes to {1}")
   @CsvSource(
       value = {
-        "7.25E+4, 72500.000000",
-        "1.0000005, 1.000001",
-        "0E+33, 0.000000",
-        "0E+37, 0.000000",
+        "7.25E+4, 72500.00000000",
+        "1.0000005, 1.00000050",
+        "0E+33, 0.00000000",
+        "0E+37, 0.00000000",
         "0E+38, NULL",
         "0E+40, NULL",
         "1.0E33, NULL"
@@ -98,12 +98,12 @@ class QuantityEncodingTest {
   }
 
   /**
-   * A quantity is formatted and converted from its value as text, so a value beyond six fractional
-   * digits, such as a stored quantity's text, keeps every digit there (decision 150). A quantity a
-   * function builds holds its value at System.Decimal, as every System quantity does.
+   * A quantity is formatted and converted from its value as text, so a value beyond eight
+   * fractional digits, such as a stored quantity's text, keeps every digit there (decision 150). A
+   * quantity a function builds holds its value at System.Decimal, as every System quantity does.
    */
   @Test
-  void valueBeyondSixFractionalDigitsIsKeptByTheStringFormAndASameUnitConversion() {
+  void valueBeyondEightFractionalDigitsIsKeptByTheStringFormAndASameUnitConversion() {
     final FhirPathQuantity decoded =
         QuantityEncoding.decode(
             new GenericRowWithSchema(
@@ -114,7 +114,7 @@ class QuantityEncodingTest {
     assertThat(decoded.toString()).isEqualTo("0.1234567891 'mg'");
     assertThat(decoded.convertToUnit("mg"))
         .hasValueSatisfying(q -> assertThat(q.getValue()).isEqualByComparingTo("0.1234567891"));
-    assertThat(QuantityEncoding.encode(decoded).get(0)).isEqualTo(new BigDecimal("0.123457"));
+    assertThat(QuantityEncoding.encode(decoded).get(0)).isEqualTo(new BigDecimal("0.12345679"));
   }
 
   @Test
