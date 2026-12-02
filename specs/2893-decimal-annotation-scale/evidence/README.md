@@ -4,10 +4,11 @@ The measurements behind the decisions in `research.md`. Both probes were run on 
 Spark 4.1.1 (`spark-sql`, default configuration, so `spark.sql.decimalOperations.allowPrecisionLoss`
 is true) and DuckDB 1.5.2.
 
-| Script                     | Run with                                  |
-| -------------------------- | ----------------------------------------- |
-| `spark_decimal_probe.sql`  | `spark-sql -S -f spark_decimal_probe.sql` |
-| `duckdb_decimal_probe.sql` | `duckdb < duckdb_decimal_probe.sql`       |
+| Script                          | Run with                                                     |
+| ------------------------------- | ------------------------------------------------------------ |
+| `spark_decimal_probe.sql`       | `spark-sql -S -f spark_decimal_probe.sql`                    |
+| `duckdb_decimal_probe.sql`      | `duckdb < duckdb_decimal_probe.sql`                          |
+| `spark_operand_types_probe.sql` | `spark-sql -S -f spark_operand_types_probe.sql` (2026-12-02) |
 
 ## Spark
 
@@ -54,3 +55,43 @@ What it shows:
 
 What it shows: the narrowing is Spark's rule, not SQL's, but the half-up cast from text is common
 to both.
+
+## System.Decimal at eight places (ADR-0009, 2026-12-02)
+
+The two-scale design that the probes above support was replaced by
+[ADR-0009](../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md). The measurements
+behind that decision (operand-cast arithmetic, a custom Catalyst multiply, the range at `(38,8)`,
+codegen growth, and benchmarks locally and on Databricks with and without Photon) are kept in the
+project home, at `<project home>/shared/2893-decimal-arithmetic-evidence/README.md`, because their
+Databricks job definitions name a personal workspace. Their conclusions:
+
+- Spark's own operators at `(38,8)`: `x + 0`, `x * 1` and `x / 1` (all operands `(38,8)`) change a
+  value with a nonzero seventh or eighth fractional digit.
+- At `(38,8)` a result of `1e30` or more is null, where `(38,6)` held 32 integer digits.
+- Casting operands narrower keeps eight places only within about 20 integer digits, and grows the
+  analysed expression tree about fourfold per chained `*`. A custom Catalyst expression is exact and
+  fastest on the JVM, but Photon cannot run it. Both are deferred to #3050 and #3051.
+- Spark's `MINIMUM_ADJUSTED_SCALE = 6` is a constant at v4.3.0; SPARK-26664 is unresolved.
+
+`spark_operand_types_probe.sql` (Spark 4.1.1, 2026-12-02) adds the result types when the other
+operand is not `(38,8)`. Pathling types a decimal literal by its own digits and an integer as
+`INT`, so the precision of a FHIRPath operator depends on its operands, not on the operator alone:
+
+| Expression, `x` at `(38,8)`         | Result type      | Value                         |
+| ----------------------------------- | ---------------- | ----------------------------- |
+| `x + y`, `x - y` (`y` at `(38,8)`)  | `decimal(38,7)`  |                               |
+| `x * y`, `x / y`                    | `decimal(38,6)`  |                               |
+| `x % y`                             | `decimal(38,8)`  |                               |
+| `x + 1` (integer)                   | `decimal(38,7)`  |                               |
+| `x * 2` (integer)                   | `decimal(38,6)`  | `1.12345679 * 2 = 2.246914`   |
+| `x / 2` (integer)                   | `decimal(38,8)`  | `1.12345679 / 2 = 0.56172840` |
+| `x + 0.5` (literal, `decimal(1,1)`) | `decimal(38,7)`  |                               |
+| `x * 1.5` (literal, `decimal(2,1)`) | `decimal(38,6)`  |                               |
+| `x / 1.5` (literal, `decimal(2,1)`) | `decimal(38,7)`  |                               |
+| `1.2 / 1.8` (two literals)          | `decimal(8,6)`   | `0.666667`                    |
+| `1 / x` (raw `INT` numerator)       | `decimal(38,20)` |                               |
+| `x / 3` (integer)                   | `decimal(38,8)`  | `0.33333333`                  |
+
+Pathling does not divide by a raw `INT` numerator: `IntegerCollection` casts an integer numerator
+to System.Decimal first, so `1 / x` is `(38,8) / (38,8)`, `decimal(38,6)`, and that result is not
+cast back to System.Decimal today (`IntegerCollection.java:229-235`).

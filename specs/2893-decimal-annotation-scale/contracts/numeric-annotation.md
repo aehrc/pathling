@@ -43,6 +43,10 @@ specification to change.
 
 ## Reading
 
-Under `trust`, Pathling takes a stored annotation as given and narrows it, half-up, to its
-System.Decimal, `DECIMAL(38,6)`. An annotation stored at another decimal type, such as
-`DECIMAL(38,6)` by a pre-release 11.0.0 build, is still read, but results over it are not supported.
+Under `trust`, Pathling takes a stored annotation as given; it is the engine's System.Decimal,
+`DECIMAL(38,8)`, unchanged (ADR-0009). An annotation stored at another decimal type, such as
+`DECIMAL(38,6)` by a pre-release 11.0.0 build, is still read, by casting it to System.Decimal, but
+results over it are not supported.
+
+_Superseded (2026-12-01)_: Pathling narrowed the annotation, half-up, to a System.Decimal of
+`DECIMAL(38,6)`.

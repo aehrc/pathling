@@ -10,10 +10,25 @@ precedes its implementation task, and those tests must be written to fail first.
 independently. Paths are relative to the repository root. Maven runs through
 `scripts/mvn-isolated.sh`, and `mvn spotless:apply -pl <module>` runs before each build.
 
+**Revision of 2026-12-02.** Phases 1 to 7 implemented the two-scale design, which
+[ADR-0009](../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md) replaces. They are
+kept, checked, as history. The rework is Phases 8 to 15: Phase 8 measures and ends at an owner
+gate, and no later phase changes an existing expectation before that gate is passed. Each later
+phase is one bounded unit for one implementation agent and ends in one commit.
+
+Build rules for every phase of the rework: Maven only through `scripts/mvn-isolated.sh`; run
+`scripts/mvn-isolated.sh spotless:apply -pl <modules>` before building; always build with
+`-pl <modules> -am`, never `-pl fhirpath` alone, which tests against stale upstream jars.
+
 Shorthand used below:
 
 - `KIND` = `fhir-schema/src/main/java/au/csiro/pathling/schema/annotation/kinds/DecimalNumericKind.java`
 - `KIND_TEST` = `fhir-schema/src/test/java/au/csiro/pathling/schema/annotation/kinds/DecimalNumericKindTest.java`
+- `SD` = `utilities/src/main/java/au/csiro/pathling/utilities/SystemDecimal.java`
+- `DC` = `fhirpath/src/main/java/au/csiro/pathling/fhirpath/collection/DecimalCollection.java`
+- `QE` = `fhirpath/src/main/java/au/csiro/pathling/fhirpath/encoding/QuantityEncoding.java`
+- `NMS` = `fhirpath/src/main/java/au/csiro/pathling/search/filter/NumericMatchingSupport.java`
+- `XC` = `evidence/expectation-changes.md` (in this bundle)
 
 ## Format: `[ID] [P?] [Story?] Description`
 
@@ -227,6 +242,247 @@ annotation's type, and each document names the divergence.
 
 ---
 
+## Rework for ADR-0009: System.Decimal at eight fractional digits
+
+**Code sites** (read on 2026-12-02 at `56051ac209`; line numbers drift, so search by name):
+
+- `SD:33` `SCALE = 6`; the class javadoc states six places, 32 integer digits and the two-scale
+  relation to the annotation.
+- `DC:146-160` `parseLiteral`: the integer-digit limit (`SystemDecimal.INTEGER_DIGITS`) and the scale
+  limit (`getDecimalType().scale()`) follow the type. `DC:189` `withSharedSqlType`; `DC:251-262`
+  `getMathOperation`, which casts each result back with `try_cast(getDecimalType())`.
+- `fhirpath/.../collection/IntegerCollection.java:229-235`: integer division casts the numerator to
+  System.Decimal and does not cast the result back, so `Integer / Decimal` would be `decimal(38,6)`.
+- `KIND:84-212` (`DecimalNumericKind`): `read` → `toSystemDecimal` (`try_cast(SystemDecimal.TYPE)`),
+  `annotate`, `decode` = `toSystemDecimal(annotate(text))`, and the mirrors `annotationValue`,
+  `decodeValue` and `toSystemDecimalValue` (`:200-212`, rounding to `SystemDecimal.SCALE`).
+- `QE:60-80` class javadoc (option B); `QE:214-292` `fromStored`: the `computed` canonical form, the
+  `lossy` test that compares at `DecimalNumericKind.TYPE` (`:288-289`), `mergeCombination` and
+  `selectCanonical` (`:296-323`); `QE:636-642` `encodeLiteral`, `QE:697-700` `encode`, `QE:727-731`
+  `encodeParsed` (`decodeValue`), `QE:738-749` `numericOf` (`setScale(SystemDecimal.SCALE)`),
+  `QE:760-763` `canonicalOf` (`annotationValue`).
+- `fhirpath/.../function/provider/ConversionLogic.java:324-330` `convertToDecimal`: a string through
+  `DecimalNumericKind.decode`, an integer by `try_cast(getDecimalType())`.
+- `NMS:63-77` `systemValue` (`decodeValue`), `:91-100` `implicitRange` (`SystemDecimal.SCALE`),
+  `:113-123` `annotationRange` (`annotationValue`, `DecimalNumericKind.SCALE`), `:191-201`
+  `onTheSystemScale` and `withinRange`.
+- `fhirpath/.../search/filter/QuantityMatcher.java:186-197` `buildUcumMatch` (`annotationValue`).
+- `fhir-schema/.../kinds/QuantityCanonicalKind.java:331` canonicalises from `annotationValue`.
+- `fhirpath/.../column/QuantityValue.java:273-304` `toUnit`: `let(quantityColumn, ...)` reads its
+  input many times through `asSystemText`, `literalValueOf`, `isUcum`, `content` (research R17).
+- Other users of `SystemDecimal.TYPE` whose type moves with it:
+  `encoders/.../sql/types/FlexiDecimal.java:164` (`TO_DECIMAL` UDF) and
+  `terminology/.../sql/udf/PropertyUdf.java:107` (decimal property values), and the view column type
+  through `FhirPathType.java:61-63`.
+- Not implemented, so nothing to change: `sum()`, `avg()`, `round()`, `truncate()` and quantity
+  arithmetic (`QuantityCollection.java:305-308` throws). `toString()` of a decimal strips trailing
+  zeros (`fhirpath/.../sql/misc/DecimalToLiteral.java:64-65`).
+
+---
+
+## Phase 8: Measure what changes, then stop at the owner gate
+
+**Purpose**: Know every expectation ADR-0009 changes, and have the list approved, before any test is
+edited (FR-012, research R15). This phase changes no committed code or test.
+
+- [ ] T037 Measure by running, not only by reading. In the working tree, without committing, set
+      `SD` `SCALE` to 8 and run
+      `scripts/mvn-isolated.sh install -pl library-runtime -am -Dmaven.test.failure.ignore=true`,
+      then `scripts/mvn-isolated.sh install -pl lib/python,lib/R -am` with failures ignored likewise.
+      Collect every failing test with its expected and actual value from the Surefire reports and the
+      Python and R output. Restore the edited production file with `git restore` afterwards (never
+      bare `git stash`). This captures the type flip; T038 adds what the flip alone does not show.
+- [ ] T038 Recheck every existing row of `XC` against ADR-0009, and give each a new status: still
+      holds, reverses, or changes value. In particular, rows P1 to P18: P5, P6, P8 and P9 reverse
+      (`valueQuantity.toQuantity() = 1 'g'` becomes false and `(valueQuantity | 1 'g').count()` 2),
+      P11 is expected to become true again, P12 to P17 hold (`1e30` is empty) except where the
+      quantity-literal decision of T041 moves P15, and P18 holds. Rows S, I, F, Q and C are rechecked
+      the same way, including every printed value whose six places become eight
+      (`7.500000` → `7.50000000`).
+- [ ] T039 Add a row to `XC` for every new expectation change, grouped by layer, each with file:line,
+      expression, old and new value, and reason (FR-003, FR-004, FR-008, FR-014, FR-015):
+    - Java: `fhir-schema`, `io`, `fhirpath` (including `AnnotationPlanBaselineTest`,
+      `AnnotationsByExampleTest`, `PrimitiveMetadataTest`, `SystemQuantityShapeTest`,
+      `MathOperatorsDslTest`, `ShapeReconciliationTest`, `DecimalCollectionTest`), `library-api`
+      (`EvaluateFhirPathTest.java:505-540` prints `7.500000`, `1.500000`, `3.000000`), and any
+      view test that asserts a `decimal(38,6)` column type.
+    - Search: `SearchValueSystemDecimalTest` and `QuantitySearchPrecisionTest` rows whose search
+      value has a seventh or eighth digit (research R18).
+    - YAML conformance: `fhirpath-js` and `fhirpath-ptl` cases whose outcome changes, including
+      `6.6_math.yaml:107`.
+    - Python and R: from T037. The schema-equality tests' `DECIMAL(38,6)` is an arbitrary
+      annotation field and stays (research R10).
+    - Documentation examples: values printed at six places in `site/docs`.
+- [ ] T040 List in `XC` the planned conformance exclusions (FR-016, research R16): one block titled
+      for eight-place arithmetic with `id: "#3050"`, `type: feature`, naming every case that fails
+      only because arithmetic keeps seven or six digits (expected: `1.2 / 1.8 = 0.66666667`), and the
+      changes to the #2144 block, "Decimal literal exceeded maximum scale supported" (expected:
+      `0.00000001.convertsToDecimal()` and `testNEquality22` now pass and are removed;
+      `1.00000001.truncate() = 1` is reclassified as `truncate()` not being implemented). Use the
+      `pathling-yaml-exclusions` skill.
+- [ ] T041 Record in `XC` the questions the owner must decide with the list, each with a worked
+      example:
+    - A quantity literal of `1e30` or more: the decision of 2026-12-01 (it keeps its value under
+      the 32-digit range) cannot hold at 30 digits. Empty value, or an error as a decimal literal
+      gives?
+    - A decimal literal of `1e30` or more: stays an error (FR-015), while ADR-0009 says such a value
+      "is empty". Confirm that literals are an error and only values and results are empty.
+    - Literal operands: a decimal literal is typed by its own digits, so `x / 1.5` keeps seven places
+      and `x / 2` eight, where two `(38,8)` operands keep six (research R13). Pin the precision as
+      Spark gives it per operand kind, or cast literals to System.Decimal first so each operator
+      has one precision (and `x / 2` then keeps six)?
+- [ ] T042 **OWNER GATE.** Ask the owner to approve `XC` and the questions of T041, and record the
+      decision and date in `XC`. **Stop here.** No existing expectation, exclusion or documentation
+      example is changed before this gate. Commit `XC` alone:
+      `docs: List the test expectations System.Decimal at eight places moves`.
+
+**Checkpoint**: An approved list. Nothing else changed.
+
+---
+
+## Phase 9: System.Decimal at `DECIMAL(38,8)` (FR-003 to FR-006, FR-015)
+
+**Purpose**: Flip the type, with every expectation the flip changes, in one green commit. The
+two-scale code still runs but has become a no-op: `toSystemDecimal` casts to the same type, the
+`lossy` test of `fromStored` is never true, and `decodeValue` equals `annotationValue`.
+
+- [ ] T043 Write the failing tests first: in `KIND_TEST`, that `decode` of every corpus text equals
+      `annotate` (the reference becomes half-up to eight only, so `0.123456495` → `0.12345650`); a
+      test that `SystemDecimal.TYPE` equals `DecimalNumericKind.TYPE` (research R5); in
+      `DecimalCollectionTest`, that a literal with eight fractional digits is accepted, nine is an
+      error, and 30 integer digits is accepted and 31 an error.
+- [ ] T044 Set `SD` `SCALE` to 8 and rewrite its javadoc: the engine's type and the annotation's are
+      the same; 30 integer digits; arithmetic follows Spark, a recorded deviation (ADR-0009). Update
+      the literal error messages in `DC:146-160` if they name six places.
+- [ ] T045 Apply the quantity-literal and decimal-literal range decisions of T042 in
+      `QE:636-700` (`encodeLiteral`, `encode`, `numericOf`).
+- [ ] T046 Add the parity tests of SC-007 to `AnnotatedTypesParityTest`: for a stored `1.0000001 g`,
+      `valueQuantity = 1 'g'` false, `valueQuantity.toQuantity() = 1 'g'` false,
+      `valueQuantity.toQuantity() = valueQuantity` true, `(valueQuantity | 1 'g').count()` 2, and
+      `'1.0000001 \'g\''.toQuantity().toQuantity('mg') = 1000.0001 'mg'` true, on annotated and
+      unannotated data and with the numeric annotation disabled.
+- [ ] T047 Apply every expectation change approved at T042, in every module, the YAML exclusion
+      changes of T040, and the Python and R expectations. Any result that differs from `XC`, or any
+      change not in it, goes back to the owner before it is applied.
+- [ ] T048 Run `scripts/mvn-isolated.sh install -pl library-runtime -am` and
+      `scripts/mvn-isolated.sh install -pl lib/python,lib/R -am`; both pass with no
+      `Excluded test passed` failure. Commit:
+      `feat: Hold System.Decimal at eight fractional digits`.
+
+**Checkpoint**: One value per decimal. Results are final; what follows removes dead code, measures,
+pins and documents.
+
+---
+
+## Phase 10: Remove the two-scale machinery (refactor)
+
+**Purpose**: Delete what only the two scales needed. No expectation changes; any that does is a
+defect of this phase.
+
+- [ ] T049 In `KIND`, collapse the text and number paths (research R4, superseded): `read`, `decode`
+      and `toSystemDecimal` become the one `try_cast` to System.Decimal; `decodeValue` and
+      `toSystemDecimalValue` collapse into `annotationValue`, or one name for it. Update the callers:
+      `ConversionLogic.java:324-330`, `QE:641,680,699,730`, `NMS:76,200`,
+      `QuantityCanonicalKind.java:331` and `QuantityMatcher.java:194`, and the javadoc of each.
+- [ ] T050 In `QE`, remove option B from `fromStored`: drop the `computed` form, the `lossy` test with
+      its `(38,8)` comparison casts, `mergeCombination` over two forms and `selectCanonical`, so a
+      converted stored quantity carries its stored canonical form where the schema has it. Rewrite
+      the class javadoc (`QE:60-80`) and `fromStored`'s. Keep `encodeParsed` carrying its canonical
+      form only if T046 shows it is still needed; otherwise remove `parsedType` and the special case.
+- [ ] T051 In `NMS`, merge `systemValue`/`implicitRange` with `annotationRange` and drop
+      `onTheSystemScale`'s second scale (research R18); update `QuantityMatcher.buildUcumMatch`.
+- [ ] T052 Run `scripts/mvn-isolated.sh install -pl library-runtime -am`; it passes with no
+      expectation changed. Commit:
+      `refactor: Remove the second decimal scale from decoding and quantities`.
+
+---
+
+## Phase 11: Generated code in unit conversion (research R17)
+
+- [ ] T053 Measure: over stored quantities with and without canonical annotations, print the
+      executed plans of `toQuantity('mg')` and `convertsToQuantity('mg')` and check the logs for
+      whole-stage codegen fallback (`Found too long generated codes`, the `64 KB` method limit). The
+      earlier fix (`76e9896e3f`) added no test, so add one that fails on fallback.
+- [ ] T054 Only if T053 finds a fallback: in `QuantityValue.toUnit`, bind the quantity once with
+      `element_at(transform(array(q), b -> ...), 1)` in place of `let`, which inlines a deterministic
+      value; re-run T053. Otherwise record "no fallback" in `evidence/README.md` and skip.
+- [ ] T055 Run `scripts/mvn-isolated.sh install -pl library-runtime -am`. Commit, if anything changed:
+      `fix: Read a quantity once when converting its unit`, or `test: ...` for the guard alone.
+
+---
+
+## Phase 12: Arithmetic at Spark's precision, pinned (FR-014, US5)
+
+- [ ] T056 Write a DSL test class (for example `DecimalArithmeticPrecisionTest`) that pins, for `+`,
+      `-`, `*`, `/` and `mod`, with each kind of right and left operand (a stored decimal, a computed
+      decimal, a decimal literal, an integer), the result type (`DECIMAL(38,8)`) and value for operands
+      with a nonzero seventh and eighth digit, per the decision of T042 on literal operands. Include
+      `x + 0 = x` false, `x * 1 = x` false, `x / 2` at eight places, and a result of `1e30` or more
+      empty. Use the `fhirpath-test-designer` skill.
+- [ ] T057 In `IntegerCollection.java:229-235`, cast a division result back to System.Decimal with
+      `try_cast`, as `DC:251-262` does, so `Integer / Decimal` is `DECIMAL(38,8)`; and apply the
+      literal-operand decision of T042 if it casts literals.
+- [ ] T058 Run `scripts/mvn-isolated.sh install -pl library-runtime -am`. Commit:
+      `test: Pin the precision of decimal arithmetic at eight places`.
+
+---
+
+## Phase 13: The other users of System.Decimal
+
+**Purpose**: Check every place the type reaches that no earlier phase exercised.
+
+- [ ] T059 View output: assert that a view column of type `decimal`, and a computed decimal column,
+      are `decimal(38,8)`, and that a stored decimal's output is its text; check
+      `AnsiSqlDataTypeFactory` for a `decimal` without precision.
+- [ ] T060 `toString()` and `toQuantity()` of a computed decimal: assert that trailing zeros are
+      stripped (`DecimalToLiteral`), so `(1.5 + 1).toString()` is `'2.5'` at eight places as at six.
+- [ ] T061 Unit conversion: assert that `(123.456495 'mg').toQuantity('g').value` keeps eight places
+      (`0.12345650`), and that a converted value is rounded once.
+- [ ] T062 `FlexiDecimal` (`encoders`) and `PropertyUdf` (`terminology`): confirm that a
+      `DECIMAL(38,8)` result is intended for each, with a test where none exists.
+- [ ] T063 Aggregates and rounding: `sum()`, `avg()`, `round()` and `truncate()` are not implemented
+      (code sites above). Record that in the engine-semantics contract with FR-014, so whoever adds
+      them follows the same rule.
+- [ ] T064 Run `scripts/mvn-isolated.sh install -pl library-runtime -am`. Commit:
+      `test: Cover System.Decimal at eight places in views, conversion and properties`.
+
+---
+
+## Phase 14: Documentation (FR-010, FR-011, FR-013)
+
+- [ ] T065 [P] `docs/adr/0003-annotations-are-optional.md`: mark its amendment of 2026-12-01 as
+      superseded by ADR-0009, and state the one-scale rule.
+- [ ] T066 [P] `specs/001-parquet-on-fhir/contracts/storage-layout.md`: the annotation's reading
+      section (no narrowing).
+- [ ] T067 [P] `specs/001-parquet-on-fhir/contracts/engine-semantics.md`: rule A and the decimal and
+      quantity rules (remove "follows its six-place System.Decimal value"; the stored `1.0000001 g`
+      example becomes ADR-0009's), and the precision of each operator with a link to #3050.
+- [ ] T068 [P] `specs/001-parquet-on-fhir/spec.md` FR-002, FR-035 (System.Decimal at eight places,
+      arithmetic precision as the deviation) and FR-059; `specs/001-parquet-on-fhir/data-model.md`;
+      the design documents `specs/001-parquet-on-fhir/design/annotations-in-the-engine.md` and
+      `annotations-by-example.md`; and a note in
+      `specs/001-parquet-on-fhir/issues/41-system-decimal-38-6.md` and
+      `issues/50-decimals-and-system-quantity.md` pointing to ADR-0009.
+- [ ] T069 [P] `specs/001-parquet-on-fhir/contracts/library-api.md` release notes (FR-011) and the
+      line in `specs/001-parquet-on-fhir/issues/28-completion-checklist.md`.
+- [ ] T070 [P] Site: `site/docs/libraries/io/schema.md` (the `DECIMAL(38,6)` note at line 209) and
+      `site/docs/fhirpath/index.md` (decimal precision, the arithmetic deviation, the 30-digit range).
+- [ ] T071 Run the grep of `quickstart.md` step 5. Commit:
+      `docs: Document System.Decimal at eight places and Spark arithmetic`.
+
+---
+
+## Phase 15: Full verification
+
+- [ ] T072 Run `scripts/mvn-isolated.sh install -pl library-runtime -am` and
+      `scripts/mvn-isolated.sh install -pl lib/python,lib/R -am`; both pass, with only the #3050
+      exclusion block added and no `Excluded test passed` failure (SC-004).
+- [ ] T073 Walk through `quickstart.md`, steps 1 to 5, and record the results in `XC`'s status.
+- [ ] T074 Check every success criterion, SC-001 to SC-007, and mark the rework phases done in this
+      file. Commit: `test: Verify System.Decimal at eight places across the full build`.
+
+---
+
 ## Dependencies & Execution Order
 
 - **Setup (T001, T002)**: first. T002 gates every task that changes an existing expectation (T008,
@@ -240,6 +496,18 @@ annotation's type, and each document names the divergence.
 - **US4 (T029 to T033)**: after the behaviour is settled (US1 to US3); the documents are independent
   of each other.
 - **Polish (T034 to T036)**: last.
+
+Rework (ADR-0009):
+
+- **Phase 8 (T037 to T042)**: first. T042 is the owner gate; it blocks every later phase.
+- **Phase 9 (T043 to T048)**: after T042. One commit, green.
+- **Phase 10 (T049 to T052)**: after Phase 9, because the code it removes is dead only once the type
+  is flipped.
+- **Phase 11 (T053 to T055)**: after Phase 10, which removes the first cause of the earlier fallback.
+- **Phase 12 (T056 to T058)** and **Phase 13 (T059 to T064)**: after Phase 9; independent of each
+  other and of Phases 10 and 11, but run in order to keep one commit per phase.
+- **Phase 14 (T065 to T071)**: after Phases 9 to 13 settle the behaviour.
+- **Phase 15 (T072 to T074)**: last.
 
 Within each story: tests written and failing, then implementation, then the approved expectation
 updates, then the module build.
@@ -266,3 +534,20 @@ both are P1. US3 and US4 follow, and the release is not complete until US4 is do
 | FR-011      | T033                               |
 | FR-012      | T001, T002, T008, T020, T028       |
 | FR-013      | T029, T032                         |
+
+Rework (ADR-0009):
+
+| Requirement | Tasks                        |
+| ----------- | ---------------------------- |
+| FR-003      | T043, T044, T048, T056       |
+| FR-004      | T043, T049                   |
+| FR-005      | T043, T049                   |
+| FR-006      | T045, T056                   |
+| FR-008      | T046, T050, T051, T061       |
+| FR-009      | T049                         |
+| FR-010      | T065 to T071                 |
+| FR-011      | T069                         |
+| FR-012      | T037 to T042, T047           |
+| FR-014      | T056, T057, T063, T067, T070 |
+| FR-015      | T043, T044, T045             |
+| FR-016      | T040, T047, T072             |

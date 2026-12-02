@@ -49,3 +49,9 @@
 - Consistency check, 2026-12-01: FR-008 extended to the values of quantity search parameters, which
   decision 153 canonicalises as the element is, with acceptance scenario 4 of US3. All items still
   pass.
+- Revised 2026-12-02 for ADR-0009: System.Decimal at `DECIMAL(38,8)`, arithmetic at Spark's
+  precision as a documented deviation (FR-014), literals to eight places (FR-015), and conformance
+  exclusions for eight-place arithmetic only (FR-016). CHK001 and CHK009 no longer hold as written:
+  Spark's typing rule now appears in FR-014, because the precision of arithmetic is the user-visible
+  behaviour, and System.Decimal is no longer unchanged. US5 covers arithmetic; SC-006 and SC-007
+  were added. To be rechecked after the Phase 8 owner gate.

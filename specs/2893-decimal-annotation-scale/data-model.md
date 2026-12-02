@@ -1,13 +1,17 @@
 # Data Model: Decimal annotation at eight fractional digits
 
-A stored decimal passes through up to four values. Each is derived from the one before it, so every
+**Revised 2026-12-02** by [ADR-0009](../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md):
+System.Decimal is the annotation's type, so a stored decimal has one number, not two. The model of
+the first design is kept at the end as history.
+
+A stored decimal passes through up to three values. Each is derived from the one before it, so every
 path that reaches a later value gives the same result.
 
 ```text
-decimal text ──annotate──▶ numeric annotation ──narrow──▶ System.Decimal
-  (string)                 DECIMAL(38,8), half-up          DECIMAL(38,6), half-up
+decimal text ──annotate──▶ numeric annotation = System.Decimal ──convert──▶ canonical quantity
+  (string)                 DECIMAL(38,8), half-up                           (quantities only)
                                  │
-                                 └──convert──▶ canonical quantity (quantities only)
+                                 └──arithmetic (Spark)──▶ System.Decimal, 7 or 6 digits kept
 ```
 
 ## Decimal text
@@ -25,30 +29,50 @@ decimal text ──annotate──▶ numeric annotation ──narrow──▶ Sy
   integer digits; or any value, zero included, has more than 38 integer digits.
 - **Divergence**: the specification rounds half-even. The two differ only where the text is exactly
   halfway at the ninth fractional digit (aehrc/parquet-on-fhir#17).
-- **Read** at whatever decimal type it was stored at, by narrowing it to System.Decimal.
+- **Read** as System.Decimal unchanged; an annotation stored at another decimal type is cast to it.
 
 ## System.Decimal
 
-- **Type**: `DECIMAL(38,6)`, unchanged.
-- **From a stored decimal or a string**: the annotation, computed or stored, rounded half-up to six
-  places. Null where the annotation is null, and the decimal is then empty.
-- **From a number that is not text** (an integer, a computed decimal): cast directly, so a value with
-  up to 32 integer digits is kept.
-- **From a decimal literal**: unchanged, at most six fractional digits and 32 integer digits.
-- **Arithmetic**: unchanged, six fractional digits, rounded half-up by Spark.
+- **Type**: `DECIMAL(38,8)`, the annotation's type (was `DECIMAL(38,6)`).
+- **From a stored decimal or a string**: the annotation, stored or computed. Null where the annotation
+  is null, and the decimal is then empty.
+- **From a number that is not text** (an integer, a computed decimal): cast to the type with a safe
+  cast; a value of `1e30` or more is null.
+- **From a decimal literal**: up to eight fractional digits and 30 integer digits; beyond them the
+  literal is an error.
+- **Arithmetic**: Spark's operators, the result cast back to System.Decimal. With both operands at
+  `DECIMAL(38,8)`, `+` and `-` keep seven fractional digits, `*` and `/` six, rounded half away from
+  zero, and `mod` eight. A literal or integer operand changes the result type (research R13). A
+  documented FHIRPath deviation until #3050.
+- **Comparison and equality**: at eight places, on the one value.
 
-## Canonical quantity (`__canonical_code`, `__canonical_exact`)
+## Canonical quantity (`__canonical_code`, `__canonical_value_exact`)
 
-- **Source**: the quantity's value as the numeric annotation, the eight-place value, for stored
+- **Source**: the quantity's System.Decimal value, which is the eight-place value, for stored
   quantities, quantities the engine builds and the values of quantity search parameters alike.
 - **Null when**: that value is null, or the unit has no canonical form, as today.
-- **A quantity parsed from text** (`toQuantity()` of a string): carries its canonical form, computed
-  when it is parsed from the eight-place value, as a literal of the same text does (owner,
-  2026-12-02).
-- **Once converted to a System quantity** (`toQuantity()`, a union, `distinct()`): the canonical form
-  follows the six-place System.Decimal value, and the stored one is carried only where narrowing lost
-  no digit (owner, 2026-12-01).
+- **Carried or computed**: a stored quantity, and the System quantity it converts to
+  (`toQuantity()`, a union, `distinct()`), carries the stored canonical form where its schema has it;
+  otherwise it is computed where a comparison reads it. Both come from the same value, so they agree.
+- **A quantity parsed from text** (`toQuantity()` of a string): canonicalised as a literal of the
+  same text is.
 
 ## State transitions
 
 None. The values are derived, not updated.
+
+## Superseded: the two-scale model (2026-12-01)
+
+The first design kept System.Decimal at `DECIMAL(38,6)` under the eight-place annotation:
+
+```text
+decimal text ──annotate──▶ numeric annotation ──narrow──▶ System.Decimal
+  (string)                 DECIMAL(38,8), half-up          DECIMAL(38,6), half-up
+                                 │
+                                 └──convert──▶ canonical quantity (quantities only)
+```
+
+Text was rounded twice (`0.123456495` gave `0.123457`); a number that was not text was cast straight
+to `DECIMAL(38,6)` and kept 32 integer digits; literals kept six fractional digits; and a stored
+quantity converted to a System quantity followed its six-place value, carrying the stored canonical
+form only where narrowing lost no digit (owner, 2026-12-01). ADR-0009 records why this was replaced.
