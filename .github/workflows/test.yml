@@ -17,6 +17,10 @@ jobs:
     if: "!startsWith(github.head_ref, 'release/')"
     outputs:
       core: ${{ steps.filter.outputs.core }}
+      modules: ${{ steps.affected.outputs.modules }}
+      python: ${{ steps.affected.outputs.python }}
+      r: ${{ steps.affected.outputs.r }}
+      affected: ${{ steps.affected.outputs.affected }}
       ui: ${{ steps.filter.outputs.ui }}
       server: ${{ steps.filter.outputs.server }}
       site: ${{ steps.filter.outputs.site }}
@@ -44,6 +48,25 @@ jobs:
               - 'lib/R/**'
               - 'config/**'
               - 'sql-on-fhir'
+            # A change to any of these can affect every module, so all of the suites run.
+            all:
+              - 'pom.xml'
+              - 'config/**'
+              - 'sql-on-fhir'
+              - '.github/workflows/test.yml'
+              - '.github/actions/**'
+              - '.github/scripts/**'
+            utilities: ['utilities/**']
+            fhir-schema: ['fhir-schema/**']
+            encoders: ['encoders/**']
+            io: ['io/**']
+            legacy-export: ['legacy-export/**']
+            terminology: ['terminology/**']
+            fhirpath: ['fhirpath/**']
+            library-api: ['library-api/**']
+            library-runtime: ['library-runtime/**']
+            python: ['lib/python/**']
+            r: ['lib/R/**']
             ui:
               - 'ui/**'
             server:
@@ -51,13 +74,88 @@ jobs:
             site:
               - 'site/**'
 
+      # A suite runs when its own module, or any module it depends upon, has changed. The
+      # dependencies between the modules are read from their POMs, including the dependencies
+      # used only by the tests.
+      - name: Select the affected suites
+        id: affected
+        env:
+          CHANGES: ${{ steps.filter.outputs.changes }}
+        run: |
+          # The filter reports the names of the filters that matched, as a JSON array.
+          changed() {
+            jq --exit-status --args 'index("all") or any(.[]; IN($ARGS.positional[]))' \
+              "$@" <<<"${CHANGES}" >/dev/null
+          }
+          # The graph is read before the loop, because the exit status of a process substitution is
+          # ignored, and a graph that failed to read would otherwise skip every suite.
+          graph=$(python3 .github/scripts/module_graph.py)
+          if [ -z "${graph}" ]; then
+            echo "::error::The module graph is empty."
+            exit 1
+          fi
+          # Every affected module is also listed by its directory, including those without a suite,
+          # so that the selection can be checked against Maven.
+          affected=()
+          modules=()
+          python=false
+          r=false
+          while read -r module upstream; do
+            # The filters are named after the module directories, except for the language
+            # libraries.
+            if changed $(sed 's|lib/python|python|g; s|lib/R|r|g' <<<"${module} ${upstream}"); then
+              affected+=("${module}")
+              case "${module}" in
+                lib/python) python=true ;;
+                lib/R) r=true ;;
+                # These modules have no suite in this workflow.
+                library-runtime | site | benchmark) ;;
+                *) modules+=("\"${module}\"") ;;
+              esac
+            fi
+          done <<<"${graph}"
+          echo "modules=[$(IFS=,; echo "${modules[*]}")]" >> "${GITHUB_OUTPUT}"
+          echo "python=${python}" >> "${GITHUB_OUTPUT}"
+          echo "r=${r}" >> "${GITHUB_OUTPUT}"
+          echo "affected=${affected[*]}" >> "${GITHUB_OUTPUT}"
+          cat "${GITHUB_OUTPUT}"
+
+  # The suites are selected from a module graph that is read from the POMs without Maven. This
+  # checks the selection against Maven, alongside the suites rather than ahead of them, so that it
+  # adds nothing to the time that they take.
+  check-selection:
+    name: Check the selection of suites
+    runs-on: ubuntu-latest
+    needs: detect-changes
+    if: needs.detect-changes.outputs.affected != ''
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up build environment
+        uses: ./.github/actions/setup-build-tools
+        with:
+          java: "true"
+
+      - name: Check the selection against Maven
+        env:
+          AFFECTED: ${{ needs.detect-changes.outputs.affected }}
+        run: .github/scripts/check_dependents.sh ${AFFECTED}
+        timeout-minutes: 5
+
   # Produces the JARs that the server and benchmark workflows consume. This is deliberately
   # separate from the test jobs so that downstream workflows do not wait on the test suites.
   build-core:
     name: Build core libraries
     runs-on: ubuntu-latest
     needs: detect-changes
-    if: needs.detect-changes.outputs.core == 'true'
+    # The SonarCloud job analyses this build's output, so it is also built whenever a suite runs,
+    # including when only the workflow has changed.
+    if: |
+      needs.detect-changes.outputs.core == 'true' ||
+      needs.detect-changes.outputs.modules != '[]'
     permissions:
       contents: read
     outputs:
@@ -84,8 +182,27 @@ jobs:
       - name: Build core libraries
         run: |
           mvn --batch-mode install -DskipTests \
-          -pl library-runtime -am
+          -pl library-runtime,legacy-export -am
         timeout-minutes: 20
+
+      # The SonarCloud job analyses this build's classes rather than compiling its own. The installed
+      # artifacts go with them, because that job resolves one module's dependency on another from the
+      # local repository. The library runtime is left out, as nothing depends on it there.
+      - name: Archive build output
+        run: |
+          tar --create --file build-output.tar */target/classes */target/test-classes
+          tar --create --file pathling-repository.tar --exclude 'library-runtime' \
+            --directory ~/.m2/repository au/csiro/pathling
+
+      - name: Save build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-output
+          path: |
+            build-output.tar
+            pathling-repository.tar
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Save built JARs
         uses: actions/upload-artifact@v4
@@ -106,22 +223,14 @@ jobs:
     name: Test ${{ matrix.module }}
     runs-on: ubuntu-latest
     needs: detect-changes
-    if: needs.detect-changes.outputs.core == 'true'
+    if: needs.detect-changes.outputs.modules != '[]'
     permissions:
       contents: read
     strategy:
       # Report every module's result, rather than cancelling the siblings on the first failure.
       fail-fast: false
       matrix:
-        module:
-          - utilities
-          - fhir-schema
-          - encoders
-          - io
-          - legacy-export
-          - terminology
-          - fhirpath
-          - library-api
+        module: ${{ fromJSON(needs.detect-changes.outputs.modules) }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -151,8 +260,8 @@ jobs:
       # The coverage and report files are collected into a single archive so that the SonarCloud job
       # can restore them at their original paths. Uploading them directly would strip the leading
       # directories, because the artifact is rooted at the paths' common ancestor. The generated
-      # coverage report is included, not just the execution data, because the SonarCloud job builds
-      # with the tests skipped and JaCoCo is disabled in that case.
+      # coverage report is included, not just the execution data, because the SonarCloud job runs no
+      # tests and so cannot generate it.
       - name: Archive test reports and coverage
         if: always()
         run: |
@@ -183,7 +292,7 @@ jobs:
     name: Test Python API
     runs-on: ubuntu-latest
     needs: detect-changes
-    if: needs.detect-changes.outputs.core == 'true'
+    if: needs.detect-changes.outputs.python == 'true'
     permissions:
       contents: read
     steps:
@@ -230,7 +339,7 @@ jobs:
     # ubuntu-latest now resolves to Ubuntu 26.04, which no longer provides libxml2.so.2.
     runs-on: ubuntu-24.04
     needs: detect-changes
-    if: needs.detect-changes.outputs.core == 'true'
+    if: needs.detect-changes.outputs.r == 'true'
     permissions:
       contents: read
     steps:
@@ -266,21 +375,20 @@ jobs:
           name: r-package
           path: lib/R/target/pathling_*.tar.gz
 
-  # SonarCloud needs coverage from every module at once, so it runs after the test jobs and restores
-  # their reports. The language library modules are left out of the reactor: SonarCloud indexes no
-  # files from either of them, because their sources sit outside the Maven source roots that the
-  # scanner derives its inputs from. Building them would mean installing the R toolchain and
-  # synchronising the Python environment for no analysis in return. For the same reason this job does
-  # not wait on the Python tests.
+  # SonarCloud analyses the classes from the core build together with the coverage of every suite
+  # that ran, so it runs after the test jobs and restores their reports. The language library modules
+  # are left out of the reactor: SonarCloud indexes no files from either of them, because their
+  # sources sit outside the Maven source roots that the scanner derives its inputs from. Building
+  # them would mean installing the R toolchain and synchronising the Python environment for no
+  # analysis in return. For the same reason this job does not wait on the Python tests.
   sonar:
     name: SonarCloud analysis
     runs-on: ubuntu-latest
-    needs: [detect-changes, test-core]
-    # Analysis is only meaningful once every module has reported its coverage; a partial set would
-    # be published as a drop in coverage.
-    if: |
-      needs.detect-changes.outputs.core == 'true' &&
-      needs.test-core.result == 'success'
+    needs: [detect-changes, build-core, test-core]
+    # Only the suites affected by the change report coverage, so the overall coverage that this
+    # analysis publishes for a pull request can be lower than the true figure. The quality gate judges
+    # the new code, whose own module's suite always runs.
+    if: needs.test-core.result == 'success'
     permissions:
       contents: read
     steps:
@@ -310,14 +418,20 @@ jobs:
             tar --extract --file "${archive}"
           done
 
-      # The tests are skipped, which also disables JaCoCo, so the restored coverage reports are left
-      # untouched by this build.
-      - name: Build without tests
-        run: |
-          mvn --batch-mode install -DskipTests \
-          -pl '!site,!benchmark,!lib/R,!lib/python'
-        timeout-minutes: 30
+      - name: Download build output
+        uses: actions/download-artifact@v4
+        with:
+          name: build-output
 
+      - name: Restore build output
+        run: |
+          tar --extract --file build-output.tar
+          mkdir -p ~/.m2/repository
+          tar --extract --file pathling-repository.tar --directory ~/.m2/repository
+
+      # The Scala source roots are registered by the build, which does not run in this job, so they
+      # are registered first without compiling anything. The scanner skips the roots that this adds
+      # to modules without Scala sources, because they do not exist.
       - name: Run SonarCloud analysis
         # Secrets are not available for pull requests from forks.
         if: env.SONAR_TOKEN != ''
@@ -325,6 +439,7 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
           mvn --batch-mode \
+          net.alchim31.maven:scala-maven-plugin:add-source \
           org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
           -Dsonar.projectKey=aehrc_pathling -Dsonar.organization=aehrc \
           -Dsonar.host.url=https://sonarcloud.io \
