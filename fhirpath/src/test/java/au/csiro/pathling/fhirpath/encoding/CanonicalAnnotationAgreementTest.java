@@ -77,12 +77,12 @@ class CanonicalAnnotationAgreementTest {
     final List<Row> rows =
         spark
             .createDataset(TEXTS, Encoders.STRING())
-            .select(col("value"), DecimalNumericKind.decode(col("value")).alias("decoded"))
+            .select(col("value"), DecimalNumericKind.annotate(col("value")).alias("decoded"))
             .collectAsList();
     assertThat(rows).hasSize(TEXTS.size());
     for (final Row row : rows) {
       final BigDecimal expected =
-          DecimalNumericKind.decodeValue(QuantityCanonicalKind.parseValue(row.getString(0)));
+          DecimalNumericKind.annotationValue(QuantityCanonicalKind.parseValue(row.getString(0)));
       final BigDecimal decoded = row.getDecimal(1);
       if (expected == null) {
         assertThat(decoded).as(row.getString(0)).isNull();
@@ -128,7 +128,7 @@ class CanonicalAnnotationAgreementTest {
           .as(row.getString(0))
           .isEqualTo(QuantityCanonicalKind.toValueExactRow(expected));
     }
-    // The seventh fractional digit takes part, though the System.Decimal does not hold it.
+    // The seventh fractional digit takes part.
     assertThat(exactValue(rows.get(2))).isEqualByComparingTo(new BigDecimal("1.0000001"));
   }
 

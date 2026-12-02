@@ -269,8 +269,7 @@ public class QuantityMatcher implements ElementMatcher {
     // The search value has a canonical form, so it is within the range the numeric annotation
     // holds.
     final FhirPathNumber range =
-        Objects.requireNonNull(
-            NumericMatchingSupport.annotationRange(parsedValue.getNumericValue()));
+        Objects.requireNonNull(NumericMatchingSupport.implicitRange(parsedValue.getNumericValue()));
     final CanonicalQuantity lower = exactCanonicalOf(range.getLowerBoundary(), system, code);
     final CanonicalQuantity upper = exactCanonicalOf(range.getUpperBoundary(), system, code);
     if (exact == null || lower == null || upper == null) {

@@ -386,21 +386,37 @@ pins and documents.
 **Purpose**: Delete what only the two scales needed. No expectation changes; any that does is a
 defect of this phase.
 
-- [ ] T049 In `KIND`, collapse the text and number paths (research R4, superseded): `read`, `decode`
+- [x] T049 In `KIND`, collapse the text and number paths (research R4, superseded): `read`, `decode`
       and `toSystemDecimal` become the one `try_cast` to System.Decimal; `decodeValue` and
       `toSystemDecimalValue` collapse into `annotationValue`, or one name for it. Update the callers:
       `ConversionLogic.java:324-330`, `QE:641,680,699,730`, `NMS:76,200`,
       `QuantityCanonicalKind.java:331` and `QuantityMatcher.java:194`, and the javadoc of each.
-- [ ] T050 In `QE`, remove option B from `fromStored`: drop the `computed` form, the `lossy` test with
+      _Done: `decode` and `toSystemDecimal` are gone and `read` is `annotate`, which takes text or a
+      number; `decodeValue` and `toSystemDecimalValue` are gone, and `annotationValue` is the one
+      name. `QuantityCanonicalKind` and `QuantityMatcher.buildUcumMatch` already called
+      `annotationValue`, so they did not change._
+- [x] T050 In `QE`, remove option B from `fromStored`: drop the `computed` form, the `lossy` test with
       its `(38,8)` comparison casts, `mergeCombination` over two forms and `selectCanonical`, so a
       converted stored quantity carries its stored canonical form where the schema has it. Rewrite
       the class javadoc (`QE:60-80`) and `fromStored`'s. Keep `encodeParsed` carrying its canonical
       form only if T046 shows it is still needed; otherwise remove `parsedType` and the special case.
-- [ ] T051 In `NMS`, merge `systemValue`/`implicitRange` with `annotationRange` and drop
+      _Done: `fromStored` is again the one `resolveOrNone` of the content, as before option B, and
+      `storedNumber` is folded back into `numericValue`. `encodeParsed` and `parsedType` are kept:
+      removing them changes an expectation of `SystemQuantityShapeTest` (a string converted to a
+      quantity carries its canonical annotations), which this phase may not change._
+- [x] T051 In `NMS`, merge `systemValue`/`implicitRange` with `annotationRange` and drop
       `onTheSystemScale`'s second scale (research R18); update `QuantityMatcher.buildUcumMatch`.
-- [ ] T052 Run `scripts/mvn-isolated.sh install -pl library-runtime -am`; it passes with no
+      _Done: `annotationRange` is gone and `QuantityMatcher.matchCanonicalRange` uses
+      `implicitRange`, which gave the same range. `onTheSystemScale` already used only
+      `SystemDecimal.SCALE`, now the one scale, so it is unchanged._
+- [x] T052 Run `scripts/mvn-isolated.sh install -pl library-runtime -am`; it passes with no
       expectation changed. Commit:
       `refactor: Remove the second decimal scale from decoding and quantities`.
+      _Done 2026-12-02: `install -pl library-api -am` passes with no expectation changed, and the
+      same codegen fallbacks as Phase 9 (1 "grows beyond 64 KB", 3 "Failed to compile", in
+      `ResolveOrNoneTest` and `LocalTerminologyRelationsTest`). Five `DecimalNumericKindTest` tests
+      of the removed methods are deleted, their cases merged into the `annotationValue` test.
+      Committed as `refactor: Remove the separate six-place System.Decimal path`._
 
 ---
 

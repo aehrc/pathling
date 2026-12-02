@@ -216,40 +216,9 @@ class DecimalNumericKindTest {
   }
 
   @Test
-  void theDecodingOfTextIsItsAnnotationNarrowedToTheEnginesDecimal() {
-    final Column text = col("text");
-    assertEquals(
-        text.try_cast(ANNOTATION_TYPE).try_cast(SystemDecimal.TYPE),
-        DecimalNumericKind.decode(text));
-  }
-
-  @Test
-  void theDecodingOfEachCorpusTextIsItsAnnotation() {
-    final Dataset<Row> decoded =
-        Objects.requireNonNull(spark)
-            .createDataset(ROUNDING_CORPUS.stream().map(c -> c[0]).toList(), Encoders.STRING())
-            .select(
-                col("value"),
-                DecimalNumericKind.decode(col("value")),
-                DecimalNumericKind.annotate(col("value")));
-
-    assertEquals(SystemDecimal.TYPE, decoded.schema().fields()[1].dataType());
-    for (final Row row : decoded.collectAsList()) {
-      final BigDecimal reference = referenceAnnotation(row.getString(0));
-      assertEquals(
-          reference == null ? null : reference.setScale(8, RoundingMode.UNNECESSARY),
-          row.getDecimal(1),
-          row.getString(0));
-      assertEquals(row.getDecimal(2), row.getDecimal(1), row.getString(0));
-    }
-  }
-
-  @Test
   void aStoredAnnotationIsReadByCastingItSafelyToTheEnginesDecimal() {
     final Column resolved = col("resolved");
     assertEquals(resolved.try_cast(SystemDecimal.TYPE), DecimalNumericKind.INSTANCE.read(resolved));
-    assertEquals(
-        resolved.try_cast(SystemDecimal.TYPE), DecimalNumericKind.toSystemDecimal(resolved));
   }
 
   @Test
@@ -286,54 +255,15 @@ class DecimalNumericKindTest {
                     + tooWide
                     + "' AS DECIMAL(38,6)) AS tooWide")
             .select(
-                DecimalNumericKind.toSystemDecimal(col("widest")),
-                DecimalNumericKind.toSystemDecimal(col("tooWide")))
+                DecimalNumericKind.annotate(col("widest")),
+                DecimalNumericKind.annotate(col("tooWide")))
             .first();
     assertEquals(new BigDecimal(widest).setScale(8), row.getDecimal(0));
     assertNull(row.getDecimal(1));
   }
 
   @Test
-  void theDecodingOfEachCorpusDecimalKnownOutsideThePlanIsTheReference() {
-    // Text that is not a decimal has no number to give, so only the decimals are taken.
-    ROUNDING_CORPUS.stream()
-        .map(c -> c[0])
-        .filter(DecimalNumericKindTest::isDecimal)
-        .forEach(
-            text ->
-                assertEquals(
-                    referenceAnnotation(text),
-                    DecimalNumericKind.decodeValue(new BigDecimal(text)),
-                    text));
-  }
-
-  @Test
-  void aKnownNumberThatIsNotTextKeepsUpToThirtyIntegerDigits() {
-    // Each number, and what the engine's System.Decimal holds for it, or null where it holds
-    // nothing.
-    final String[][] cases = {
-      {"1.0000005", "1.0000005"},
-      {"0.123456495", "0.12345650"},
-      {"0E+37", "0E+37"},
-      {"0E+38", null},
-      {THIRTY_NINES + ".99999999", THIRTY_NINES + ".99999999"},
-      {THIRTY_NINES + ".999999995", null},
-      {"99999999999999999999999999999999.999999", null},
-      {"99999999999999999999999999999999.9999995", null}
-    };
-    for (final String[] c : cases) {
-      final BigDecimal value = DecimalNumericKind.toSystemDecimalValue(new BigDecimal(c[0]));
-      if (c[1] == null) {
-        assertNull(value, c[0]);
-      } else {
-        assertEquals(new BigDecimal(c[1]), value, c[0]);
-      }
-    }
-    assertNull(DecimalNumericKind.toSystemDecimalValue(null));
-  }
-
-  @Test
-  void aKnownNumberIsDecodedAsTheEnginesDecimalHoldsIt() {
+  void aKnownNumberIsAnnotatedAsTheEnginesDecimalHoldsIt() {
     // Each number, and what the engine's System.Decimal holds for it, or null where it holds
     // nothing.
     final String[][] cases = {
@@ -343,29 +273,27 @@ class DecimalNumericKindTest {
       {"1.0000005", "1.0000005"},
       {"-1.0000005", "-1.0000005"},
       {"0.1234567", "0.1234567"},
+      {"0.123456495", "0.12345650"},
       {"1E-7", "1E-7"},
       {"7.25E+4", "7.25E+4"},
       {"0E+37", "0E+37"},
       {"0E+38", null},
       {"0E+40", null},
       {"-0E+40", null},
+      {THIRTY_NINES + ".99999999", THIRTY_NINES + ".99999999"},
+      {THIRTY_NINES + ".999999995", null},
       {"99999999999999999999999999999999.999999", null},
       {"99999999999999999999999999999999.9999995", null},
       {"1.0E32", null},
       {"1.0E33", null}
     };
     for (final String[] c : cases) {
-      final BigDecimal decoded = DecimalNumericKind.decodeValue(new BigDecimal(c[0]));
+      final BigDecimal value = DecimalNumericKind.annotationValue(new BigDecimal(c[0]));
       if (c[1] == null) {
-        assertNull(decoded, c[0]);
+        assertNull(value, c[0]);
       } else {
-        assertEquals(new BigDecimal(c[1]), decoded, c[0]);
+        assertEquals(new BigDecimal(c[1]), value, c[0]);
       }
     }
-  }
-
-  @Test
-  void noNumberDecodesToNoValue() {
-    assertNull(DecimalNumericKind.decodeValue(null));
   }
 }
