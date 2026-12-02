@@ -82,14 +82,11 @@ A decimal read from XML is stored as the text the source used.
 
 If you query decimals directly, parse them as numbers rather than comparing
 their text. Pathling's own queries compute with decimals at a precision of 38
-and a scale of 6, and a decimal column in a query's output has this type. They
-read a decimal's numeric annotation where it is stored (see
-[Annotations](#annotations)), or otherwise decode the text to the value the
-annotation would hold, and then round that value half-up to six fractional
-digits. Because the value is rounded twice, first to eight fractional digits
-and then to six, text that rounds up to a tie at eight places moves away from
-zero: `0.123456495` gives `0.123457`. A stored decimal with more than 30
-integer digits has no value in a query.
+and a scale of 8. They read a decimal's numeric annotation where it is stored
+(see [Annotations](#annotations)), or otherwise decode the text to the value the
+annotation would hold, so the text is rounded once, to eight fractional digits:
+`0.123456495` gives `0.12345650`. A stored decimal with more than 30 integer
+digits has no value in a query.
 
 ### What is not stored
 

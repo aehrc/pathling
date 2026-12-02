@@ -19,15 +19,18 @@ Other consumers no longer find a canonical form under the specification's name.
 _Amended by decision 149 (ticket 42)_: the exact canonical annotation is stored
 as two flat fields, `__canonical_code` and `__canonical_value_exact`.
 
-_Amended by #2893 (2026-12-01)_: a decimal's numeric annotation, `__numeric`, is
-stored at the specification's `DECIMAL(38,8)`, wider than the engine's
-System.Decimal, `DECIMAL(38,6)`. For the fast path and the computation to
-agree, the engine narrows a stored annotation to six fractional digits, and
-decodes unannotated text to the annotation's value first and then narrows it
-the same way. The annotation rounds half away from zero, not half to even as
-the specification does, so that both steps are native casts; this is a
+_Amended by #2893 (2026-12-01; the narrowing superseded on 2026-12-02 by
+[ADR-0009](0009-system-decimal-eight-places-spark-arithmetic.md))_: a decimal's
+numeric annotation, `__numeric`, is stored at the specification's
+`DECIMAL(38,8)`, and the engine's System.Decimal is the same type, so the
+engine reads a stored annotation unchanged and decodes unannotated text by the
+same cast that computes the annotation. The fast path and the computation give
+one eight-place value. The annotation rounds half away from zero, not half to
+even as the specification does, so that it is a native cast; this is a
 documented divergence (aehrc/parquet-on-fhir#17). The canonical quantity is
-converted from the same eight-place value.
+converted from the same eight-place value. The amendment as first written kept
+System.Decimal at `DECIMAL(38,6)` and narrowed the stored value to six
+fractional digits when reading it; ADR-0009 records why that was reversed.
 
 ## Consequences
 

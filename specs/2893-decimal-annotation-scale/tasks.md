@@ -515,25 +515,45 @@ defect of this phase.
 
 ## Phase 14: Documentation (FR-010, FR-011, FR-013)
 
-- [ ] T065 [P] `docs/adr/0003-annotations-are-optional.md`: mark its amendment of 2026-12-01 as
+- [x] T065 [P] `docs/adr/0003-annotations-are-optional.md`: mark its amendment of 2026-12-01 as
       superseded by ADR-0009, and state the one-scale rule.
-- [ ] T066 [P] `specs/001-parquet-on-fhir/contracts/storage-layout.md`: the annotation's reading
+      _Done. ADR-0009 is corrected too: the annotation was always stored at eight places, and the
+      superseded amendment had the engine narrow it to six when reading it; its Consequences no
+      longer say view columns of type `decimal` become `decimal(38,8)` (they are strings, decision
+      76), and its arithmetic text follows the R13 table (integer operands promoted, `mod` and
+      Integer / Integer at eight places). The decision itself is unchanged._
+- [x] T066 [P] `specs/001-parquet-on-fhir/contracts/storage-layout.md`: the annotation's reading
       section (no narrowing).
-- [ ] T067 [P] `specs/001-parquet-on-fhir/contracts/engine-semantics.md`: rule A and the decimal and
+      _Done, with the Decimals row of the deviations table._
+- [x] T067 [P] `specs/001-parquet-on-fhir/contracts/engine-semantics.md`: rule A and the decimal and
       quantity rules (remove "follows its six-place System.Decimal value"; the stored `1.0000001 g`
       example becomes ADR-0009's), and the precision of each operator with a link to #3050.
-- [ ] T068 [P] `specs/001-parquet-on-fhir/spec.md` FR-002, FR-035 (System.Decimal at eight places,
+      _Done. The Decimals section is rewritten for one scale, with the operator table, the 30-digit
+      range, literal errors and unit conversion rounded once; T063's aggregates paragraph is kept._
+- [x] T068 [P] `specs/001-parquet-on-fhir/spec.md` FR-002, FR-035 (System.Decimal at eight places,
       arithmetic precision as the deviation) and FR-059; `specs/001-parquet-on-fhir/data-model.md`;
       the design documents `specs/001-parquet-on-fhir/design/annotations-in-the-engine.md` and
       `annotations-by-example.md`; and a note in
       `specs/001-parquet-on-fhir/issues/41-system-decimal-38-6.md` and
       `issues/50-decimals-and-system-quantity.md` pointing to ADR-0009.
-- [ ] T069 [P] `specs/001-parquet-on-fhir/contracts/library-api.md` release notes (FR-011) and the
+      _Done. The design documents keep their dated content as history, under an updated note._
+- [x] T069 [P] `specs/001-parquet-on-fhir/contracts/library-api.md` release notes (FR-011) and the
       line in `specs/001-parquet-on-fhir/issues/28-completion-checklist.md`.
-- [ ] T070 [P] Site: `site/docs/libraries/io/schema.md` (the `DECIMAL(38,6)` note at line 209) and
+      _Done. Ticket 41's section and #2893's are merged into one, against the released
+      `DECIMAL(32,6)`: eight places, literals and their range errors, the 30-digit range, the
+      operator table with #3050, and unit conversion rounded once
+      (`(0.73019135 '[lb_av]').toQuantity('kg')` is `0.33120922`). View columns stay strings._
+- [x] T070 [P] Site: `site/docs/libraries/io/schema.md` (the `DECIMAL(38,6)` note at line 209) and
       `site/docs/fhirpath/index.md` (decimal precision, the arithmetic deviation, the 30-digit range).
-- [ ] T071 Run the grep of `quickstart.md` step 5. Commit:
+      _Done: group I (scale 8, `0.123456495` gives `0.12345650`); the note at line 209 is about
+      pre-release data and stays. The FHIRPath page gains a "Decimal precision" limitation. No other
+      site page states System.Decimal's precision._
+- [x] T071 Run the grep of `quickstart.md` step 5. Commit:
       `docs: Document System.Decimal at eight places and Spark arithmetic`.
+      _Done: the grep finds only ADR lines that name the earlier type as history. The spec's
+      statements that T059 found wrong (Edge cases, Assumptions, FR-011, US4) and the data model's
+      "Decimal text" are corrected. Committed as `docs: Document System.Decimal at eight fractional
+    digits`._
 
 ---
 

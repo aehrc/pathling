@@ -163,6 +163,9 @@ mg` canonicalises to `0.00123456789 g`, where from System.Decimal it would be `0
 
 ## R8. Annotations stored at another type
 
+**Amended by ADR-0009 (2026-12-02); see R12.** Nothing is narrowed: `read` casts a stored
+annotation of any decimal type to System.Decimal with `try_cast`. The rest stands.
+
 - **Decision**: No code. `read` narrows any stored decimal annotation with `try_cast`, so a `(38,6)`
   annotation from a pre-release build is still read. The documentation says results over such data
   are unsupported.

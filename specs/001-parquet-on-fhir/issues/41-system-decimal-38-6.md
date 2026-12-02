@@ -1,5 +1,7 @@
 # 41 — Switch System.Decimal to DECIMAL(38,6)
 
+> **Superseded by #2893 (2026-12-02).** System.Decimal is now `DECIMAL(38,8)`, the type of the `numeric` annotation, with 30 integer digits, and arithmetic keeps the fractional digits Spark gives each operator ([ADR-0009](../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md), "System.Decimal holds eight fractional digits; arithmetic follows Spark"). This ticket's `DECIMAL(38,6)` is history.
+
 **Spec:** `specs/001-parquet-on-fhir/spec.md` — FR-002. The Parquet on FHIR specification's `numeric` annotation. Raised from ticket 13 (owner, 2026-10-26).
 
 **What to build:** The engine's System.Decimal becomes `DECIMAL(38,6)`, the type the [Parquet on FHIR specification](https://github.com/aehrc/parquet-on-fhir) gives the `numeric` annotation. Ticket 13 gives `__numeric` System.Decimal's type, so after this ticket the stored annotation matches the specification, and the engine reads it without a conversion.
@@ -114,4 +116,3 @@ Closed again (owner, 2026-11-10): the three items decision 147 added on 2026-11-
 - A view outputting a stored decimal as its stored text, with `fhirPathToColumn` and `$fhirpath` still `DECIMAL(38,6)`: ticket 16, which keeps a decimal's lexical form.
 
 **Blocked by** is 13 again; the dependency on ticket 16 moved with the item.
-

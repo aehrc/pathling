@@ -158,32 +158,70 @@ or XML still fails the read.
 from the expression-to-column API, or a view column declared `Quantity` — has
 the fixed shape the [engine semantics](engine-semantics.md#quantities) give it:
 `value`, `unit`, `code` and `system` (decision 150). The value is a
-`DECIMAL(38,6)`; the others are strings. It carries no `id`, `comparator` or
+`DECIMAL(38,8)`, System.Decimal; the others are strings. It carries no `id`, `comparator` or
 `_value`, and no canonical annotations: they are used inside the engine and do
 not leave it (owner, 2026-11-10, for review in ticket 40). It previously had the previous layout's
 shape, with a fixed-scale decimal value, its `value_scale`, the
 `_value_canonicalized` and `_code_canonicalized` fields and `_fid` (FR-059).
 A quantity read from the data keeps the fitted shape of the data it came from.
 
-### A decimal is computed as DECIMAL(38,6)
+### A decimal is computed as DECIMAL(38,8)
 
-**Behaviour change.** The engine computes a decimal as `DECIMAL(38,6)`, its
-System.Decimal (FR-035, ticket 41). It was `DECIMAL(32,6)`. Both keep six
-fractional digits, so values are rounded as before, but a value with 27 to 32
-integer digits, which was null, now has a value: `1e14 * 1e14` gives `1e28`
-rather than an empty result. This goes in the release notes. The shape of SQL
-output as a whole is ticket 40's.
+**Behaviour change (ticket 41, #2893).** The engine computes a decimal as
+`DECIMAL(38,8)`, its System.Decimal (FR-035,
+[ADR-0009](../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md),
+"System.Decimal holds eight fractional digits; arithmetic follows Spark"). It was
+`DECIMAL(32,6)`. These go in the release notes, in Java, Python and R:
+
+- **Eight fractional digits.** Values, comparison, equality and ordering keep
+  eight fractional digits, where they kept six: stored decimals `1.00000001`
+  and `1.00000002` are no longer equal. A decimal's text, stored or given to
+  `toDecimal()`, `toQuantity()` or a search parameter, is rounded half away
+  from zero to eight fractional digits, once: `0.123456495` gives
+  `0.12345650`, where it gave `0.123456`.
+- **Literals.** A decimal literal may have up to eight fractional digits, where
+  it could have six, and up to 30 integer digits. A decimal or quantity literal
+  beyond either limit is an error when the expression is built.
+- **The range.** A decimal holds 30 integer digits. A value with 27 to 30
+  integer digits, which was null, now has a value: `1e14 * 1e14` gives `1e28`
+  rather than an empty result. Every stored, decoded or computed value of
+  `1e30` or more is empty, and so is a quantity with such a value.
+- **The precision of arithmetic.** Arithmetic uses Spark's decimal operators,
+  and the result is cast back to System.Decimal. FHIRPath asks for eight
+  fractional digits; Spark keeps fewer, rounded half away from zero, which is a
+  documented deviation until
+  [#3050](https://github.com/aehrc/pathling/issues/3050), "Make FHIRPath
+  decimal arithmetic exact at eight fractional digits". An integer operand is
+  converted to System.Decimal first, so each operator keeps one precision,
+  shown here with `x = 1.12345678`:
+
+    | Operator          | Fractional digits kept | Example                     |
+    | ----------------- | ---------------------- | --------------------------- |
+    | `+`, `-`          | 7                      | `x + 0.7` is `1.82345680`   |
+    | `*`, `/`          | 6                      | `x / 2` is `0.56172800`     |
+    | `mod`             | 8                      | `x mod 0.7` is `0.42345678` |
+    | Integer / Integer | 8                      | `1 / 3` is `0.33333333`     |
+
+    So `x + 0 = x` and `x * 1 = x` are false where `x` has a nonzero seventh or
+    eighth fractional digit. `1 / 3` gave `0.333333`.
+
+- **Unit conversion rounds once.** The result of `toQuantity(unit)` is rounded
+  once, to eight fractional digits. In rare cases close to a tie the eighth digit
+  differs from a conversion rounded twice:
+  `(0.73019135 '[lb_av]').toQuantity('kg')` is `0.33120922`, not `0.33120923`.
 
 How the number reaches a caller depends on the path, in Java, Python and R:
 
-- **A view column** is a string: the `DECIMAL(38,6)` value as plain text, with
-  trailing zeros trimmed, so a stored `1.50` is output as `1.5`. This holds
-  whether or not the column declares `"type": "decimal"`, and whether the
-  decimal was read from the data or computed (decision 76). Once ticket 16
-  keeps a decimal's lexical form, a stored decimal will be output as its stored
-  text instead. The column stays a string, and only values change.
-- **The expression-to-column API**, `fhirPathToColumn`, returns the value as
-  `DECIMAL(38,6)`. What it and `$fhirpath` return is to be specified by ticket 40.
+- **A view column** is a string: the System.Decimal value as plain text, with
+  trailing zeros trimmed, so a stored `1.50` is output as `1.5` and a computed
+  decimal may now show up to eight fractional digits. This holds whether or not
+  the column declares `"type": "decimal"`, and whether the decimal was read from
+  the data or computed (decision 76), so no view column is `decimal(38,8)`. Once
+  ticket 16 keeps a decimal's lexical form, a stored decimal will be output as
+  its stored text instead. The column stays a string, and only values change.
+- **The expression-to-column API**, `fhirPathToColumn`, and `$fhirpath` return
+  the value as `DECIMAL(38,8)`, where they returned `DECIMAL(32,6)`. What they
+  return is to be specified by ticket 40.
 
 ### The numeric annotation is stored as DECIMAL(38,8)
 
@@ -193,31 +231,20 @@ and R:
 - **The annotation's type and rounding.** A decimal's `__numeric` annotation,
   on a decimal element and on a quantity's `_value`, and as a defined schema
   declares it, is stored as `DECIMAL(38,8)`, the type the Parquet on FHIR
-  specification gives it. It was `DECIMAL(38,6)` in pre-release builds. It holds
-  the text rounded to eight fractional digits, with a halfway value rounded away
-  from zero, where the specification rounds half-even: a documented divergence,
-  which differs only for text exactly halfway at the ninth fractional digit
+  specification gives it, and the type of System.Decimal. It was
+  `DECIMAL(38,6)` in pre-release builds. It holds the text rounded to eight
+  fractional digits, with a halfway value rounded away from zero, where the
+  specification rounds half-even: a documented divergence, which differs only
+  for text exactly halfway at the ninth fractional digit
   (aehrc/parquet-on-fhir#17). Results over data annotated at `DECIMAL(38,6)`
   are not supported.
-- **Decoding through eight places.** The engine still computes a decimal as
-  `DECIMAL(38,6)`. A decimal's text, stored or given to `toDecimal()`,
-  `toQuantity()` or a search parameter, is rounded half-up to eight fractional
-  digits and then to six. Text that rounds up to a tie at eight places therefore
-  moves by `0.000001` away from zero: `0.123456495` gives `0.123457`, where it
-  gave `0.123456`.
-- **Stored decimals with 31 or 32 integer digits are empty.** The annotation
-  holds at most 30 integer digits, so such a stored or decoded decimal, and a
-  quantity with such a value, now has no value, where since ticket 41 it had
-  one. A computed number and a literal keep up to 32.
 - **Quantities compare at eight places.** A quantity's canonical form is
-  converted from its value at eight fractional digits, so a stored quantity
-  compared directly, or matched by a quantity search, keeps its seventh and
-  eighth digits: a stored `1.0000001 g` is no longer equal to `1 'g'`, and a
-  stored `0.0000002 kg` now matches `0.2 'mg'`. A stored quantity converted to a
-  System quantity, by `toQuantity()`, a union or `distinct()`, compares by its
-  six-place value, so `valueQuantity.toQuantity() = 1 'g'` stays true. A
-  quantity parsed from a string by `toQuantity()` compares as a literal of the
-  same text does, so `'1.0000001 \'g\''.toQuantity() = 1 'g'` is now false.
+  converted from its eight-place value, so a stored quantity compared directly,
+  after `toQuantity()`, in a union or matched by a quantity search, keeps its
+  seventh and eighth digits: a stored `1.0000001 g` is not equal to `1 'g'`,
+  and a stored `0.0000002 kg` matches `0.2 'mg'`. A quantity parsed from a
+  string by `toQuantity()` compares as a literal of the same text does, so
+  `'1.0000001 \'g\''.toQuantity() = 1 'g'` is false.
 
 ### A Coding the engine builds has six fields
 

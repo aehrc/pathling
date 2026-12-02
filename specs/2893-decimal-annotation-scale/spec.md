@@ -168,7 +168,7 @@ schema page and the release notes against the requirements.
    specification with a link to aehrc/parquet-on-fhir#17, and the placement as the other deviation.
 2. **Given** the release notes, **When** a user reads them, **Then** they list the annotation's new
    type and rounding, System.Decimal at eight places, the precision of each arithmetic operator,
-   the reduced range of 30 integer digits, and view columns of type `decimal` at `decimal(38,8)`.
+   the range of 30 integer digits, literal range errors, and unit conversion rounded once.
 3. **Given** the engine-semantics contract and the site's FHIRPath page, **When** a reader looks up
    arithmetic, **Then** they state the precision each operator keeps, as the FHIRPath deviation, with
    a link to #3050.
@@ -232,8 +232,13 @@ type and value with the documented precision.
 - `mod`: keeps eight places at `(38,8)`, so it is exact.
 - An annotation stored at another decimal type, such as `DECIMAL(38,6)` by a pre-release 11.0.0
   build: read by casting it to System.Decimal, but results are not guaranteed to match its text.
-- A view's output of a stored decimal: its stored text, unchanged by this feature. A view column of
-  type `decimal`, and a computed decimal, is `decimal(38,8)` (was `decimal(38,6)`).
+- A view's output of a decimal: a string, whether the column declares `decimal` or not and whether
+  the decimal is stored or computed (decision 76), so no view column is `decimal(38,8)`. The string
+  is the text of the System.Decimal number without trailing zeros, for a stored decimal too until
+  ticket 16 keeps its stored text (`1.123456789` gives `1.12345679`). A decimal is `DECIMAL(38,8)`
+  where it leaves the engine as a number, through `fhirPathToColumn` and `$fhirpath`. _Corrected
+  2026-12-02 (T059); this said that a view column of type `decimal` is `decimal(38,8)` and that a
+  stored decimal's output is its stored text._
 
 ## Requirements _(mandatory)_
 
@@ -313,9 +318,11 @@ type and value with the documented precision.
   pages MUST describe the annotation's type and rounding, System.Decimal at eight places, the
   precision of arithmetic, and the 30-digit range.
 - **FR-011**: The user-visible changes MUST be recorded for the release notes: the annotation's type
-  and rounding, System.Decimal at `DECIMAL(38,8)` (computed decimals and view columns of type
-  `decimal` at `decimal(38,8)`), literals with up to eight fractional digits, the precision of each
-  arithmetic operator, and every value of 10^30 or more becoming empty.
+  and rounding, System.Decimal at `DECIMAL(38,8)` (as `fhirPathToColumn` and `$fhirpath` return it;
+  view columns stay strings), literals with up to eight fractional digits, the precision of each
+  arithmetic operator, decimal and quantity literals of 10^30 or more becoming errors and every
+  other value of 10^30 or more becoming empty, and unit conversion rounded once, at eight places.
+  _Corrected 2026-12-02 (T059); this said view columns of type `decimal` become `decimal(38,8)`._
 - **FR-012**: Each existing test whose expected value changes MUST be listed with its old and new
   values and approved by the owner before it is changed. This covers Java tests, the YAML
   conformance cases and their exclusions, the Python and R tests, and documentation examples.
@@ -361,8 +368,10 @@ type and value with the documented precision.
 - An annotation written by another implementation that complies with the specification differs from
   Pathling's only for text exactly halfway at the ninth fractional digit, by `0.00000001`.
 - _Withdrawn 2026-12-02_: the narrowing to six places (owner, 2026-12-01). There is no narrowing.
-- The view output of a stored decimal is its stored text and is not affected. `fhirPathToColumn` and
-  `$fhirpath` keep returning System.Decimal, now at `DECIMAL(38,8)`.
+- A view outputs every decimal as a string, the text of its System.Decimal number without trailing
+  zeros, until ticket 16 outputs a stored decimal as its stored text (decision 76).
+  `fhirPathToColumn` and `$fhirpath` keep returning System.Decimal, now at `DECIMAL(38,8)`.
+  _Corrected 2026-12-02 (T059); this said the view output of a stored decimal is its stored text._
 - The session runs with `spark.sql.decimalOperations.allowPrecisionLoss` at its default, `true`. The
   precision of FR-014 is stated for that setting.
 - The FHIRPath conformance exclusions for eight-digit decimal literals (#2144) are rechecked: some

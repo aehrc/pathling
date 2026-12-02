@@ -1,5 +1,7 @@
 # 50 — Decimals and System.Quantity in the engine
 
+> **Amended by #2893 (2026-12-02).** System.Decimal, and so a System.Quantity's `value`, is now `DECIMAL(38,8)` ([ADR-0009](../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md), "System.Decimal holds eight fractional digits; arithmetic follows Spark"). A quantity's canonical form, carried or computed, comes from that one eight-place value. The `DECIMAL(38,6)` values in this ticket are history.
+
 **Spec:** `specs/001-parquet-on-fhir/spec.md` — FR-002, FR-004, FR-022, FR-023, FR-059. Split from ticket 43 (owner, 2026-11-11), which built the accessor model for dates. Settled by the annotations design, `design/annotations-in-the-engine.md` §4.1 to §4.5 and §8, and decisions 142, 147, 150 and 152. Examples: `design/annotations-by-example.md`.
 
 **What to build:** The accessor model of ticket 43, for decimals and quantities. Ticket 43 built `ResolveOrNone`, the accessor `AnnotationOrElse`, the merge's intersection of annotation fields and the comparison key; this ticket applies them to the two remaining annotated types.

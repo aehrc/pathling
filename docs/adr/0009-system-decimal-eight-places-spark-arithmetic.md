@@ -6,9 +6,13 @@ comparison and equality, and canonical quantities all use the one eight-place
 value, so the engine no longer keeps a six-place value beside the stored
 eight-place one. Arithmetic uses Spark's own decimal operators, and their
 result types are accepted as they are: Spark keeps at least six fractional
-digits when a result would need more than 38 digits, so at `DECIMAL(38,8)` `+`
-and `-` give seven fractional digits and `*` and `/` give six, rounded half away
-from zero, before the result is cast back to System.Decimal. This is a
+digits when a result would need more than 38 digits, so the precision depends
+on the operator. A decimal literal and a stored or computed decimal are all
+`DECIMAL(38,8)`, and an integer operand of decimal arithmetic is promoted to it
+first, so with any decimal operand `+` and `-` keep seven fractional digits,
+`*` and `/` six, and `mod` eight, rounded half away from zero, before the result
+is cast back to System.Decimal. The division of two integers converts only its
+numerator and keeps eight places (`1 / 3` is `0.33333333`). This is a
 documented deviation from FHIRPath, which requires eight digits, until #3050
 ("Make FHIRPath decimal arithmetic exact at eight fractional digits") makes the
 arithmetic exact.
@@ -53,18 +57,23 @@ under an eight-place annotation, and that is what made the two scales coexist.
 
 ## Consequences
 
-Values, literals, comparisons and view output columns keep eight fractional
-digits; SQL on FHIR columns of type `decimal` become `decimal(38,8)`. A decimal
-literal may have up to eight fractional digits. The canonical form of a stored
+Values, literals and comparisons keep eight fractional digits. A decimal
+literal may have up to eight fractional digits. A decimal reaches a caller as
+`decimal(38,8)` through `fhirPathToColumn` and `$fhirpath`; a view outputs a
+decimal column as text whatever its declared type, so a view's columns do not
+change type, though a computed decimal's text may show up to eight fractional
+digits. The canonical form of a stored
 quantity and of a System quantity agree, so carried and recomputed canonical
 forms cannot diverge, and text is rounded once.
 
-System.Decimal holds 30 integer digits instead of 32, so a value or result of
-10^30 or more is empty. Both limits are above FHIRPath's 20 integer digits and
+System.Decimal holds 30 integer digits instead of 32, so a stored, decoded or
+computed value of 10^30 or more is empty, and a decimal or quantity literal of
+10^30 or more is an error. Both limits are above FHIRPath's 20 integer digits and
 FHIR R5's 18 significant digits.
 
-Arithmetic results carry fewer digits than their operands: `x + 0 = x` and
-`x * 1 = x` are false when `x` has a nonzero seventh or eighth fractional digit,
+Arithmetic results other than `mod` and integer division carry fewer digits
+than their operands: `x + 0 = x` and `x * 1 = x` are false when `x` has a
+nonzero seventh or eighth fractional digit,
 and a column computed from a value can disagree with the value in its last
 digits. The documentation states the precision of each operator, tests pin it,
 and FHIRPath conformance cases that need eight-place arithmetic are excluded.
@@ -75,5 +84,7 @@ changes.
 Arithmetic stays within Spark's built-in expressions, so it adds no fallback
 from Photon.
 
-The amendment of 2026-12-01 to ADR-0003, which narrows the stored annotation to
-six places, is superseded by this decision.
+The amendment of 2026-12-01 to ADR-0003 is superseded in part by this
+decision. The annotation was always stored at eight places; that amendment had
+the engine narrow the stored value to six places when reading it, and that
+narrowing is what this decision removes.

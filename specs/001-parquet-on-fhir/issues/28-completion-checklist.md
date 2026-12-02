@@ -18,7 +18,7 @@
 - [ ] The quantity's canonical value strips trailing zeros, so two equal quantities have byte-equal canonical values, as the proposed amendment requires (§8 of `evidence/upstream-amendments-draft.md`; decision 149, D6). A release gate (owner, 2026-11-05).
 - [ ] The adoption test is met: two or three named implementations work with the specification, alongside ticket 46 (F2 in `evidence/annotations-decision-record.md`). A release gate (owner, 2026-11-05).
 - [ ] The release notes say that a computed decimal changes from `DECIMAL(32,6)` to `DECIMAL(38,6)` (ticket 41), and record any change to a public return type from ticket 40 (owner, 2026-11-05).
-- [ ] The release notes record #2893's changes to decimals, as `contracts/library-api.md` lists them: the numeric annotation stored as `DECIMAL(38,8)` and rounded half away from zero (aehrc/parquet-on-fhir#17), decoding through eight places and its double rounding, and stored decimals with 31 or 32 integer digits now empty.
+- [ ] The release notes record #2893's changes to decimals, as `contracts/library-api.md` lists them: the numeric annotation stored as `DECIMAL(38,8)` and rounded half away from zero (aehrc/parquet-on-fhir#17); System.Decimal at `DECIMAL(38,8)`, with text rounded once to eight places and literals of up to eight fractional digits; the precision of each arithmetic operator, a deviation until #3050; decimal and quantity literals of `1e30` or more as errors and other values of `1e30` or more as empty; and unit conversion rounded once, at eight places.
 - [ ] The requirements the re-plan deferred, such as dense mode, each have a GitHub issue (ticket 26).
 - [ ] Gaps found at completion go on the owning ticket, here, or to ticket 26 as a follow-up issue.
 

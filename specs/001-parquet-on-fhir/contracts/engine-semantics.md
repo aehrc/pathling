@@ -101,44 +101,65 @@ element absent from the schema is no longer such a column.
 ## Decimals
 
 Stored as text and computed at the documented cap, the engine's System.Decimal,
-`DECIMAL(38,6)`: six fractional digits and 32 integer digits (FR-035). It was
-`DECIMAL(32,6)` before ticket 41. Comparison, arithmetic, aggregation and
-ordering behave as they did, except that a value with 27 to 32 integer digits,
-null at the earlier cap, now has a value, and a decimal leaves the engine as
-`DECIMAL(38,6)`. FHIRPath asks for eight fractional digits; the six kept here
-are a known deviation (FR-035). Arithmetic results are rounded half-up to six
-fractional digits, as Spark rounds them.
+`DECIMAL(38,8)`: eight fractional digits and 30 integer digits (FR-035,
+[ADR-0009](../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md),
+"System.Decimal holds eight fractional digits; arithmetic follows Spark"). It
+was `DECIMAL(32,6)` before ticket 41 and `DECIMAL(38,6)` before #2893,
+"Consider 8 fractional digits for System.Decimal". System.Decimal is the type of
+the stored `numeric` annotation, so a decimal has one value: stored values,
+decoded text, literals, comparison and equality, ordering and canonical
+quantities all use it.
 
-The stored `numeric` annotation is wider than the System.Decimal:
-`DECIMAL(38,8)`, the decimal's text rounded half-up to eight fractional digits,
-or null where the rounded value has more than 30 integer digits (#2893, see the
-storage-layout contract). Every conversion of a decimal's text to a
-System.Decimal goes through that value: the text is rounded half-up to eight
-fractional digits, then half-up to six. This holds for a stored decimal read
-from its annotation or decoded from its text, for `toDecimal()` and the other
+Every conversion of a decimal's text to a System.Decimal is the cast that
+computes the annotation: the text rounded half-up to eight fractional digits,
+once, or null where the rounded value has more than 30 integer digits (see the
+storage-layout contract). This holds for a stored decimal read from its
+annotation or decoded from its text, for `toDecimal()` and the other
 conversions of a string, for a quantity parsed from text, and for the values of
-search parameters, so annotated and unannotated data give the same result. Two
-consequences follow:
+search parameters, so annotated and unannotated data give the same result:
+`0.123456495` gives `0.12345650`. A number that is not text, such as an integer
+or a computed decimal, is cast to the System.Decimal with a safe cast. A
+decimal literal allows at most eight fractional digits and 30 integer digits,
+and one beyond either limit is an error when the expression is built, as is a
+quantity literal of `1e30` or more. Any other value of `1e30` or more, stored,
+decoded or computed, is null, and the decimal is empty. An annotation stored at
+another decimal type is cast to the System.Decimal, but results over such data
+are not supported.
 
-- **Double rounding.** Text that rounds up to a tie at eight places moves by
-  `0.000001` away from zero: `0.123456495` gives `0.123457`, where a single
-  rounding to six places would give `0.123456`.
-- **The range of stored text.** A stored or decoded decimal with 31 or 32
-  integer digits has no annotation and is empty, although the System.Decimal
-  could hold it.
+**Known deviation: the precision of arithmetic.** FHIRPath asks for eight
+fractional digits from arithmetic. The engine uses Spark's own decimal
+operators, with `spark.sql.decimalOperations.allowPrecisionLoss` at its default,
+and casts each result back to System.Decimal. Spark keeps at least six
+fractional digits where a result would need more than 38 digits, so with
+operands at `DECIMAL(38,8)` an operator keeps fewer than eight, rounded half
+away from zero. A decimal literal, a computed decimal and a stored decimal are
+all `DECIMAL(38,8)`, and an integer operand of decimal arithmetic is converted
+to System.Decimal first, as FHIRPath's implicit conversion requires, so each
+operator keeps one precision whatever its operands:
 
-A number that is not text, such as an integer, a computed decimal or the result
-of a unit conversion, is narrowed straight to the System.Decimal, rounded once,
-and keeps up to 32 integer digits. A decimal literal is unchanged: it allows at
-most six fractional digits and keeps up to 32 integer digits. An annotation
-stored at another decimal type is narrowed to the System.Decimal the same way,
-but results over such data are not supported.
+| Operator          | Fractional digits kept | Example, `x = 1.12345678`   |
+| ----------------- | ---------------------- | --------------------------- |
+| `+`, `-`          | 7                      | `x + 0.7` is `1.82345680`   |
+| `*`               | 6                      | `x * 2` is `2.24691400`     |
+| `/`               | 6                      | `x / 2` is `0.56172800`     |
+| `mod`             | 8                      | `x mod 0.7` is `0.42345678` |
+| Integer / Integer | 8                      | `1 / 3` is `0.33333333`     |
+
+Integer division keeps eight places because only its numerator is converted to
+System.Decimal (owner, 2026-12-02). Every result is System.Decimal, and one of
+`1e30` or more is empty. So `x + 0 = x` and `x * 1 = x` are false where `x` has
+a nonzero seventh or eighth fractional digit. The FHIRPath conformance cases
+that need eight-place arithmetic are excluded in one block, and
+[#3050](https://github.com/aehrc/pathling/issues/3050), "Make FHIRPath decimal
+arithmetic exact at eight fractional digits", removes the deviation.
+
+The result of a unit conversion is rounded once, to eight fractional digits.
 
 The stored text is not the source's lexical form (decision 68). Ingest reads a
 number with standard JSON inference, which yields a double, and stores its
 text; a value beyond a double's precision is therefore stored at a double's
 precision rather than exactly. Computation is unaffected — it reads the
-annotation, or decodes the text through it to the cap — so what changed is how
+annotation, or decodes the text through the same cast — so what changed is how
 much precision reaches storage, not how much survives a calculation.
 
 `sum()`, `avg()`, `round()` and `truncate()` are not implemented, nor is
@@ -156,12 +177,12 @@ a literal, a number promoted to a quantity, the result of `toQuantity()`, or a
 stored quantity combined with one of these — has the fields its literal can set,
 whatever produced it (FR-059, decision 150):
 
-| Field    | Type          | Holds                                                                                                                                                                                         |
-| -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `value`  | decimal(38,6) | The value as the engine's System.Decimal. A stored quantity's value is its `_value.__numeric` narrowed to six places, or else decoded from its text through the eight-place annotation value. |
-| `unit`   | string        | The unit as written, such as `days` in `4 days`. The exact-unit match reads it.                                                                                                               |
-| `code`   | string        | The unit's code, such as `day`.                                                                                                                                                               |
-| `system` | string        | The system of the unit's code. A literal implies it: a quoted unit is UCUM, a calendar keyword is a calendar duration, and no unit is UCUM `'1'`.                                             |
+| Field    | Type          | Holds                                                                                                                                                                   |
+| -------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`  | decimal(38,8) | The value as the engine's System.Decimal. A stored quantity's value is its `_value.__numeric`, or else its text decoded by the same cast that computes that annotation. |
+| `unit`   | string        | The unit as written, such as `days` in `4 days`. The exact-unit match reads it.                                                                                         |
+| `code`   | string        | The unit's code, such as `day`.                                                                                                                                         |
+| `system` | string        | The system of the unit's code. A literal implies it: a quoted unit is UCUM, a calendar keyword is a calendar duration, and no unit is UCUM `'1'`.                       |
 
 There is no `id`, no `comparator` and no `_value` group. A stored quantity with a
 comparator has no System form, and converting it gives empty. A System quantity
@@ -175,10 +196,11 @@ from a stored quantity whose schema carries them, or constants for a literal.
 Otherwise they are computed where a comparison reads them, by the quantity kind
 that ingest stores them with (decision 135), from the most exact source: the
 stored text, rounded to the eight places of the numeric annotation, for a stored
-quantity; the literal's value at eight places for a literal; and the
-`DECIMAL(38,6)` value for arithmetic or a quantity converted before it is
-compared (#2893). A literal with more than 30 integer digits keeps its value
-but has no canonical form.
+quantity; the literal's value for a literal; and the System.Decimal value for
+arithmetic or a quantity converted before it is compared. All of these are the
+same eight-place value (#2893, ADR-0009), so a carried and a computed canonical
+form agree. A quantity literal of `1e30` or more is an error when the
+expression is built.
 
 **The canonical annotations do not leave the engine (owner, 2026-11-10).** A
 `System.Quantity` returned to a caller as a column has only the four fields
@@ -194,20 +216,21 @@ SQL output is specified by ticket 40.
 annotations and the four-field return replace the interim shape of ticket 42,
 in which a `System.Quantity` carried `id`, `value` as text, `_value` and
 `comparator` beside its canonical annotations, always filled. Every computation
-on a quantity works on its System.Decimal value, its `value` rounded to
-`DECIMAL(38,6)` (decision 153, owner, 2026-11-12), and `toQuantity(unit)`
-converts that value. Comparison is the exception (#2893, amending decision 153):
-a quantity is compared by its canonical form, which is converted from its value
-at eight fractional digits, the value of its numeric annotation, whether stored
-by ingest or computed where it is read. A search value of a quantity search
-parameter is canonicalised the same way. Once a stored quantity is converted to
-a System quantity, by `toQuantity()`, a union or `distinct()`, its canonical
-form follows its six-place System.Decimal value instead, so that it is the same
-over annotated and unannotated data; the stored canonical form is carried only
-where narrowing the value to six places lost no digit (owner, 2026-12-01). So
-for a stored `1.0000001 g`, `valueQuantity = 1 'g'` is false, while
-`valueQuantity.toQuantity() = 1 'g'` is true and `(valueQuantity | 1 'g').count()`
-is 1. Only `toString()` gives the stored text. A stored value outside the System.Decimal's range is not
+on a quantity works on its System.Decimal value, its `value` at
+`DECIMAL(38,8)` (decision 153, owner, 2026-11-12, at the scale of ADR-0009), and
+`toQuantity(unit)` converts that value, rounding the result once, to eight
+fractional digits. A quantity is compared by its canonical form, which is
+converted from the same value, the value of its numeric annotation, whether
+stored by ingest or computed where it is read. A search value of a quantity
+search parameter is canonicalised the same way. A stored quantity converted to a
+System quantity, by `toQuantity()`, a union or `distinct()`, carries the stored
+canonical form where its schema has it, and that form is the one computed from
+its value, so the result is the same over annotated and unannotated data. So for
+a stored `1.0000001 g`, `valueQuantity = 1 'g'` and
+`valueQuantity.toQuantity() = 1 'g'` are false,
+`valueQuantity.toQuantity() = valueQuantity` is true, and
+`(valueQuantity | 1 'g').count()` is 2. Only `toString()` gives the stored
+text. A stored value outside the System.Decimal's range is not
 available, so the quantity is not compared or converted, and its `toString()` is
 empty. A
 `System.Quantity` parsed from a string by `toQuantity()` carries its canonical

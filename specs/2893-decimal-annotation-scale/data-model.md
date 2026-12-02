@@ -18,7 +18,9 @@ decimal text ──annotate──▶ numeric annotation = System.Decimal ──c
 
 - **Stored as**: the element's string value, as written.
 - **Rules**: any text. It is the source of every other value.
-- **Unchanged** by this feature, including in a view's output.
+- **Unchanged** by this feature. A view outputs a decimal as the text of its System.Decimal number
+  without trailing zeros, not its stored text, until ticket 16 (decision 76; corrected 2026-12-02,
+  T059, where this said the view output was the stored text).
 
 ## Numeric annotation (`__numeric`)
 
@@ -44,7 +46,8 @@ decimal text ──annotate──▶ numeric annotation = System.Decimal ──c
   `DECIMAL(38,8)`, `+` and `-` keep seven fractional digits, `*` and `/` six, rounded half away from
   zero, and `mod` eight. A decimal literal is System.Decimal, and an integer operand is converted to
   it (owner, 2026-12-02), so every operand is `(38,8)` and each operator has this one precision
-  (research R13). A documented FHIRPath deviation until #3050.
+  (research R13). The division of two integers converts only its numerator and keeps eight places
+  (owner, 2026-12-02). A documented FHIRPath deviation until #3050.
 - **Comparison and equality**: at eight places, on the one value.
 
 ## Canonical quantity (`__canonical_code`, `__canonical_value_exact`)

@@ -275,6 +275,38 @@ The following FHIRPath features are **not currently supported**:
 - **Full resource resolution**: The `resolve()` function extracts type
   information only and does not support field traversal
 
+#### Decimal precision
+
+Pathling holds a Decimal with eight fractional digits and up to 30 integer
+digits. Decimal text, whether stored or converted with `toDecimal()`, is
+rounded half away from zero to eight fractional digits, so `'0.123456495'.toDecimal()`
+is `0.12345650`. A decimal literal may have up to eight fractional digits and 30
+integer digits, and a decimal or quantity literal beyond either limit is an
+error. Any other value of 10^30 or more, including the result of arithmetic,
+is empty.
+
+Arithmetic on decimals keeps fewer than the eight fractional digits that
+FHIRPath requires. Pathling uses Spark's decimal arithmetic, which rounds a
+result half away from zero to the number of fractional digits below, and then
+holds it as a Decimal again. An Integer operand of a decimal operation is
+converted to a Decimal first, so each operator keeps the same number of digits
+whatever its operands. With `x` equal to `1.12345678`:
+
+| Operator            | Fractional digits kept | Example                        |
+| ------------------- | ---------------------- | ------------------------------ |
+| `+`, `-`            | 7                      | `x + 0.7` gives `1.82345680`   |
+| `*`, `/`            | 6                      | `x / 2` gives `0.56172800`     |
+| `mod`               | 8                      | `x mod 0.7` gives `0.42345678` |
+| Integer `/` Integer | 8                      | `1 / 3` gives `0.33333333`     |
+
+As a result, `x + 0 = x` and `x * 1 = x` are `false` when `x` has a nonzero
+seventh or eighth fractional digit. Making decimal arithmetic exact at eight
+fractional digits is tracked by
+[#3050](https://github.com/aehrc/pathling/issues/3050).
+
+The result of a unit conversion with `toQuantity(unit)` is rounded once, to
+eight fractional digits.
+
 #### Recursive traversal depth
 
 Both `repeat` and `repeatAll` stop when a level of the traversal produces no

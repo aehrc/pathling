@@ -6,9 +6,12 @@ FR-004, FR-005, FR-021–FR-023, FR-059 · **Decisions:** 140–152 in
 `evidence/decisions.md`; the full record is `evidence/annotations-decision-record.md` ·
 **Examples:** [`annotations-by-example.md`](annotations-by-example.md)
 
-> **Amended by #2893 (2026-12-01):** the numeric annotation `__numeric` is now `DECIMAL(38,8)`,
-> rounded half-up, and canonical quantities are computed from the value at eight places. The
-> `(38,6)` annotation values in this document predate that change; see
+> **Amended by #2893 (2026-12-01, revised 2026-12-02 by
+> [ADR-0009](../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md)):** the
+> numeric annotation `__numeric` is now `DECIMAL(38,8)`, rounded half-up, and System.Decimal is
+> the same type, so a decimal has one eight-place value and canonical quantities are computed from
+> it. Arithmetic keeps the fractional digits Spark gives each operator. The `DECIMAL(38,6)` values
+> in this document, for the annotation and for System.Decimal, predate that change; see
 > `specs/001-parquet-on-fhir/contracts/storage-layout.md` and `engine-semantics.md`.
 
 ## Summary
