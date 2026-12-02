@@ -553,18 +553,26 @@ defect of this phase.
       _Done: the grep finds only ADR lines that name the earlier type as history. The spec's
       statements that T059 found wrong (Edge cases, Assumptions, FR-011, US4) and the data model's
       "Decimal text" are corrected. Committed as `docs: Document System.Decimal at eight fractional
-    digits`._
+digits`._
 
 ---
 
 ## Phase 15: Full verification
 
-- [ ] T072 Run `scripts/mvn-isolated.sh install -pl library-runtime -am` and
+- [x] T072 Run `scripts/mvn-isolated.sh install -pl library-runtime -am` and
       `scripts/mvn-isolated.sh install -pl lib/python,lib/R -am`; both pass, with only the #3050
       exclusion block added and no `Excluded test passed` failure (SC-004).
-- [ ] T073 Walk through `quickstart.md`, steps 1 to 5, and record the results in `XC`'s status.
-- [ ] T074 Check every success criterion, SC-001 to SC-007, and mark the rework phases done in this
+      _Done 2026-12-02: the core build passes; Python passes 693 with the unrelated
+      `test_verbose_mode_surfaces_pathling_info_logging` deselected, and R passes 492 before its
+      packaging step fails as before. `lib/python,lib/R` ran without `-am`, against the core just
+      installed, so as not to run the core tests twice. Counts and logs are in `XC`._
+- [x] T073 Walk through `quickstart.md`, steps 1 to 5, and record the results in `XC`'s status.
+      _Done: every step passes; recorded under "Full verification" in `XC`._
+- [x] T074 Check every success criterion, SC-001 to SC-007, and mark the rework phases done in this
       file. Commit: `test: Verify System.Decimal at eight places across the full build`.
+      _Done: SC-001 to SC-007 pass (table in `XC`). Checking the release notes against 10.0.0
+      corrected `library-api.md`: `1 / 3` gave `0.333333333333` at `DECIMAL(38,12)`, not
+      `0.333333`. The rework, Phases 8 to 15, is done._
 
 ---
 

@@ -361,6 +361,60 @@ Phase 11 (T053) measures `toQuantity(unit)` and `convertsToQuantity(unit)` direc
   expectation returns to the owner, and no conformance exclusion other than the #3050 block is
   added.
 
+### Full verification (T072 to T074, 2026-12-02, at `2b85a5fa66`)
+
+Logs in `.private/2893/phase15/` of the worktree. No expectation changed in this phase.
+
+**Builds (T072).** `scripts/mvn-isolated.sh install -pl library-runtime -am` passes (18:49 min):
+utilities 52, fhir-schema 113, encoders 633, io 1087 (1 skipped), terminology 940, fhirpath 8726
+(868 skipped, the unsupported conformance cases), library-api 550, no failures or errors.
+`install -fae -pl lib/python,lib/R`, against that install: R passes 492 tests and then fails in
+`maven-source-plugin` ("A zip file cannot include itself"); Maven's `pytest -x` stops at
+`test_verbose_mode_surfaces_pathling_info_logging`, which fails under the isolated Spark
+configuration (its `log4j2.xml`). The full Python suite with that one test deselected, under the
+isolated configuration, passes 693. Both failures are not about decimals: they are in the Phase 8
+measurement log (`phase8/langs.log`), before System.Decimal changed, and every phase since.
+
+**Generated code.** "grows beyond 64 KB": none. "Failed to compile": one fallback (two lines of
+one stack trace), in `encoders`, the `generated.java` line 8566 "No applicable constructor/method"
+of `NarrowEncoderDecodingTest.fieldSharingANameButNotATypeFails`, as in every earlier phase.
+"Excluded test passed": none. The only change to the conformance baselines on this branch is the
+#2144 block replaced by the #3050 block with its one case (group G).
+
+**Quickstart (T073).** Each step's classes ran in the full build; the spot values are pinned in the
+classes named.
+
+| Step | Result | Evidence                                                                                                                                                                                                                                                                                            |
+| ---- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | pass   | `DecimalNumericKindTest` 10, `QuantityCanonicalKindTest` 19; `1.123456785`, `0.12345650` and `123456789` pinned there                                                                                                                                                                               |
+| 2    | pass   | `DecimalTransformTest` 10, `DefinedSchemaReadTest` 36; `DECIMAL(38,8)` asserted in both                                                                                                                                                                                                             |
+| 3    | pass   | `AnnotatedTypesParityTest` 96, `StoredNumericAnnotationTest` 12, `QuantityNumericAnnotationTest` 29, `ConversionFunctionsDslTest` 368, `NumericQuantityCanonicalTest` 3, `SearchValueSystemDecimalTest` 74, `UcumQuantityRangeSearchTest` 16; the `1.0000001 g` cases in `AnnotatedTypesParityTest` |
+| 3a   | pass   | `DecimalArithmeticPrecisionTest` 56; `1.00000000`, `1.12345700`, `0.56172800`                                                                                                                                                                                                                       |
+| 4    | pass   | the builds above                                                                                                                                                                                                                                                                                    |
+| 5    | pass   | the grep finds four lines, all in ADR 0003 and ADR-0009 naming the earlier type as history                                                                                                                                                                                                          |
+
+**Success criteria (T074).**
+
+| SC     | Result                                        | Evidence                                                                                                                                                                                    |
+| ------ | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SC-001 | pass                                          | quickstart steps 1 and 2                                                                                                                                                                    |
+| SC-002 | pass                                          | `AnnotatedTypesParityTest` (annotated, unannotated, numeric annotation disabled)                                                                                                            |
+| SC-003 | pass                                          | `DecimalNumericKindTest` corpus; `toDecimal()` of `'0.123456495'` is `0.12345650` in `ConversionFunctionsDslTest` and `StoredNumericAnnotationTest`                                         |
+| SC-004 | pass, with the two non-decimal failures above | builds above; only the #3050 block added; no "Excluded test passed"                                                                                                                         |
+| SC-005 | pass                                          | quickstart step 5                                                                                                                                                                           |
+| SC-006 | pass                                          | `DecimalArithmeticPrecisionTest` pins type and value per operator and operand kind; the tables in `engine-semantics.md`, `library-api.md` and the site's FHIRPath page give the same digits |
+| SC-007 | pass                                          | `AnnotatedTypesParityTest`, the parity tests of T046                                                                                                                                        |
+
+**Release-note claims checked against 10.0.0.** Measured with the released
+`library-runtime-10.0.0.jar` (`fhirPathToColumn`, `.private/2893/phase15/v10_probe.py`), and read
+at the `v10.0.0` tag (`DecimalCustomCoder` 32 and 6, `DecimalCollection.parseLiteral`,
+`IntegerCollection.buildMathOperation`): `'0.123456495'.toDecimal()` gave `0.123456` at
+`DECIMAL(32,6)`; `1.1234567` was an error ("exceeded maximum scale supported (6)");
+`100000000000000.0 * 100000000000000.0` was empty. But `1 / 3` gave `0.333333333333`, a
+`DECIMAL(38,12)`, not `0.333333`: Integer / Integer was not cast back to `DECIMAL(32,6)`; and a
+decimal literal kept the type of its digits (`1.5` was `DECIMAL(2,1)`). `library-api.md` is
+corrected for both, and the completion checklist (ticket 28) no longer says `DECIMAL(38,6)`.
+
 ---
 
 This is the list T001 asks for, and the owner approves it in T002. It names every existing test

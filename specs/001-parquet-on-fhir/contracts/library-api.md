@@ -203,7 +203,8 @@ A quantity read from the data keeps the fitted shape of the data it came from.
     | Integer / Integer | 8                      | `1 / 3` is `0.33333333`     |
 
     So `x + 0 = x` and `x * 1 = x` are false where `x` has a nonzero seventh or
-    eighth fractional digit. `1 / 3` gave `0.333333`.
+    eighth fractional digit. `1 / 3` gave `0.333333333333`, a `DECIMAL(38,12)`,
+    as Integer / Integer was not cast to System.Decimal.
 
 - **Unit conversion rounds once.** The result of `toQuantity(unit)` is rounded
   once, to eight fractional digits. In rare cases close to a tie the eighth digit
@@ -220,7 +221,9 @@ How the number reaches a caller depends on the path, in Java, Python and R:
   ticket 16 keeps a decimal's lexical form, a stored decimal will be output as
   its stored text instead. The column stays a string, and only values change.
 - **The expression-to-column API**, `fhirPathToColumn`, and `$fhirpath` return
-  the value as `DECIMAL(38,8)`, where they returned `DECIMAL(32,6)`. What they
+  the value as `DECIMAL(38,8)`, where they returned `DECIMAL(32,6)` for most
+  decimals; a decimal literal kept the type of its own digits (`1.5` was
+  `DECIMAL(2,1)`), and Integer / Integer was `DECIMAL(38,12)`. What they
   return is to be specified by ticket 40.
 
 ### The numeric annotation is stored as DECIMAL(38,8)
