@@ -285,21 +285,21 @@ annotation's type, and each document names the divergence.
 **Purpose**: Know every expectation ADR-0009 changes, and have the list approved, before any test is
 edited (FR-012, research R15). This phase changes no committed code or test.
 
-- [ ] T037 Measure by running, not only by reading. In the working tree, without committing, set
+- [x] T037 Measure by running, not only by reading. In the working tree, without committing, set
       `SD` `SCALE` to 8 and run
       `scripts/mvn-isolated.sh install -pl library-runtime -am -Dmaven.test.failure.ignore=true`,
       then `scripts/mvn-isolated.sh install -pl lib/python,lib/R -am` with failures ignored likewise.
       Collect every failing test with its expected and actual value from the Surefire reports and the
       Python and R output. Restore the edited production file with `git restore` afterwards (never
       bare `git stash`). This captures the type flip; T038 adds what the flip alone does not show.
-- [ ] T038 Recheck every existing row of `XC` against ADR-0009, and give each a new status: still
+- [x] T038 Recheck every existing row of `XC` against ADR-0009, and give each a new status: still
       holds, reverses, or changes value. In particular, rows P1 to P18: P5, P6, P8 and P9 reverse
       (`valueQuantity.toQuantity() = 1 'g'` becomes false and `(valueQuantity | 1 'g').count()` 2),
       P11 is expected to become true again, P12 to P17 hold (`1e30` is empty) except where the
       quantity-literal decision of T041 moves P15, and P18 holds. Rows S, I, F, Q and C are rechecked
       the same way, including every printed value whose six places become eight
       (`7.500000` → `7.50000000`).
-- [ ] T039 Add a row to `XC` for every new expectation change, grouped by layer, each with file:line,
+- [x] T039 Add a row to `XC` for every new expectation change, grouped by layer, each with file:line,
       expression, old and new value, and reason (FR-003, FR-004, FR-008, FR-014, FR-015):
     - Java: `fhir-schema`, `io`, `fhirpath` (including `AnnotationPlanBaselineTest`,
       `AnnotationsByExampleTest`, `PrimitiveMetadataTest`, `SystemQuantityShapeTest`,
@@ -313,14 +313,14 @@ edited (FR-012, research R15). This phase changes no committed code or test.
     - Python and R: from T037. The schema-equality tests' `DECIMAL(38,6)` is an arbitrary
       annotation field and stays (research R10).
     - Documentation examples: values printed at six places in `site/docs`.
-- [ ] T040 List in `XC` the planned conformance exclusions (FR-016, research R16): one block titled
+- [x] T040 List in `XC` the planned conformance exclusions (FR-016, research R16): one block titled
       for eight-place arithmetic with `id: "#3050"`, `type: feature`, naming every case that fails
       only because arithmetic keeps seven or six digits (expected: `1.2 / 1.8 = 0.66666667`), and the
       changes to the #2144 block, "Decimal literal exceeded maximum scale supported" (expected:
       `0.00000001.convertsToDecimal()` and `testNEquality22` now pass and are removed;
       `1.00000001.truncate() = 1` is reclassified as `truncate()` not being implemented). Use the
       `pathling-yaml-exclusions` skill.
-- [ ] T041 Record in `XC` the questions the owner must decide with the list, each with a worked
+- [x] T041 Record in `XC` the questions the owner must decide with the list, each with a worked
       example:
     - A quantity literal of `1e30` or more: the decision of 2026-12-01 (it keeps its value under
       the 32-digit range) cannot hold at 30 digits. Empty value, or an error as a decimal literal

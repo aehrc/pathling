@@ -197,6 +197,9 @@ type and value with the documented precision.
    back to System.Decimal.
 3. **Given** `x = 1.12345679`, **When** `x / 2` is evaluated with an integer `2`, **Then** the
    result keeps eight places, `0.56172840`, as Spark types a division by an integer.
+   _Open (OQ1 in `evidence/expectation-changes.md`, measured 2026-12-02): Pathling converts the
+   integer to System.Decimal before dividing, as FHIRPath's implicit conversion requires, which
+   gives `0.56172800`. The owner decides which reading this scenario states._
 4. **Given** two decimals whose sum is `1e30` or more, **When** they are added, **Then** the result
    is empty.
 5. **Given** the result of any operator, **When** its type is read, **Then** it is System.Decimal,
@@ -222,8 +225,9 @@ type and value with the documented precision.
   fractional digits is an error, as one with more than six is today, so no literal is rounded.
 - A computed value with 31 or 32 integer digits, such as the product of two large decimals: empty,
   as System.Decimal holds 30 integer digits (was a value under the first design).
-- A quantity literal of `1e30` or more: the owner decided on 2026-12-01 that it keeps its value under
-  the 32-digit range; under 30 digits it needs a new decision (see `tasks.md`, the owner gate).
+- A quantity literal of `1e30` or more: an error at parse time, as a decimal literal is (owner,
+  2026-12-02). This supersedes the decision of 2026-12-01 that it keeps its value. A stored or
+  computed value of `1e30` or more is empty.
 - An arithmetic result with fewer than eight fractional digits: cast back to System.Decimal, so it
   prints with eight places but its seventh and eighth digits are zero where Spark dropped them.
 - `mod`: keeps eight places at `(38,8)`, so it is exact.
@@ -276,7 +280,10 @@ type and value with the documented precision.
   with a link to #3050. Every operator that returns a decimal, including integer division, MUST
   return System.Decimal.
 - **FR-015**: A decimal literal MUST be accepted with up to eight fractional digits and up to 30
-  integer digits, and rejected beyond them as today.
+  integer digits, and rejected beyond them as today. A decimal literal is System.Decimal,
+  `DECIMAL(38,8)`, whatever its own digits, and so is the result of a conversion to Decimal; a
+  quantity literal with more than 30 integer digits MUST be rejected at parse time too (owner,
+  2026-12-02).
 - **FR-016**: FHIRPath conformance cases that fail only because arithmetic keeps fewer than eight
   fractional digits MUST be excluded, in one block that names #3050. No other exclusion is added
   (owner, 2026-12-02).

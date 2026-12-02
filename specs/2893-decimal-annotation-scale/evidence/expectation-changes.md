@@ -4,7 +4,345 @@
 > [ADR-0009](../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md) replaces with
 > System.Decimal at `DECIMAL(38,8)`. Phase 8 of `tasks.md` (T037 to T042) rechecks every row below,
 > adds the rows the new design changes, and returns the list to the owner. Until that gate, the
-> approvals below apply only to what is already applied.
+> approvals below apply only to what is already applied. The Phase 8 list follows; the sections
+> after it are the history of the two-scale design.
+
+## Phase 8: the list for System.Decimal at `DECIMAL(38,8)` (ADR-0009, 2026-12-02)
+
+This section is the list T037 to T041 ask for. It supersedes, for the rework, every "New" value in
+the sections below it, which are kept as the history of the two-scale design. The owner approves it
+by group at T042.
+
+### How it was measured (T037)
+
+An uncommitted measurement build, on `53a03e2ada`, with three changes, restored with `git restore`
+afterwards (the patch is kept in `.private/2893/phase8/measurement.patch`, with the logs):
+
+1. `SystemDecimal.SCALE` = 8, so System.Decimal is `DECIMAL(38,8)` with 30 integer digits.
+2. A decimal literal typed as System.Decimal (`lit(value).cast(DECIMAL(38,8))` in
+   `DecimalCollection.fromLiteral`), per the owner's decision (c) below.
+3. A quantity literal with more than 30 integer digits rejected at parse time
+   (`QuantityCollection.fromLiteral`), per decisions (a) and (b) below. The message was a stub; its
+   final wording is Phase 9's.
+
+It ran `scripts/mvn-isolated.sh install -pl library-runtime -am -Dmaven.test.failure.ignore=true -fae`
+(every core module, including the `fhirpath-js` and `fhirpath-ptl` YAML suites and search), then
+`scripts/mvn-isolated.sh install -pl lib/python,lib/R -am` likewise. Failures were read from the
+Surefire reports and the Python and R output. `toDecimal()` of a string, of an integer, and a
+stored decimal already reach System.Decimal by a cast to its type, so they needed no change.
+
+**Measured** means the build produced the new value. **Predicted** means no test in the build
+reached it (a later assertion in a method that had already failed, a document, or a reading the
+owner has not chosen), and the value is derived. Every row is measured unless it says predicted.
+
+Result: io, encoders, utilities and the `fhirpath-ptl` YAML suite have no failure. fhir-schema has
+6 failing tests, terminology none, fhirpath 168 (by parameterised case), library-api 4. Every failure is
+explained by a row below; there is no other.
+
+### Decisions taken by the owner on 2026-12-02 (answers to T041)
+
+- **(a) and (b) Range.** A decimal literal and a quantity literal of `1e30` or more are errors at
+  parse time. A stored or computed value out of range is empty. This supersedes the decision of
+  2026-12-01 that `1e30 'g'` keeps its value.
+- **(c) Precision.** Decimal literals and FHIRPath conversions to Decimal (`toDecimal()`, and any
+  implicit Integer to Decimal conversion the specification defines for an operation) are
+  `DECIMAL(38,8)`, so every decimal operand is `(38,8)`. Integer operands of arithmetic stay
+  integers. Arithmetic uses Spark's operators on those operands, and tests pin the precision per
+  operator and operand kind. The question this leaves open is OQ1 below.
+- The wording fix of ADR-0009 is deferred to Phase 14.
+
+### Open question for the owner (OQ1): is an integer operand of decimal arithmetic converted?
+
+**Measured:** Pathling already converts it. `MathOperator` unifies its operands
+(`CombiningLogic.promoteTypes`), so in `x / 3` with `x` a Decimal the `3` is cast to System.Decimal
+before Spark's operator runs. The rows of group E show it: `position.latitude / 3` gives
+`3.16666700` for `9.5`, six places, which is `(38,8) / (38,8)`; a raw integer would have kept eight.
+The specification says the same (§ Conversion: "`5 + 10.0` ... the addition operator expects either
+two Integers, or two Decimals, so implicit conversion is used to convert the integer to a decimal").
+So decision (c), which converts every implicit Integer to Decimal conversion the specification
+defines, and keeps "integer operands of arithmetic" as integers, contradicts itself for a mixed
+operation, and research R13, the evidence README and US5 scenario 3 (`x / 2` keeps eight places,
+`0.56172840`) describe raw-integer typing that Pathling does not do.
+
+Worked example, `x = 1.12345678` (Spark 4.1.1, `evidence/spark_literal_operands_probe.sql`; each
+result cast back to `DECIMAL(38,8)`):
+
+| Expression             | Reading A: the integer stays `BIGINT`/`INT` | Reading B: the integer becomes `(38,8)` (today) |
+| ---------------------- | ------------------------------------------- | ----------------------------------------------- |
+| `x * 1.0`              | `1.12345700` (six places)                   | same                                            |
+| `x / 1.5`              | `0.74897100` (six)                          | same                                            |
+| `x + 0.0`              | `1.12345680` (seven)                        | same                                            |
+| `x mod 0.3`            | `0.22345678` (eight)                        | same                                            |
+| `x * 2`                | `2.24691400` (six)                          | `2.24691400` (six)                              |
+| `x + 1`                | `2.12345680` (seven)                        | `2.12345680` (seven)                            |
+| `x / 2`                | `0.56172839` (eight)                        | `0.56172800` (six)                              |
+| `x / 3`                | `0.37448559` (eight)                        | `0.37448600` (six)                              |
+| `1 / 3` (two Integers) | `0.33333333` (eight)                        | `0.33333300` (six)                              |
+
+The first four rows hold under either reading, because both operands are decimals. Reading A and B
+differ only where an Integer is divided into, or divides, a Decimal, and for Integer / Integer.
+
+- **Reading B (spec, and today's code for a mixed operation)**: every decimal operator has one
+  precision whatever the other operand is: `+` and `-` seven places, `*` and `/` six, `mod` eight.
+  No code change for mixed operations. Integer / Integer, which today casts only the numerator
+  (`IntegerCollection.java:231-235`) and so keeps eight places (`1 / 3` = `0.33333333`, measured
+  through the probe only), would cast both and keep six, if B is applied there too.
+- **Reading A (decision (c) as worded)**: division by an integer keeps eight places, which is more
+  precise, but needs a change that bypasses the type promotion of `MathOperator` for an integer
+  operand of arithmetic, against the specification's own example. US5 scenario 3 assumes it.
+
+Which reading does the owner choose? The rows below are measured under reading B, because that is
+what the code does. Under reading A, rows E4 change as the row says (predicted).
+
+### Recheck of the rows below (T038)
+
+| Row                      | Status under ADR-0009                                                                                                                                                                                                                                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1                       | Still holds.                                                                                                                                                                                                                                                                                                                   |
+| S2                       | Superseded: `decode` is `try_cast(38,8)` then `try_cast(38,8)`, a no-op second cast until Phase 10 removes it. Rows B1 to B3.                                                                                                                                                                                                  |
+| S3                       | Still holds (32 integer digits, null); the other `decodeValue` cases listed under it change (row B3).                                                                                                                                                                                                                          |
+| I1 to I10                | Still hold (the annotation was already `(38,8)`); measured, io has no failure.                                                                                                                                                                                                                                                 |
+| F1 to F3                 | Still hold (stored annotation at `(38,8)`).                                                                                                                                                                                                                                                                                    |
+| F4                       | Still holds (`r1=null`).                                                                                                                                                                                                                                                                                                       |
+| F5, F6, F8               | Still hold; measured, no failure.                                                                                                                                                                                                                                                                                              |
+| F7                       | Still holds (`try_cast(try_cast(` two deep, three not), until Phase 10 collapses it.                                                                                                                                                                                                                                           |
+| AnnotationLevelsTest     | Values change scale only: `10.000000` → `10.00000000` (row A4). The comparisons hold.                                                                                                                                                                                                                                          |
+| Q1 to Q18                | Still hold; measured.                                                                                                                                                                                                                                                                                                          |
+| C1 to C7                 | Still hold; measured.                                                                                                                                                                                                                                                                                                          |
+| P1 to P4                 | Still hold; measured.                                                                                                                                                                                                                                                                                                          |
+| P5                       | **Reverses**: `(valueQuantity \| 1 'g').count()` `o2=1` → `o2=2` (row C1).                                                                                                                                                                                                                                                     |
+| P6                       | **Reverses**: `valueQuantity.toQuantity() = 1 'g'` `o2=true` → `o2=false` (row C2).                                                                                                                                                                                                                                            |
+| P7                       | Still holds (`o5=3`).                                                                                                                                                                                                                                                                                                          |
+| P8                       | **Reverses**: `(component.valueQuantity \| 1 month).count()` `o5=3` → `o5=4` (row C6).                                                                                                                                                                                                                                         |
+| P9                       | **Reverses**: `(component.valueQuantity \| 1 'g').count()` `o5=2` → `o5=3` (row C5).                                                                                                                                                                                                                                           |
+| P10                      | Still holds (`o5=false`).                                                                                                                                                                                                                                                                                                      |
+| P11                      | **Reverses back** to the conformant value: `valueQuantity.toQuantity('mg') = valueQuantity` `o8=false, o9=false` → `o8=true, o9=true` (row C7).                                                                                                                                                                                |
+| P12 to P14, P16, P17     | Still hold; measured.                                                                                                                                                                                                                                                                                                          |
+| P15                      | **Changes by decision (a)/(b)**: `(1e30 'g').value` keeps `1e30` → a parse-time error (row D4). Not applied under the old design; now applied.                                                                                                                                                                                 |
+| P18                      | Still holds: measured, the shape of `'5.5 \'mg\''.toQuantity()` is annotated, at `(38,8)` (row A13).                                                                                                                                                                                                                           |
+| YAML `6.6_math.yaml:107` | Still passes; measured.                                                                                                                                                                                                                                                                                                        |
+| YAML #2144 block         | Changes (group G).                                                                                                                                                                                                                                                                                                             |
+| Checked, no change       | Still no change, except `AnnotationPlanBaselineTest:226,235`, `StoredNumericAnnotationTest`, `QuantityEncodingTest`, `NumericQuantityCanonicalTest`, `SystemQuantityShapeTest:77-78`, `QuantityCollectionTest:156-189` and `EvaluateFhirPathTest:505-540`, which are System.Decimal values and now change (groups A, B and D). |
+
+### Group A: the type and the printed scale only (FR-003)
+
+The value is unchanged; it prints with eight fractional digits, and a type reads `decimal(38,8)`.
+A `BigDecimal` zero prints as `0E-8`, and a `BigDecimal` compared with `equals` must carry scale 8.
+
+| #   | File:line                                                                                                                                                                                | Old                                                                                  | New                                    |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------- |
+| A1  | `fhirpath/.../collection/DecimalCollectionTest.java:159-234` (`cases()`, run by `decimalOperations`, `…OverAnnotatedDecimals`, `…WithTheAnnotationDisabled`), the l1, l2, r and c values | `1.500000`, `-2.250000`, `100.000000`, `0.250000`, `12345678901234567890.000000`, …  | `1.50000000`, `-2.25000000`, …         |
+| A2  | `DecimalCollectionTest.java:269,274,279` (`widerAnnotationCases`, `(38,10)` and legacy `(38,6)` annotations), the l1, l2, r and c values                                                 | as A1                                                                                | as A1                                  |
+| A3  | `DecimalCollectionTest.java:375` (`outOfRangeCases`)                                                                                                                                     | `r1=0.500000`                                                                        | `r1=0.50000000`                        |
+| A4  | `fhirpath/.../collection/AnnotationLevelsTest.java:335-346`                                                                                                                              | `[10.000000,g,…]`, `[9.000000,…]`, `[2000.000000,…]`, `[3.000000,kg,…]`              | `10.00000000`, …                       |
+| A5  | `fhirpath/.../AbsentElementTest.java:409-410`                                                                                                                                            | `o1=5.000000`, `o1=3.000000`                                                         | `5.00000000`, `3.00000000`             |
+| A6  | `fhirpath/.../collection/AnnotationPlanBaselineTest.java:226` (235 predicted, same method)                                                                                               | `value:decimal(38,6)`                                                                | `value:decimal(38,8)`                  |
+| A7  | `fhirpath/.../collection/AnnotationsByExampleTest.java:270,277,285,291,313,325,387`                                                                                                      | `decimal(38,6)` in the System.Decimal and System.Quantity types                      | `decimal(38,8)`                        |
+| A8  | `AnnotationsByExampleTest.java:355-356`                                                                                                                                                  | `[1.000000,ns,…]`, `[1.000000,g,…]`                                                  | `1.00000000`                           |
+| A9  | `fhirpath/.../collection/ExtensionTraversalTest.java:243`                                                                                                                                | `o1=ArraySeq(2.000000)`                                                              | `ArraySeq(2.00000000)`                 |
+| A10 | `fhirpath/.../collection/PrimitiveMetadataTest.java:513,518`                                                                                                                             | `decimal(38,6)`                                                                      | `decimal(38,8)`                        |
+| A11 | `fhirpath/.../collection/QuantityCollectionTest.java:156-162,185-189` (o1 to o4, o6, o7)                                                                                                 | `1.500000`, `1500.000000`, `2.000000`, `3.000000`, `37.000000`, `2000.000000`        | `1.50000000`, …                        |
+| A12 | `fhirpath/.../collection/QuantityTypesTest.java:138`                                                                                                                                     | `90.000000`                                                                          | `90.00000000`                          |
+| A13 | `fhirpath/.../collection/SystemQuantityShapeTest.java:78` (the shape, 20 cases of two methods) and `:191-205` (the elements, 10 cases)                                                   | `DecimalType(38,6)`; `1.500000`, `3.000000`, `1.250000`, `100.000000`, `0.000000`, … | `(38,8)`; `1.50000000`, …, `0E-8`      |
+| A14 | `fhirpath/.../StoredQuantityTest.java:153`                                                                                                                                               | `q2=4000.000000`                                                                     | `4000.00000000`                        |
+| A15 | `fhirpath/.../column/StoredNumericAnnotationTest.java` (`aRepeating*`, `:104-140`)                                                                                                       | `2.500000`, `3.000000`                                                               | `2.50000000`, `3.00000000`             |
+| A16 | `fhirpath/.../encoding/QuantityEncodingTest.java:73,84,86,87`                                                                                                                            | `1.500000`, `72500.000000`, `0.000000`, `0.000000`                                   | `1.50000000`, `72500.00000000`, `0E-8` |
+| A17 | `fhirpath/.../QuantityNumericAnnotationTest.java:151,154,155` (o2 to o4)                                                                                                                 | `4.000000`, `7.000000`                                                               | `4.00000000`, `7.00000000`             |
+| A18 | `fhirpath/.../sql/udf/TerminologyUdfTest.java:564` case 5, the decimal property of `terminology/.../AbstractTerminologyTestBase.java:139`                                                | `ArraySeq(1.110000)`                                                                 | `ArraySeq(1.11000000)`                 |
+| A19 | `library-api/.../EvaluateFhirPathTest.java:505,517,529,540` (and the method name `computedDecimalIsReturnedAtSixFractionalDigits`)                                                       | `7.500000`, `7.500000`, `1.500000`, `3.000000`                                       | `7.50000000`, …                        |
+
+### Group B: stored, decoded and converted values keep their seventh and eighth digits (FR-004, FR-005, FR-008)
+
+Text is rounded once, to eight places, and no value is narrowed to six.
+
+| #   | File:line                                                                                                                   | Expression or input                                                                             | Old                                | New                                                                |
+| --- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------ |
+| B1  | `fhir-schema/.../kinds/DecimalNumericKindTest.java:85-96` (the corpus's third column), tests `:242`, `:299`                 | `1.123456785`, `0.1234565`, `0.123456495`, …                                                    | `1.123457`, `0.123457`, `0.123457` | `1.12345679`, `0.12345650`, `0.12345650` (equal to the annotation) |
+| B2  | `DecimalNumericKindTest.java:267-284` (`aStoredAnnotationOfEitherDecimalTypeIsNarrowedHalfUp`)                              | a stored `(38,8)` annotation `0.1234565`                                                        | `0.123457`                         | `0.12345650` (no narrowing)                                        |
+| B3  | `DecimalNumericKindTest.java:313-321`, `:336-352`                                                                           | `toSystemDecimalValue(1.0000005)`, `decodeValue(1.0000001)`, …                                  | `1.000001`, `1.000000`             | `1.0000005`, `1.0000001`                                           |
+| B4  | `DecimalCollectionTest.java:159` l3 (stored `0.1234567`)                                                                    | `position.latitude`                                                                             | `l3=0.123457`                      | `l3=0.12345670`                                                    |
+| B5  | `DecimalCollectionTest.java:163` l3 (stored `1.0E-7`)                                                                       | `position.longitude`                                                                            | `l3=0.000000`                      | `l3=1.0E-7` (`0.00000010`)                                         |
+| B6  | `DecimalCollectionTest.java:175`                                                                                            | `position.longitude > 0`                                                                        | `l3=false`                         | `l3=true`                                                          |
+| B7  | `DecimalCollectionTest.java:269` (`(38,10)` annotation) and the legacy `(38,6)` case                                        | `position.latitude` l3                                                                          | `0.123457`                         | `0.12345670`; legacy `0.12345700`                                  |
+| B8  | `StoredNumericAnnotationTest.java` (`aSingular*`, `aRepeating*`, `aDecimalDecodedFromItsTextIsTheOneReadFromItsAnnotation`) | a stored `(38,8)` annotation `0.12345678`; text `0.123456495`                                   | `0.123457`                         | `0.12345678`; `0.12345650`                                         |
+| B9  | `fhirpath/.../collection/AnnotatedTypesParityTest.java:385`                                                                 | `(valueQuantity.value + 1).toString()` (stored `1.0000001`)                                     | `o2=2`                             | `o2=2.0000001`                                                     |
+| B10 | `AnnotatedTypesParityTest.java:397,398`                                                                                     | `(valueQuantity.value \| 1.5).first().toString()`, `(1.5 \| valueQuantity.value)[1].toString()` | `o2=1`                             | `o2=1.0000001`                                                     |
+| B11 | `AnnotatedTypesParityTest.java:417`                                                                                         | `valueQuantity.value = 1`                                                                       | `o2=true`                          | `o2=false`                                                         |
+| B12 | `AnnotatedTypesParityTest.java:623`                                                                                         | `valueQuantity.value = 0.123457` (stored `0.1234565`, `0.123456495`)                            | `o10=true, o11=true`               | `o10=false, o11=false`                                             |
+| B13 | `fhirpath/.../dsl/ConversionFunctionsDslTest.java:258,261`                                                                  | `'0.1234565'.toDecimal() = 0.123457`, `'0.123456495'.toDecimal() = 0.123457`                    | `true`                             | `false` (now `0.12345650`)                                         |
+| B14 | `ConversionFunctionsDslTest.java:924`                                                                                       | `'0.123456495 \'g\''.toQuantity().value = 0.123457`                                             | `true`                             | `false`                                                            |
+| B15 | `ConversionFunctionsDslTest.java:927-928`                                                                                   | `(123.456495 'mg').toQuantity('g').value = 0.123456`                                            | `true`                             | `false` (now `0.12345650`, rounded once)                           |
+| B16 | `QuantityCollectionTest.java:160,189` (o5, stored `0.0000002 kg`)                                                           | `.value`; `toQuantity('g').value`                                                               | `o5=0.000000`; `o5=0.000000`       | `o5=2.0E-7`; `o5=0.00020000`                                       |
+| B17 | `QuantityNumericAnnotationTest.java:150,156` (o1 `1.2345678`, o5 `0.123456495`)                                             | `value.combine(7 'g').value.first()`                                                            | `o1=1.234568`, `o5=0.123457`       | `o1=1.23456780`, `o5=0.12345650`                                   |
+| B18 | `QuantityNumericAnnotationTest.java:158-159`                                                                                | `(1.2345675 'g').value`, `'1.2345675 \'g\''.toQuantity().value`                                 | every row `1.234568`               | every row `1.23456750`                                             |
+| B19 | `QuantityEncodingTest.java:85`                                                                                              | encoded value of `1.0000005`                                                                    | `1.000001`                         | `1.00000050`                                                       |
+| B20 | `QuantityEncodingTest.java:117`                                                                                             | `encode` of a decoded `0.1234567891`                                                            | `0.123457`                         | `0.12345679`                                                       |
+
+### Group C: the reversals of 2026-12-01 (FR-008 as revised by ADR-0009)
+
+A stored quantity converted to a System quantity keeps its eight-place canonical form, and a unit
+conversion starts from the eight-place value. Stored `o2` and `o9` are `1.0000001 g`, `o8` is
+`0.0000005 g`, and `o5` holds `1.0000001 g`, `1 g` and `0.1234567 g`. These are the conformant
+results that spec US3 scenario 5 states.
+
+| #   | File:line                           | Expression                                             | Old                  | New                |
+| --- | ----------------------------------- | ------------------------------------------------------ | -------------------- | ------------------ |
+| C1  | `AnnotatedTypesParityTest.java:413` | `(valueQuantity \| 1 'g').count()` (P5)                | `o2=1`               | `o2=2`             |
+| C2  | `AnnotatedTypesParityTest.java:414` | `valueQuantity.toQuantity() = 1 'g'` (P6)              | `o2=true`            | `o2=false`         |
+| C3  | `AnnotatedTypesParityTest.java:415` | `valueQuantity.toQuantity('g') = 1 'g'`                | `o2=true`            | `o2=false`         |
+| C4  | `AnnotatedTypesParityTest.java:416` | `valueQuantity.toQuantity('mg') = 1000 'mg'`           | `o2=true`            | `o2=false`         |
+| C5  | `AnnotatedTypesParityTest.java:516` | `(component.valueQuantity \| 1 'g').count()` (P9)      | `o5=2`               | `o5=3`             |
+| C6  | `AnnotatedTypesParityTest.java:518` | `(component.valueQuantity \| 1 month).count()` (P8)    | `o5=3`               | `o5=4`             |
+| C7  | `AnnotatedTypesParityTest.java:551` | `valueQuantity.toQuantity('mg') = valueQuantity` (P11) | `o8=false, o9=false` | `o8=true, o9=true` |
+| C8  | `AnnotatedTypesParityTest.java:552` | `valueQuantity.toQuantity('mg') = 0.001 'mg'`          | `o8=true`            | `o8=false`         |
+| C9  | `AnnotatedTypesParityTest.java:553` | `valueQuantity.toQuantity('mg') = 1000 'mg'`           | `o9=true`            | `o9=false`         |
+
+The comments and method names that state the six-place rule change with them
+(the comments above C1, C5 and C7, the Javadoc of the conversion cases, and the method name
+`aUnitConversionComputesFromTheSystemDecimalOverAnnotatedAndUnannotatedData`).
+
+### Group D: the 30-digit range and literals beyond it (FR-003, FR-015, decisions (a) and (b))
+
+| #   | File:line                                                                                     | Expression or input                                                           | Old                                                | New                                                                     |
+| --- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------- |
+| D1  | `DecimalNumericKindTest.java:288` (`aComputedDecimalWithThirtyTwoIntegerDigitsKeepsItsValue`) | a computed `99999999999999999999999999999999.999999`                          | the value                                          | `null`                                                                  |
+| D2  | `fhirpath/.../encoding/NumericQuantityCanonicalTest.java:123-126`                             | `encodeNumeric` of the same number                                            | the value                                          | `null`                                                                  |
+| D3  | `fhirpath/.../dsl/MathOperatorsDslTest.java:100`                                              | `12345678901234567890123456789012.5 + 0 = 12345678901234567890123456789012.5` | `true`                                             | error: "Decimal literal exceeded maximum integer digits supported (30)" |
+| D4  | `MathOperatorsDslTest.java:104-105`                                                           | the error for `123456789012345678901234567890123.5 + 0`                       | message names `(32)`                               | names `(30)`                                                            |
+| D5  | `QuantityNumericAnnotationTest.java:157-158` (P15)                                            | `(1000000000000000000000000000000 'g').value`                                 | every row `1000000000000000000000000000000.000000` | an error at parse time (message to be worded in Phase 9)                |
+| D6  | `QuantityNumericAnnotationTest.java:159`                                                      | `(123456789012345678901234567890123 'g').value`                               | every row `null`                                   | an error at parse time                                                  |
+
+D3 to D6 need the tests to assert the error rather than a value. The tests of the 32-digit range are
+renamed (`…ThirtyTwoIntegerDigits…` → thirty).
+
+### Group E: arithmetic at Spark's precision on `(38,8)` operands (FR-014, decision (c))
+
+Measured under reading B of OQ1 (the integer is converted, as today). Stored `l1 = 1.5`,
+`l2 = 9.5`, `l3 = 0.1234567` (latitude); longitude `-2.25`, `10.0`, `1.0E-7`.
+
+| #   | File:line                                                | Expression                               | Old                                             | New (reading B, measured)                              | Reading A (predicted)                        |
+| --- | -------------------------------------------------------- | ---------------------------------------- | ----------------------------------------------- | ------------------------------------------------------ | -------------------------------------------- |
+| E1  | `DecimalCollectionTest.java:187-190`                     | `position.latitude + 1`                  | `l3=1.123457`                                   | `l3=1.12345670` (seven places)                         | same                                         |
+| E2  | `DecimalCollectionTest.java:191-194`                     | `position.latitude - position.longitude` | `l3=0.123457`                                   | `l3=0.12345660` (seven)                                | same                                         |
+| E3  | `DecimalCollectionTest.java:195-198`                     | `position.latitude * position.longitude` | `l1=-3.375000`, `l3=0.000000`                   | `l1=-3.37500000`, `l3=0E-8` (six)                      | same                                         |
+| E4  | `DecimalCollectionTest.java:199-202`                     | `position.latitude / 3`                  | `l1=0.500000, l2=3.166667, l3=0.041152`         | `0.50000000, 3.16666700, 0.04115200` (six)             | `0.50000000, 3.16666667, 0.04115223` (eight) |
+| E5  | `DecimalCollectionTest.java:217-220`, `:231-234`         | `…[1] * 2`, `factorOverride * 2`         | `r1=1.500000`; `c1=24691357802469135780.000000` | `1.50000000`; `…780.00000000`                          | same                                         |
+| E6  | `fhirpath/.../operator/ShapeReconciliationTest.java:262` | `1.5 / 1001.7`                           | `p1=0.001498, p2=0.001498`                      | `0.00149700` (six places from the exact `0.00149745…`) | same                                         |
+| E7  | `ShapeReconciliationTest.java:263`                       | `(1.5 / 1001.7) = 0.001498`              | `true`                                          | `false`                                                | same                                         |
+| E8  | `ShapeReconciliationTest.java:264`                       | `(1.5 / 1001.7) > 0.001497`              | `true`                                          | `false`                                                | same                                         |
+
+E6 to E8 change because of decision (c): a literal typed by its own digits made the quotient
+`decimal(…,7)`, `0.0014975`, which the cast rounded again to `0.001498`. At `(38,8)` it is computed at
+six places once, `0.001497`, which is the correctly rounded value. The comment at
+`ShapeReconciliationTest.java:260-262` changes with it.
+
+The new tests that pin each operator and operand kind are Phase 12's (T056); the worked example of
+OQ1 is their seed.
+
+### Group F: search (research R18)
+
+Stored d1 `1.5`, d2 `0.0000002`, d3 `0`; i1 to i4 the integers 1, 2, 10 and 14; s3 `0.123457`; c1
+holds `1.0000001`. A search value is no longer rounded to six places, so its implicit range is that
+of the eight-place value.
+
+| #   | File:line                                                   | Search                                     | Old            | New                |
+| --- | ----------------------------------------------------------- | ------------------------------------------ | -------------- | ------------------ |
+| F1  | `fhirpath/.../search/SearchValueSystemDecimalTest.java:219` | `eq0.0000002`                              | `[d2, d3]`     | `[d2]`             |
+| F2  | `SearchValueSystemDecimalTest.java:220`                     | `eq2e-7`                                   | `[d2, d3]`     | `[d2]`             |
+| F3  | `SearchValueSystemDecimalTest.java:221`                     | `ne0.0000002`                              | `[d1]`         | `[d1, d3]`         |
+| F4  | `SearchValueSystemDecimalTest.java:223`                     | `ge0.0000004`                              | `[d1, d2, d3]` | `[d1]`             |
+| F5  | `SearchValueSystemDecimalTest.java:263`                     | `eq0.0000002\|\|g` (no system)             | `[d2, d3]`     | `[d2]`             |
+| F6  | `SearchValueSystemDecimalTest.java:292`                     | `eq1.0000001` (integers)                   | `[i1]`         | `[]`               |
+| F7  | `SearchValueSystemDecimalTest.java:293`                     | `ne1.0000001`                              | `[i2, i3, i4]` | `[i1, i2, i3, i4]` |
+| F8  | `SearchValueSystemDecimalTest.java:298`                     | `ge2.0000004`                              | `[i2, i3, i4]` | `[i3, i4]`         |
+| F9  | `SearchValueSystemDecimalTest.java:299`                     | `le1.9999996`                              | `[i1, i2]`     | `[i1]`             |
+| F10 | `SearchValueSystemDecimalTest.java:350`                     | `eq123456789012345678901234567890.1234564` | `[s2]`         | `[]`               |
+| F11 | `SearchValueSystemDecimalTest.java:358`                     | `eq0.123456495`                            | `[s3]`         | `[]`               |
+| F12 | `SearchValueSystemDecimalTest.java:359`                     | `eq0.1234565`                              | `[s3]`         | `[]`               |
+| F13 | `SearchValueSystemDecimalTest.java:384`                     | `lt1.0000004` (component)                  | `[]`           | `[c1]`             |
+
+F10: the search value `…890.1234564` has the implicit range `[…890.12345635, …890.12345645)`, which
+no longer reaches the stored `…890.123456`. The comments above F1, F6, F8 and F11, which state the six-place rounding, change with them. `QuantitySearchPrecisionTest` has
+no failure; its rows hold.
+
+### Group G: YAML conformance exclusions (FR-016, research R16)
+
+Measured in `YamlReferenceImplTest` (`fhirpath-js/config.yaml`); `YamlFhirPathTest`
+(`fhirpath-ptl`) has no failure, and no case outside the #2144 block changes.
+
+| #   | Case                                                       | Old                                     | New                                                                                                                                                                                                                                                                                        |
+| --- | ---------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| G1  | `testLiteralDecimalStep`: `0.00000001.convertsToDecimal()` | excluded (#2144), errors                | passes ("Excluded test passed"): remove from #2144                                                                                                                                                                                                                                         |
+| G2  | `testNEquality22`: `1.2 / 1.8 != 0.6666667`                | excluded (#2144), errors                | passes: remove from #2144                                                                                                                                                                                                                                                                  |
+| G3  | `1.2 / 1.8 = 0.66666667` (`testEquality`)                  | excluded (#2144), `outcome: error`      | fails, `0.666667` against `0.66666667`: move to the #3050 block, `outcome: failure`                                                                                                                                                                                                        |
+| G4  | `testTruncate2`: `1.00000001.truncate() = 1`               | excluded (#2144), errors on the literal | the literal parses; `truncate()` is not implemented. **Predicted**: it is then skipped as unsupported, as `testTruncate1` and `testTruncate3` are without an exclusion, so the entry is removed. If the build shows it is not skipped, it is reclassified to the `truncate()` gap instead. |
+
+With G1 to G4 the #2144 block, "Decimal literal exceeded maximum scale supported", is empty and is
+deleted. The planned new block, the only exclusion added (FR-016):
+
+```yaml
+- title: "Make FHIRPath decimal arithmetic exact at eight fractional digits"
+  id: "#3050"
+  type: feature
+  outcome: failure
+  comment: |
+      Decimal arithmetic uses Spark's operators, which keep six fractional digits for * and /
+      and seven for + and - on DECIMAL(38,8) operands (ADR-0009). 1.2 / 1.8 is 0.666667.
+  any:
+      - "1.2 / 1.8 = 0.66666667"
+```
+
+One case (G3). No other conformance case fails only because arithmetic keeps fewer than eight
+digits.
+
+### Group H: Python and R
+
+No expectation changes. Measured: R `[ FAIL 0 | WARN 0 | SKIP 0 | PASS 492 ]`; Python 693 passed.
+The Maven run of the Python tests stops at the first failure (`pytest -x`), and it stopped at
+`tests/cli/test_session.py::test_verbose_mode_surfaces_pathling_info_logging`, which fails the same
+way in the T035 log before this change (a logging probe, unrelated to decimals). The whole suite was
+then run with that test deselected, through the isolated Spark configuration of
+`scripts/mvn-isolated.sh`. The R module's Maven failure is the packaging step ("A zip file cannot
+include itself", `maven-source-plugin`), after its tests passed. The schema-equality tests'
+`DECIMAL(38,6)` is an arbitrary annotation field and stays (research R10).
+
+### Group I: documentation examples (predicted)
+
+No `site/docs` page prints a computed decimal at six places. The prose that states six places changes
+in Phase 14 (T070):
+
+| #   | File:line                                | Old                                                                                                  | New                                                             |
+| --- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| I1  | `site/docs/libraries/io/schema.md:83-84` | "a precision of 38 and a scale of 6"                                                                 | a scale of 8                                                    |
+| I2  | `site/docs/libraries/io/schema.md:87-91` | "round that value half-up to six fractional digits … rounded twice … `0.123456495` gives `0.123457`" | rounded once, to eight places: `0.123456495` gives `0.12345650` |
+
+### Counts by group
+
+| Group                        | Rows | Measured | Predicted                                         |
+| ---------------------------- | ---- | -------- | ------------------------------------------------- |
+| A, type and printed scale    | 19   | 19       | 0 (A6's line 235 predicted within a measured row) |
+| B, seventh and eighth digits | 20   | 20       | 0                                                 |
+| C, reversals of 2026-12-01   | 9    | 9        | 0                                                 |
+| D, range and literal errors  | 6    | 6        | 0                                                 |
+| E, arithmetic precision      | 8    | 8        | 1 (E4's reading A column)                         |
+| F, search                    | 13   | 13       | 0                                                 |
+| G, YAML exclusions           | 4    | 3        | 1 (G4)                                            |
+| H, Python and R              | 0    | 0        | 0                                                 |
+| I, documentation             | 2    | 0        | 2                                                 |
+
+### Generated code
+
+The measurement build logged two code-generation fallbacks. One, in `encoders`
+("No applicable constructor/method", near `ExpressionsInterpretedTest`), is in the baseline log of T034 too. The other, "Code grows beyond 64
+KB", is in `library-api`, while `FhirPathToColumnTest` and the data source tests ran in parallel
+forks, so the log does not attribute it. The T034 log, before `76e9896e3f`, had nine of them.
+Phase 11 (T053) measures `toQuantity(unit)` and `convertsToQuantity(unit)` directly.
+
+### Owner decision on this list (T042)
+
+Pending.
+
+---
 
 This is the list T001 asks for, and the owner approves it in T002. It names every existing test
 expectation that moving the `__numeric` annotation to `DECIMAL(38,8)` changes, with its old value

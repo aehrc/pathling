@@ -4,11 +4,12 @@ The measurements behind the decisions in `research.md`. Both probes were run on 
 Spark 4.1.1 (`spark-sql`, default configuration, so `spark.sql.decimalOperations.allowPrecisionLoss`
 is true) and DuckDB 1.5.2.
 
-| Script                          | Run with                                                     |
-| ------------------------------- | ------------------------------------------------------------ |
-| `spark_decimal_probe.sql`       | `spark-sql -S -f spark_decimal_probe.sql`                    |
-| `duckdb_decimal_probe.sql`      | `duckdb < duckdb_decimal_probe.sql`                          |
-| `spark_operand_types_probe.sql` | `spark-sql -S -f spark_operand_types_probe.sql` (2026-12-02) |
+| Script                             | Run with                                                        |
+| ---------------------------------- | --------------------------------------------------------------- |
+| `spark_decimal_probe.sql`          | `spark-sql -S -f spark_decimal_probe.sql`                       |
+| `duckdb_decimal_probe.sql`         | `duckdb < duckdb_decimal_probe.sql`                             |
+| `spark_operand_types_probe.sql`    | `spark-sql -S -f spark_operand_types_probe.sql` (2026-12-02)    |
+| `spark_literal_operands_probe.sql` | `spark-sql -S -f spark_literal_operands_probe.sql` (2026-12-02) |
 
 ## Spark
 
@@ -95,3 +96,9 @@ operand is not `(38,8)`. Pathling types a decimal literal by its own digits and 
 Pathling does not divide by a raw `INT` numerator: `IntegerCollection` casts an integer numerator
 to System.Decimal first, so `1 / x` is `(38,8) / (38,8)`, `decimal(38,6)`, and that result is not
 cast back to System.Decimal today (`IntegerCollection.java:229-235`).
+
+`spark_literal_operands_probe.sql` (Spark 4.1.1, 2026-12-02) is the worked example of the owner's
+decision that every decimal operand, literal included, is `DECIMAL(38,8)`, with an integer operand
+both kept as an integer and converted to `(38,8)`. Pathling converts it today (`MathOperator` unifies
+its operands), so the integer rows of the table above, which assume a raw `INT`, do not describe
+Pathling: measured, `position.latitude / 3` keeps six places. See OQ1 in `expectation-changes.md`.

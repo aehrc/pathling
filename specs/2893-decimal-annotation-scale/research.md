@@ -270,6 +270,20 @@ need eight-place arithmetic are excluded rather than passing.
 - **Alternatives considered** (ADR-0009): exact arithmetic now, deferred to #3050; the session
   setting `allowPrecisionLoss=false`, rejected because Pathling does not own it and it breaks
   division at `(38,8)`; waiting for SPARK-26664, unresolved and absent from Spark 4.3.0.
+- **Decided (owner, 2026-12-02), operand types**: decimal literals and FHIRPath conversions to
+  Decimal (`toDecimal()`, and any implicit Integer to Decimal conversion the specification defines
+  for an operation) are `DECIMAL(38,8)`, so every decimal operand is `(38,8)`; integer operands of
+  arithmetic stay integers. Tests pin the precision per operator and operand kind, including `mod`.
+  With `x = 1.12345678`: `x * 1.0` is `1.12345700`, `x / 1.5` is `0.74897100`, `x + 0.0` is
+  `1.12345680` and `x mod 0.3` is `0.22345678` (`evidence/spark_literal_operands_probe.sql`).
+- **Measured in Phase 8, open for the owner (OQ1)**: the "What it gives" paragraph above assumed an
+  integer operand reaches Spark as `INT`. It does not: `MathOperator` unifies its operands
+  (`CombiningLogic.promoteTypes`), so in `x / 2` the `2` is already cast to System.Decimal, as the
+  specification's implicit conversion requires (§ Conversion, `5 + 10.0`). Measured,
+  `position.latitude / 3` keeps six places (`9.5 / 3` = `3.16666700`). So `x / 2` gives
+  `0.56172800`, not `0.56172840`, unless integer operands are kept as integers against the
+  specification. The two readings, with a worked example, are OQ1 in
+  `evidence/expectation-changes.md`.
 
 ## R14. Literals and the integer range
 
@@ -279,9 +293,11 @@ need eight-place arithmetic are excluded rather than passing.
   digits for computed values).
 - **Rationale**: ADR-0009. Both limits stay above FHIRPath's 20 integer digits and FHIR R5's 18
   significant digits. The literal limits follow the type, as they did at six places.
-- **Open**: a decimal literal beyond the range is an error today, not empty, and the owner decided
-  on 2026-12-01 that a quantity literal of `1e30` keeps its value under the 32-digit range. Both
-  need a decision under the 30-digit range; see the owner gate in `tasks.md`.
+- **Decided (owner, 2026-12-02)**: a decimal literal and a quantity literal of `1e30` or more are
+  errors at parse time; a stored or computed value out of range is empty. This supersedes the
+  decision of 2026-12-01 that a quantity literal of `1e30` keeps its value under the 32-digit range.
+  So `(1000000000000000000000000000000 'g').value` is an error, where it gave `1e30`
+  (`evidence/expectation-changes.md`, row D5).
 
 ## R15. Results that change, and the gate before they change
 
@@ -301,7 +317,11 @@ need eight-place arithmetic are excluded rather than passing.
   2026-12-02).
 - **Rationale**: ADR-0009 accepts the deviation and pins it in tests. The exclusions are what
   #3050 removes.
-- **Expected movement** (to confirm in the measurement phase): of the #2144 block, "Decimal literal
+- **Measured (Phase 8, 2026-12-02)**: as expected for the first three; `1.00000001.truncate() = 1`
+  now reaches `truncate()`, which is not implemented, and is predicted to be skipped as unsupported,
+  as the other `truncate()` cases are. The #2144 block empties, and the #3050 block holds one case,
+  `1.2 / 1.8 = 0.66666667` (`evidence/expectation-changes.md`, group G).
+- **Expected movement** (written before the measurement): of the #2144 block, "Decimal literal
   exceeded maximum scale supported", `0.00000001.convertsToDecimal()` and `testNEquality22`
   (`1.2 / 1.8 != 0.6666667`) are expected to pass and so report `Excluded test passed`;
   `1.2 / 1.8 = 0.66666667` still fails, now for the arithmetic reason (`1.2 / 1.8` is `0.666667`);
