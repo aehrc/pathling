@@ -41,6 +41,8 @@
     ]
   },
   "overrides": {
+    "cross-spawn": "7.1.2",
+    "http-proxy-middleware": "2.0.12",
     "lodash-es": "4.18.1",
     "lodash": "4.18.1",
     "node-forge": "1.3.3",
@@ -58,6 +60,7 @@
     "shell-quote": "1.12.0",
     "colord": "2.9.4",
     "svgo": "3.3.5",
+    "terser": "5.51.4",
     "websocket-driver": "0.7.5",
     "joi": "17.13.9",
     "webpack-dev-middleware": "7.4.6",
