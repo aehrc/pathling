@@ -22,6 +22,7 @@ import static au.csiro.pathling.sql.udf.PropertyUdfTest.Values.ofPrimitive;
 import static au.csiro.pathling.test.helpers.FhirMatchers.deepEq;
 import static au.csiro.pathling.test.helpers.TerminologyServiceHelpers.setupLookup;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
@@ -32,6 +33,7 @@ import static org.mockito.Mockito.when;
 import au.csiro.pathling.terminology.TerminologyService;
 import au.csiro.pathling.terminology.TerminologyServiceFactory;
 import au.csiro.pathling.test.AbstractTerminologyTestBase;
+import au.csiro.pathling.utilities.SystemDecimal;
 import com.google.common.collect.ImmutableMap;
 import jakarta.annotation.Nonnull;
 import java.math.BigDecimal;
@@ -41,6 +43,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import lombok.Value;
+import org.apache.spark.sql.types.DataTypes;
 import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.CodeType;
 import org.hl7.fhir.r4.model.Coding;
@@ -50,6 +53,7 @@ import org.hl7.fhir.r4.model.IntegerType;
 import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.Type;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -150,6 +154,13 @@ public class PropertyUdfTest extends AbstractTerminologyTestBase {
 
   private void setupUdf(final Class<? extends Type> udfClass) {
     propertyUdf = PropertyUdf.forClass(terminologyServiceFactory, udfClass);
+  }
+
+  @Test
+  void decimalPropertyIsReturnedAsSystemDecimal() {
+    // A decimal property is a FHIRPath Decimal, so its values are System.Decimal, DECIMAL(38,8).
+    setupUdf(DecimalType.class);
+    assertEquals(DataTypes.createArrayType(SystemDecimal.TYPE), propertyUdf.getReturnType());
   }
 
   @ParameterizedTest

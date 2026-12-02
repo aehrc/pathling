@@ -141,6 +141,13 @@ precision rather than exactly. Computation is unaffected — it reads the
 annotation, or decodes the text through it to the cap — so what changed is how
 much precision reaches storage, not how much survives a calculation.
 
+`sum()`, `avg()`, `round()` and `truncate()` are not implemented, nor is
+arithmetic on quantities. Whoever adds one follows the rule for decimal
+arithmetic (FR-014 of `specs/2893-decimal-annotation-scale/spec.md`,
+ADR-0009): compute with Spark's own decimal operators, cast the result back to
+System.Decimal with a safe cast, and pin and document the fractional digits the
+operation keeps.
+
 ## Quantities
 
 A quantity read from the data keeps the fitted shape of the data it came from,

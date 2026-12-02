@@ -358,7 +358,7 @@ class ConversionLogic {
           SystemDateTime.text(value);
       case DECIMAL ->
           // Decimal: Use DecimalToLiteral UDF to strip trailing zeros.
-          // E.g., 101.990000 -> 101.99, 1.0 -> 1
+          // E.g., 101.99000000 -> 101.99, 1.0 -> 1
           callUDF(DecimalToLiteral.FUNCTION_NAME, value, lit(null));
       case QUANTITY ->
           // Quantity: Use QuantityToLiteral UDF to format as FHIRPath quantity literal.

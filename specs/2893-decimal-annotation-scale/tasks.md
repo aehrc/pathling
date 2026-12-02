@@ -469,19 +469,46 @@ defect of this phase.
 
 **Purpose**: Check every place the type reaches that no earlier phase exercised.
 
-- [ ] T059 View output: assert that a view column of type `decimal`, and a computed decimal column,
+- [x] T059 View output: assert that a view column of type `decimal`, and a computed decimal column,
       are `decimal(38,8)`, and that a stored decimal's output is its text; check
       `AnsiSqlDataTypeFactory` for a `decimal` without precision.
-- [ ] T060 `toString()` and `toQuantity()` of a computed decimal: assert that trailing zeros are
+      _Done, with no code change; measured, the premise does not hold. A view outputs every decimal
+      column, declared `decimal` or not, stored or computed, as `string`: the text of its
+      System.Decimal number without trailing zeros (decision 76, `ProjectedColumn.outputType`), so
+      no view column is `decimal(38,8)`. A stored decimal is output as its number's text, not its
+      stored text, until ticket 16 (`1.123456789` gives `1.12345679`). Where a decimal is
+      System.Decimal, `DECIMAL(38,8)`, is `fhirPathToColumn` and `$fhirpath` (library-api row A19).
+      An `ansi/type` tag of `DECIMAL` without precision gives Spark's default `decimal(10,0)`
+      (`AnsiSqlDataTypeFactory.createDecimal()`, pinned by `AnsiSqlTypeParserTest`), not
+      System.Decimal; it is the ANSI type the tag names, not a six-place assumption, so it stays.
+      Pinned by `fhirpath/.../collection/SystemDecimalUsersTest`. The statements in spec.md (Edge
+      cases, Assumptions, FR-011) that a view column of type `decimal` is `decimal(38,8)` and that a
+      stored decimal's view output is its text are wrong, for Phase 14 to correct._
+- [x] T060 `toString()` and `toQuantity()` of a computed decimal: assert that trailing zeros are
       stripped (`DecimalToLiteral`), so `(1.5 + 1).toString()` is `'2.5'` at eight places as at six.
-- [ ] T061 Unit conversion: assert that `(123.456495 'mg').toQuantity('g').value` keeps eight places
+      _Done, with no code change: `SystemDecimalUsersTest` pins `'2.5'`, `'1.1234568'` for
+      `(x + 0).toString()`, `'1.123457'` for `(x * 1)`, `"2.5 '1'"` for `(1.5 + 1).toQuantity()`,
+      and a stored decimal's stored text (decision 147). A six-place example in a comment of
+      `ConversionLogic` is updated._
+- [x] T061 Unit conversion: assert that `(123.456495 'mg').toQuantity('g').value` keeps eight places
       (`0.12345650`), and that a converted value is rounded once.
-- [ ] T062 `FlexiDecimal` (`encoders`) and `PropertyUdf` (`terminology`): confirm that a
+      _Done, with a fix: the conversion UDF rounded to fifteen places (`FhirPathUnit.DEFAULT_PRECISION`)
+      and Spark then rounded to eight when encoding, so `(0.73019135 '[lb_av]').toQuantity('kg')`,
+      exactly `0.3312092249999995`, gave `0.33120923`. `ConvertQuantityToUnit` now converts at
+      `SystemDecimal.SCALE`, so it gives `0.33120922`. No existing expectation changed._
+- [x] T062 `FlexiDecimal` (`encoders`) and `PropertyUdf` (`terminology`): confirm that a
       `DECIMAL(38,8)` result is intended for each, with a test where none exists.
-- [ ] T063 Aggregates and rounding: `sum()`, `avg()`, `round()` and `truncate()` are not implemented
+      _Done, with no code change: both return System.Decimal by design. `FlexiDecimal.toDecimal`
+      (unused in the engine) is pinned by `FlexiDecimalTest.toDecimalGivesSystemDecimal`, and the
+      decimal property's type by `PropertyUdfTest.decimalPropertyIsReturnedAsSystemDecimal`; its
+      value at eight places was already pinned by `TerminologyUdfTest` (row A18)._
+- [x] T063 Aggregates and rounding: `sum()`, `avg()`, `round()` and `truncate()` are not implemented
       (code sites above). Record that in the engine-semantics contract with FR-014, so whoever adds
       them follows the same rule.
-- [ ] T064 Run `scripts/mvn-isolated.sh install -pl library-runtime -am`. Commit:
+      _Done: a paragraph at the end of the Decimals section of
+      `specs/001-parquet-on-fhir/contracts/engine-semantics.md`, which Phase 14 (T067) rewrites
+      around it._
+- [x] T064 Run `scripts/mvn-isolated.sh install -pl library-runtime -am`. Commit:
       `test: Cover System.Decimal at eight places in views, conversion and properties`.
 
 ---
