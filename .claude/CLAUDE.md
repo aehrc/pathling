@@ -49,7 +49,7 @@ Tooling:
   carries an `evidence/` subdirectory with the measurements its decisions rest on and runnable
   reproductions, because requirements that exist only because a measurement ruled out the obvious
   alternative cannot be revisited once the evidence is lost. `specs/README.md` documents the
-  layout. This supersedes `openspec/` for work of this kind.
+  layout. This supersedes `openspec/`.
 
 Tests:
 
@@ -104,6 +104,5 @@ Beyond `CONTRIBUTING.md`, two project-specific leanings:
 - Keep substantial logic in a dedicated `*Logic` class rather than inline in a function provider, as
   `ConversionFunctions` does with `ConversionLogic`.
 
-OpenSpec is not used for ordinary feature work. It is reserved for changes that extend the FHIRPath
-framework itself, where the design needs review before code exists — the `implement-pathling` skill
-escalates into it when that happens.
+A change that extends the FHIRPath framework itself needs its design reviewed before code exists.
+The `implement-pathling` skill stops for that review when its design gate fires.

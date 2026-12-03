@@ -31,6 +31,6 @@ been lost cannot be revisited — only re-litigated. Reproduction scripts are ke
 runnable and free of machine-specific paths. They are one-off reproductions, not
 production code, and are exempt from the coding conventions in `CONTRIBUTING.md`.
 
-This supersedes `openspec/` for work of this kind. OpenSpec remains for changes
-that extend the FHIRPath framework itself, where its proposal format and tooling
-are in use.
+This supersedes `openspec/`, including for changes that extend the FHIRPath
+framework itself: their design is proposed in `design/` and the decision
+recorded in `research.md`.
