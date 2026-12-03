@@ -280,7 +280,10 @@ public class QuantityValue {
     // deterministic quantity is otherwise repeated wherever it is read (SqlFunctions.let does not
     // bind it), and one that is itself a computation, such as a stored quantity converted to a
     // System quantity or one parsed from text, then multiplies into generated code beyond the 64 KB
-    // limit of a Java method, from which Spark falls back to interpreted execution (#2893).
+    // limit of a Java method, from which Spark falls back to interpreted execution for the whole
+    // stage (#2893). Binding keeps the stage compiled, but the conversion itself is then always
+    // interpreted, because Spark's transform is not code-generated. Binding it in generated code,
+    // for example with Spark's With, is a candidate of #2889.
     return bindOnce(
         quantityColumn,
         qc -> {
@@ -364,7 +367,10 @@ public class QuantityValue {
         });
   }
 
-  /** Evaluates a value once per row, deterministic or not, and passes it to a body. */
+  /**
+   * Evaluates a value once per row, deterministic or not, and passes it to a body. The body is
+   * interpreted, not code-generated, because Spark's transform is not.
+   */
   @Nonnull
   private static Column bindOnce(
       @Nonnull final Column value, @Nonnull final UnaryOperator<Column> body) {

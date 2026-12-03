@@ -135,6 +135,13 @@ expressions compiled before the fix, but their methods of about 50 KB were close
 and too large to be compiled to native code. `convertsToQuantity(unit)` compiles but is above
 8000 bytes. It does not use `toUnit` and is out of scope here, so it may be a follow-up.
 
+The "after" figures are small partly because the conversion moved out of the generated code. Spark's
+`transform` (`ArrayTransform`) is `CodegenFallback` in Spark 4.1.0, so the body of the binding
+lambda, the whole conversion, is interpreted on every row, for a plain stored quantity too, which
+was compiled before. The fix keeps the surrounding stage compiled, not the conversion. Its cost is
+not measured; binding without `transform`, for example with Spark's `With`, is a candidate of
+#2889.
+
 After the fix, a `install -pl library-runtime -am` log has one codegen fallback, down from two. The
 `library-api` one, a `toQuantity` plan logged while `LocalTerminologyRelationsTest` was running, is
 gone. The one left is an expression codegen error that `SafeProjection` reports in
