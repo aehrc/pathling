@@ -424,7 +424,7 @@ class DefinedSchemaSourceTest {
   /**
    * A dataset source derived by mapping or filtering keeps the schema set, so a dataset added to it
    * afterwards is projected onto the set's schema, plus the configured annotations. This holds for
-   * a source derived from a file-backed source as well as from a dataset source.
+   * a source derived from a file-backed source or a bulk export as well as from a dataset source.
    */
   @ParameterizedTest
   @CsvSource({
@@ -433,7 +433,9 @@ class DefinedSchemaSourceTest {
     "ndjson, map",
     "ndjson, filter",
     "parquet, map",
-    "parquet, filter"
+    "parquet, filter",
+    "bulk, map",
+    "bulk, filter"
   })
   void aDerivedDatasetSourceKeepsTheSchemaSet(
       @Nonnull final String kind, @Nonnull final String derivation) {
