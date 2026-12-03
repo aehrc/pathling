@@ -28,7 +28,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 import org.apache.spark.sql.Column;
-import org.apache.spark.sql.types.DataTypes;
 import org.apache.spark.sql.types.DecimalType;
 
 /**
@@ -46,16 +45,16 @@ import org.apache.spark.sql.types.DecimalType;
 public final class DecimalNumericKind extends AnnotationKind {
 
   /** The total number of digits the annotation holds. */
-  public static final int PRECISION = 38;
+  public static final int PRECISION = SystemDecimal.PRECISION;
 
   /** The number of fractional digits the annotation holds. */
-  public static final int SCALE = 8;
+  public static final int SCALE = SystemDecimal.SCALE;
 
   /** The number of integer digits a non-zero annotation holds. */
-  public static final int INTEGER_DIGITS = PRECISION - SCALE;
+  public static final int INTEGER_DIGITS = SystemDecimal.INTEGER_DIGITS;
 
   /** The type of the annotation, {@code DECIMAL(38,8)}. */
-  @Nonnull public static final DecimalType TYPE = DataTypes.createDecimalType(PRECISION, SCALE);
+  @Nonnull public static final DecimalType TYPE = SystemDecimal.TYPE;
 
   /** The kind. The set of kinds is closed, so there is only the one. */
   @Nonnull public static final DecimalNumericKind INSTANCE = new DecimalNumericKind();

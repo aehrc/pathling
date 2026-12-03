@@ -40,6 +40,7 @@ import au.csiro.pathling.fhirpath.comparison.Comparable;
 import au.csiro.pathling.fhirpath.comparison.QuantityComparator;
 import au.csiro.pathling.fhirpath.encoding.CodingSchema;
 import au.csiro.pathling.fhirpath.encoding.QuantityEncoding;
+import au.csiro.pathling.schema.annotation.kinds.DecimalNumericKind;
 import au.csiro.pathling.sql.misc.QuantityToLiteral;
 import au.csiro.pathling.utilities.SystemDecimal;
 import jakarta.annotation.Nonnull;
@@ -155,7 +156,9 @@ public class QuantityCollection extends Collection implements Comparable, String
   public static QuantityCollection fromLiteral(@Nonnull final String quantityLiteral) {
     final FhirPathQuantity quantity = FhirPathQuantity.parse(quantityLiteral);
     final BigDecimal value = quantity.getValue();
-    if (value.precision() - value.scale() > SystemDecimal.INTEGER_DIGITS) {
+    // The range is tested on the value as System.Decimal holds it, because rounding to its scale
+    // can carry into a further integer digit.
+    if (DecimalNumericKind.annotationValue(value) == null) {
       throw new InvalidUserInputError(
           "Quantity literal exceeded maximum integer digits supported ("
               + SystemDecimal.INTEGER_DIGITS

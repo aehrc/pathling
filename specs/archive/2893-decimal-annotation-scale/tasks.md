@@ -583,7 +583,18 @@ digits`._
       keeps a literal's precision. Test: `SystemDecimalUsersTest.aViewConstantIsSystemDecimal`.
 - [x] T076 A quantity parsed from text with a value of `1e30` or more is empty, as a stored one is
       (FR-003); `convertsToQuantity()` stays decided by the text's form, as `convertsToDecimal()`
-      is. Tests: new cases in `QuantityNumericAnnotationTest`.
+      is. Tests: new cases in `QuantityNumericAnnotationTest`. Superseded by T077.
+
+## Review round 4 fixes
+
+- [x] T077 `convertsToDecimal()` and `convertsToQuantity()` of text are true only where
+      `toDecimal()` and `toQuantity()` give a value, by the owner's decision of 2026-12-03:
+      `x.convertsToX()` implies `x.toX().exists()`. This reverses T076. Tests: the T076 cases in
+      `QuantityNumericAnnotationTest`, now `false`, and cases that rounding carries past the range.
+- [x] T078 A quantity literal is range-checked after rounding to eight places, so one that rounds
+      to `1e30` is an error (decision (a) of 2026-12-02). Its fractional digits are rounded, not
+      rejected as a decimal literal's are. Test: `aQuantityLiteralBeyondTheRangeIsAnError`.
+- [x] T079 The annotation's precision, scale and type are `SystemDecimal`'s, so they cannot drift.
 
 ---
 

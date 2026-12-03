@@ -281,9 +281,12 @@ Pathling holds a Decimal with eight fractional digits and up to 30 integer
 digits. Decimal text, whether stored or converted with `toDecimal()`, is
 rounded half away from zero to eight fractional digits, so `'0.123456495'.toDecimal()`
 is `0.12345650`. A decimal literal may have up to eight fractional digits and 30
-integer digits, and a decimal or quantity literal beyond either limit is an
-error. Any other value of 10^30 or more, including the result of arithmetic,
-is empty.
+integer digits, and a decimal literal beyond either limit is an error. The
+value of a quantity literal is rounded to eight fractional digits, and a
+quantity literal whose rounded value is 10^30 or more is an error. Any other
+value of 10^30 or more, including the result of arithmetic, is empty, and
+`convertsToDecimal()` and `convertsToQuantity()` return `false` for text whose
+value is out of range.
 
 Arithmetic on decimals keeps fewer than the eight fractional digits that
 FHIRPath requires. Pathling uses Spark's decimal arithmetic, which rounds a

@@ -169,10 +169,17 @@ class QuantityNumericAnnotationTest {
         arguments(BEYOND_THE_RANGE + ".toQuantity().combine(7 'g').count()", everyObservation("1")),
         arguments(
             value + ".combine(7 'g').count()", List.of("o1=2", "o2=2", "o3=1", "o4=1", "o5=2")),
-        // Whether text converts is decided by its form, as for convertsToDecimal().
-        arguments(BEYOND_THE_RANGE + ".convertsToQuantity()", everyObservation("true")),
+        // Text converts only where the conversion gives a value, as for convertsToDecimal().
+        arguments(BEYOND_THE_RANGE + ".convertsToQuantity()", everyObservation("false")),
         arguments(
-            "'12345678901234567890123456789012'.convertsToDecimal()", everyObservation("true")));
+            "'12345678901234567890123456789012'.convertsToDecimal()", everyObservation("false")),
+        // Rounding to eight places carries these into a thirty-first integer digit.
+        arguments(
+            "'999999999999999999999999999999.999999999 \\'g\\''.convertsToQuantity()",
+            everyObservation("false")),
+        arguments(
+            "'999999999999999999999999999999.999999999'.convertsToDecimal()",
+            everyObservation("false")));
   }
 
   /**
@@ -181,7 +188,12 @@ class QuantityNumericAnnotationTest {
    */
   @ParameterizedTest(name = "{0}")
   @ValueSource(
-      strings = {"1000000000000000000000000000000 'g'", "123456789012345678901234567890123 'g'"})
+      strings = {
+        "1000000000000000000000000000000 'g'",
+        "123456789012345678901234567890123 'g'",
+        // Thirty integer digits that rounding to eight places carries into a thirty-first.
+        "999999999999999999999999999999.999999999 'g'"
+      })
   void aQuantityLiteralBeyondTheRangeIsAnError(@Nonnull final String literal) {
     final Dataset<Row> data = Objects.requireNonNull(datasets.get("read"));
     assertThatThrownBy(() -> evaluate(data, "(" + literal + ").value"))
