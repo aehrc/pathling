@@ -8,15 +8,15 @@ schema defined up front), with its
 [notes](https://github.com/aehrc/pathling/issues/2881#issuecomment-7150594803).
 **Follows**: `specs/001-parquet-on-fhir/` (#2367). It replaces that specification's dense mode
 (tickets 18 and 19). The inferred schema here is 001's fitted schema.
-**Depends on**: [#2884](https://github.com/aehrc/pathling/issues/2884), which is to add the
-fail-fast check of a data schema against the uber-schema at ingest. #2884's issue and specification
-are being re-scoped to include that check: as written today, they treat non-conformant data as
-empty and validate nothing. #2884 also applies the check to defined schemas, and to stored
-schemas read with a defined schema: FR-006b and FR-006c are delivered by #2884, not by this
-feature (owner decision, 2026-11-30). This feature is released only together with #2884, and
-until #2884 lands a defined schema is not checked against the definitions. How a stored schema's
-departures from the definitions are handled, whether the read fails or a value is cast or made
-absent, is #2884's to decide (its OQ-B); this feature's projection itself never casts.
+**Depends on**: [#2884](https://github.com/aehrc/pathling/issues/2884) (Check schemas early, and
+read invalid values as empty), whose specification,
+[`specs/2884-schema-check-invalid-as-empty`](../2884-schema-check-invalid-as-empty/spec.md), adds the
+fail-fast check of a schema against the uber-schema (its FR-003 to FR-007). It applies the check to
+inferred schemas, to defined schemas, and to stored schemas read with or without a defined schema:
+FR-006b and FR-006c are delivered by #2884, not by this feature (owner decision, 2026-11-30). This
+feature is released only together with #2884, and until #2884 lands a defined schema is not checked
+against the definitions. A stored schema that departs from the definitions fails the read (#2884
+FR-007, owner decision, 2026-12-02); this feature's projection itself never casts.
 
 ## Context
 
@@ -148,7 +148,7 @@ with the binding's write and read functions, and pass it to every source.
 ### Edge Cases
 
 - **A defined schema that is not a PoF schema** for its resource type is to be refused by the check
-  #2884 adds, as an inferred schema that is not one is (FR-006b); until #2884 delivers it, such a
+  #2884 adds, by the rule it applies to stored schemas (FR-006b); until #2884 delivers it, such a
   schema is not refused. With the check, a field the definitions do not describe, or a field whose
   type or cardinality contradicts them, fails the read, `encode` or `encodeBundle` with an error
   naming the resource type and the field's path. Annotation fields are not checked (FR-007).
@@ -186,9 +186,8 @@ with the binding's write and read functions, and pass it to every source.
   table, as an inferred append does today.
 - **A stored type that clashes with the definitions**, such as a Parquet `Patient.birthDate` stored
   as `int`, is handled in a read with a defined schema exactly as in a read without one, by the
-  check of the stored schema that #2884 adds: a defined schema does not bypass it. This
-  specification assumes that the check fails the read with an error naming the resource type and
-  path; if #2884 decides otherwise (its OQ-B), a read with a defined schema follows it. The
+  check of the stored schema that #2884 adds: a defined schema does not bypass it. The check fails
+  the read with an error naming the resource type and path (#2884 FR-003 and FR-007). The
   projection of this feature casts nothing.
 - **A stored field whose name differs from the defined schema's only in case**, such as a stored
   `Patient.name.Family` where the schema has `name.family`, fails the read with an error naming
@@ -197,9 +196,11 @@ with the binding's write and read functions, and pass it to every source.
   FHIR names are case-exact, so neither is read as a match or as two unrelated
   fields.
 - **NDJSON, bundle, XML and streaming input carrying content the defined schema has no field for**
-  loses that content silently, with no error, even where a read of the same data without a schema
-  fails by the check #2884 adds. A read with a defined schema runs no inference, so it does not look at the
-  data's own shape (FR-006a).
+  loses that content silently, with no error, as a read of the same data without a schema loses
+  content the definitions do not describe (#2884 FR-006). Content the definitions describe but whose
+  inferred type contradicts them fails a read without a schema (#2884 FR-004), while a read with a
+  defined schema runs no inference and parses fail-fast, so a value of the wrong JSON type or shape
+  fails it while it runs (#2884 FR-008) (FR-006a).
 
 ## Requirements _(mandatory)_
 
@@ -237,16 +238,16 @@ Projection:
 - **FR-006b**: A defined schema that is not a PoF schema MUST be refused. A field the definitions do
   not describe, or a field whose type or cardinality contradicts them, MUST fail the read, `encode`
   and `encodeBundle` with an error naming the resource type and the field's path. The check MUST be
-  the check of a schema against the uber-schema that #2884 adds for inferred schemas, applied to
-  the defined schema alone, with no Spark job.
+  the check of a schema against the uber-schema that #2884 adds, by the exact layout rule it applies
+  to stored schemas (#2884 FR-007): each primitive has exactly the layout's type, and any subset of
+  fields is allowed. It is applied to the defined schema alone, with no Spark job.
   Annotation fields in the given schema MUST NOT be checked (FR-007).
-  Delivered by #2884, not by this feature (owner decision, 2026-11-30). #2884's re-scoped
-  description says non-conformant data never fails a read, which may conflict with this
-  refusal; settling that is #2884's.
+  Delivered by #2884, not by this feature (owner decision, 2026-11-30), as its FR-003, FR-006 and
+  FR-007.
 - **FR-006c**: A source that reads stored data (Parquet, Delta, catalog tables and datasets) with a
   defined schema MUST check the stored schema with the check of a schema against the uber-schema
-  that #2884 adds, as a read without a schema does, and MUST handle a clash as that read does.
-  Where #2884 fails such a read, the error names the resource type and path. Stored fields
+  that #2884 adds, as a read without a schema does, and MUST fail on a clash as that read does,
+  with an error naming the resource type and path (#2884 FR-007). Stored fields
   that the definitions describe but the defined schema omits are not a clash: they are dropped and
   logged as FR-006a says. The check is delivered by #2884, not by this feature (owner decision,
   2026-11-30); the dropping and logging are this feature's.
@@ -347,8 +348,8 @@ Documentation:
   schema avoids it; that annotations follow the configuration and primitive metadata follows the
   schema; the narrowing effect of a Delta merge; that a schema that is not a PoF schema is refused;
   that NDJSON, bundle, XML and streaming reads with a schema drop content the schema has no field
-  for silently, where a read of the same data without a schema fails by the check #2884 adds,
-  while stored reads check the stored schema either way; that the output keeps the given schema's
+  for silently, as a read without a schema drops content the definitions do not describe, while
+  stored reads check the stored schema either way; that the output keeps the given schema's
   field order, and how to canonicalise a schema set to get canonical order; that a read without a
   schema keeps the order the data is stored in; and that a Parquet source's schema set may come
   back in a different order on another run, which canonicalising it removes.
@@ -368,8 +369,7 @@ Follow-up:
 - **FR-025**: The work MUST leave GitHub issues for the work this feature does not do: the schema
   generator, including the 10.x shaping options as shortcuts that generate and apply a schema;
   and Delta idempotent writes for Pathling's sinks. Checking a schema against the uber-schema is
-  #2884's work, once it is re-scoped, as is applying it to defined and stored schemas (FR-006b,
-  FR-006c).
+  #2884's work, as is applying it to defined and stored schemas (FR-006b, FR-006c).
 - **FR-026**: The 001 specification's dense-mode tickets (18 and 19) and the parts of it this
   feature replaces MUST point to this specification or the generator follow-up: FR-009's dense
   schema, FR-010, FR-016's exception 4, FR-017, FR-043's streaming clause, FR-044, FR-047's schema
@@ -423,21 +423,21 @@ Follow-up:
 
 ## Assumptions
 
-- #2884, once re-scoped, provides the check of a schema against the uber-schema, and applies it
+- #2884 provides the check of a schema against the uber-schema, and applies it
   to defined schemas (FR-006b) and to stored schemas under a read with a defined schema
   (FR-006c). That work moved from this feature to #2884 by owner decision on 2026-11-30, because
   this feature is released only together with #2884. Until #2884 lands, a defined schema is not
   checked against the definitions.
-- This feature's projection never casts values. How a stored type that clashes with the
-  definitions is handled is #2884's to decide (its OQ-B); a read with a defined schema handles it
-  as a read without one does. The tests of a stored clash (T024, T025 and the clash case of
-  T019) belong to #2884, which decides whether the read fails.
+- This feature's projection never casts values. A stored type that clashes with the definitions
+  fails the read, with or without a defined schema (#2884 FR-007). The tests of a stored clash
+  (T024, T025 and the clash case of T019) belong to #2884.
 - Schema sets are stored and versioned by the user, not by Pathling.
 - The layout column (001 tickets 29 and 30) is not implemented yet. When it is, it is treated as
   part of the base schema that ingest always writes.
-- Content the definitions do not describe fails a read without a schema, and a stored read with
-  one, by the check #2884 adds. A read of NDJSON, bundles, XML or a stream with a defined schema
-  drops it silently (FR-006). #2925 may change that for every path at once.
+- Content the definitions do not describe is dropped silently from a read of NDJSON, bundles, XML
+  or a stream, with or without a defined schema (FR-006, #2884 FR-006). A stored schema or a defined
+  schema holding a field for it fails the check #2884 adds. #2925 may change that for every path at
+  once.
 - A stream written with Spark's own streaming writer gets no Pathling projection at write time. It
   does not need one, because `encode` has already projected it.
 
