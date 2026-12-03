@@ -41,9 +41,7 @@ import au.csiro.pathling.fhirpath.comparison.QuantityComparator;
 import au.csiro.pathling.fhirpath.encoding.CodingSchema;
 import au.csiro.pathling.fhirpath.encoding.QuantityEncoding;
 import au.csiro.pathling.sql.misc.QuantityToLiteral;
-import au.csiro.pathling.utilities.SystemDecimal;
 import jakarta.annotation.Nonnull;
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -155,21 +153,7 @@ public class QuantityCollection extends Collection implements Comparable, String
   @Nonnull
   public static QuantityCollection fromLiteral(@Nonnull final String quantityLiteral) {
     final FhirPathQuantity quantity = FhirPathQuantity.parse(quantityLiteral);
-    final BigDecimal value = quantity.getValue();
-    if (value.precision() - value.scale() > SystemDecimal.INTEGER_DIGITS) {
-      throw new InvalidUserInputError(
-          "Quantity literal exceeded maximum integer digits supported ("
-              + SystemDecimal.INTEGER_DIGITS
-              + "): "
-              + quantityLiteral);
-    }
-    if (value.scale() > SystemDecimal.SCALE) {
-      throw new InvalidUserInputError(
-          "Quantity literal exceeded maximum scale supported ("
-              + SystemDecimal.SCALE
-              + "): "
-              + quantityLiteral);
-    }
+    DecimalCollection.requireFitsSystemDecimal(quantity.getValue(), "Quantity", quantityLiteral);
     return QuantityCollection.build(
         new DefaultRepresentation(QuantityEncoding.encodeLiteral(quantity)),
         Optional.of(LITERAL_DEFINITION));

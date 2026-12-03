@@ -595,17 +595,19 @@ public final class QuantityEncoding {
    * Encodes a FhirPathQuantity to a Row of the content of a System quantity, {@link #dataType()},
    * as a function that builds a quantity returns it. It carries no canonical form (rule A). Its
    * value is a computed number, such as the result of a unit conversion, rounded to System.Decimal.
+   * A quantity whose value does not fit System.Decimal has no System form, as with {@link
+   * #encodeParsed}, so it is null.
    *
    * @param quantity the FhirPathQuantity to encode
-   * @return the Row representation of the quantity
+   * @return the Row representation of the quantity, or null where its value does not fit
    */
-  @Nonnull
+  @Nullable
   public static Row encode(@Nonnull final FhirPathQuantity quantity) {
-    return RowFactory.create(
-        numericOf(quantity.getValue()),
-        quantity.getUnitName(),
-        quantity.getCode(),
-        quantity.getSystem());
+    final BigDecimal value = numericOf(quantity.getValue());
+    return value == null
+        ? null
+        : RowFactory.create(
+            value, quantity.getUnitName(), quantity.getCode(), quantity.getSystem());
   }
 
   /**

@@ -153,24 +153,39 @@ public class DecimalCollection extends Collection
   @Nonnull
   public static BigDecimal parseLiteral(final @Nonnull String literal) {
     final BigDecimal value = new BigDecimal(literal);
+    requireFitsSystemDecimal(value, "Decimal", literal);
+    return value;
+  }
 
-    // A literal with more integer digits than the type holds would become null wherever it is cast
-    // to the type. Together with the scale, this also bounds the literal's precision.
+  /**
+   * Checks that the value of a literal fits System.Decimal, {@link SystemDecimal#TYPE}, so that it
+   * is an error rather than a null or rounded value wherever it is cast to the type.
+   *
+   * @param value the value of the literal
+   * @param kind the kind of literal, such as {@code Decimal}, for the error message
+   * @param literal the FHIRPath representation of the literal, for the error message
+   * @throws InvalidUserInputError if the value has more integer or fractional digits than
+   *     System.Decimal holds
+   */
+  static void requireFitsSystemDecimal(
+      @Nonnull final BigDecimal value, @Nonnull final String kind, @Nonnull final String literal) {
+    // Together with the scale, the integer digits also bound the literal's precision.
     if (value.precision() - value.scale() > SystemDecimal.INTEGER_DIGITS) {
       throw new InvalidUserInputError(
-          "Decimal literal exceeded maximum integer digits supported ("
+          kind
+              + " literal exceeded maximum integer digits supported ("
               + SystemDecimal.INTEGER_DIGITS
               + "): "
               + literal);
     }
-    if (value.scale() > DecimalCollection.getDecimalType().scale()) {
+    if (value.scale() > SystemDecimal.SCALE) {
       throw new InvalidUserInputError(
-          "Decimal literal exceeded maximum scale supported ("
-              + DecimalCollection.getDecimalType().scale()
+          kind
+              + " literal exceeded maximum scale supported ("
+              + SystemDecimal.SCALE
               + "): "
               + literal);
     }
-    return value;
   }
 
   /**

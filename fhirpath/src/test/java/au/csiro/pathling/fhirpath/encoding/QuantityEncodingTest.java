@@ -94,7 +94,11 @@ class QuantityEncodingTest {
       @Nonnull final String value, @Nullable final String expected) {
     final Row encoded =
         QuantityEncoding.encode(FhirPathQuantity.ofUcum(new BigDecimal(value), "g"));
-    assertThat(encoded.get(0)).isEqualTo(expected == null ? null : new BigDecimal(expected));
+    if (expected == null) {
+      assertThat(encoded).isNull();
+    } else {
+      assertThat(encoded.get(0)).isEqualTo(new BigDecimal(expected));
+    }
   }
 
   /**

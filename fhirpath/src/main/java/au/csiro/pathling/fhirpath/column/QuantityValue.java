@@ -17,14 +17,12 @@
 
 package au.csiro.pathling.fhirpath.column;
 
+import static au.csiro.pathling.sql.SqlFunctions.bind;
 import static au.csiro.pathling.sql.SqlFunctions.let;
-import static org.apache.spark.sql.functions.array;
 import static org.apache.spark.sql.functions.callUDF;
 import static org.apache.spark.sql.functions.coalesce;
-import static org.apache.spark.sql.functions.element_at;
 import static org.apache.spark.sql.functions.lit;
 import static org.apache.spark.sql.functions.not;
-import static org.apache.spark.sql.functions.transform;
 import static org.apache.spark.sql.functions.when;
 
 import au.csiro.pathling.encoders.ColumnFunctions;
@@ -34,7 +32,6 @@ import au.csiro.pathling.fhirpath.unit.UcumUnit;
 import au.csiro.pathling.sql.misc.ConvertQuantityToUnit;
 import jakarta.annotation.Nonnull;
 import java.util.function.BinaryOperator;
-import java.util.function.UnaryOperator;
 import org.apache.spark.sql.Column;
 
 /**
@@ -284,7 +281,7 @@ public class QuantityValue {
     // stage (#2893). Binding keeps the stage compiled, but the conversion itself is then always
     // interpreted, because Spark's transform is not code-generated. Binding it in generated code,
     // for example with Spark's With, is a candidate of #2889.
-    return bindOnce(
+    return bind(
         quantityColumn,
         qc -> {
           final QuantityValue bound = new QuantityValue(qc);
@@ -365,15 +362,5 @@ public class QuantityValue {
                   .and(QuantityEncoding.hasDecodableValue(qc))
                   .or(ucumConvertible));
         });
-  }
-
-  /**
-   * Evaluates a value once per row, deterministic or not, and passes it to a body. The body is
-   * interpreted, not code-generated, because Spark's transform is not.
-   */
-  @Nonnull
-  private static Column bindOnce(
-      @Nonnull final Column value, @Nonnull final UnaryOperator<Column> body) {
-    return element_at(transform(array(value), body::apply), 1);
   }
 }

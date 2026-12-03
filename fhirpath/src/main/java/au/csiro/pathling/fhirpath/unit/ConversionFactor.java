@@ -36,7 +36,7 @@ import lombok.Value;
  * <pre>
  *   // Convert 1000 mg to kg (factor = 1/1000)
  *   ConversionFactor factor = ConversionFactor.ofFraction(BigDecimal.ONE, new BigDecimal(1000));
- *   BigDecimal result = factor.apply(new BigDecimal(1000)); // = 1
+ *   BigDecimal result = factor.apply(new BigDecimal(1000), 8); // = 1
  * </pre>
  */
 @Value
@@ -48,22 +48,6 @@ class ConversionFactor {
 
   /** The denominator of the conversion factor fraction. */
   @Nonnull BigDecimal denominator;
-
-  /**
-   * Applies this conversion factor to a numeric value with the default precision.
-   *
-   * <p>The conversion is performed as: {@code value * numerator / denominator}
-   *
-   * <p>The result is calculated with {@value FhirPathUnit#DEFAULT_PRECISION} decimal places of
-   * precision using {@link RoundingMode#HALF_UP}, and trailing zeros are stripped.
-   *
-   * @param value the value to convert
-   * @return the converted value
-   */
-  @Nonnull
-  public BigDecimal apply(@Nonnull final BigDecimal value) {
-    return apply(value, FhirPathUnit.DEFAULT_PRECISION);
-  }
 
   /**
    * Applies this conversion factor to a numeric value, rounding the result to the given scale.
