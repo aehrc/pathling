@@ -38,19 +38,43 @@ not available, so `PathlingContext.create` fails, and in Scala and Java,
 `spark.sparkContext` is not available. See
 [Standard compute requirements and limitations](https://docs.databricks.com/aws/en/compute/standard-limitations).
 
+## Spark configuration
+
+Databricks writes timestamps to Parquet as `INT96` by default. Pathling stores
+the range annotations of dates as `INT64` microsecond timestamps (see
+[Timestamps](../io/schema.md#timestamps)), so writing to Parquet, Delta or a
+catalog table fails unless `spark.sql.parquet.outputTimestampType` is set to
+`TIMESTAMP_MICROS`. Add the following line to the Spark config of the cluster:
+
+```
+spark.sql.parquet.outputTimestampType TIMESTAMP_MICROS
+```
+
+Alternatively, set it in the notebook before writing:
+
+```python
+spark.conf.set("spark.sql.parquet.outputTimestampType", "TIMESTAMP_MICROS")
+```
+
 ## Unity Catalog
 
 ### Tables
 
-Use the [managed tables](../io/index.md#managed-tables) source and sink to read
-and write tables in
+Use the managed tables [source](../io/index.md#managed-tables) and
+[sink](../io/index.md#managed-tables-1) to read and write tables in
 [Unity Catalog](https://docs.databricks.com/aws/en/data-governance/unity-catalog/).
-Pass the catalog and schema together as the schema name:
+Pass the catalog and schema together as the schema name, and choose the Delta
+[table format](../io/index.md#table-format):
 
 ```python
 data = pc.read.tables("my_catalog.my_schema")
-data.write.tables("my_catalog.my_schema")
+data.write.tables("my_catalog.my_schema", format="delta")
 ```
+
+Databricks creates tables in Delta format by default, but the sink only drops
+and recreates a table when overwriting it if the format is given as `delta`.
+Without it, overwriting a table with data whose schema has changed fails with a
+`DELTA_METADATA_MISMATCH` error.
 
 Unity Catalog stores table names in lower case, for example `patient`. The
 source matches table names to resource types regardless of case.
@@ -58,21 +82,21 @@ source matches table names to resource types regardless of case.
 ### Files
 
 The NDJSON, FHIR Bundles, Parquet and Delta Lake sources, and the NDJSON and
-Parquet sinks, cannot use [volume](https://docs.databricks.com/aws/en/volumes/)
-paths such as `/Volumes/my_catalog/my_schema/my_volume/fhir`. These sources and
-sinks list, rename and delete files through the Hadoop FileSystem API, and
-Databricks does not support access to volumes by file path from JVM libraries
-(see
+Parquet sinks, do not support
+[volume](https://docs.databricks.com/aws/en/volumes/) paths such as
+`/Volumes/my_catalog/my_schema/my_volume/fhir`. These sources and sinks list,
+rename and delete files through the Hadoop FileSystem API, and Databricks does
+not support access to volumes by file path from JVM libraries (see
 [Work with files on Databricks](https://docs.databricks.com/aws/en/files/)).
 Reading from or writing to a volume path fails with an `INVALID_DBFS_MOUNT`
 error caused by `UC_VOLUMES_NOT_SUPPORTED`.
 
 Use the cloud storage URI of the files instead, within an
-[external location](https://docs.databricks.com/aws/en/connect/unity-catalog/cloud-storage/external-locations)
+[external location](https://docs.databricks.com/aws/en/connect/unity-catalog/cloud-storage#external-locations)
 that you have access to. For example, to load NDJSON files into Unity Catalog
 tables:
 
 ```python
 data = pc.read.ndjson("s3://my-bucket/fhir/ndjson")
-data.write.tables("my_catalog.my_schema")
+data.write.tables("my_catalog.my_schema", format="delta")
 ```
