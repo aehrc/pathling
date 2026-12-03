@@ -38,6 +38,14 @@ class ConversionFactorTest {
         ConversionFactor.ofFraction(new BigDecimal(2), new BigDecimal(3)).apply(new BigDecimal(6)));
   }
 
+  /** A result can be rounded to a whole number. */
+  @Test
+  void testScaleOfZeroRoundsToAWholeNumber() {
+    assertEquals(
+        BigDecimal.ONE,
+        ConversionFactor.ofFraction(BigDecimal.ONE, new BigDecimal(3)).apply(new BigDecimal(2), 0));
+  }
+
   /** A zero denominator is rejected, as it would make the conversion undefined. */
   @Test
   void testZeroDenominatorIsRejected() {

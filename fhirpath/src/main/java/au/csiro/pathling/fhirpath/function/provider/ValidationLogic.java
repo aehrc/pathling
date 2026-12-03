@@ -183,7 +183,7 @@ class ValidationLogic {
    *
    * <ul>
    *   <li>BOOLEAN: Always {@code true} (any boolean can cast to int)
-   *   <li>STRING: Check that it has the decimal format and its value fits System.Decimal
+   *   <li>STRING: Check if cast succeeds
    * </ul>
    *
    * @param sourceType The source FHIRPath type

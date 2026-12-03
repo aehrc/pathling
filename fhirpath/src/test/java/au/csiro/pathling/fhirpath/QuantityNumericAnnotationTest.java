@@ -167,6 +167,10 @@ class QuantityNumericAnnotationTest {
         // stored one has not, so it is empty and drops out of a combination as o3 and o4 do.
         arguments(BEYOND_THE_RANGE + ".toQuantity().exists()", everyObservation("false")),
         arguments(BEYOND_THE_RANGE + ".toQuantity().combine(7 'g').count()", everyObservation("1")),
+        // A unit conversion whose result is beyond System.Decimal is empty too: 1e39 nm.
+        arguments(
+            "(1000000000000000000000000000 'km').toQuantity('nm').exists()",
+            everyObservation("false")),
         arguments(
             value + ".combine(7 'g').count()", List.of("o1=2", "o2=2", "o3=1", "o4=1", "o5=2")),
         // Text converts only where the conversion gives a value, as for convertsToDecimal().

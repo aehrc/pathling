@@ -601,6 +601,13 @@ digits`._
 - [x] T081 The canonical form of a quantity parsed from text is read through the per-thread memoised
       canonicalisation, as a stored quantity's is, not computed afresh for every row.
 
+## Review round 5 fixes
+
+- [x] T082 A unit conversion whose result is `1e30` or more is empty, not a quantity without a
+      value, as a quantity parsed from text is. Test: a new case in `QuantityNumericAnnotationTest`.
+- [x] T083 A calendar duration conversion accepts a scale of 0, as it did before T080. Test:
+      `ConversionFactorTest.testScaleOfZeroRoundsToAWholeNumber`.
+
 ---
 
 ## Dependencies & Execution Order

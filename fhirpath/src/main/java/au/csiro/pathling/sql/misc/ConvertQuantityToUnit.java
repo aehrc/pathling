@@ -72,6 +72,9 @@ public class ConvertQuantityToUnit implements SqlFunction2<Row, String, Row> {
     return Optional.ofNullable(QuantityEncoding.decode(quantityRow))
         .flatMap(q -> q.convertToUnit(requireNonNull(targetUnit), SystemDecimal.SCALE))
         .map(QuantityEncoding::encode)
+        // A result of 1e30 or more has no System.Decimal value, so the conversion is empty, as a
+        // quantity parsed from text with such a value is.
+        .filter(row -> !row.isNullAt(0))
         .orElse(null);
   }
 }
