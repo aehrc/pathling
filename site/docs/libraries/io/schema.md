@@ -85,8 +85,8 @@ their text. Pathling's own queries compute with decimals at a precision of 38
 and a scale of 8. They read a decimal's numeric annotation where it is stored
 (see [Annotations](#annotations)), or otherwise decode the text to the value the
 annotation would hold, so the text is rounded once, to eight fractional digits:
-`0.123456495` gives `0.12345650`. A stored decimal with more than 30 integer
-digits has no value in a query.
+`0.123456495` gives `0.12345650`. A stored decimal whose magnitude, once rounded
+to eight fractional digits, is 10^30 or more has no value in a query.
 
 ### What is not stored
 

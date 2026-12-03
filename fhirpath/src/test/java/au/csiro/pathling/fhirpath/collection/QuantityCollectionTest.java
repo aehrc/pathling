@@ -294,7 +294,8 @@ class QuantityCollectionTest {
         "(value.ofType(Quantity).value.toString() + ' \\'' + value.ofType(Quantity).code + '\\'')"
             + ".toQuantity().toQuantity('g')",
         "value.ofType(Quantity).toQuantity('mg') = 1500 'mg'",
-        "value.ofType(Quantity).toQuantity('mg') > 1 'g'");
+        "value.ofType(Quantity).toQuantity('mg') > 1 'g'",
+        "value.ofType(Quantity).convertsToQuantity('mg')");
   }
 
   /**

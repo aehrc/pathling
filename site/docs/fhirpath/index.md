@@ -282,7 +282,8 @@ digits. Decimal text, whether stored or converted with `toDecimal()`, is
 rounded half away from zero to eight fractional digits, so `'0.123456495'.toDecimal()`
 is `0.12345650`. A decimal or quantity literal may have up to eight fractional
 digits and 30 integer digits, and a literal beyond either limit is an error.
-Any other value of 10^30 or more, including the result of arithmetic, is empty,
+Any other value whose magnitude, once rounded, is 10^30 or more, including the
+result of arithmetic, is empty,
 and `convertsToDecimal()` and `convertsToQuantity()` return `false` for text
 whose value is out of range.
 

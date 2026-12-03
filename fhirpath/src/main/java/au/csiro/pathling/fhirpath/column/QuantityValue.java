@@ -18,7 +18,6 @@
 package au.csiro.pathling.fhirpath.column;
 
 import static au.csiro.pathling.sql.SqlFunctions.bind;
-import static au.csiro.pathling.sql.SqlFunctions.let;
 import static org.apache.spark.sql.functions.callUDF;
 import static org.apache.spark.sql.functions.coalesce;
 import static org.apache.spark.sql.functions.lit;
@@ -334,7 +333,8 @@ public class QuantityValue {
    */
   @Nonnull
   public Column convertibleToUnit(@Nonnull final Column targetUnit) {
-    return let(
+    // The quantity is bound once, as it is for toUnit, because the check reads it many times.
+    return bind(
         quantityColumn,
         qc -> {
           final QuantityValue bound = new QuantityValue(qc);

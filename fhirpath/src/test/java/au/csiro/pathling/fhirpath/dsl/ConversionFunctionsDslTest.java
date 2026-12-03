@@ -824,6 +824,9 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
             toQuantity("3 months"),
             "'3 months'.toQuantity()",
             "toQuantity() parses calendar duration (months)")
+        .testEmpty(
+            "'1 Year'.toQuantity()",
+            "toQuantity() returns empty for a capitalised calendar duration")
         .group("toQuantity() - String sources (numeric literals)")
         .testEquals(
             toQuantity("42 '1'"),
@@ -1021,6 +1024,10 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testTrue(
             "'4 days'.convertsToQuantity()",
             "convertsToQuantity() returns true for calendar duration string")
+        .testFalse(
+            "'1 Year'.convertsToQuantity()",
+            "convertsToQuantity() returns false for a capitalised calendar duration, as"
+                + " toQuantity() is empty for it")
         .group("convertsToQuantity() - String sources (numeric literals)")
         .testTrue(
             "'42'.convertsToQuantity()",
