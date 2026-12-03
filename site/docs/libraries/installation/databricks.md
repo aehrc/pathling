@@ -40,13 +40,13 @@ not available, so `PathlingContext.create` fails, and in Scala and Java,
 
 ## Spark configuration
 
-Databricks writes timestamps to Parquet as `INT96` by default. Pathling stores
+Spark writes timestamps to Parquet as `INT96` by default. Pathling stores
 the range annotations of dates as `INT64` microsecond timestamps (see
 [Timestamps](../io/schema.md#timestamps)), so writing to Parquet, Delta or a
 catalog table fails unless `spark.sql.parquet.outputTimestampType` is set to
 `TIMESTAMP_MICROS`. Add the following line to the Spark config of the cluster:
 
-```
+```text
 spark.sql.parquet.outputTimestampType TIMESTAMP_MICROS
 ```
 
@@ -67,14 +67,15 @@ Pass the catalog and schema together as the schema name, and choose the Delta
 [table format](../io/index.md#table-format):
 
 ```python
-data = pc.read.tables("my_catalog.my_schema")
-data.write.tables("my_catalog.my_schema", format="delta")
+data = pc.read.tables("my_catalog.source_schema")
+data.write.tables("my_catalog.target_schema", format="delta")
 ```
 
 Databricks creates tables in Delta format by default, but the sink only drops
 and recreates a table when overwriting it if the format is given as `delta`.
 Without it, overwriting a table with data whose schema has changed fails with a
-`DELTA_METADATA_MISMATCH` error.
+`DELTA_METADATA_MISMATCH` error. An overwrite with the Delta format drops the
+table before writing, so do not write data back to the schema it was read from.
 
 Unity Catalog stores table names in lower case, for example `patient`. The
 source matches table names to resource types regardless of case.
