@@ -85,12 +85,6 @@ public class BulkDataSource extends AbstractSource {
             schemaSet);
   }
 
-  private BulkDataSource(
-      @Nonnull final PathlingContext context, @Nonnull final NdjsonSource ndjsonSource) {
-    super(context);
-    this.ndjsonSource = ndjsonSource;
-  }
-
   @Nonnull
   @Override
   public Dataset<Row> read(@Nullable final String resourceCode) {
@@ -106,14 +100,13 @@ public class BulkDataSource extends AbstractSource {
   @Override
   public QueryableDataSource map(
       @Nonnull final BiFunction<String, Dataset<Row>, Dataset<Row>> operator) {
-    return new BulkDataSource(context, (NdjsonSource) ndjsonSource.map(operator));
+    return ndjsonSource.map(operator);
   }
 
   @Override
   public @Nonnull QueryableDataSource filterByResourceType(
       @Nonnull final Predicate<String> resourceTypePredicate) {
-    return new BulkDataSource(
-        context, (NdjsonSource) ndjsonSource.filterByResourceType(resourceTypePredicate));
+    return ndjsonSource.filterByResourceType(resourceTypePredicate);
   }
 
   @Override
