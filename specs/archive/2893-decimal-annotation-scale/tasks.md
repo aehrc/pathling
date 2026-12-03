@@ -608,6 +608,14 @@ digits`._
 - [x] T083 A calendar duration conversion accepts a scale of 0, as it did before T080. Test:
       `ConversionFactorTest.testScaleOfZeroRoundsToAWholeNumber`.
 
+## Review round 6 fixes
+
+- [x] T084 A quantity literal with more than eight fractional digits is an error, as a decimal
+      literal is, by the owner's decision of 2026-12-03. This reverses the rounding kept in T078.
+      Tests: `QuantityNumericAnnotationTest.aQuantityLiteralBeyondTheScaleIsAnError`, and the
+      `AnnotatedTypesParityTest` cases that used such literals now parse the text with
+      `toQuantity()`.
+
 ---
 
 ## Dependencies & Execution Order

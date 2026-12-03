@@ -40,7 +40,6 @@ import au.csiro.pathling.fhirpath.comparison.Comparable;
 import au.csiro.pathling.fhirpath.comparison.QuantityComparator;
 import au.csiro.pathling.fhirpath.encoding.CodingSchema;
 import au.csiro.pathling.fhirpath.encoding.QuantityEncoding;
-import au.csiro.pathling.schema.annotation.kinds.DecimalNumericKind;
 import au.csiro.pathling.sql.misc.QuantityToLiteral;
 import au.csiro.pathling.utilities.SystemDecimal;
 import jakarta.annotation.Nonnull;
@@ -144,24 +143,30 @@ public class QuantityCollection extends Collection implements Comparable, String
   /**
    * Returns a new instance, parsed from a FHIRPath literal representing a calendar duration.
    *
-   * <p>A literal whose value has more integer digits than System.Decimal holds is an error, as a
-   * decimal literal is, rather than a quantity with no value.
+   * <p>A literal whose value has more integer or fractional digits than System.Decimal holds is an
+   * error, as a decimal literal is, rather than a quantity with no value or a rounded one.
    *
    * @param quantityLiteral the FHIRPath representation of the literal
    * @return A new instance of {@link QuantityCollection}
-   * @throws InvalidUserInputError if the value has more integer digits than System.Decimal holds
+   * @throws InvalidUserInputError if the value has more integer or fractional digits than
+   *     System.Decimal holds
    * @see <a href="https://hl7.org/fhirpath/#time-valued-quantities">Time-valued quantities</a>
    */
   @Nonnull
   public static QuantityCollection fromLiteral(@Nonnull final String quantityLiteral) {
     final FhirPathQuantity quantity = FhirPathQuantity.parse(quantityLiteral);
     final BigDecimal value = quantity.getValue();
-    // The range is tested on the value as System.Decimal holds it, because rounding to its scale
-    // can carry into a further integer digit.
-    if (DecimalNumericKind.annotationValue(value) == null) {
+    if (value.precision() - value.scale() > SystemDecimal.INTEGER_DIGITS) {
       throw new InvalidUserInputError(
           "Quantity literal exceeded maximum integer digits supported ("
               + SystemDecimal.INTEGER_DIGITS
+              + "): "
+              + quantityLiteral);
+    }
+    if (value.scale() > SystemDecimal.SCALE) {
+      throw new InvalidUserInputError(
+          "Quantity literal exceeded maximum scale supported ("
+              + SystemDecimal.SCALE
               + "): "
               + quantityLiteral);
     }

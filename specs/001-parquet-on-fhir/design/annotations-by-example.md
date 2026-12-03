@@ -384,11 +384,11 @@ a value the System.Decimal cannot hold has no canonical form. The exact value ke
 that canonicalisation itself would otherwise lose. So annotated and unannotated data give the same
 answers:
 
-| Quantity from            | Canonical form from                                                                                                              |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| Stored data              | The stored annotation, or else its System.Decimal value (`__numeric`, or the decoded text), where an operation reads it          |
-| A literal                | Its System.Decimal value, at plan time. So `0.000000001 's'` is 0 s, and `1 'ns' = 0.000000001 's'` is false, a known limitation |
-| Arithmetic or a function | The decimal value                                                                                                                |
+| Quantity from            | Canonical form from                                                                                                     |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Stored data              | The stored annotation, or else its System.Decimal value (`__numeric`, or the decoded text), where an operation reads it |
+| A literal                | Its System.Decimal value, at plan time. A literal with more than eight fractional digits is an error (#2893)            |
+| Arithmetic or a function | The decimal value                                                                                                       |
 
 ### 4.4 System.Coding: `{system, code, version, display, userSelected}` (decision 150)
 

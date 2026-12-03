@@ -192,17 +192,25 @@ class QuantityNumericAnnotationTest {
    */
   @ParameterizedTest(name = "{0}")
   @ValueSource(
-      strings = {
-        "1000000000000000000000000000000 'g'",
-        "123456789012345678901234567890123 'g'",
-        // Thirty integer digits that rounding to eight places carries into a thirty-first.
-        "999999999999999999999999999999.999999999 'g'"
-      })
+      strings = {"1000000000000000000000000000000 'g'", "123456789012345678901234567890123 'g'"})
   void aQuantityLiteralBeyondTheRangeIsAnError(@Nonnull final String literal) {
     final Dataset<Row> data = Objects.requireNonNull(datasets.get("read"));
     assertThatThrownBy(() -> evaluate(data, "(" + literal + ").value"))
         .isInstanceOf(InvalidUserInputError.class)
         .hasMessage("Quantity literal exceeded maximum integer digits supported (30): " + literal);
+  }
+
+  /**
+   * A quantity literal with more fractional digits than System.Decimal holds is an error, as a
+   * decimal literal is, rather than a rounded quantity.
+   */
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"1.000000001 'mg'", "999999999999999999999999999999.999999999 'g'"})
+  void aQuantityLiteralBeyondTheScaleIsAnError(@Nonnull final String literal) {
+    final Dataset<Row> data = Objects.requireNonNull(datasets.get("read"));
+    assertThatThrownBy(() -> evaluate(data, "(" + literal + ").value"))
+        .isInstanceOf(InvalidUserInputError.class)
+        .hasMessage("Quantity literal exceeded maximum scale supported (8): " + literal);
   }
 
   /** The same result for every observation. */

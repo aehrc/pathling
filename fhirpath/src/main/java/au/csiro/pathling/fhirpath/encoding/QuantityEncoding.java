@@ -668,10 +668,8 @@ public final class QuantityEncoding {
   /**
    * Computes the canonical form of a quantity known when the plan is built, from its value rounded
    * to eight fractional digits, as a stored quantity's canonical form is computed (FR-008). A
-   * literal with more fractional digits loses them: {@code 0.000000001 's'} is 0 s, although {@code
-   * 1 'ns'} canonicalises to exactly 0.000000001 s. A value with more integer digits than the
-   * numeric annotation holds, such as {@code 1e30} parsed from text, has no canonical form; a
-   * literal with such a value is an error before it is encoded.
+   * literal with more fractional or integer digits than System.Decimal holds is an error before it
+   * is encoded.
    */
   @Nullable
   private static CanonicalQuantity canonicalOf(@Nonnull final FhirPathQuantity quantity) {

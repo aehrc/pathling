@@ -559,12 +559,14 @@ class AnnotatedTypesParityTest {
         // "1 ns" canonicalises to 0.000000001 s, and "0.000001 ns" to 0.000000000000001 s, beyond
         // the scale of the System.Decimal.
         Arguments.of("valueQuantity = 1000 'ps'", List.of("o5=null", "o6=true")),
-        // A literal is canonicalised from its value rounded to eight places too, so 0.000000001 's'
-        // is 0 s: a known limitation of the eight fractional digits, though 1 'ns' is exactly 1e-9
-        // s.
-        Arguments.of("valueQuantity = 0.000000001 's'", List.of("o5=null", "o6=false")),
-        Arguments.of("1 'ns' = 0.000000001 's'", List.of("o5=false", "o6=false")),
-        Arguments.of("0.000000001 's' = 0 's'", List.of("o5=true", "o6=true")),
+        // A quantity parsed from text is canonicalised from its value rounded to eight places too,
+        // so 0.000000001 s is 0 s: a known limitation of the eight fractional digits, though 1 'ns'
+        // is exactly 1e-9 s. A literal with that value is an error.
+        Arguments.of(
+            "valueQuantity = '0.000000001 \\'s\\''.toQuantity()", List.of("o5=null", "o6=false")),
+        Arguments.of(
+            "1 'ns' = '0.000000001 \\'s\\''.toQuantity()", List.of("o5=false", "o6=false")),
+        Arguments.of("'0.000000001 \\'s\\''.toQuantity() = 0 's'", List.of("o5=true", "o6=true")),
         Arguments.of("valueQuantity < 1 'us'", List.of("o5=null", "o6=true")),
         Arguments.of("component.valueQuantity.first() > 0 's'", List.of("o5=null", "o6=true")),
         Arguments.of("component.valueQuantity.first() = 1 'fs'", List.of("o5=null", "o6=true")));
@@ -638,8 +640,7 @@ class AnnotatedTypesParityTest {
             "'1.0000001 \\'g\\''.toQuantity() = 1.0000001 'g'", List.of("o8=true", "o9=true")),
         Arguments.of("'1.0000001 \\'g\\''.toQuantity() = 1 'g'", List.of("o8=false", "o9=false")),
         Arguments.of(
-            "'1.234567891 \\'mg\\''.toQuantity() = 1.234567891 'mg'",
-            List.of("o8=true", "o9=true")),
+            "'1.234567891 \\'mg\\''.toQuantity() = 1.23456789 'mg'", List.of("o8=true", "o9=true")),
         Arguments.of(
             "'1.0000001 \\'g\\''.toQuantity() = valueQuantity", List.of("o8=false", "o9=true")));
   }
