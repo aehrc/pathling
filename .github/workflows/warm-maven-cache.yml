@@ -15,6 +15,7 @@ on:
       - "**/pom.xml"
       - ".github/actions/setup-java-maven/**"
       - ".github/workflows/warm-maven-cache.yml"
+      - ".github/scripts/mvn_evaluate.sh"
   schedule:
     # Every Sunday at 01:00 UTC.
     - cron: "0 1 * * 0"
@@ -54,6 +55,12 @@ jobs:
       - name: Resolve the test framework provider
         run: mvn --batch-mode verify -pl utilities
         timeout-minutes: 10
+
+      # The jobs read values from the POMs with the help plugin, at the version pinned in this
+      # script, so it is resolved here rather than downloaded by each of them.
+      - name: Resolve the help plugin
+        run: .github/scripts/mvn_evaluate.sh project.version
+        timeout-minutes: 5
 
       - name: Resolve the analysis plugins
         run: |

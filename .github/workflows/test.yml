@@ -175,7 +175,7 @@ jobs:
       - name: Get project version
         id: get-version
         run: |
-          VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)
+          VERSION=$(.github/scripts/mvn_evaluate.sh project.version)
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Pathling version: $VERSION"
 

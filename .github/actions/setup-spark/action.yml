@@ -1,5 +1,5 @@
 # Ensures Apache Spark is available and sets SPARK_HOME. Requires Java and Maven
-# to be set up first (for mvn help:evaluate).
+# to be set up first (for .github/scripts/mvn_evaluate.sh).
 #
 # Author: John Grimes
 
@@ -15,12 +15,10 @@ runs:
       id: versions
       shell: bash
       run: |
-        SPARK_VERSION=$(mvn help:evaluate \
-          -Dexpression=pathling.Rapi.sparkVersion \
-          -pl lib/R -q -DforceStdout)
-        HADOOP_VERSION=$(mvn help:evaluate \
-          -Dexpression=pathling.Rapi.hadoopMajorVersion \
-          -pl lib/R -q -DforceStdout)
+        SPARK_VERSION=$(.github/scripts/mvn_evaluate.sh \
+          pathling.Rapi.sparkVersion -pl lib/R)
+        HADOOP_VERSION=$(.github/scripts/mvn_evaluate.sh \
+          pathling.Rapi.hadoopMajorVersion -pl lib/R)
         echo "spark=${SPARK_VERSION}" >> "$GITHUB_OUTPUT"
         echo "hadoop=${HADOOP_VERSION}" >> "$GITHUB_OUTPUT"
         echo "Spark version: ${SPARK_VERSION}, Hadoop version: ${HADOOP_VERSION}"
