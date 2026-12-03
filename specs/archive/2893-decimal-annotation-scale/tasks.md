@@ -595,6 +595,11 @@ digits`._
       to `1e30` is an error (decision (a) of 2026-12-02). Its fractional digits are rounded, not
       rejected as a decimal literal's are. Test: `aQuantityLiteralBeyondTheRangeIsAnError`.
 - [x] T079 The annotation's precision, scale and type are `SystemDecimal`'s, so they cannot drift.
+- [x] T080 A conversion through a calendar duration is rounded once, at the scale asked for: the
+      last calendar step rounds at it instead of at 15 places. Test:
+      `FhirPathQuantityTest.calendarDurationConversionIsRoundedOnceAtTheScale`.
+- [x] T081 The canonical form of a quantity parsed from text is read through the per-thread memoised
+      canonicalisation, as a stored quantity's is, not computed afresh for every row.
 
 ---
 

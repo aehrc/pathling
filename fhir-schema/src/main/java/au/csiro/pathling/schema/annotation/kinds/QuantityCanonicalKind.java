@@ -305,11 +305,17 @@ public final class QuantityCanonicalKind extends AnnotationKind {
   }
 
   /**
-   * The exact canonical form of a quantity's value, system and code, from this thread's cache where
-   * it holds it.
+   * Returns the exact canonical form of a quantity's value, system and code, from this thread's
+   * cache where it holds it, as the annotations are computed: from the value rounded to eight
+   * fractional digits.
+   *
+   * @param value the text of the value, or null
+   * @param system the system of the unit, or null
+   * @param code the code of the unit, or null
+   * @return the exact canonical form, or empty where there is none
    */
   @Nonnull
-  private static Optional<CanonicalQuantity> exactOf(
+  public static Optional<CanonicalQuantity> exactOf(
       @Nullable final String value, @Nullable final String system, @Nullable final String code) {
     if (value == null) {
       return Optional.empty();

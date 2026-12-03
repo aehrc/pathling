@@ -637,7 +637,12 @@ public final class QuantityEncoding {
     if (value == null) {
       return null;
     }
-    final CanonicalQuantity exact = QuantityCanonicalKind.toExact(canonicalOf(quantity));
+    // A row is parsed for every row of the data, so its canonical form is memoised, as a stored
+    // quantity's is where a comparison computes it.
+    final CanonicalQuantity exact =
+        QuantityCanonicalKind.exactOf(
+                quantity.getValue().toPlainString(), quantity.getSystem(), quantity.getCode())
+            .orElse(null);
     return RowFactory.create(
         value,
         quantity.getUnitName(),

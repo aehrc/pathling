@@ -636,6 +636,27 @@ class FhirPathQuantityTest {
 
   /** Computes the canonical form a quantity's annotations carry. */
   @Nullable
+  /**
+   * A calendar duration conversion is rounded once, at the scale asked for. The exact result,
+   * 0.0000000049999996829…, rounds to 0 at eight places; rounded first at fifteen places it would
+   * be 0.000000005, which then rounds up.
+   */
+  @ParameterizedTest
+  @MethodSource("calendarConversionsNearHalf")
+  void calendarDurationConversionIsRoundedOnceAtTheScale(@Nonnull final FhirPathQuantity source) {
+    final FhirPathQuantity result = source.convertToUnit("year", 8).orElse(null);
+    assertNotNull(result);
+    assertEquals(0, BigDecimal.ZERO.compareTo(result.getValue()), "got " + result.getValue());
+  }
+
+  @Nonnull
+  static Stream<FhirPathQuantity> calendarConversionsNearHalf() {
+    final BigDecimal seconds = new BigDecimal("0.15767999");
+    return Stream.of(
+        FhirPathQuantity.ofUnit(seconds, CalendarDurationUnit.SECOND),
+        FhirPathQuantity.ofUcum(seconds, "s"));
+  }
+
   private static CanonicalQuantity canonicalOf(@Nonnull final FhirPathQuantity quantity) {
     return QuantityCanonicalKind.canonicalOf(
         quantity.getValue(), quantity.getSystem(), quantity.getCode());
