@@ -26,8 +26,8 @@ import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.List;
 import org.apache.spark.sql.Column;
+import org.apache.spark.sql.types.StructType;
 
 /**
  * The numeric annotation of a decimal, {@code __numeric}: the value of the decimal's stored text,
@@ -46,7 +46,7 @@ public final class DecimalNumericKind extends AnnotationKind {
   @Nonnull public static final DecimalNumericKind INSTANCE = new DecimalNumericKind();
 
   private DecimalNumericKind() {
-    super(AnnotationSwitch.NUMERIC, List.of(NUMERIC_ANNOTATION));
+    super(AnnotationSwitch.NUMERIC, new StructType().add(NUMERIC_ANNOTATION, SystemDecimal.TYPE));
   }
 
   /**

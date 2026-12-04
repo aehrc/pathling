@@ -131,7 +131,7 @@ of its T024 and T025, and its moved lines of T049.
 
 ### Implementation
 
-- [ ] T010 [US1] Give each annotation field its stored type (`__numeric` as `SystemDecimal.TYPE`,
+- [x] T010 [US1] Give each annotation field its stored type (`__numeric` as `SystemDecimal.TYPE`,
       `__start` and `__end` as timestamps, `__canonical_code` as text, `__canonical_value_exact` as
       `ExactDecimal.TYPE`) in
       `fhir-schema/src/main/java/au/csiro/pathling/schema/annotation/AnnotationKind.java` and its kinds

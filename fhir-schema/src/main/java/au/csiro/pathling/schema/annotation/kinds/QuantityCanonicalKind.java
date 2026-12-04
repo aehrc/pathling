@@ -142,9 +142,13 @@ public final class QuantityCanonicalKind extends AnnotationKind {
           .withName("quantity_canonical_value_exact");
 
   private QuantityCanonicalKind() {
+    // The kind is created before EXACT_VALUE_TYPE is initialised, so the type is taken from its
+    // source.
     super(
         AnnotationSwitch.CANONICAL,
-        List.of(CANONICAL_CODE_ANNOTATION, CANONICAL_VALUE_EXACT_ANNOTATION));
+        new StructType()
+            .add(CANONICAL_CODE_ANNOTATION, DataTypes.StringType)
+            .add(CANONICAL_VALUE_EXACT_ANNOTATION, ExactDecimal.TYPE));
   }
 
   /**
