@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import au.csiro.pathling.encoders.AnsiTestSupport;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.SchemaSets;
 import au.csiro.pathling.library.TestHelpers;
@@ -90,9 +91,10 @@ class SourceSchemasTest {
   @BeforeAll
   static void setUp() {
     spark =
-        TestHelpers.sparkBuilder()
-            .config("spark.sql.warehouse.dir", warehouse.resolve("spark-warehouse").toString())
-            .getOrCreate();
+        AnsiTestSupport.configureAnsiMode(
+            TestHelpers.sparkBuilder()
+                .config("spark.sql.warehouse.dir", warehouse.resolve("spark-warehouse").toString())
+                .getOrCreate());
     context = PathlingContext.create(spark);
     // Every kind of source is written once, since writing all of them for each test that reads
     // them would make this the slowest class in the module.

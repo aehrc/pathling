@@ -17,6 +17,7 @@
 
 package au.csiro.pathling.library;
 
+import au.csiro.pathling.encoders.AnsiTestSupport;
 import jakarta.annotation.Nonnull;
 import org.apache.spark.sql.SparkSession;
 import org.apache.spark.sql.SparkSession.Builder;
@@ -29,27 +30,20 @@ public class TestHelpers {
 
   @Nonnull
   public static SparkSession spark() {
-    return sparkBuilder().getOrCreate();
+    return AnsiTestSupport.configureAnsiMode(sparkBuilder().getOrCreate());
   }
 
   @Nonnull
   public static Builder sparkBuilder() {
-    final Builder builder =
-        SparkSession.builder()
-            .master("local[*]")
-            .appName("testing")
-            .config("spark.ui.enabled", "false")
-            .config("spark.driver.bindAddress", "localhost")
-            .config("spark.driver.host", "localhost")
-            .config("spark.sql.parquet.outputTimestampType", "TIMESTAMP_MICROS")
-            .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
-            .config(
-                "spark.sql.catalog.spark_catalog",
-                "org.apache.spark.sql.delta.catalog.DeltaCatalog");
-    // The suite also runs with ANSI mode off, selected by the property that the fhirpath harness
-    // reads, so that no conversion can depend on the setting.
-    return "false".equalsIgnoreCase(System.getProperty("pathling.test.ansiEnabled"))
-        ? builder.config("spark.sql.ansi.enabled", false)
-        : builder;
+    return SparkSession.builder()
+        .master("local[*]")
+        .appName("testing")
+        .config("spark.ui.enabled", "false")
+        .config("spark.driver.bindAddress", "localhost")
+        .config("spark.driver.host", "localhost")
+        .config("spark.sql.parquet.outputTimestampType", "TIMESTAMP_MICROS")
+        .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
+        .config(
+            "spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog");
   }
 }

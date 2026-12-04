@@ -19,6 +19,7 @@ package au.csiro.pathling.library.io;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import au.csiro.pathling.encoders.AnsiTestSupport;
 import au.csiro.pathling.library.TestHelpers;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -51,7 +52,7 @@ class DeltaSparkCompatibilityTest {
   @BeforeAll
   static void setUp() throws IOException {
     temporaryDirectory = Files.createTempDirectory("pathling-delta-compatibility-test-");
-    spark = TestHelpers.sparkBuilder().getOrCreate();
+    spark = AnsiTestSupport.configureAnsiMode(TestHelpers.sparkBuilder().getOrCreate());
   }
 
   /** Tear down Spark and remove the temporary directory. */

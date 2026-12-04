@@ -19,6 +19,7 @@ package au.csiro.pathling.io;
 
 import au.csiro.pathling.definition.DefinitionContext;
 import au.csiro.pathling.definition.fhir.FhirDefinitionContext;
+import au.csiro.pathling.encoders.AnsiTestSupport;
 import au.csiro.pathling.schema.SchemaConfiguration;
 import ca.uhn.fhir.context.FhirContext;
 import jakarta.annotation.Nonnull;
@@ -66,9 +67,7 @@ final class TransformFixtures {
               .getOrCreate();
       // The suite also runs with ANSI mode off, selected by the property that the fhirpath
       // harness reads, so that no conversion can depend on the setting.
-      if ("false".equalsIgnoreCase(System.getProperty("pathling.test.ansiEnabled"))) {
-        session.conf().set("spark.sql.ansi.enabled", false);
-      }
+      AnsiTestSupport.configureAnsiMode(session);
     }
     return session;
   }

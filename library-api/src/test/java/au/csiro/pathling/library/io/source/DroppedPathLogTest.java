@@ -21,6 +21,7 @@ import static au.csiro.pathling.library.io.source.SchemaSetSources.PATIENT;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import au.csiro.pathling.encoders.AnsiTestSupport;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
 import au.csiro.pathling.utilities.AnnotationNames;
@@ -72,9 +73,10 @@ class DroppedPathLogTest {
   @BeforeAll
   static void setUp() {
     spark =
-        TestHelpers.sparkBuilder()
-            .config("spark.sql.warehouse.dir", warehouse.resolve("spark-warehouse").toString())
-            .getOrCreate();
+        AnsiTestSupport.configureAnsiMode(
+            TestHelpers.sparkBuilder()
+                .config("spark.sql.warehouse.dir", warehouse.resolve("spark-warehouse").toString())
+                .getOrCreate());
     context = PathlingContext.create(spark);
   }
 

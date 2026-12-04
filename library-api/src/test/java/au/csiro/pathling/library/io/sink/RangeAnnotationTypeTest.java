@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import au.csiro.pathling.encoders.AnsiTestSupport;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
 import au.csiro.pathling.library.io.source.DatasetSource;
@@ -77,7 +78,7 @@ class RangeAnnotationTypeTest {
 
   @BeforeAll
   static void setUp() {
-    spark = TestHelpers.sparkBuilder().getOrCreate();
+    spark = AnsiTestSupport.configureAnsiMode(TestHelpers.sparkBuilder().getOrCreate());
     context = PathlingContext.create(spark);
   }
 
