@@ -28,6 +28,7 @@ cases = {
     '"" every row': ['{"id":1,"f":""}', '{"id":2,"f":""}'],
     '"" beside content': ['{"id":1,"f":""}', '{"id":2,"f":"x"}'],
     '"" beside a number': ['{"id":1,"f":""}', '{"id":2,"f":5}'],
+    '"" beside a boolean': ['{"id":1,"f":""}', '{"id":2,"f":true}'],
 }
 for name, rows in cases.items():
     for opt in ("default", "dropFieldIfAllNull"):

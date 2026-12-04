@@ -151,7 +151,8 @@ the same review. The owner's decisions on the second review of 2026-12-03 amend 
 ## R13. Structures are left as stored (2026-12-02)
 
 - **Decision**: OQ-A and the former US5 are dropped. A structure whose fields are all null, or all invalid,
-  is present. `{}` is stored as a structure with every field null, and `""` as `""` (where the field has content in other rows of the batch, R36); both are documented.
+  is present. `{}` is stored as a structure with every field null, and `""` as `""` (where the field has string content in other rows of the batch; beside numeric or
+  boolean content the read fails, R36); both are documented.
 - **Alternatives considered**: a spike on bottom-up emptiness; shallow emptiness of a literal `{}`; `""`
   made absent at ingest. Rejected.
 
@@ -503,12 +504,18 @@ Regenerating the plan against the code raised these points.
 
 - **Finding**: Spark infers a field that is `""` in every row of a batch as `NullType`, so with
   `dropFieldIfAllNull` (R18) it is left out, as `null`, `[]` and `{}` are. Beside content in other rows
-  the field is inferred from that content, and `""` is stored as `""`
-  (`nonconformant/values/empty-strings.ndjson` and `empty-strings-only.ndjson`). Measured in
-  `evidence/spark-json-probe.md`, Probe 3: `""` in every row gives `string` by default and is left
-  out with `dropFieldIfAllNull`; `""` beside `"x"` gives `string` and stores `""` either way.
-- **Decision**: `""` is stored as `""` only where the field has content in other rows of the batch. A field
-  holding only `""` across the batch is absent, and the documentation lists it with the other empty
-  content (FR-022.3).
+  the field is inferred from that content. Beside string content `""` is stored as `""`
+  (`nonconformant/values/empty-strings.ndjson` and `empty-strings-only.ndjson`). Beside numeric or
+  boolean content the field takes that type, `bigint` or `boolean`, so the check passes, and the
+  `FAILFAST` read then fails on the `""` row while it runs, with `EMPTY_JSON_FIELD_VALUE`, as a wrong JSON
+  type for a native field does (FR-008). Measured in `evidence/spark-json-probe.md`, Probe 3: `""` in
+  every row gives `string` by default and is left out with `dropFieldIfAllNull`; `""` beside `"x"` gives
+  `string` and stores `""`; `""` beside `5` gives `bigint` and beside `true` gives `boolean`, and both
+  reads fail; each the same with and without `dropFieldIfAllNull`.
+- **Decision**: `""` is stored as `""` only where the field has string content in other rows of the batch.
+  A field holding only `""` across the batch is absent, and the documentation lists it with the other
+  empty content (FR-022.3). Beside numeric or boolean content, `""` fails the read while it runs, and the
+  documentation lists it with the wrong JSON types for a native field; this case was recorded on the
+  owner's decision of 2026-12-04.
 - **Alternatives considered**: an inference pre-pass that keeps a `""` that is the only content. Rejected:
   it adds a pass over the data for content that is invalid for every parsed-text type.
