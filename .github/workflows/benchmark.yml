@@ -107,7 +107,7 @@ jobs:
           if [[ -n "$RELEASE_VERSION" ]]; then
             VERSION=$RELEASE_VERSION
           else
-            VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout -f utilities/pom.xml)
+            VERSION=$(.github/scripts/mvn_evaluate.sh project.version -f utilities/pom.xml)
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
