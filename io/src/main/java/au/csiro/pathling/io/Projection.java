@@ -169,7 +169,7 @@ public final class Projection {
    * ignored. Spark's own {@code sameType} compares field names as the session's resolver does,
    * which by default ignores case, so it would pass through a subtree whose names differ in case.
    */
-  private static boolean sameExactly(@Nonnull final DataType left, @Nonnull final DataType right) {
+  static boolean sameExactly(@Nonnull final DataType left, @Nonnull final DataType right) {
     if (left instanceof final StructType leftStruct
         && right instanceof final StructType rightStruct) {
       final StructField[] leftFields = leftStruct.fields();

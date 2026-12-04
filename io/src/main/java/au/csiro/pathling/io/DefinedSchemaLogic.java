@@ -113,6 +113,7 @@ final class DefinedSchemaLogic {
    */
   @Nonnull
   StructType canonicalSchema(@Nonnull final String resourceType, @Nonnull final StructType schema) {
-    return SchemaCanonicalisation.canonicalSchema(definitions, resourceType, schema);
+    return SchemaCanonicalisation.canonicalSchema(
+        StorableResourceType.require(definitions, resourceType), schema);
   }
 }
