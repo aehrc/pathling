@@ -151,7 +151,7 @@ the same review. The owner's decisions on the second review of 2026-12-03 amend 
 ## R13. Structures are left as stored (2026-12-02)
 
 - **Decision**: OQ-A and the former US5 are dropped. A structure whose fields are all null, or all invalid,
-  is present. `{}` is stored as a structure with every field null, and `""` as `""`; both are documented.
+  is present. `{}` is stored as a structure with every field null, and `""` as `""` (where the field has content in other rows of the batch, R36); both are documented.
 - **Alternatives considered**: a spike on bottom-up emptiness; shallow emptiness of a literal `{}`; `""`
   made absent at ingest. Rejected.
 
