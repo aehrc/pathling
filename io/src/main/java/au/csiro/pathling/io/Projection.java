@@ -218,8 +218,10 @@ public final class Projection {
       // A struct built field by field is never null, so where the source can be null the null case
       // has to be restored explicitly, or an absent nested struct would be written as one full of
       // nulls. Where the source cannot be null, the null branch is left out, since it would make
-      // the result nullable.
-      return nullable ? when(column.isNull(), lit(null).cast(target)).otherwise(rebuilt) : rebuilt;
+      // the result nullable. The null branch takes the type of the rebuilt struct, which keeps the
+      // source's leaf types, rather than the target's, which the two branches would then disagree
+      // on wherever a leaf type differs.
+      return nullable ? when(column.isNotNull(), rebuilt) : rebuilt;
     }
     if (sourceType instanceof final ArrayType source
         && targetType instanceof final ArrayType target) {
