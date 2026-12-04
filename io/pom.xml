@@ -150,6 +150,28 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-javadoc-plugin</artifactId>
       </plugin>
+      <!--
+           The test-jar carries the shared fixtures that the fhirpath and library-api tests read. The
+           logging configuration is left out, because logback-test.xml would take precedence over
+           the logback.xml of the modules that depend on it.
+       -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <executions>
+          <execution>
+            <goals>
+              <goal>test-jar</goal>
+            </goals>
+          </execution>
+        </executions>
+        <configuration>
+          <excludes>
+            <exclude>**/logback.xml</exclude>
+            <exclude>**/logback-test.xml</exclude>
+          </excludes>
+        </configuration>
+      </plugin>
     </plugins>
   </build>
 
