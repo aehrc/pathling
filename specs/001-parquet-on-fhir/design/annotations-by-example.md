@@ -3,6 +3,14 @@
 **Date:** 2026-11-06 · **Companion to:** [`annotations-in-the-engine.md`](annotations-in-the-engine.md) ·
 **Decisions:** 140–152 in [`../evidence/decisions.md`](../evidence/decisions.md)
 
+> **Amended by #2893 (2026-12-01, revised 2026-12-02 by
+> [ADR-0009](../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md)):** the
+> numeric annotation `__numeric` is now `DECIMAL(38,8)`, rounded half-up, and System.Decimal is
+> the same type, so a decimal has one eight-place value and canonical quantities are computed from
+> it. Arithmetic keeps the fractional digits Spark gives each operator. The `DECIMAL(38,6)` values
+> in this document, for the annotation and for System.Decimal, predate that change; see
+> `specs/001-parquet-on-fhir/contracts/storage-layout.md` and `engine-semantics.md`.
+
 This document shows, on one example resource, how each annotation is stored in the Parquet on FHIR
 layout and how each value is represented inside the FHIRPath engine. It illustrates the design and
 decides nothing; where the two disagree, the design and the decisions govern.
@@ -28,21 +36,43 @@ decides nothing; where the two disagree, the design and the decisions govern.
 
 ```json
 {
-  "resourceType": "Observation",
-  "id": "obs1",
-  "status": "final",
-  "code": { "coding": [ { "system": "http://loinc.org", "code": "29463-7", "display": "Body weight" } ] },
-  "effectiveDateTime": "2024-03-15T10:30+10:00",
-  "_effectiveDateTime": {
-    "extension": [ { "url": "http://example.org/source", "valueString": "device" } ]
-  },
-  "issued": "2024-03-15T10:31:12.345+10:00",
-  "valueQuantity": { "value": 72.50, "unit": "kg", "system": "http://unitsofmeasure.org", "code": "kg" },
-  "component": [
-    { "code": { "text": "height" },
-      "valueQuantity": { "value": 180, "unit": "cm", "system": "http://unitsofmeasure.org", "code": "cm" } },
-    { "code": { "text": "note" } }
-  ]
+    "resourceType": "Observation",
+    "id": "obs1",
+    "status": "final",
+    "code": {
+        "coding": [
+            {
+                "system": "http://loinc.org",
+                "code": "29463-7",
+                "display": "Body weight"
+            }
+        ]
+    },
+    "effectiveDateTime": "2024-03-15T10:30+10:00",
+    "_effectiveDateTime": {
+        "extension": [
+            { "url": "http://example.org/source", "valueString": "device" }
+        ]
+    },
+    "issued": "2024-03-15T10:31:12.345+10:00",
+    "valueQuantity": {
+        "value": 72.5,
+        "unit": "kg",
+        "system": "http://unitsofmeasure.org",
+        "code": "kg"
+    },
+    "component": [
+        {
+            "code": { "text": "height" },
+            "valueQuantity": {
+                "value": 180,
+                "unit": "cm",
+                "system": "http://unitsofmeasure.org",
+                "code": "cm"
+            }
+        },
+        { "code": { "text": "note" } }
+    ]
 }
 ```
 
@@ -56,59 +86,69 @@ specification's owner (D4–D6, decision 149), and the engine is designed agains
 
 ```json
 {
-  "id": "obs1",
-  "status": "final",
-  "code": { "coding": [ { "system": "http://loinc.org", "code": "29463-7", "display": "Body weight" } ] },
-
-  "effectiveDateTime": "2024-03-15T10:30+10:00",
-  "_effectiveDateTime": {
-    "id": null,
-    "extension": [ { "url": "http://example.org/source", "valueString": "device" } ],
-    "__start": "2024-03-15T00:30:00.000Z",
-    "__end":   "2024-03-15T00:30:59.999999Z"
-  },
-
-  "issued": "2024-03-15T10:31:12.345+10:00",
-  "_issued": {
-    "__start": "2024-03-15T00:31:12.345Z",
-    "__end":   "2024-03-15T00:31:12.345Z"
-  },
-
-  "valueQuantity": {
-    "value": "72.50",
-    "_value": { "__numeric": 72.500000 },
-    "unit": "kg",
-    "system": "http://unitsofmeasure.org",
-    "code": "kg",
-    "__canonical_code": "g",
-    "__canonical_value_exact": { "value": 72500, "scale": 0 }
-  },
-
-  "component": [
-    {
-      "code": { "text": "height" },
-      "valueQuantity": {
-        "value": "180",
-        "_value": { "__numeric": 180.000000 },
-        "unit": "cm",
-        "system": "http://unitsofmeasure.org",
-        "code": "cm",
-        "__canonical_code": "m",
-        "__canonical_value_exact": { "value": 18, "scale": 1 }
-      }
+    "id": "obs1",
+    "status": "final",
+    "code": {
+        "coding": [
+            {
+                "system": "http://loinc.org",
+                "code": "29463-7",
+                "display": "Body weight"
+            }
+        ]
     },
-    { "code": { "text": "note" }, "valueQuantity": null }
-  ]
+
+    "effectiveDateTime": "2024-03-15T10:30+10:00",
+    "_effectiveDateTime": {
+        "id": null,
+        "extension": [
+            { "url": "http://example.org/source", "valueString": "device" }
+        ],
+        "__start": "2024-03-15T00:30:00.000Z",
+        "__end": "2024-03-15T00:30:59.999999Z"
+    },
+
+    "issued": "2024-03-15T10:31:12.345+10:00",
+    "_issued": {
+        "__start": "2024-03-15T00:31:12.345Z",
+        "__end": "2024-03-15T00:31:12.345Z"
+    },
+
+    "valueQuantity": {
+        "value": "72.50",
+        "_value": { "__numeric": 72.5 },
+        "unit": "kg",
+        "system": "http://unitsofmeasure.org",
+        "code": "kg",
+        "__canonical_code": "g",
+        "__canonical_value_exact": { "value": 72500, "scale": 0 }
+    },
+
+    "component": [
+        {
+            "code": { "text": "height" },
+            "valueQuantity": {
+                "value": "180",
+                "_value": { "__numeric": 180.0 },
+                "unit": "cm",
+                "system": "http://unitsofmeasure.org",
+                "code": "cm",
+                "__canonical_code": "m",
+                "__canonical_value_exact": { "value": 18, "scale": 1 }
+            }
+        },
+        { "code": { "text": "note" }, "valueQuantity": null }
+    ]
 }
 ```
 
 ### 2.2 The annotation kinds
 
-| Kind | Example field | Where it is stored | Type |
-|---|---|---|---|
-| date, dateTime, instant range | `_effectiveDateTime.__start`, `__end` | In the primitive's `_x`, after `id` and `extension` (D4) | `TIMESTAMP` |
-| decimal number | `valueQuantity._value.__numeric` | In the decimal's own `_x` | `DECIMAL(38,6)` |
-| Quantity canonical form | `valueQuantity.__canonical_code`, `__canonical_value_exact` | Flat on the Quantity's own structure (D5, D6) | `STRING`; FlexiDecimal |
+| Kind                          | Example field                                               | Where it is stored                                       | Type                   |
+| ----------------------------- | ----------------------------------------------------------- | -------------------------------------------------------- | ---------------------- |
+| date, dateTime, instant range | `_effectiveDateTime.__start`, `__end`                       | In the primitive's `_x`, after `id` and `extension` (D4) | `TIMESTAMP`            |
+| decimal number                | `valueQuantity._value.__numeric`                            | In the decimal's own `_x`                                | `DECIMAL(38,6)`        |
+| Quantity canonical form       | `valueQuantity.__canonical_code`, `__canonical_value_exact` | Flat on the Quantity's own structure (D5, D6)            | `STRING`; FlexiDecimal |
 
 1. **A primitive keeps its value as stored text.** The date keeps `"2024-03-15T10:30+10:00"`, and the
    decimal keeps `"72.50"`. The annotation sits beside it in `_x`.
@@ -344,11 +384,11 @@ a value the System.Decimal cannot hold has no canonical form. The exact value ke
 that canonicalisation itself would otherwise lose. So annotated and unannotated data give the same
 answers:
 
-| Quantity from | Canonical form from |
-|---|---|
-| Stored data | The stored annotation, or else its System.Decimal value (`__numeric`, or the decoded text), where an operation reads it |
-| A literal | Its System.Decimal value, at plan time. So `0.000000001 's'` is 0 s, and `1 'ns' = 0.000000001 's'` is false, a known limitation |
-| Arithmetic or a function | The decimal value |
+| Quantity from            | Canonical form from                                                                                                     |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Stored data              | The stored annotation, or else its System.Decimal value (`__numeric`, or the decoded text), where an operation reads it |
+| A literal                | Its System.Decimal value, at plan time. A literal with more than eight fractional digits is an error (#2893)            |
+| Arithmetic or a function | The decimal value                                                                                                       |
 
 ### 4.4 System.Coding: `{system, code, version, display, userSelected}` (decision 150)
 
@@ -366,15 +406,15 @@ System.Coding has no annotations and no `id`.
 
 ## 5. How the forms connect
 
-| Step | Effect on annotations | Computes an annotation |
-|---|---|---|
-| Traversal | Builds the element from `value` and the stored annotation fields. A decimal whose number does not decode is null | No; it only tests whether a decimal's number decodes |
-| FHIR → System | The annotation fields are kept; `id`, `extension` and content the System type lacks are dropped. A decimal's value becomes its number: `__numeric`, or else the parsed text, where it is read. A quantity whose value does not decode converts to null | No |
-| Crossing a lambda (`where`, `select`, `forEach`, `repeat`) | The structure crosses as it is | No |
-| Merge (`a \| b`; the engine has no `iif`) | A System value with `value` and the annotation fields every side has | No |
-| A function or arithmetic result | `value` only (rule A) | No |
-| An accessor, in a comparison | `resolve_or_else(e, "__start", date_start(e.value))` | Only where nothing is available |
-| Output | A primitive outputs `value`; its annotation fields are never output. A complex FHIR value is output in its fitted shape, `_x` included, except a stored Quantity, which is output as the four-field System.Quantity (ticket 50; owner, 2026-11-12) | No |
+| Step                                                       | Effect on annotations                                                                                                                                                                                                                                  | Computes an annotation                               |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| Traversal                                                  | Builds the element from `value` and the stored annotation fields. A decimal whose number does not decode is null                                                                                                                                       | No; it only tests whether a decimal's number decodes |
+| FHIR → System                                              | The annotation fields are kept; `id`, `extension` and content the System type lacks are dropped. A decimal's value becomes its number: `__numeric`, or else the parsed text, where it is read. A quantity whose value does not decode converts to null | No                                                   |
+| Crossing a lambda (`where`, `select`, `forEach`, `repeat`) | The structure crosses as it is                                                                                                                                                                                                                         | No                                                   |
+| Merge (`a \| b`; the engine has no `iif`)                  | A System value with `value` and the annotation fields every side has                                                                                                                                                                                   | No                                                   |
+| A function or arithmetic result                            | `value` only (rule A), except a quantity parsed from text by `toQuantity()`, which carries the canonical form a literal of the same text has (#2893)                                                                                                   | No                                                   |
+| An accessor, in a comparison                               | `resolve_or_else(e, "__start", date_start(e.value))`                                                                                                                                                                                                   | Only where nothing is available                      |
+| Output                                                     | A primitive outputs `value`; its annotation fields are never output. A complex FHIR value is output in its fitted shape, `_x` included, except a stored Quantity, which is output as the four-field System.Quantity (ticket 50; owner, 2026-11-12)     | No                                                   |
 
 ### 5.1 Merges
 

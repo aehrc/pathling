@@ -17,7 +17,7 @@
 
 package au.csiro.pathling.fhirpath.column;
 
-import static au.csiro.pathling.sql.SqlFunctions.let;
+import static au.csiro.pathling.sql.SqlFunctions.bind;
 import static org.apache.spark.sql.functions.callUDF;
 import static org.apache.spark.sql.functions.coalesce;
 import static org.apache.spark.sql.functions.lit;
@@ -272,7 +272,15 @@ public class QuantityValue {
    */
   @Nonnull
   public Column toUnit(@Nonnull final Column targetUnit) {
-    return let(
+    // The quantity is bound once, in a lambda, because the conversion reads it many times. A
+    // deterministic quantity is otherwise repeated wherever it is read (SqlFunctions.let does not
+    // bind it), and one that is itself a computation, such as a stored quantity converted to a
+    // System quantity or one parsed from text, then multiplies into generated code beyond the 64 KB
+    // limit of a Java method, from which Spark falls back to interpreted execution for the whole
+    // stage (#2893). Binding keeps the stage compiled, but the conversion itself is then always
+    // interpreted, because Spark's transform is not code-generated. Binding it in generated code,
+    // for example with Spark's With, is a candidate of #2889.
+    return bind(
         quantityColumn,
         qc -> {
           final QuantityValue bound = new QuantityValue(qc);
@@ -325,7 +333,8 @@ public class QuantityValue {
    */
   @Nonnull
   public Column convertibleToUnit(@Nonnull final Column targetUnit) {
-    return let(
+    // The quantity is bound once, as it is for toUnit, because the check reads it many times.
+    return bind(
         quantityColumn,
         qc -> {
           final QuantityValue bound = new QuantityValue(qc);

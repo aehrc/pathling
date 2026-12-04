@@ -24,7 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import au.csiro.pathling.schema.LayoutFields;
 import au.csiro.pathling.schema.SchemaConfiguration;
-import au.csiro.pathling.utilities.SystemDecimal;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.Nonnull;
 import java.io.IOException;
@@ -37,18 +36,23 @@ import org.apache.spark.sql.Row;
 import org.apache.spark.sql.types.ArrayType;
 import org.apache.spark.sql.types.DataType;
 import org.apache.spark.sql.types.DataTypes;
+import org.apache.spark.sql.types.DecimalType;
 import org.apache.spark.sql.types.StructField;
 import org.apache.spark.sql.types.StructType;
 import org.junit.jupiter.api.Test;
 
 /**
  * Tests the numeric annotation the annotation step stores beside a decimal (T050a, FR-002, decision
- * 135): it is the last field of the decimal's metadata group, at the engine's System.Decimal type,
- * and holds what decoding the stored text gives, while the text stays the stored value.
+ * 135): it is the last field of the decimal's metadata group, at {@code DECIMAL(38,8)}, and holds
+ * the stored text rounded half up to eight fractional digits, while the text stays the stored
+ * value.
  */
 class DecimalTransformTest {
 
   private static final String NUMERIC = LayoutFields.NUMERIC_ANNOTATION;
+
+  /** The type of the annotation, {@code DECIMAL(38,8)}. */
+  @Nonnull private static final DecimalType ANNOTATION_TYPE = DataTypes.createDecimalType(38, 8);
 
   @Nonnull private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -75,6 +79,11 @@ class DecimalTransformTest {
           + "\"code\":{\"text\":\"x\"},"
           + "\"valueQuantity\":{\"value\":1.5,\"system\":\"http://unitsofmeasure.org\","
           + "\"code\":\"kg\"}}";
+
+  @Nonnull
+  private static final String QUESTIONNAIRE_RESPONSE =
+      "{\"resourceType\":\"QuestionnaireResponse\",\"id\":\"q1\",\"status\":\"completed\","
+          + "\"item\":[{\"linkId\":\"1\",\"answer\":[{\"valueDecimal\":1.123456785}]}]}";
 
   @Nonnull
   private static Dataset<Row> read(@Nonnull final String resourceType, @Nonnull final String json) {
@@ -104,12 +113,12 @@ class DecimalTransformTest {
     return (StructType) (type instanceof final ArrayType array ? array.elementType() : type);
   }
 
-  /** Asserts that a metadata group carries the annotation last, at the System.Decimal type. */
+  /** Asserts that a metadata group carries the annotation last, at the annotation's type. */
   private static void assertCarriesTheAnnotationLast(@Nonnull final DataType group) {
     final StructField[] fields = structure(group).fields();
     final StructField last = fields[fields.length - 1];
     assertEquals(NUMERIC, last.name());
-    assertEquals(SystemDecimal.TYPE, last.dataType());
+    assertEquals(ANNOTATION_TYPE, last.dataType());
   }
 
   @Test
@@ -122,7 +131,7 @@ class DecimalTransformTest {
     assertCarriesTheAnnotationLast(annotated.schema().apply("_factorOverride").dataType());
     final Row row = annotated.selectExpr("factorOverride", "_factorOverride.__numeric").first();
     assertEquals("12345678901234567890", row.getString(0));
-    assertEquals(new BigDecimal("12345678901234567890.000000"), row.getDecimal(1));
+    assertEquals(new BigDecimal("12345678901234567890.00000000"), row.getDecimal(1));
   }
 
   @Test
@@ -132,7 +141,7 @@ class DecimalTransformTest {
     final StructType position = structure(annotated.schema().apply("position").dataType());
     assertCarriesTheAnnotationLast(position.apply("_latitude").dataType());
     assertCarriesTheAnnotationLast(position.apply("_longitude").dataType());
-    // The text keeps every digit, and the annotation is rounded to six, as decoding rounds it.
+    // The text keeps every digit, and the annotation holds it at eight places.
     final Row row =
         annotated
             .selectExpr(
@@ -141,8 +150,8 @@ class DecimalTransformTest {
                 "position._longitude.__numeric")
             .first();
     assertEquals("0.1234567", row.getString(0));
-    assertEquals(new BigDecimal("0.123457"), row.getDecimal(1));
-    assertEquals(new BigDecimal("-2.250000"), row.getDecimal(2));
+    assertEquals(new BigDecimal("0.12345670"), row.getDecimal(1));
+    assertEquals(new BigDecimal("-2.25000000"), row.getDecimal(2));
   }
 
   @Test
@@ -157,8 +166,8 @@ class DecimalTransformTest {
                 "prediction[0]._probabilityDecimal.__numeric",
                 "prediction[1]._probabilityDecimal.__numeric")
             .first();
-    assertEquals(new BigDecimal("0.250000"), row.getDecimal(0));
-    assertEquals(new BigDecimal("0.750000"), row.getDecimal(1));
+    assertEquals(new BigDecimal("0.25000000"), row.getDecimal(0));
+    assertEquals(new BigDecimal("0.75000000"), row.getDecimal(1));
   }
 
   @Test
@@ -170,8 +179,46 @@ class DecimalTransformTest {
     final StructField[] fields = quantity.fields();
     assertEquals(LayoutFields.CANONICAL_VALUE_EXACT_ANNOTATION, fields[fields.length - 1].name());
     assertEquals(
-        new BigDecimal("1.500000"),
+        new BigDecimal("1.50000000"),
         annotated.selectExpr("valueQuantity._value.__numeric").first().getDecimal(0));
+  }
+
+  @Test
+  void aChoiceOfDecimalIsAnnotatedRoundedHalfUpToEightPlaces() {
+    final Dataset<Row> annotated = annotate("QuestionnaireResponse", QUESTIONNAIRE_RESPONSE);
+
+    final StructType item = structure(annotated.schema().apply("item").dataType());
+    final StructType answer = structure(item.apply("answer").dataType());
+    assertCarriesTheAnnotationLast(answer.apply("_valueDecimal").dataType());
+    final Row row =
+        annotated
+            .selectExpr(
+                "item[0].answer[0].valueDecimal", "item[0].answer[0]._valueDecimal.__numeric")
+            .first();
+    assertEquals("1.123456785", row.getString(0));
+    assertEquals(new BigDecimal("1.12345679"), row.getDecimal(1));
+  }
+
+  @Test
+  void theValueOfAQuantityIsAnnotatedRoundedHalfUpToEightPlaces() {
+    final Dataset<Row> annotated =
+        annotate("Observation", OBSERVATION.replace("\"value\":1.5", "\"value\":0.000000005"));
+
+    assertEquals(
+        new BigDecimal("0.00000001"),
+        annotated.selectExpr("valueQuantity._value.__numeric").first().getDecimal(0));
+  }
+
+  @Test
+  void aValueWithMoreThanThirtyIntegerDigitsIsAnnotatedWithNull() {
+    final Dataset<Row> annotated =
+        annotate(
+            "ChargeItem",
+            CHARGE_ITEM.replace("12345678901234567890", "1234567890123456789012345678901"));
+
+    final Row row = annotated.selectExpr("factorOverride", "_factorOverride.__numeric").first();
+    assertEquals("1234567890123456789012345678901", row.getString(0));
+    assertNull(row.get(1));
   }
 
   @Test

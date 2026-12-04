@@ -196,6 +196,22 @@ public class SqlFunctions {
     if (isDeterministic(value)) {
       return body.apply(value);
     }
+    return bind(value, body);
+  }
+
+  /**
+   * Evaluates a value once per row, deterministic or not, and passes it to a body, as {@link #let}
+   * does for a non-deterministic value. Binding a deterministic value also keeps a body that
+   * references it many times from being inlined at each reference, at the cost that the body is
+   * interpreted, not code-generated, because Spark's {@code transform} is not.
+   *
+   * @param value the operand to evaluate once per row
+   * @param body the lambda that consumes the evaluated operand
+   * @return a column expression applying {@code body} to a single evaluation of {@code value}
+   */
+  @Nonnull
+  public static Column bind(
+      @Nonnull final Column value, @Nonnull final UnaryOperator<Column> body) {
     return element_at(transform(array(value), body::apply), 1);
   }
 

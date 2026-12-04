@@ -5,16 +5,16 @@ Python and R.
 
 ## Preserved unchanged
 
-| Surface | Note |
-| --- | --- |
-| Encoding resources from strings | Signature and semantics preserved in all three languages. |
-| Encoding bundles | Preserved. Bundles remain transport carriers, exploded to per-type tables. |
-| Decoding resources to strings | Preserved. |
-| XML input | Preserved, by converting to JSON before ingest. |
-| Reading and writing Parquet, Delta, catalog tables and NDJSON | Preserved. |
-| Terminology operations on Coding columns | Signatures and behaviour unchanged for correctly shaped input. |
-| Evaluating FHIRPath to a column, and against a single resource | Signatures preserved. |
-| Running ViewDefinitions | Preserved. |
+| Surface                                                        | Note                                                                       |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Encoding resources from strings                                | Signature and semantics preserved in all three languages.                  |
+| Encoding bundles                                               | Preserved. Bundles remain transport carriers, exploded to per-type tables. |
+| Decoding resources to strings                                  | Preserved.                                                                 |
+| XML input                                                      | Preserved, by converting to JSON before ingest.                            |
+| Reading and writing Parquet, Delta, catalog tables and NDJSON  | Preserved.                                                                 |
+| Terminology operations on Coding columns                       | Signatures and behaviour unchanged for correctly shaped input.             |
+| Evaluating FHIRPath to a column, and against a single resource | Signatures preserved.                                                      |
+| Running ViewDefinitions                                        | Preserved.                                                                 |
 
 No public signature is removed or narrowed, with one exception (decision 87): the
 Java `encode` and `encodeBundle` overloads that return a dataset typed by a HAPI
@@ -24,12 +24,12 @@ streaming dataset fails until the dense schema arrives, after #2367 (owner,
 
 ## Options added
 
-| Option | Meaning | Default |
-| --- | --- | --- |
-| Schema mode | Whether the stored schema is fitted to the data or comprises every defined element. Dense arrives in M6; until then fitted is the only value and the option is not offered. | Fitted |
-| Annotation toggles | Enable or disable each annotation individually. | All enabled |
-| Layout detection opt-out | Per source, for conforming data the detector misclassifies; the data is then read as it is. | Detection enabled |
-| Read schema supply | Per source. Supplies the schema a read uses instead of merging every file's. | Unset, so schemas are merged |
+| Option                   | Meaning                                                                                                                                                                     | Default                      |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| Schema mode              | Whether the stored schema is fitted to the data or comprises every defined element. Dense arrives in M6; until then fitted is the only value and the option is not offered. | Fitted                       |
+| Annotation toggles       | Enable or disable each annotation individually.                                                                                                                             | All enabled                  |
+| Layout detection opt-out | Per source, for conforming data the detector misclassifies; the data is then read as it is.                                                                                 | Detection enabled            |
+| Read schema supply       | Per source. Supplies the schema a read uses instead of merging every file's.                                                                                                | Unset, so schemas are merged |
 
 All are surfaced in Java, Python and R.
 
@@ -108,7 +108,7 @@ and a dense one once that mode arrives.
 Where the element is absent from a dataset's schema, the column is a null of the
 type the definitions give that element — not an untyped column. So it can be
 written to Parquet, and its reported type is the element's FHIR type rather than
-the null type. Absent *complex* elements are represented internally by the bottom
+the null type. Absent _complex_ elements are represented internally by the bottom
 type. That can reach a caller through the expression-to-column API — an
 expression whose result is a complex element the dataset does not carry — and a
 bottom-typed column **cannot be written to Parquet or ORC**, and is **omitted**
@@ -124,7 +124,7 @@ column and required a ViewDefinition to declare a type to recover one.
 A ViewDefinition column that declares a FHIR type produces an output column of
 that type whether or not the element is present in the data — unchanged.
 
-A column that declares *no* type, over an absent element, now also succeeds: the
+A column that declares _no_ type, over an absent element, now also succeeds: the
 definitions supply the type. Declaring column types remains good practice and is
 what shareable views do, but it is no longer the difference between a view that
 runs and one that fails on fitted data.
@@ -158,33 +158,96 @@ or XML still fails the read.
 from the expression-to-column API, or a view column declared `Quantity` — has
 the fixed shape the [engine semantics](engine-semantics.md#quantities) give it:
 `value`, `unit`, `code` and `system` (decision 150). The value is a
-`DECIMAL(38,6)`; the others are strings. It carries no `id`, `comparator` or
+`DECIMAL(38,8)`, System.Decimal; the others are strings. It carries no `id`, `comparator` or
 `_value`, and no canonical annotations: they are used inside the engine and do
 not leave it (owner, 2026-11-10, for review in ticket 40). It previously had the previous layout's
 shape, with a fixed-scale decimal value, its `value_scale`, the
 `_value_canonicalized` and `_code_canonicalized` fields and `_fid` (FR-059).
 A quantity read from the data keeps the fitted shape of the data it came from.
 
-### A decimal is computed as DECIMAL(38,6)
+### A decimal is computed as DECIMAL(38,8)
 
-**Behaviour change.** The engine computes a decimal as `DECIMAL(38,6)`, its
-System.Decimal (FR-035, ticket 41). It was `DECIMAL(32,6)`. Both keep six
-fractional digits, so values are rounded as before, but a value with 27 to 32
-integer digits, which was null, now has a value: `1e14 * 1e14` gives `1e28`
-rather than an empty result. This goes in the release notes. The shape of SQL
-output as a whole is ticket 40's.
+**Behaviour change (ticket 41, #2893).** The engine computes a decimal as
+`DECIMAL(38,8)`, its System.Decimal (FR-035,
+[ADR-0009](../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md),
+"System.Decimal holds eight fractional digits; arithmetic follows Spark"). It was
+`DECIMAL(32,6)`. These go in the release notes, in Java, Python and R:
+
+- **Eight fractional digits.** Values, comparison, equality and ordering keep
+  eight fractional digits, where they kept six: stored decimals `1.00000001`
+  and `1.00000002` are no longer equal. A decimal's text, stored or given to
+  `toDecimal()`, `toQuantity()` or a search parameter, is rounded half away
+  from zero to eight fractional digits, once: `0.123456495` gives
+  `0.12345650`, where it gave `0.123456`.
+- **Literals.** A decimal literal may have up to eight fractional digits, where
+  it could have six, and up to 30 integer digits. A decimal or quantity literal
+  beyond either limit is an error when the expression is built.
+- **The range.** A decimal holds 30 integer digits. A value with 27 to 30
+  integer digits, which was null, now has a value: `1e14 * 1e14` gives `1e28`
+  rather than an empty result. Every stored, decoded or computed value of
+  `1e30` or more is empty, and so is a quantity with such a value.
+- **The precision of arithmetic.** Arithmetic uses Spark's decimal operators,
+  and the result is cast back to System.Decimal. FHIRPath asks for eight
+  fractional digits; Spark keeps fewer, rounded half away from zero, which is a
+  documented deviation until
+  [#3050](https://github.com/aehrc/pathling/issues/3050), "Make FHIRPath
+  decimal arithmetic exact at eight fractional digits". An integer operand is
+  converted to System.Decimal first, so each operator keeps one precision,
+  shown here with `x = 1.12345678`:
+
+    | Operator          | Fractional digits kept | Example                     |
+    | ----------------- | ---------------------- | --------------------------- |
+    | `+`, `-`          | 7                      | `x + 0.7` is `1.82345680`   |
+    | `*`, `/`          | 6                      | `x / 2` is `0.56172800`     |
+    | `mod`             | 8                      | `x mod 0.7` is `0.42345678` |
+    | Integer / Integer | 8                      | `1 / 3` is `0.33333333`     |
+
+    So `x + 0 = x` and `x * 1 = x` are false where `x` has a nonzero seventh or
+    eighth fractional digit. `1 / 3` gave `0.333333333333`, a `DECIMAL(38,12)`,
+    as Integer / Integer was not cast to System.Decimal.
+
+- **Unit conversion rounds once.** The result of `toQuantity(unit)` is rounded
+  once, to eight fractional digits. In rare cases close to a tie the eighth digit
+  differs from a conversion rounded twice:
+  `(0.73019135 '[lb_av]').toQuantity('kg')` is `0.33120922`, not `0.33120923`.
 
 How the number reaches a caller depends on the path, in Java, Python and R:
 
-- **A view column** is a string: the `DECIMAL(38,6)` value as plain text, with
-  trailing zeros trimmed, so a stored `1.50` is output as `1.5`. This holds
-  whether or not the column declares `"type": "decimal"`, and whether the
-  decimal was read from the data or computed (decision 76). Once ticket 16
-  keeps a decimal's lexical form, a stored decimal will be output as its stored
-  text instead. The column stays a string, and only values change.
-- **The expression-to-column API**, `fhirPathToColumn`, returns the value as
-  `DECIMAL(38,6)`. What it and `$fhirpath` return is to be specified by ticket
-  40.
+- **A view column** is a string: the System.Decimal value as plain text, with
+  trailing zeros trimmed, so a stored `1.50` is output as `1.5` and a computed
+  decimal may now show up to eight fractional digits. This holds whether or not
+  the column declares `"type": "decimal"`, and whether the decimal was read from
+  the data or computed (decision 76), so no view column is `decimal(38,8)`. Once
+  ticket 16 keeps a decimal's lexical form, a stored decimal will be output as
+  its stored text instead. The column stays a string, and only values change.
+- **The expression-to-column API**, `fhirPathToColumn`, and `$fhirpath` return
+  the value as `DECIMAL(38,8)`, where they returned `DECIMAL(32,6)` for most
+  decimals; a decimal literal kept the type of its own digits (`1.5` was
+  `DECIMAL(2,1)`), and Integer / Integer was `DECIMAL(38,12)`. What they
+  return is to be specified by ticket 40.
+
+### The numeric annotation is stored as DECIMAL(38,8)
+
+**Behaviour change (#2893).** These go in the release notes, in Java, Python
+and R:
+
+- **The annotation's type and rounding.** A decimal's `__numeric` annotation,
+  on a decimal element and on a quantity's `_value`, and as a defined schema
+  declares it, is stored as `DECIMAL(38,8)`, the type the Parquet on FHIR
+  specification gives it, and the type of System.Decimal. It was
+  `DECIMAL(38,6)` in pre-release builds. It holds the text rounded to eight
+  fractional digits, with a halfway value rounded away from zero, where the
+  specification rounds half-even: a documented divergence, which differs only
+  for text exactly halfway at the ninth fractional digit
+  (aehrc/parquet-on-fhir#17). Results over data annotated at `DECIMAL(38,6)`
+  are not supported.
+- **Quantities compare at eight places.** A quantity's canonical form is
+  converted from its eight-place value, so a stored quantity compared directly,
+  after `toQuantity()`, in a union or matched by a quantity search, keeps its
+  seventh and eighth digits: a stored `1.0000001 g` is not equal to `1 'g'`,
+  and a stored `0.0000002 kg` matches `0.2 'mg'`. A quantity parsed from a
+  string by `toQuantity()` compares as a literal of the same text does, so
+  `'1.0000001 \'g\''.toQuantity() = 1 'g'` is false.
 
 ### A Coding the engine builds has six fields
 

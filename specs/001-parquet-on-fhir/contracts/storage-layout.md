@@ -13,14 +13,15 @@ that a consuming application SHALL tolerate the absence of any other field.
 
 Deviations, all permitted by the specification:
 
-| Area | What Pathling does |
-| --- | --- |
-| Decimals | Text plus a numeric annotation, `_x.__numeric`, in the decimal's metadata group rather than the specification's sibling `__x_numeric`, at the specification's `DECIMAL(38,6)`. The text is numerically equal to the source, not in the source's lexical form (decision 68). The text is the stored value, which egress writes. The annotation is the engine's own decoding of the text, at the type the engine computes with (tickets 13 and 41). |
-| Primitive ids and extensions | The specification's `_field` groups. |
-| `unsignedInt` and `positiveInt` | **Deviation (decision 155).** Stored as signed `INT32`, Spark's `IntegerType`, as `integer` is, rather than the specification's `INT32` with `INT(32, false)`. Spark has no unsigned 32-bit type, so it cannot write the specified one, and the FHIR R4 range of both types, up to 2,147,483,647, fits a signed `INT32`. To be raised upstream (section 14 of `evidence/upstream-amendments-draft.md`), proposing that the specification allow a signed `INT32` and require readers to accept either. |
-| Extensions on complex elements | Inline `extension` groups. |
-| Date ranges | The specification's start and end annotations, `_x.__start` and `_x.__end`, in the date's metadata group, on `date`, `dateTime` and `instant`. **Deviation (decision 138).** Written by Pathling as `int64` with `TIMESTAMP(isAdjustedToUTC=true, MICROS)`, proleptic Gregorian, rather than the specification's `int96` with `TIMESTAMP(isAdjustedToUTC=true, unit=MILLIS)`, a combination Parquet cannot write; the upper bound is to the microsecond. An `instant` carries them too, which the specification does not name. Lasts until the specification is amended, which ticket 14 drafts. |
-| Quantity canonicalisation | **Substitution.** The specification's fixed-scale canonical value is not emitted. `__canonical_code` and `__canonical_value_exact` are emitted in its place, flat inside the quantity's structure, carrying the same canonicalisation at a precision that preserves magnitude, with the canonicalised unit code (decision 149, owner note of 2026-11-06, superseding the grouped `__canonical_exact` of decision 137). It is present **from M5** — the layout ships
+| Area                            | What Pathling does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Decimals                        | Text plus a numeric annotation, `_x.__numeric`, in the decimal's metadata group rather than the specification's sibling `__x_numeric`, at the specification's `DECIMAL(38,8)`. The text is numerically equal to the source, not in the source's lexical form (decision 68). The text is the stored value, which egress writes. **Deviation.** The annotation rounds a halfway value away from zero, where the specification rounds half-even (#2893, raised upstream as aehrc/parquet-on-fhir#17). The engine's System.Decimal is the annotation's type, so it reads the annotation unchanged (tickets 13 and 41, #2893, ADR-0009). |
+| Primitive ids and extensions    | The specification's `_field` groups.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `unsignedInt` and `positiveInt` | **Deviation (decision 155).** Stored as signed `INT32`, Spark's `IntegerType`, as `integer` is, rather than the specification's `INT32` with `INT(32, false)`. Spark has no unsigned 32-bit type, so it cannot write the specified one, and the FHIR R4 range of both types, up to 2,147,483,647, fits a signed `INT32`. To be raised upstream (section 14 of `evidence/upstream-amendments-draft.md`), proposing that the specification allow a signed `INT32` and require readers to accept either.                                                                                                                               |
+| Extensions on complex elements  | Inline `extension` groups.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Date ranges                     | The specification's start and end annotations, `_x.__start` and `_x.__end`, in the date's metadata group, on `date`, `dateTime` and `instant`. **Deviation (decision 138).** Written by Pathling as `int64` with `TIMESTAMP(isAdjustedToUTC=true, MICROS)`, proleptic Gregorian, rather than the specification's `int96` with `TIMESTAMP(isAdjustedToUTC=true, unit=MILLIS)`, a combination Parquet cannot write; the upper bound is to the microsecond. An `instant` carries them too, which the specification does not name. Lasts until the specification is amended, which ticket 14 drafts.                                    |
+| Quantity canonicalisation       | **Substitution.** The specification's fixed-scale canonical value is not emitted. `__canonical_code` and `__canonical_value_exact` are emitted in its place, flat inside the quantity's structure, carrying the same canonicalisation at a precision that preserves magnitude, with the canonicalised unit code (decision 149, owner note of 2026-11-06, superseding the grouped `__canonical_exact` of decision 137). It is present **from M5** — the layout ships                                                                                                                                                                 |
+
 annotation-free at the flip and each annotation kind lands afterwards (FR-021,
 decision 50). The names, types and positions below are fixed from Phase 3 and do
 not change when the values arrive. It replaces the specification's because the specification's fixed-point type makes quantities differing by orders of magnitude compare equal, which the engine cannot compare on, and nothing reads the specification's form. Annotations are optional and non-standard ones are permitted, so a consumer of the specification computes what it needs. Raised upstream (ticket 46); these fields are replaced by the specification's annotation if the specification adopts a magnitude-preserving representation. |
@@ -33,13 +34,54 @@ A decimal carries `__numeric` as the last field of its metadata group `_x`,
 after `id` and `extension`: `_factorOverride.__numeric`,
 `position._latitude.__numeric`, `valueQuantity._value.__numeric`. The group is
 stored for the annotation even where the decimal has no id or extension. The
-annotation is `decimal(38,6)`, the type the specification gives it and the type
-of the engine's System.Decimal (ticket 41), and holds what the engine's decoding
-of the text gives: the text rounded to six fractional digits, or null where the
-value has more than 32 integer digits or the text is not a decimal (owner,
-2026-10-26). The type is the engine's, so that the annotation and the decoding
-of the text cannot disagree. The specification places it as a sibling,
-`__x_numeric`. The placement is amended by ticket 35.
+specification places it as a sibling, `__x_numeric`. The placement is amended by
+ticket 35.
+
+| Element                 | Field                         | Parquet                    | Logical type    |
+| ----------------------- | ----------------------------- | -------------------------- | --------------- |
+| A `decimal` element `x` | `_x.__numeric`                | `fixed_len_byte_array(16)` | `DECIMAL(38,8)` |
+| A `Quantity`'s `value`  | `<quantity>._value.__numeric` | `fixed_len_byte_array(16)` | `DECIMAL(38,8)` |
+
+The annotation is `decimal(38,8)`, the type the specification gives it
+([decimal values](https://github.com/aehrc/parquet-on-fhir/blob/0377d7dcff/README.md#decimal-values),
+aehrc/parquet-on-fhir#6), and a defined schema that includes it declares it at
+that type. It holds the text rounded to eight fractional digits, with a halfway
+value rounded away from zero. It is null where the text is not a decimal, where
+the rounded value is non-zero and has more than 30 integer digits, or where any
+value, zero included, has more than 38 integer digits (#2893, owner,
+2026-12-01). The annotation is Spark's cast of the text to `decimal(38,8)`, and
+the engine decodes unannotated text through the same cast, so that the
+annotation and the decoding of the text cannot disagree.
+
+| Text                                       | Annotation    | Specification (half-even) |
+| ------------------------------------------ | ------------- | ------------------------- |
+| `1.123456785`                              | `1.12345679`  | `1.12345678`              |
+| `1.1234567851`                             | `1.12345679`  | `1.12345679`              |
+| `0.000000005`                              | `0.00000001`  | `0.00000000`              |
+| `-0.000000005`                             | `-0.00000001` | `0.00000000`              |
+| `1e-9`                                     | `0.00000000`  | `0.00000000`              |
+| 31 integer digits                          | null          | does not fit              |
+| `999999999999999999999999999999.999999995` | null          | does not fit              |
+
+**Deviation: the rounding mode.** The specification rounds half-even. Pathling
+rounds half away from zero, because that is what a cast from text to a decimal
+does in Spark and in the other SQL engines checked, and an exact half-even
+rounding of text is not available as a native Spark expression. The two differ
+only where the text is exactly halfway at the ninth fractional digit, as in the
+first, third and fourth rows above. aehrc/parquet-on-fhir#17, "`numeric`
+annotation: reconsider round-half-even in favour of half away from zero", asks
+for the specification to change.
+
+The engine's System.Decimal is `DECIMAL(38,8)`, the annotation's type
+([ADR-0009](../../../docs/adr/0009-system-decimal-eight-places-spark-arithmetic.md),
+"System.Decimal holds eight fractional digits; arithmetic follows Spark"). Under
+`trust` the engine takes a stored annotation as given and uses it unchanged;
+unannotated text is decoded by the same cast that computes the annotation, so
+both give the same eight-place value (engine semantics). An annotation stored at
+another decimal type, such as `DECIMAL(38,6)` by a pre-release 11.0.0 build, is
+still read, by casting it to System.Decimal, but results over such data, and
+over data that mixes it with data written at `DECIMAL(38,8)`, are not
+supported. No release wrote it, so no migration is provided.
 
 ### The date range annotations
 
@@ -83,6 +125,9 @@ complex element's in its structure (decision 135, amending the specification's
 sibling placement by ticket 35).
 
 The specification's fixed-scale canonical value is not emitted (decision 137).
+The canonical value is converted from the quantity's value at eight fractional
+digits, the value of its `_value.__numeric` annotation, so the two annotations in
+a row agree (#2893).
 The two fields are Pathling's, and carry the canonicalisation without the
 specification's fixed scale (decision 149): `__canonical_code string` and
 `__canonical_value_exact struct<value decimal(38,0), scale int>`, a FlexiDecimal

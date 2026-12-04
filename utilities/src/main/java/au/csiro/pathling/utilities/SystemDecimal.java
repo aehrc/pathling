@@ -23,21 +23,20 @@ import org.apache.spark.sql.types.DecimalType;
 
 /**
  * The Spark type of the engine's System.Decimal, defined once for the engine, which computes with
- * it, for the decimal values of terminology properties, which the engine computes with, and for the
- * numeric annotation of a decimal, which is stored at it, so that reading the annotation gives
- * exactly what decoding the text gives.
+ * it, and for the decimal values of terminology properties, which the engine computes with.
  *
- * <p>It is the type the Parquet on FHIR specification gives the {@code numeric} annotation, so that
- * a stored annotation is read without a conversion. The previous layout's encoder stores decimals
- * at {@code DECIMAL(32,6)}, which it defines for itself, because that layout's data does not change
- * with this type.
+ * <p>It is the type of the numeric annotation of a decimal, {@code DECIMAL(38,8)}, which the
+ * Parquet on FHIR specification defines, so a stored decimal has one value: its annotation, read
+ * unchanged or computed from its text by the same cast. The type holds eight fractional digits, as
+ * FHIRPath asks, and 30 integer digits, so a value of 10^30 or more is empty. The previous layout's
+ * encoder stores decimals at {@code DECIMAL(32,6)}, which it defines for itself, because that
+ * layout's data does not change with this type.
  *
- * <p>FHIR follows the rules for {@code xs:decimal} in XML Schema, under which a minimally
- * conforming processor supports at least 18 digits and may set a documented maximum of its own.
- * Large and highly precise values are rare in medicine. The most precise is a location's
- * coordinates, for which six fractional digits locate to within 10 cm. The type therefore holds six
- * fractional digits and 32 integer digits, as {@code DECIMAL(38,6)}. FHIRPath asks for at least
- * eight fractional digits, which is a recorded deviation.
+ * <p>Arithmetic uses Spark's decimal operators, whose results Spark narrows to keep at least six
+ * fractional digits where they would need more than 38 digits: at this type {@code +} and {@code -}
+ * keep seven fractional digits and {@code *} and {@code /} six, rounded half up, before the result
+ * is cast back to this type. That is a recorded deviation from FHIRPath (ADR-0009), until the
+ * arithmetic is made exact (#3050).
  */
 public final class SystemDecimal {
 
@@ -45,12 +44,12 @@ public final class SystemDecimal {
   public static final int PRECISION = 38;
 
   /** The number of fractional digits the type holds. */
-  public static final int SCALE = 6;
+  public static final int SCALE = 8;
 
   /** The number of integer digits the type holds. */
   public static final int INTEGER_DIGITS = PRECISION - SCALE;
 
-  /** The type, {@code DECIMAL(38,6)}. */
+  /** The type, {@code DECIMAL(38,8)}. */
   @Nonnull public static final DecimalType TYPE = DataTypes.createDecimalType(PRECISION, SCALE);
 
   private SystemDecimal() {}

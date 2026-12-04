@@ -40,6 +40,8 @@ import java.util.stream.Stream;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
+import org.apache.spark.sql.catalyst.expressions.codegen.ByteCodeStats;
+import org.apache.spark.sql.execution.debug.package$;
 import org.apache.spark.sql.functions;
 import org.hl7.fhir.r4.model.Enumerations.ResourceType;
 import org.junit.jupiter.api.BeforeAll;
@@ -50,6 +52,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import scala.Tuple3;
+import scala.jdk.javaapi.CollectionConverters;
 
 /**
  * Tests that cross-unit quantity comparison computes canonicalisation when no annotation is present
@@ -81,6 +85,9 @@ class QuantityCollectionTest {
   private static final String CANONICAL_VALUE_EXACT = "__canonical_value_exact";
 
   private static final String CANONICAL_CODE = "__canonical_code";
+
+  /** The largest method the JVM compiles to native code, in bytes of bytecode. */
+  private static final int MAX_METHOD_CODE_SIZE = 8000;
 
   private static final List<String> OBSERVATIONS =
       List.of(
@@ -153,13 +160,13 @@ class QuantityCollectionTest {
         arguments(
             "value.ofType(Quantity).value",
             List.of(
-                "o1=1.500000",
-                "o2=1500.000000",
-                "o3=2.000000",
-                "o4=3.000000",
-                "o5=0.000000",
-                "o6=37.000000",
-                "o7=2.000000")),
+                "o1=1.50000000",
+                "o2=1500.00000000",
+                "o3=2.00000000",
+                "o4=3.00000000",
+                "o5=2.0E-7",
+                "o6=37.00000000",
+                "o7=2.00000000")),
         arguments(
             "value.ofType(Quantity).code",
             List.of("o1=g", "o2=mg", "o3=kg", "o4=tab", "o5=kg", "o6=Cel", "o7=kg")),
@@ -177,16 +184,16 @@ class QuantityCollectionTest {
                 "o5=0.0000002 'kg'",
                 "o6=37 'Cel'",
                 "o7=null")),
-        // toQuantity() converts the System.Decimal value, so the stored 0.0000002 kg of o5 is 0 kg
-        // before it converts (owner, 2026-11-12, decision 153).
+        // toQuantity() converts the System.Decimal value, which keeps the seventh fractional digit
+        // of the stored 0.0000002 kg of o5 (owner, 2026-11-12, decision 153).
         arguments(
             "value.ofType(Quantity).toQuantity('g').value",
             List.of(
-                "o1=1.500000",
-                "o2=1.500000",
-                "o3=2000.000000",
+                "o1=1.50000000",
+                "o2=1.50000000",
+                "o3=2000.00000000",
                 "o4=null",
-                "o5=0.000000",
+                "o5=0.00020000",
                 "o6=null",
                 "o7=null")),
         arguments(
@@ -214,24 +221,22 @@ class QuantityCollectionTest {
 
   @Nonnull
   Stream<Arguments> precisionCases() {
-    // A quantity is canonicalised from its System.Decimal value, its value rounded to six
-    // fractional
-    // digits, not from every digit of its stored text (owner, 2026-11-12, decision 153). So the
-    // stored 0.0000002 kg of o5 is 0 kg, which is neither 0.2 mg nor more than 0.1 mg, over
-    // annotated data as over unannotated data.
+    // A quantity is canonicalised from its value rounded to eight fractional digits, not from every
+    // digit of its stored text (FR-008). So the stored 0.0000002 kg of o5 is 0.2 mg, which is more
+    // than 0.1 mg, over annotated data as over unannotated data.
     return Stream.of(
         arguments(
             "value.ofType(Quantity) = 0.2 'mg'",
             List.of(
-                "o1=false", "o2=false", "o3=false", "o4=null", "o5=false", "o6=null", "o7=null")),
+                "o1=false", "o2=false", "o3=false", "o4=null", "o5=true", "o6=null", "o7=null")),
         arguments(
             "value.ofType(Quantity) > 0.1 'mg'",
-            List.of("o1=true", "o2=true", "o3=true", "o4=null", "o5=false", "o6=null", "o7=null")));
+            List.of("o1=true", "o2=true", "o3=true", "o4=null", "o5=true", "o6=null", "o7=null")));
   }
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("precisionCases")
-  void canonicalisationIsOfTheSystemDecimalValue(
+  void canonicalisationIsOfTheValueRoundedToEightPlaces(
       @Nonnull final String expression, @Nonnull final List<String> expected) {
     assertThat(evaluate(dataset, expression)).containsExactlyInAnyOrderElementsOf(expected);
     assertThat(evaluate(annotated, expression)).containsExactlyInAnyOrderElementsOf(expected);
@@ -280,6 +285,63 @@ class QuantityCollectionTest {
   }
 
   @Nonnull
+  Stream<String> conversionCases() {
+    // A stored quantity, a quantity literal parsed from text, a quantity parsed from text computed
+    // per row, and a converted quantity that is then compared.
+    return Stream.of(
+        "value.ofType(Quantity).toQuantity('g')",
+        "'1.0000001 \\'g\\''.toQuantity().toQuantity('mg')",
+        "(value.ofType(Quantity).value.toString() + ' \\'' + value.ofType(Quantity).code + '\\'')"
+            + ".toQuantity().toQuantity('g')",
+        "value.ofType(Quantity).toQuantity('mg') = 1500 'mg'",
+        "value.ofType(Quantity).toQuantity('mg') > 1 'g'",
+        "value.ofType(Quantity).convertsToQuantity('mg')");
+  }
+
+  /**
+   * A unit conversion stays within whole-stage code generation. The conversion reads its quantity
+   * many times, and repeating the quantity's own computation at each read once produced methods
+   * beyond the 64 KB limit, from which Spark falls back to interpreted execution (#2893). The
+   * generated code must compile, and its largest method must stay within the size the JVM will
+   * compile to native code (8000 bytes).
+   */
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("conversionCases")
+  void unitConversionStaysWithinWholeStageCodegen(@Nonnull final String expression) {
+    for (final Dataset<Row> resources : List.of(dataset, annotated)) {
+      final List<ByteCodeStats> stages =
+          CollectionConverters.asJava(
+                  package$.MODULE$.codegenStringSeq(
+                      result(resources, expression).queryExecution().executedPlan()))
+              .stream()
+              .map(Tuple3::_3)
+              .toList();
+      // A stage whose code fails to compile has no statistics, and a negative method size.
+      assertThat(stages)
+          .isNotEmpty()
+          .allSatisfy(
+              stats -> assertThat(stats.maxMethodCodeSize()).isBetween(0, MAX_METHOD_CODE_SIZE));
+    }
+  }
+
+  /** Evaluates an expression over each resource, giving a dataset of its id and the result. */
+  @Nonnull
+  private Dataset<Row> result(
+      @Nonnull final Dataset<Row> dataset, @Nonnull final String expression) {
+    final DatasetEvaluator evaluator =
+        DatasetEvaluatorBuilder.create(ResourceType.OBSERVATION, fhirEncoders.getContext())
+            .withDataset(dataset)
+            .build();
+    final CollectionDataset result = evaluator.evaluate(PARSER.parse(expression)).toCanonical();
+    // The value is read as a caller is given it, so that a stored decimal is its number.
+    return result
+        .getDataset()
+        .select(
+            functions.col(CollectionDataset.ID_COLUMN),
+            result.getValue().getOutputColumn().getValue());
+  }
+
+  @Nonnull
   private String plan(@Nonnull final Dataset<Row> resources, @Nonnull final String expression) {
     return resources
         .select(
@@ -318,19 +380,7 @@ class QuantityCollectionTest {
   @Nonnull
   private List<String> evaluate(
       @Nonnull final Dataset<Row> dataset, @Nonnull final String expression) {
-    final DatasetEvaluator evaluator =
-        DatasetEvaluatorBuilder.create(ResourceType.OBSERVATION, fhirEncoders.getContext())
-            .withDataset(dataset)
-            .build();
-    final CollectionDataset result = evaluator.evaluate(PARSER.parse(expression)).toCanonical();
-    // The value is read as a caller is given it, so that a stored decimal is its number.
-    return result
-        .getDataset()
-        .select(
-            functions.col(CollectionDataset.ID_COLUMN),
-            result.getValue().getOutputColumn().getValue())
-        .collectAsList()
-        .stream()
+    return result(dataset, expression).collectAsList().stream()
         .map(row -> row.getString(0) + "=" + Objects.toString(row.get(1)))
         .toList();
   }

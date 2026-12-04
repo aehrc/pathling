@@ -18,9 +18,11 @@
 package au.csiro.pathling.fhirpath;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import au.csiro.pathling.encoders.FhirEncoders;
+import au.csiro.pathling.errors.InvalidUserInputError;
 import au.csiro.pathling.fhirpath.evaluation.DatasetEvaluator;
 import au.csiro.pathling.fhirpath.evaluation.DatasetEvaluatorBuilder;
 import au.csiro.pathling.fhirpath.parser.Parser;
@@ -52,6 +54,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
@@ -73,17 +76,22 @@ class QuantityNumericAnnotationTest {
 
   private static final String UNITS = "http://example.org/units";
 
+  /** The text of a quantity whose value has more integer digits than System.Decimal holds. */
+  private static final String BEYOND_THE_RANGE = "'12345678901234567890123456789012 \\'g\\''";
+
   /**
    * Observations whose quantities have a unit outside UCUM, and so no canonical form, with a value
-   * of more than six fractional digits, one beyond the range of System.Decimal and one with more
-   * integer digits than {@code DECIMAL(32,6)} holds, and one with a UCUM unit.
+   * of more than six fractional digits, two with more integer digits than System.Decimal's {@code
+   * DECIMAL(38,8)} holds, one with a UCUM unit, and one whose value rounds to a tie at the seventh
+   * fractional digit through eight places.
    */
   private static final List<String> OBSERVATIONS =
       List.of(
           observation("o1", "1.2345678", UNITS, "x", "2", "3"),
           observation("o2", "4", "http://unitsofmeasure.org", "g", "5", "5"),
           observation("o3", "1e33", UNITS, "x", "1e33", "1"),
-          observation("o4", "1e30", UNITS, "x", "1e30", "2e30"));
+          observation("o4", "1e30", UNITS, "x", "1e30", "2e30"),
+          observation("o5", "0.123456495", UNITS, "x", "0.123456495", "0.1234565"));
 
   @Autowired SparkSession spark;
 
@@ -137,32 +145,78 @@ class QuantityNumericAnnotationTest {
     final String value = "value.ofType(Quantity)";
     final String components = "component.value.ofType(Quantity)";
     return Stream.of(
-        arguments(value + " = " + value, List.of("o1=true", "o2=true", "o3=null", "o4=true")),
+        arguments(
+            value + " = " + value, List.of("o1=true", "o2=true", "o3=null", "o4=null", "o5=true")),
         arguments(
             components + "[0] < " + components + "[1]",
-            List.of("o1=true", "o2=false", "o3=null", "o4=true")),
+            List.of("o1=true", "o2=false", "o3=null", "o4=null", "o5=false")),
         arguments(
             value + ".combine(7 'g').value.first()",
             List.of(
-                "o1=1.234568",
-                "o2=4.000000",
-                // A bound has no System quantity, so it drops out of the combination (decision
-                // 150).
-                "o3=7.000000",
-                "o4=1000000000000000000000000000000.000000")),
+                "o1=1.23456780",
+                "o2=4.00000000",
+                // A value beyond the range of the annotation has no System quantity, so it drops
+                // out of the combination (decision 150).
+                "o3=7.00000000",
+                "o4=7.00000000",
+                "o5=0.12345650")),
         // A quantity the engine builds carries its value as decoding its text gives it.
-        arguments("(1.2345675 'g').value", everyObservation("1.234568")),
-        arguments("'1.2345675 \\'g\\''.toQuantity().value", everyObservation("1.234568")),
+        arguments("(1.2345675 'g').value", everyObservation("1.23456750")),
+        arguments("'1.2345675 \\'g\\''.toQuantity().value", everyObservation("1.23456750")),
+        // A quantity parsed from text with a value beyond System.Decimal has no System form, as a
+        // stored one has not, so it is empty and drops out of a combination as o3 and o4 do.
+        arguments(BEYOND_THE_RANGE + ".toQuantity().exists()", everyObservation("false")),
+        arguments(BEYOND_THE_RANGE + ".toQuantity().combine(7 'g').count()", everyObservation("1")),
+        // A unit conversion whose result is beyond System.Decimal is empty too: 1e39 nm.
         arguments(
-            "(1000000000000000000000000000000 'g').value",
-            everyObservation("1000000000000000000000000000000.000000")),
-        arguments("(123456789012345678901234567890123 'g').value", everyObservation("null")));
+            "(1000000000000000000000000000 'km').toQuantity('nm').exists()",
+            everyObservation("false")),
+        arguments(
+            value + ".combine(7 'g').count()", List.of("o1=2", "o2=2", "o3=1", "o4=1", "o5=2")),
+        // Text converts only where the conversion gives a value, as for convertsToDecimal().
+        arguments(BEYOND_THE_RANGE + ".convertsToQuantity()", everyObservation("false")),
+        arguments(
+            "'12345678901234567890123456789012'.convertsToDecimal()", everyObservation("false")),
+        // Rounding to eight places carries these into a thirty-first integer digit.
+        arguments(
+            "'999999999999999999999999999999.999999999 \\'g\\''.convertsToQuantity()",
+            everyObservation("false")),
+        arguments(
+            "'999999999999999999999999999999.999999999'.convertsToDecimal()",
+            everyObservation("false")));
+  }
+
+  /**
+   * A quantity literal with more integer digits than System.Decimal holds is an error when the
+   * expression is built, as a decimal literal is (FR-015), rather than a quantity with no value.
+   */
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(
+      strings = {"1000000000000000000000000000000 'g'", "123456789012345678901234567890123 'g'"})
+  void aQuantityLiteralBeyondTheRangeIsAnError(@Nonnull final String literal) {
+    final Dataset<Row> data = Objects.requireNonNull(datasets.get("read"));
+    assertThatThrownBy(() -> evaluate(data, "(" + literal + ").value"))
+        .isInstanceOf(InvalidUserInputError.class)
+        .hasMessage("Quantity literal exceeded maximum integer digits supported (30): " + literal);
+  }
+
+  /**
+   * A quantity literal with more fractional digits than System.Decimal holds is an error, as a
+   * decimal literal is, rather than a rounded quantity.
+   */
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"1.000000001 'mg'", "999999999999999999999999999999.999999999 'g'"})
+  void aQuantityLiteralBeyondTheScaleIsAnError(@Nonnull final String literal) {
+    final Dataset<Row> data = Objects.requireNonNull(datasets.get("read"));
+    assertThatThrownBy(() -> evaluate(data, "(" + literal + ").value"))
+        .isInstanceOf(InvalidUserInputError.class)
+        .hasMessage("Quantity literal exceeded maximum scale supported (8): " + literal);
   }
 
   /** The same result for every observation. */
   @Nonnull
   private static List<String> everyObservation(@Nonnull final String result) {
-    return Stream.of("o1", "o2", "o3", "o4").map(id -> id + "=" + result).toList();
+    return Stream.of("o1", "o2", "o3", "o4", "o5").map(id -> id + "=" + result).toList();
   }
 
   @Nonnull
@@ -191,8 +245,7 @@ class QuantityNumericAnnotationTest {
         .flatMap(
             dataset ->
                 Stream.of(
-                    arguments(
-                        dataset, "value-quantity=gt1.2345|" + UNITS + "|x", List.of("o1", "o4")),
+                    arguments(dataset, "value-quantity=gt1.2345|" + UNITS + "|x", List.of("o1")),
                     arguments(dataset, "value-quantity=1.234568|" + UNITS + "|x", List.of("o1")),
                     arguments(
                         dataset,
@@ -236,7 +289,7 @@ class QuantityNumericAnnotationTest {
   void theValueTakesTheAnnotationWhereTheSchemaCarriesIt(
       @Nonnull final String query, @Nonnull final Function<String, Column> filter) {
     // The text is decoded by a cast of the value field, followed by the id Spark gives it.
-    final String decodeText = "value(#\\d+)? as decimal\\(38,6\\)";
+    final String decodeText = "value(#\\d+)? as decimal\\(38,8\\)";
 
     assertThat(plan(datasets.get("annotated"), filter.apply(query)))
         .contains("__numeric")

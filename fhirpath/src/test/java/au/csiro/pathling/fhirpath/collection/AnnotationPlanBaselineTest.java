@@ -223,22 +223,22 @@ class AnnotationPlanBaselineTest {
     final Dataset<Row> readResult =
         evaluate(read, "Observation", "value.ofType(Quantity) | 5 'kg'");
     assertThat(readResult.schema().apply("value").dataType().simpleString())
-        .isEqualTo("array<struct<value:decimal(38,6),unit:string,code:string,system:string>>");
+        .isEqualTo("array<struct<value:decimal(38,8),unit:string,code:string,system:string>>");
     assertThat(rows(readResult))
         .containsExactly(
-            "o1=[[72.500000,kg,kg,http://unitsofmeasure.org],"
-                + " [5.000000,kg,kg,http://unitsofmeasure.org]]");
+            "o1=[[72.50000000,kg,kg,http://unitsofmeasure.org],"
+                + " [5.00000000,kg,kg,http://unitsofmeasure.org]]");
     final Dataset<Row> annotatedResult =
         evaluate(annotated, "Observation", "value.ofType(Quantity) | 5 'kg'");
     assertThat(annotatedResult.schema().apply("value").dataType().simpleString())
         .isEqualTo(
-            "array<struct<value:decimal(38,6),unit:string,code:string,system:string,"
+            "array<struct<value:decimal(38,8),unit:string,code:string,system:string,"
                 + "__canonical_code:string,"
                 + "__canonical_value_exact:struct<value:decimal(38,0),scale:int>>>");
     assertThat(rows(annotatedResult))
         .containsExactly(
-            "o1=[[72.500000,kg,kg,http://unitsofmeasure.org,g,[72500,0]],"
-                + " [5.000000,kg,kg,http://unitsofmeasure.org,g,[5000,0]]]");
+            "o1=[[72.50000000,kg,kg,http://unitsofmeasure.org,g,[72500,0]],"
+                + " [5.00000000,kg,kg,http://unitsofmeasure.org,g,[5000,0]]]");
   }
 
   // Pushdown of a date comparison over annotated Parquet.

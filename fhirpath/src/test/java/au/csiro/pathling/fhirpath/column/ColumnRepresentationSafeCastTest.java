@@ -103,7 +103,7 @@ class ColumnRepresentationSafeCastTest {
 
   @Test
   void scalarOutOfRangeDecimalYieldsNull() {
-    // 1e33 has 34 integer digits, exceeding the 32 permitted by DECIMAL(38,6).
+    // 1e33 has 34 integer digits, exceeding the 30 permitted by DECIMAL(38,8).
     for (final boolean ansi : ANSI_SETTINGS) {
       final Row row =
           evalUnderAnsi(ansi, () -> scalar("1e33").elementTryCast(DECIMAL_TYPE).getValue());

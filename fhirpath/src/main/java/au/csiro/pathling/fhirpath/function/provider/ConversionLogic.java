@@ -41,6 +41,7 @@ import au.csiro.pathling.fhirpath.column.DefaultRepresentation;
 import au.csiro.pathling.fhirpath.column.QuantityValue;
 import au.csiro.pathling.fhirpath.column.SystemDateTime;
 import au.csiro.pathling.fhirpath.encoding.QuantityEncoding;
+import au.csiro.pathling.schema.annotation.kinds.DecimalNumericKind;
 import au.csiro.pathling.sql.misc.CodingToLiteral;
 import au.csiro.pathling.sql.misc.DecimalToLiteral;
 import au.csiro.pathling.sql.misc.QuantityToLiteral;
@@ -310,7 +311,9 @@ class ConversionLogic {
    * Converts a value to Decimal based on source type.
    *
    * <ul>
-   *   <li>BOOLEAN/INTEGER/STRING: Direct cast to Decimal
+   *   <li>BOOLEAN/INTEGER: Direct cast to Decimal
+   *   <li>STRING: Decoded through the numeric annotation, as the text of a stored decimal is, so
+   *       that it is rounded once, to eight fractional digits (FR-004)
    * </ul>
    *
    * @param sourceType The source FHIRPath type
@@ -320,9 +323,10 @@ class ConversionLogic {
   @Nonnull
   Column convertToDecimal(@Nonnull final FhirPathType sourceType, @Nonnull final Column value) {
     return switch (sourceType) {
-      case BOOLEAN, INTEGER, STRING ->
-          // Boolean/Integer/String: cast to decimal.
+      case BOOLEAN, INTEGER ->
+          // Boolean/Integer: cast to decimal.
           value.try_cast(DecimalCollection.getDecimalType());
+      case STRING -> DecimalNumericKind.annotate(value);
       default -> lit(null);
     };
   }
@@ -354,7 +358,7 @@ class ConversionLogic {
           SystemDateTime.text(value);
       case DECIMAL ->
           // Decimal: Use DecimalToLiteral UDF to strip trailing zeros.
-          // E.g., 101.990000 -> 101.99, 1.0 -> 1
+          // E.g., 101.99000000 -> 101.99, 1.0 -> 1
           callUDF(DecimalToLiteral.FUNCTION_NAME, value, lit(null));
       case QUANTITY ->
           // Quantity: Use QuantityToLiteral UDF to format as FHIRPath quantity literal.

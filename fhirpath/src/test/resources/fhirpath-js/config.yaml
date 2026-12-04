@@ -535,14 +535,15 @@ excludeSet:
         any:
           - "** testCollectionBoolean5"
           - "** testCollectionBoolean6"
-      - title: "Decimal literal exceeded maximum scale supported"
-        id: "#2144"
+      - title: "Make FHIRPath decimal arithmetic exact at eight fractional digits"
+        id: "#3050"
         type: feature
+        outcome: failure
+        comment: |
+          Decimal arithmetic uses Spark's operators, which keep six fractional digits for * and /
+          and seven for + and - on DECIMAL(38,8) operands (ADR-0009). 1.2 / 1.8 is 0.666667.
         any:
-          - "** testNEquality22"
           - "1.2 / 1.8 = 0.66666667"
-          - "1.00000001.truncate() = 1"
-          - "0.00000001.convertsToDecimal()"
       - title: "Extensions on primitive types not supported"
         type: feature
         outcome: pass
