@@ -328,23 +328,7 @@ final class SchemaWalk {
         }
         kept.put(field.name(), field);
       } else if (LayoutFields.METADATA_GROUP_EXTENSION.equals(field.name())) {
-        if (!(given instanceof final ArrayType array
-            && array.elementType() instanceof StructType)) {
-          throw contradiction(path, AN_ARRAY_OF + EXTENSION_TYPE, given);
-        }
-        final Optional<DefinitionCanonicalStructure> extension =
-            group.extensionStructure(field.name());
-        kept.put(
-            field.name(),
-            withType(
-                field,
-                mapElements(
-                    given,
-                    value ->
-                        extension
-                            .<DataType>map(
-                                structure -> described(structure, (StructType) value, path))
-                            .orElse(value))));
+        kept.put(field.name(), groupExtensions(group, field, path));
       } else if (annotation.isPresent()) {
         // The inferred-JSON rule does not expect an annotation, and so drops it.
         if (!inferredJson) {
@@ -355,6 +339,27 @@ final class SchemaWalk {
       }
     }
     return ordered(group.fieldOrder(), kept);
+  }
+
+  /** Walks the extensions of a metadata group, which are an array of extensions. */
+  @Nonnull
+  private StructField groupExtensions(
+      @Nonnull final MetadataGroupStructure group,
+      @Nonnull final StructField field,
+      @Nonnull final String path) {
+    final DataType given = field.dataType();
+    if (!(given instanceof final ArrayType array && array.elementType() instanceof StructType)) {
+      throw contradiction(path, AN_ARRAY_OF + EXTENSION_TYPE, given);
+    }
+    final Optional<DefinitionCanonicalStructure> extension = group.extensionStructure(field.name());
+    return withType(
+        field,
+        mapElements(
+            given,
+            value ->
+                extension
+                    .<DataType>map(structure -> described(structure, (StructType) value, path))
+                    .orElse(value)));
   }
 
   /**
