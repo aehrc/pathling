@@ -243,7 +243,9 @@ final class SchemaWalk {
       final DataType stored =
           PrimitiveConverters.forType(primitive.get())
               .orElseThrow(
-                  () -> new IllegalStateException("No converter for primitive type: " + primitive))
+                  () ->
+                      new IllegalStateException(
+                          "No converter for primitive type: " + primitive.get()))
               .getStored();
       if (!accepts(primitive.get(), stored, value)) {
         throw contradiction(
