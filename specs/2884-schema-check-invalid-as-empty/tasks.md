@@ -95,7 +95,7 @@ of its T024 and T025, and its moved lines of T049.
 
 ### Tests ⚠️ write first, confirm failing
 
-- [ ] T005 [P] [US1] Test the layout rule in `io/…/io/SchemaCheckTest.java`, from schemas alone with no
+- [x] T005 [P] [US1] Test the layout rule in `io/…/io/SchemaCheckTest.java`, from schemas alone with no
       Spark job: each primitive passes only with its stored type of data-model.md (`long` for
       `multipleBirthInteger`, or a Parquet decimal for a decimal, fails); cardinality both ways; metadata
       groups; an undescribed field fails at the top level and nested, `_rescued_data` and `contained`
@@ -103,7 +103,7 @@ of its T024 and T025, and its moved lines of T049.
       `string`) fails and `__foo` is ignored; a defined schema's annotations are ignored; nullability and
       field metadata are ignored. Each error names the resource type, path, expected type and found
       type (FR-003, FR-006, FR-007).
-- [ ] T006 [US1] Test the inferred-JSON rule in `io/…/io/SchemaCheckTest.java`: every accepted type of
+- [x] T006 [US1] Test the inferred-JSON rule in `io/…/io/SchemaCheckTest.java`: every accepted type of
       data-model.md passes; `string` for an integer, `bigint` for a string, `double` and a decimal type
       for an integer, `string` for a decimal, and an array or a structure in the wrong place fail;
       undescribed fields pass. The failure of US1 scenario 1 asserts its exact text,
@@ -131,12 +131,12 @@ of its T024 and T025, and its moved lines of T049.
 
 ### Implementation
 
-- [ ] T010 [US1] Give each annotation field its stored type (`__numeric` as `SystemDecimal.TYPE`,
+- [x] T010 [US1] Give each annotation field its stored type (`__numeric` as `SystemDecimal.TYPE`,
       `__start` and `__end` as timestamps, `__canonical_code` as text, `__canonical_value_exact` as
       `ExactDecimal.TYPE`) in
       `fhir-schema/src/main/java/au/csiro/pathling/schema/annotation/AnnotationKind.java` and its kinds
       (FR-007).
-- [ ] T011 [US1] Implement `SchemaCheck` with the layout, inferred-JSON and inferred-XML rules in
+- [x] T011 [US1] Implement `SchemaCheck` with the layout, inferred-JSON and inferred-XML rules in
       `io/src/main/java/au/csiro/pathling/io/SchemaCheck.java`, sharing the walk of
       `io/src/main/java/au/csiro/pathling/io/SchemaCanonicalisation.java`. Both places where that walk
       reads annotations take T010's types: the annotation branch of `ordered` (`:117-121`) and

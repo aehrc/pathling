@@ -28,13 +28,13 @@ import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
-import java.util.List;
 import java.util.function.Function;
 import org.apache.spark.sql.Column;
 import org.apache.spark.sql.api.java.UDF1;
 import org.apache.spark.sql.expressions.UserDefinedFunction;
 import org.apache.spark.sql.functions;
 import org.apache.spark.sql.types.DataTypes;
+import org.apache.spark.sql.types.StructType;
 
 /**
  * The range annotations of a {@code date}, {@code dateTime} or {@code instant}, {@code __start} and
@@ -95,7 +95,11 @@ public final class DateRangeKind extends AnnotationKind {
           .withName("date_end_or_null");
 
   private DateRangeKind() {
-    super(AnnotationSwitch.RANGE, List.of(START_ANNOTATION, END_ANNOTATION));
+    super(
+        AnnotationSwitch.RANGE,
+        new StructType()
+            .add(START_ANNOTATION, DataTypes.TimestampType)
+            .add(END_ANNOTATION, DataTypes.TimestampType));
   }
 
   /**

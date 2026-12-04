@@ -38,6 +38,7 @@ import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.functions;
+import org.apache.spark.sql.types.DataTypes;
 import org.apache.spark.sql.types.StructType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -89,7 +90,13 @@ class AnnotatorTest {
       @Nonnull final AnnotationSwitch annotationSwitch,
       @Nonnull final List<String> fields,
       @Nonnull final UnaryOperator<Column> compute) {
-    return new AnnotationKind(annotationSwitch, fields) {
+    // The stubs compute text, so each field is stored as text.
+    final StructType stored =
+        DataTypes.createStructType(
+            fields.stream()
+                .map(field -> DataTypes.createStructField(field, DataTypes.StringType, true))
+                .toList());
+    return new AnnotationKind(annotationSwitch, stored) {
       @Override
       @Nonnull
       public Column compute(@Nonnull final String field, @Nonnull final Column value) {
