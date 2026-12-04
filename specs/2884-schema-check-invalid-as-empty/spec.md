@@ -158,10 +158,10 @@ and check the stored data; repeat with a defined schema and check that it fails 
    annotations are null.
 4. **Given** `"family": ""` or `"birthDate": ""`, **When** it is ingested, **Then** it is stored as `""`,
    where the field has string content in other rows; a field holding only `""` across the batch is absent
-   (R36). Where the other rows hold a number or a boolean, the field is inferred as `bigint` or `boolean`,
-   which neither element accepts, so the check fails before any job (FR-004). For an element that accepts
-   that type, such as `"multipleBirthInteger": ""` beside `5` or `"active": ""` beside `true`, the check
-   passes and the read fails while it runs, with `EMPTY_JSON_FIELD_VALUE` (FR-008, R36).
+   (R36). Where the other rows hold a number or a boolean, the field is inferred as `bigint`, `double` or
+   `boolean`, which neither element accepts, so the check fails before any job (FR-004). For an element
+   that accepts that type, such as `"multipleBirthInteger": ""` beside `5` or `"active": ""` beside
+   `true`, the check passes and the read fails while it runs, with `EMPTY_JSON_FIELD_VALUE` (FR-008, R36).
 5. **Given** a resource that is not well-formed JSON or XML, **When** it is ingested, **Then** the read
    fails, as today.
 6. **Given** a defined schema and a document with `"multipleBirthInteger": "5"`, `1.5` or `99999999999`,
