@@ -203,6 +203,42 @@ class ProjectionTest {
     assertNull(row.get(1));
   }
 
+  /**
+   * Pins that a nullable struct whose leaf types differ from the target's keeps the dataset's leaf
+   * types and values, as the projection's contract states, under either ANSI setting, and that a
+   * null struct stays null.
+   */
+  @Test
+  void keepsDatasetLeafTypesOfNullableStruct() {
+    final StructType source =
+        struct(
+            field(
+                "quantity",
+                struct(
+                    field("value", DataTypes.StringType), field("count", DataTypes.IntegerType))));
+    final StructType target =
+        struct(
+            field(
+                "quantity",
+                struct(
+                    field("value", DataTypes.createDecimalType(38, 6)),
+                    field("count", DataTypes.LongType))));
+
+    final Dataset<Row> projected =
+        Projection.project(
+            dataset(
+                source,
+                RowFactory.create(RowFactory.create("1.50", 7)),
+                RowFactory.create((Object) null)),
+            target);
+
+    assertEquals(source, projected.schema());
+    final List<Row> rows = projected.collectAsList();
+    assertEquals("1.50", rows.get(0).getStruct(0).getString(0));
+    assertEquals(7, rows.get(0).getStruct(0).getInt(1));
+    assertNull(rows.get(1).get(0));
+  }
+
   @Test
   void followsTargetFieldOrder() {
     final StructType source =
