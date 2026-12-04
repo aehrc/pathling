@@ -65,6 +65,8 @@ of its T024 and T025, and its moved lines of T049.
       case of [data-model.md](data-model.md):
     - `schema/`: batches whose inferred schema fails, one per row of the failing cases of US1, and
       `mixed-patient-observation.ndjson` for US1 scenario 13;
+    - `passing/`: batches whose inferred schema passes, the repeating element seen once of US1 scenario
+      7 and the undescribed element of scenario 8;
     - `empty/`: the empty-content cases of US1 scenarios 4 to 6;
     - `values/`: compliant schemas with bad values (US3), and the array cases (US4);
     - `parity/`: the same conformant content in JSON and XML (SC-005).
@@ -106,7 +108,8 @@ of its T024 and T025, and its moved lines of T049.
       for an integer, `string` for a decimal, and an array or a structure in the wrong place fail;
       undescribed fields pass. The failure of US1 scenario 1 asserts its exact text,
       `expected integer (inferred as bigint), found string` (FR-004, FR-006).
-- [ ] T007 [P] [US1] Test inferred reads over `nonconformant/schema/` and `nonconformant/empty/` in
+- [ ] T007 [P] [US1] Test inferred reads over `nonconformant/schema/`, `nonconformant/empty/` and
+      `nonconformant/passing/` in
       `io/…/io/SchemaCheckReadTest.java`, for JSON files, documents and bundles: US1 scenarios 1 to 6
       and 8, each failure raised before any row is stored, with a `SparkListener` showing no job beyond
       inference, and scenario 1's error holding the exact text
