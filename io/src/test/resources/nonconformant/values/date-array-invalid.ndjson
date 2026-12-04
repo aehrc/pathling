@@ -1,0 +1,1 @@
+{"resourceType":"Observation","id":"o1","status":"final","code":{"text":"doses"},"effectiveTiming":{"event":["2020-01-01","2020-02-30"]}}

@@ -41,14 +41,19 @@ of its T024 and T025, and its moved lines of T049.
 - [x] T001 Rescope #2884's body to point at `specs/2884-schema-check-invalid-as-empty/spec.md`, and close
       #2921 as folded into #2884 (R6). The owner approves the text first. This is GitHub work, not part
       of a PR.
-- [ ] T002 Make `io`'s test resources and classes visible to `fhirpath` and `library-api` tests: add the
+- [x] T002 Make `io`'s test resources and classes visible to `fhirpath` and `library-api` tests: add the
       `test-jar` goal of `maven-jar-plugin` to `io/pom.xml`, and a test-scope `test-jar` dependency on
       `io` to `fhirpath/pom.xml` and `library-api/pom.xml`, the second because T009 reads T004's
       fixtures. The root `pom.xml` already manages the `io` test-jar (R5).
-- [ ] T051 Make the test sessions of `io` (`TransformFixtures.spark`, `TransformFixtures.java:53-67`),
+- [x] T051 Make the test sessions of `io` (`TransformFixtures.spark`, `TransformFixtures.java:53-67`),
       `fhir-schema` and `library-api` honour `pathling.test.ansiEnabled`, as `fhirpath`'s do
       (`UnitTestDependencies`), so that every test runs under both ANSI settings and no conversion depends
       on the setting (FR-010, R1).
+      Deviation: with ANSI off, `io`'s `Projection` failed to rebuild a nullable struct whose leaf type
+      differs from the target's (`DefinedSchemaLogicTest.layoutSchemaEqualsBaseSchema`), because its null
+      branch took the target's type. The owner had it fixed here: the null branch now keeps the
+      dataset's type, as `Projection`'s Javadoc says. `fhir-schema`'s tests build no Spark session, so
+      it needed no change.
 
 ---
 
@@ -56,14 +61,16 @@ of its T024 and T025, and its moved lines of T049.
 
 **Purpose**: one set of non-conformant fixtures that `io` and `fhirpath` tests both read (FR-019).
 
-- [ ] T003 [P] Create the JSON and XML corpus in `io/src/test/resources/nonconformant/`, with one file per
+- [x] T003 [P] Create the JSON and XML corpus in `io/src/test/resources/nonconformant/`, with one file per
       case of [data-model.md](data-model.md):
     - `schema/`: batches whose inferred schema fails, one per row of the failing cases of US1, and
       `mixed-patient-observation.ndjson` for US1 scenario 13;
+    - `passing/`: batches whose inferred schema passes, the repeating element seen once of US1 scenario
+      7 and the undescribed element of scenario 8;
     - `empty/`: the empty-content cases of US1 scenarios 4 to 6;
     - `values/`: compliant schemas with bad values (US3), and the array cases (US4);
     - `parity/`: the same conformant content in JSON and XML (SC-005).
-- [ ] T004 [P] Add a test-side writer of directly written Parquet in
+- [x] T004 [P] Add a test-side writer of directly written Parquet in
       `io/src/test/java/au/csiro/pathling/io/NonConformantParquetFixtures.java`, taking the caller's
       `SparkSession`: stored schemas that fail (US1 scenarios 10 and 12), a subset of the layout
       (scenario 11), and PoF data holding invalid dates, dateTimes, instants, times and decimals with and
@@ -101,7 +108,8 @@ of its T024 and T025, and its moved lines of T049.
       for an integer, `string` for a decimal, and an array or a structure in the wrong place fail;
       undescribed fields pass. The failure of US1 scenario 1 asserts its exact text,
       `expected integer (inferred as bigint), found string` (FR-004, FR-006).
-- [ ] T007 [P] [US1] Test inferred reads over `nonconformant/schema/` and `nonconformant/empty/` in
+- [ ] T007 [P] [US1] Test inferred reads over `nonconformant/schema/`, `nonconformant/empty/` and
+      `nonconformant/passing/` in
       `io/…/io/SchemaCheckReadTest.java`, for JSON files, documents and bundles: US1 scenarios 1 to 6
       and 8, each failure raised before any row is stored, with a `SparkListener` showing no job beyond
       inference, and scenario 1's error holding the exact text
@@ -137,37 +145,37 @@ of its T024 and T025, and its moved lines of T049.
       which `PathlingContext.canonicalSchemas` (`PathlingContext.java:831`) passes on to its callers.
       The API (owner, 2026-12-03):
 
-            ```java
-            public final class SchemaCheck {
-              public static void layout(ResourceDefinition resource, StructType schema, boolean checkAnnotations);
-              public static void inferredJson(ResourceDefinition resource, StructType inferred);
-              public static void inferredXml(ResourceDefinition resource, StructType inferred);
-            }
-            ```
+    ```java
+    public final class SchemaCheck {
+      public static void layout(ResourceDefinition resource, StructType schema, boolean checkAnnotations);
+      public static void inferredJson(ResourceDefinition resource, StructType inferred);
+      public static void inferredXml(ResourceDefinition resource, StructType inferred);
+    }
+    ```
 
-            - `layout` applies the layout rule to stored schemas (`checkAnnotations` true: a known annotation of
-              the wrong type fails and an unknown `__` field is ignored) and to defined schemas (false: every
-              annotation is ignored). Each call site says in a comment what the flag means.
-            - The methods take the `ResourceDefinition`, not a definition context and a name. A caller resolves
-              it once with `DefinitionContext.findResourceDefinition`, which refuses a name that is not a
-              resource type, and `Bundle` stays refused where a type name comes in (the readers and
-              `canonicalSchemas`, through `StorableResourceType.require`). `SchemaCanonicalisation.canonicalSchema`
-              takes a `ResourceDefinition` too. Messages name the type with `getResourceCode()`.
-            - A failure throws a new public `NonConformantSchemaException` in `io`, extending
-              `IllegalArgumentException`, so existing catches keep working and the language libraries can tell
-              it apart.
-            - One walk over the definitions, extracted from `SchemaCanonicalisation`, serves both classes:
-              canonicalisation orders and drops fields with it, and `SchemaCheck` checks each field with it, so
-              both raise the same messages.
-            - Every message names the resource type, the path, what was expected and what was found:
-              - inferred JSON: `Patient: multipleBirthInteger: expected integer (inferred as bigint), found string`;
-              - several accepted inferred types:
-                `Observation: valueQuantity.value: expected decimal (inferred as double, bigint or decimal), found string`;
-              - cardinality: `Patient: name.given: expected an array of string, found string`;
-              - layout: `Observation: valueQuantity.value: expected decimal (stored as string), found double`;
-              - XML structure: `Patient: name: expected HumanName, found text`.
+    - `layout` applies the layout rule to stored schemas (`checkAnnotations` true: a known annotation of
+      the wrong type fails and an unknown `__` field is ignored) and to defined schemas (false: every
+      annotation is ignored). Each call site says in a comment what the flag means.
+    - The methods take the `ResourceDefinition`, not a definition context and a name. A caller resolves
+      it once with `DefinitionContext.findResourceDefinition`, which refuses a name that is not a
+      resource type, and `Bundle` stays refused where a type name comes in (the readers and
+      `canonicalSchemas`, through `StorableResourceType.require`). `SchemaCanonicalisation.canonicalSchema`
+      takes a `ResourceDefinition` too. Messages name the type with `getResourceCode()`.
+    - A failure throws a new public `NonConformantSchemaException` in `io`, extending
+      `IllegalArgumentException`, so existing catches keep working and the language libraries can tell
+      it apart.
+    - One walk over the definitions, extracted from `SchemaCanonicalisation`, serves both classes:
+      canonicalisation orders and drops fields with it, and `SchemaCheck` checks each field with it, so
+      both raise the same messages.
+    - Every message names the resource type, the path, what was expected and what was found:
+        - inferred JSON: `Patient: multipleBirthInteger: expected integer (inferred as bigint), found string`;
+        - several accepted inferred types:
+          `Observation: valueQuantity.value: expected decimal (inferred as double, bigint or decimal), found string`;
+        - cardinality: `Patient: name.given: expected an array of string, found string`;
+        - layout: `Observation: valueQuantity.value: expected decimal (stored as string), found double`;
+        - XML structure: `Patient: name: expected HumanName, found text`.
 
-            T006 and T007 assert these texts (FR-003 to FR-007).
+    T006 and T007 assert these texts (FR-003 to FR-007).
 
 - [ ] T053 [US1] Leave `quantity-example.json` out of the schema the fhirpath-js suite infers, in
       `SuiteInputs` and `SuiteSchemas` (`fhirpath/src/test/java/au/csiro/pathling/test/yaml/`), as

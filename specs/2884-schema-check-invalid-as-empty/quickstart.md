@@ -18,7 +18,7 @@ under both `spark.sql.ansi.enabled` settings. Build first with `mvn install -pl 
    with annotations and without them (US5, SC-004). Written to JSON, that decimal gives `1.50`, and a
    stored `abc` gives the JSON string `"abc"` (US3, FR-010a).
 5. **Values the check cannot see.** Encode `values/`. The load succeeds; `99999999999` for an integer is
-   absent and `""` is stored as `""` (US3).
+   absent and `""` beside string content is stored as `""` (`empty-strings.ndjson`, US3).
 6. **JSON and XML agree.** Encode `parity/` in both formats. The stored data is equal, decimals equal in
    value (SC-005).
 7. **Null positions.** Encode `values/` with primitive metadata stored and again without it. In both,

@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import au.csiro.pathling.encoders.AnsiTestSupport;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
 import ca.uhn.fhir.parser.IParser;
@@ -85,7 +86,7 @@ class NarrowMergeTest {
   @BeforeAll
   static void setUp() throws IOException {
     temporaryDirectory = Files.createTempDirectory("pathling-narrow-merge-test-");
-    spark = TestHelpers.sparkBuilder().getOrCreate();
+    spark = AnsiTestSupport.configureAnsiMode(TestHelpers.sparkBuilder().getOrCreate());
     context = PathlingContext.create(spark);
     parser = context.getFhirContext().newJsonParser();
   }

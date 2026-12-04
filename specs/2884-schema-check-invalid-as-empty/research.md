@@ -151,7 +151,9 @@ the same review. The owner's decisions on the second review of 2026-12-03 amend 
 ## R13. Structures are left as stored (2026-12-02)
 
 - **Decision**: OQ-A and the former US5 are dropped. A structure whose fields are all null, or all invalid,
-  is present. `{}` is stored as a structure with every field null, and `""` as `""`; both are documented.
+  is present. `{}` is stored as a structure with every field null, and `""` as `""` (where the field
+  has string content in other rows of the batch; beside numeric or boolean content the check or the read
+  fails, R36); both are documented.
 - **Alternatives considered**: a spike on bottom-up emptiness; shallow emptiness of a literal `{}`; `""`
   made absent at ingest. Rejected.
 
@@ -498,3 +500,26 @@ Regenerating the plan against the code raised these points.
   columns either: the engine assumed the encoders' schema, and Spark's coercion decided what happened.
   No production table carries annotations at another type. Detecting and refusing data that 10.x
   encoded is its own issue, #2922 (Identify the Parquet on FHIR layout with a versioned layout column).
+
+## R36. A field holding only `""` across a batch is absent (owner, 2026-12-04)
+
+- **Finding**: Spark infers a field that is `""` in every row of a batch as `NullType`, so with
+  `dropFieldIfAllNull` (R18) it is left out, as `null`, `[]` and `{}` are. Beside content in other rows
+  the field is inferred from that content. Beside string content `""` is stored as `""`
+  (`nonconformant/values/empty-strings.ndjson` and `empty-strings-only.ndjson`). Beside numeric or
+  boolean content the field takes that type, `bigint`, `double` or `boolean`. Where the element accepts
+  it (an integer, decimal or boolean element, such as `multipleBirthInteger` or `active`), the check
+  passes, and the `FAILFAST` read then fails on the `""` row while it runs, with `EMPTY_JSON_FIELD_VALUE`,
+  as a wrong JSON type for a native field does (FR-008). Where it does not (a text or date element, such
+  as `family` or `birthDate`), the check fails before any job (FR-004, T006). Measured in
+  `evidence/spark-json-probe.md`, Probe 3: `""` in every row gives `string` by default and is left out
+  with `dropFieldIfAllNull`; `""` beside `"x"` gives `string` and stores `""`; `""` beside `5` gives
+  `bigint`, beside `1.5` `double` and beside `true` `boolean`, and each read fails; each the same with
+  and without `dropFieldIfAllNull`.
+- **Decision**: `""` is stored as `""` only where the field has string content in other rows of the batch.
+  A field holding only `""` across the batch is absent, and the documentation lists it with the other
+  empty content (FR-022.3). Beside numeric or boolean content, `""` fails the read while it runs where
+  the element accepts the inferred type, and fails the check where it does not, and the documentation
+  lists it in the same item (FR-022.3); this case was recorded on the owner's decision of 2026-12-04.
+- **Alternatives considered**: an inference pre-pass that keeps a `""` that is the only content. Rejected:
+  it adds a pass over the data for content that is invalid for every parsed-text type.

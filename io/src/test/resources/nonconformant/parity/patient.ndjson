@@ -1,0 +1,1 @@
+{"resourceType":"Patient","id":"p1","extension":[{"url":"http://example.org/weight","valueDecimal":1.50}],"name":[{"family":"Smith","given":["Ann","Peter"]}],"gender":"female","birthDate":"1980-05-17","multipleBirthInteger":2,"active":true}

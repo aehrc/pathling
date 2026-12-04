@@ -1,9 +1,9 @@
-"""Probe of dropFieldIfAllNull on null-only arrays and single-resource batches (spec 2884, R18).
+"""Probe of dropFieldIfAllNull on null-only arrays, single-resource batches and "" (spec 2884, R18, R36).
 
 Run with lib/python/.venv/bin/python. Output: one line per case and option.
 """
 
-import json, os, sys, tempfile
+import json, os, re, sys, tempfile
 from pyspark.sql import SparkSession
 
 spark = (
@@ -25,9 +25,15 @@ cases = {
         '{"resourceType":"Patient","active":null,"name":[],"maritalStatus":{}}'
     ],
     "single row all empty object": ["{}"],
+    '"" every row': ['{"id":1,"f":""}', '{"id":2,"f":""}'],
+    '"" beside content': ['{"id":1,"f":""}', '{"id":2,"f":"x"}'],
+    '"" beside a number': ['{"id":1,"f":""}', '{"id":2,"f":5}'],
+    '"" beside a double': ['{"id":1,"f":""}', '{"id":2,"f":1.5}'],
+    '"" beside a boolean': ['{"id":1,"f":""}', '{"id":2,"f":true}'],
 }
 for name, rows in cases.items():
     for opt in ("default", "dropFieldIfAllNull"):
+        df = None
         r = spark.read.option("mode", "FAILFAST")
         if opt != "default":
             r = r.option("dropFieldIfAllNull", "true")
@@ -39,4 +45,6 @@ for name, rows in cases.items():
                 f"{name} | {opt} | {df.schema.simpleString()} | rows={df.count()} | {[x.asDict(recursive=True) for x in df.collect()]}"
             )
         except Exception as e:
-            print(f"{name} | {opt} | FAILS {type(e).__name__}: {str(e)[:120]}")
+            schema = df.schema.simpleString() if df is not None else "no schema"
+            causes = sorted(set(re.findall(r"\[([A-Z_]+(?:\.[A-Z_]+)?)\]", str(e))))
+            print(f"{name} | {opt} | {schema} | FAILS {type(e).__name__}: {causes}")

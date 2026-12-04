@@ -1,0 +1,5 @@
+<Patient xmlns="http://hl7.org/fhir"><id value="p1"/><multipleBirthInteger value=" 2"/></Patient>
+<Patient xmlns="http://hl7.org/fhir"><id value="p2"/><multipleBirthInteger value="+2"/></Patient>
+<Patient xmlns="http://hl7.org/fhir"><id value="p3"/><extension url="http://example.org/weight"><valueDecimal value=" 1.5"/></extension></Patient>
+<Patient xmlns="http://hl7.org/fhir"><id value="p4"/><extension url="http://example.org/weight"><valueDecimal value="+1"/></extension></Patient>
+<Patient xmlns="http://hl7.org/fhir"><id value="p5"/><extension url="http://example.org/weight"><valueDecimal value="1."/></extension></Patient>

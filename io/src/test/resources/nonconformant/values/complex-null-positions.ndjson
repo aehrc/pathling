@@ -1,0 +1,1 @@
+{"resourceType":"Patient","id":"p1","name":[{"family":"A"},null],"maritalStatus":{"coding":[{"code":"M"},null]},"contact":[{"telecom":[{"value":"555"},null]}]}

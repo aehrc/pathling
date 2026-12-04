@@ -17,6 +17,7 @@
 
 package au.csiro.pathling.library;
 
+import au.csiro.pathling.encoders.AnsiTestSupport;
 import jakarta.annotation.Nonnull;
 import org.apache.spark.sql.SparkSession;
 import org.apache.spark.sql.SparkSession.Builder;
@@ -29,7 +30,7 @@ public class TestHelpers {
 
   @Nonnull
   public static SparkSession spark() {
-    return sparkBuilder().getOrCreate();
+    return AnsiTestSupport.configureAnsiMode(sparkBuilder().getOrCreate());
   }
 
   @Nonnull

@@ -1,0 +1,2 @@
+{"resourceType":"Patient","id":"p1","multipleBirthInteger":"5"}
+{"resourceType":"Observation","id":"o1","status":"final","code":{"text":"weight"},"valueQuantity":{"value":72.5}}
