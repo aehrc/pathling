@@ -20,6 +20,7 @@ package au.csiro.pathling.library.io.source;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toSet;
 
+import au.csiro.pathling.io.SchemaSet;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.PersistenceError;
 import jakarta.annotation.Nonnull;
@@ -40,6 +41,10 @@ import org.apache.spark.sql.catalog.Table;
 /**
  * A class for making FHIR data in the Spark catalog available for query.
  *
+ * <p>The layout of each table is classified from its schema as it is read, and a table in a layout
+ * this release does not read, such as the layout written by earlier releases, is refused with an
+ * {@link UnsupportedLayoutException} (FR-037). This can be disabled per source.
+ *
  * @author John Grimes
  * @author Piotr Szul
  */
@@ -52,6 +57,12 @@ public class CatalogSource extends AbstractSource {
 
   private final Optional<Predicate<String>> filterResourcePredicate;
 
+  /** Whether the layout of each table is classified as it is read. */
+  private final boolean layoutDetection;
+
+  /** Projects each table of a type the schema set names onto the set's schema. */
+  @Nonnull private final DefinedSchemaReads reads;
+
   /**
    * Constructs a CatalogSource with the specified PathlingContext and an empty schema.
    *
@@ -63,6 +74,8 @@ public class CatalogSource extends AbstractSource {
     this.transformation = Optional.empty(); // No transformation by default
     this.universalOperator = Optional.empty();
     this.filterResourcePredicate = Optional.empty();
+    this.layoutDetection = true;
+    this.reads = DefinedSchemaReads.of(context, DefinedSchemaReads.noSchemas());
   }
 
   /**
@@ -77,6 +90,8 @@ public class CatalogSource extends AbstractSource {
     this.transformation = Optional.empty(); // No transformation by default
     this.universalOperator = Optional.empty();
     this.filterResourcePredicate = Optional.empty();
+    this.layoutDetection = true;
+    this.reads = DefinedSchemaReads.of(context, DefinedSchemaReads.noSchemas());
   }
 
   /**
@@ -94,11 +109,89 @@ public class CatalogSource extends AbstractSource {
       @Nonnull final Optional<UnaryOperator<Dataset<Row>>> transformation,
       @Nonnull final Optional<BiFunction<String, Dataset<Row>, Dataset<Row>>> universalOperator,
       @Nonnull final Optional<Predicate<String>> filterResourcePredicate) {
+    this(context, schema, transformation, universalOperator, filterResourcePredicate, true);
+  }
+
+  /**
+   * Constructs a CatalogSource with full control over all optional parameters, and over whether the
+   * layout of each table is classified as it is read.
+   *
+   * <p>Layout detection is enabled by the other constructors. It classifies each table from its
+   * schema, which the catalog already holds, and refuses a table in a layout this release does not
+   * read, such as the layout written by earlier releases, with an {@link
+   * UnsupportedLayoutException}. Disabling it is an opt-out for conforming data the detector
+   * misclassifies, and applies to this source alone (FR-040). Data in the earlier layout read with
+   * it disabled is not supported, and the results of a query over it are undefined.
+   *
+   * @param context the PathlingContext to use
+   * @param schema optional schema name for the catalog tables
+   * @param transformation optional transformation to apply to each dataset
+   * @param universalOperator optional operator to apply to each resource with its type
+   * @param filterResourcePredicate optional predicate to filter resource types
+   * @param layoutDetection whether the layout of each table is classified as it is read
+   */
+  public CatalogSource(
+      @Nonnull final PathlingContext context,
+      @Nonnull final Optional<String> schema,
+      @Nonnull final Optional<UnaryOperator<Dataset<Row>>> transformation,
+      @Nonnull final Optional<BiFunction<String, Dataset<Row>, Dataset<Row>>> universalOperator,
+      @Nonnull final Optional<Predicate<String>> filterResourcePredicate,
+      final boolean layoutDetection) {
+    this(
+        context,
+        schema,
+        transformation,
+        universalOperator,
+        filterResourcePredicate,
+        DefinedSchemaReads.noSchemas(),
+        layoutDetection);
+  }
+
+  /**
+   * Constructs a CatalogSource as the full-control constructor does, projecting each table of a
+   * resource type a schema set names onto its schema as it is read.
+   *
+   * @param context the PathlingContext to use
+   * @param schema optional schema name for the catalog tables
+   * @param transformation optional transformation to apply to each dataset
+   * @param universalOperator optional operator to apply to each resource with its type
+   * @param filterResourcePredicate optional predicate to filter resource types
+   * @param schemaSet the schema set, which may be empty
+   * @param layoutDetection whether the layout of each table is classified as it is read
+   */
+  CatalogSource(
+      @Nonnull final PathlingContext context,
+      @Nonnull final Optional<String> schema,
+      @Nonnull final Optional<UnaryOperator<Dataset<Row>>> transformation,
+      @Nonnull final Optional<BiFunction<String, Dataset<Row>, Dataset<Row>>> universalOperator,
+      @Nonnull final Optional<Predicate<String>> filterResourcePredicate,
+      @Nonnull final SchemaSet schemaSet,
+      final boolean layoutDetection) {
+    this(
+        context,
+        schema,
+        transformation,
+        universalOperator,
+        filterResourcePredicate,
+        DefinedSchemaReads.of(context, schemaSet),
+        layoutDetection);
+  }
+
+  private CatalogSource(
+      @Nonnull final PathlingContext context,
+      @Nonnull final Optional<String> schema,
+      @Nonnull final Optional<UnaryOperator<Dataset<Row>>> transformation,
+      @Nonnull final Optional<BiFunction<String, Dataset<Row>, Dataset<Row>>> universalOperator,
+      @Nonnull final Optional<Predicate<String>> filterResourcePredicate,
+      @Nonnull final DefinedSchemaReads reads,
+      final boolean layoutDetection) {
     super(context);
     this.schema = schema;
     this.transformation = transformation;
     this.universalOperator = universalOperator;
     this.filterResourcePredicate = filterResourcePredicate;
+    this.reads = reads;
+    this.layoutDetection = layoutDetection;
   }
 
   @Nonnull
@@ -112,6 +205,12 @@ public class CatalogSource extends AbstractSource {
       // The resourceCode is meant to be excluded, no more mapping required
       return table.limit(0);
     }
+    // The stored table is classified before any operator changes its schema.
+    if (layoutDetection) {
+      LayoutDetector.check(resourceCode, table.schema());
+    }
+    // A table of a type the schema set names is projected onto its schema before any operator.
+    table = reads.project(table, resourceCode);
     if (universalOperator.isPresent()) {
       table = universalOperator.get().apply(resourceCode, table);
     }
@@ -175,14 +274,26 @@ public class CatalogSource extends AbstractSource {
   @Override
   public CatalogSource map(@Nonnull final BiFunction<String, Dataset<Row>, Dataset<Row>> operator) {
     return new CatalogSource(
-        context, schema, transformation, Optional.of(operator), filterResourcePredicate);
+        context,
+        schema,
+        transformation,
+        Optional.of(operator),
+        filterResourcePredicate,
+        reads,
+        layoutDetection);
   }
 
   @Override
   public @Nonnull QueryableDataSource filterByResourceType(
       @Nonnull final Predicate<String> resourceTypePredicate) {
     return new CatalogSource(
-        context, schema, transformation, universalOperator, Optional.of(resourceTypePredicate));
+        context,
+        schema,
+        transformation,
+        universalOperator,
+        Optional.of(resourceTypePredicate),
+        reads,
+        layoutDetection);
   }
 
   @Override

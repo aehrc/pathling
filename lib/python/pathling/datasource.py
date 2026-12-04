@@ -22,8 +22,10 @@ from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Sequence
 from py4j.java_collections import SetConverter
 from py4j.java_gateway import JavaObject
 from pyspark.sql import DataFrame
+from pyspark.sql.types import StructType
 
 from pathling import PathlingContext
+from pathling.context import _java_schema_set, _python_schema_set
 from pathling.core import SparkConversionsMixin, StringToStringSetMapper
 from pathling.fhir import MimeType
 from pathling.spark import Dfs
@@ -59,6 +61,19 @@ class DataSource(SparkConversionsMixin):
         :return: A list of strings representing the resource types.
         """
         return list(self._jds.getResourceTypes())
+
+    def schemas(self) -> Dict[str, StructType]:
+        """
+        Returns the schema of each resource type the data source holds, as a schema set.
+
+        The set can be saved with :func:`pathling.write_schemas` and given to any source to read
+        the same resource types with. Getting it runs no job of its own, but a resource type that
+        has not been read yet is read first, which for NDJSON, bundles or XML read without a
+        schema set means fitting its schema to the data.
+
+        :return: A dictionary of schemas, keyed by resource type code.
+        """
+        return _python_schema_set(self._jds.schemas())
 
     @property
     def write(self) -> "DataSinks":
@@ -124,11 +139,42 @@ class DataSources(SparkConversionsMixin):
     def _wrap_ds(self, jds: JavaObject) -> DataSource:
         return DataSource(jds, self._pc)
 
+    def _sources(
+        self,
+        schemas: Optional[Dict[str, StructType]] = None,
+        layout_detection: bool = True,
+    ) -> JavaObject:
+        """
+        Returns the Java builder for the sources a reader creates, reading each resource type the
+        schema set names with its schema, and with layout detection enabled or disabled.
+
+        :param schemas: An optional dictionary of the schema to read each resource type with,
+               keyed by resource type code.
+        :param layout_detection: Whether the sources classify the layout of the data they read.
+        :return: The Java data source builder.
+        :raises TypeError: If a schema in the set is not a StructType, naming its key.
+        """
+        sources = self._jdataSources.withLayoutDetection(layout_detection)
+        if schemas is None:
+            return sources
+        return sources.withSchemas(self._java_schemas(schemas))
+
+    def _java_schemas(self, schemas: Dict[str, StructType]) -> JavaObject:
+        """
+        Converts a schema set to the Java map that the data source builder takes.
+
+        :param schemas: A dictionary of schemas, keyed by resource type code.
+        :return: A Java map of the same schemas, as Spark struct types.
+        :raises TypeError: If a schema in the set is not a StructType, naming its key.
+        """
+        return _java_schema_set(self.spark._jvm, schemas)
+
     def ndjson(
         self,
         path,
         extension: Optional[str] = None,
         file_name_mapper: Callable[[str], Sequence[str]] = None,
+        schemas: Optional[Dict[str, StructType]] = None,
     ) -> DataSource:
         """
         Creates a data source from a directory containing NDJSON files. The files must be named with
@@ -139,26 +185,30 @@ class DataSources(SparkConversionsMixin):
         :param extension: The file extension to use when searching for files. Defaults to "ndjson".
         :param file_name_mapper: An optional function that maps a filename to the set of resource
                types that it contains.
+        :param schemas: An optional dictionary of the schema to read each resource type with, keyed
+               by resource type code. Each resource type it names is read with its schema, in
+               its order: elements the schema lacks are dropped, and elements the data lacks are
+               null. Resource types it does not name are read as usual.
         :return: A DataSource object that can be used to run queries against the data.
         """
 
         extension = extension or DataSources.NDJSON_EXTENSION
+        sources = self._sources(schemas)
 
         if file_name_mapper:
             wrapped_mapper = StringToStringSetMapper(
                 self.spark._jvm._gateway_client, file_name_mapper
             )
-            return self._wrap_ds(
-                self._jdataSources.ndjson(path, extension, wrapped_mapper)
-            )
+            return self._wrap_ds(sources.ndjson(path, extension, wrapped_mapper))
         else:
-            return self._wrap_ds(self._jdataSources.ndjson(path, extension))
+            return self._wrap_ds(sources.ndjson(path, extension))
 
     def bundles(
         self,
         path: str,
         resource_types: Sequence[str],
         mime_type: str = MimeType.FHIR_JSON,
+        schemas: Optional[Dict[str, StructType]] = None,
     ) -> DataSource:
         """
         Creates a data source from a directory containing FHIR bundles.
@@ -167,66 +217,149 @@ class DataSources(SparkConversionsMixin):
         :param resource_types: A sequence of resource type codes that should be extracted from the
                bundles.
         :param mime_type: The MIME type of the bundles. Defaults to `application/fhir+json`.
+        :param schemas: An optional dictionary of the schema to read each resource type with, keyed
+               by resource type code. Each resource type it names is read with its schema, in
+               its order: elements the schema lacks are dropped, and elements the data lacks are
+               null. Resource types it does not name are read as usual.
         :return: A DataSource object that can be used to run queries against the data.
         """
         return self._wrap_ds(
-            self._jdataSources.bundles(
+            self._sources(schemas).bundles(
                 path,
                 SetConverter().convert(resource_types, self.spark._jvm._gateway_client),
                 mime_type,
             )
         )
 
-    def datasets(self, resources: Dict[str, DataFrame]) -> DataSource:
+    def datasets(
+        self,
+        resources: Dict[str, DataFrame],
+        schemas: Optional[Dict[str, StructType]] = None,
+    ) -> DataSource:
         """
         Creates an immutable, ad-hoc data source from a dictionary of Spark DataFrames indexed with
         resource type codes.
 
+        The data frames are expected in the Parquet on FHIR layout. Their layout is not checked.
+        Data frames in the layout written by earlier releases of Pathling are not supported, and
+        the results of a query over them are undefined.
+
         :param resources: A dictionary of Spark DataFrames, where the keys are resource type codes
                and the values are the data frames containing the resource data.
+        :param schemas: An optional dictionary of the schema to read each resource type with, keyed
+               by resource type code. Each resource type it names is read with its schema, in
+               its order: elements the schema lacks are dropped, and elements the data lacks are
+               null. Resource types it does not name are read as usual.
         :return: A DataSource object that can be used to run queries against the data.
         """
-        jbuilder = self._jdataSources.datasets()
+        jbuilder = self._sources(schemas).datasets()
         for resource_code, resource_data in resources.items():
             jbuilder.dataset(resource_code, resource_data._jdf)
         return self._wrap_ds(jbuilder)
 
-    def parquet(self, path: str) -> DataSource:
+    def parquet(
+        self,
+        path: str,
+        schemas: Optional[Dict[str, StructType]] = None,
+        layout_detection: bool = True,
+    ) -> DataSource:
         """
         Creates a data source from a directory containing Parquet tables. Each table must be named
         according to the name of the resource type that it stores.
 
+        The files of a resource type may carry differing schemas, and are read as one dataset whose
+        schema is the union of theirs. A resource type named in the schema set is instead read with
+        the schema the set gives it: the data is projected to that schema, keeping every row.
+
+        The layout of each resource type's data is classified as it is read, and data in the layout
+        written by earlier releases of Pathling is refused with a message naming the remedy, which
+        is to re-import it from its source. Where there is no source, the legacy export converts it
+        to NDJSON for re-import, losing what that layout did not store. The legacy export is a
+        separate tool, described in the Pathling documentation on the storage layout.
+
         :param path: The URI of the directory containing the Parquet tables.
+        :param schemas: An optional dictionary of the schema to read each resource type with, keyed
+               by resource type code. Each resource type it names is read with its schema, in
+               its order: elements the schema lacks are dropped, and elements the data lacks are
+               null. Resource types it does not name are read as usual.
+        :param layout_detection: Whether to classify the layout of each resource type's data as
+               it is read, refusing data in the layout written by earlier releases of Pathling.
+               Defaults to True. Set it to False only for conforming data that the detector
+               misclassifies; it applies to this data source alone. Data in the earlier
+               layout read with it disabled is not supported, and the results of a query over it
+               are undefined.
         :return: A DataSource object that can be used to run queries against the data.
         """
-        return self._wrap_ds(self._jdataSources.parquet(path))
+        return self._wrap_ds(self._sources(schemas, layout_detection).parquet(path))
 
-    def delta(self, path: str) -> DataSource:
+    def delta(
+        self,
+        path: str,
+        schemas: Optional[Dict[str, StructType]] = None,
+        layout_detection: bool = True,
+    ) -> DataSource:
         """
         Creates a data source from a directory containing Delta tables, as used by Pathling Server
         for persistence. Each table must be named according to the name of the resource type that
         it stores.
 
+        The layout of each table is classified as it is read, and a table in the layout written by
+        earlier releases of Pathling is refused with a message naming the remedy, which is to
+        re-import it from its source. Where there is no source, the legacy export converts it to
+        NDJSON for re-import, losing what that layout did not store. The legacy export is a separate
+        tool, described in the Pathling documentation on the storage layout.
+
         :param path: The URI of the directory containing the Delta tables.
+        :param schemas: An optional dictionary of the schema to read each resource type with, keyed
+               by resource type code. Each resource type it names is read with its schema, in
+               its order: elements the schema lacks are dropped, and elements the data lacks are
+               null. Resource types it does not name are read as usual.
+        :param layout_detection: Whether to classify the layout of each resource type's data as
+               it is read, refusing data in the layout written by earlier releases of Pathling.
+               Defaults to True. Set it to False only for conforming data that the detector
+               misclassifies; it applies to this data source alone. Data in the earlier
+               layout read with it disabled is not supported, and the results of a query over it
+               are undefined.
         :return: A DataSource object that can be used to run queries against the data.
         """
-        return self._wrap_ds(self._jdataSources.delta(path))
+        return self._wrap_ds(self._sources(schemas, layout_detection).delta(path))
 
     def tables(
         self,
         schema: Optional[str] = None,
+        schemas: Optional[Dict[str, StructType]] = None,
+        layout_detection: bool = True,
     ) -> DataSource:
         """
         Creates a data source from a set of Spark tables, where the table names are the resource
         type codes.
 
+        The layout of each table is classified as it is read, and a table in the layout written by
+        earlier releases of Pathling is refused with a message naming the remedy, which is to
+        re-import it from its source. Where there is no source, the legacy export converts it to
+        NDJSON for re-import, losing what that layout did not store. The legacy export is a separate
+        tool, described in the Pathling documentation on the storage layout.
+
         :param schema: An optional schema name that should be used to qualify the table names.
+               This is the catalog database to read the tables from, not a schema set, which is
+               given by `schemas`.
+        :param schemas: An optional schema set: a dictionary of the schema to read each resource
+               type with, keyed by resource type code. Each resource type it names is read with
+               its schema, in its order: elements the schema lacks are dropped, and elements the
+               data lacks are null. Resource types it does not name are read as usual.
+        :param layout_detection: Whether to classify the layout of each resource type's data as
+               it is read, refusing data in the layout written by earlier releases of Pathling.
+               Defaults to True. Set it to False only for conforming data that the detector
+               misclassifies; it applies to this data source alone. Data in the earlier
+               layout read with it disabled is not supported, and the results of a query over it
+               are undefined.
         :return: A DataSource object that can be used to run queries against the data.
         """
+        sources = self._sources(schemas, layout_detection)
         if schema:
-            return self._wrap_ds(self._jdataSources.tables(schema))
+            return self._wrap_ds(sources.tables(schema))
         else:
-            return self._wrap_ds(self._jdataSources.tables())
+            return self._wrap_ds(sources.tables())
 
     def bulk(
         self,
@@ -243,6 +376,7 @@ class DataSources(SparkConversionsMixin):
         timeout: Optional[int] = None,
         max_concurrent_downloads: int = 10,
         auth_config: Optional[Dict] = None,
+        schemas: Optional[Dict[str, StructType]] = None,
     ) -> DataSource:
         """
         Creates a data source from a FHIR Bulk Data Access API endpoint.
@@ -272,10 +406,17 @@ class DataSources(SparkConversionsMixin):
             - use_form_for_basic_auth: Whether to use form-based basic auth (default: False)
             - scope: The scope to request
             - token_expiry_tolerance: The token expiry tolerance in seconds (default: 120)
+        :param schemas: An optional dictionary of the schema to read each resource type with, keyed
+               by resource type code. Each resource type it names is read with its schema, in
+               its order: elements the schema lacks are dropped, and elements the data lacks are
+               null. Resource types it does not name are read as usual.
         :return: A DataSource object that can be used to run queries against the data
         """
         from pathling.bulk import BulkExportClient
 
+        # The schema set is checked before the export runs, so that a set that is refused does not
+        # cost a full export.
+        sources = self._sources(schemas)
         dfs = Dfs(self._pc.spark)
 
         # If `output_dir` is not provided, create a temporary directory
@@ -345,4 +486,4 @@ class DataSources(SparkConversionsMixin):
         client.export()
 
         # Return a DataSource that reads from the exported files
-        return self.ndjson(output_dir)
+        return self._wrap_ds(sources.ndjson(output_dir, DataSources.NDJSON_EXTENSION))

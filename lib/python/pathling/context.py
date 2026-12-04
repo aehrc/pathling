@@ -22,6 +22,7 @@ Author: John Grimes.
 
 # noinspection PyPackageRequirements
 
+import json
 import os
 import warnings
 from typing import TYPE_CHECKING, Dict, Optional, Sequence
@@ -29,6 +30,7 @@ from typing import TYPE_CHECKING, Dict, Optional, Sequence
 from py4j.java_gateway import JavaObject
 from pyspark import SparkContext
 from pyspark.sql import Column, DataFrame, SparkSession
+from pyspark.sql.types import StructType
 
 from pathling._spark_defaults import (
     managed_spark_defaults,
@@ -54,6 +56,49 @@ def _java_map(jvm, entries: Dict[str, str]) -> JavaObject:
     for key, value in entries.items():
         java_map.put(key, value)
     return java_map
+
+
+def _java_schema_set(jvm, schemas: Dict[str, StructType]) -> JavaObject:
+    """Converts a schema set to the Java map the library API takes, keeping its order.
+
+    :param jvm: the Py4J JVM view used to construct the map
+    :param schemas: the schema set, keyed by resource type code
+    :return: a ``java.util.LinkedHashMap`` of the same schemas, as Spark struct types
+    :raises TypeError: if a schema in the set is not a StructType, naming its key
+    """
+    java_schemas = jvm.java.util.LinkedHashMap()
+    for resource_type, schema in schemas.items():
+        java_schemas.put(resource_type, _java_schema(jvm, resource_type, schema))
+    return java_schemas
+
+
+def _java_schema(jvm, resource_type: str, schema: StructType) -> JavaObject:
+    """Converts the schema of one resource type to the Spark struct type the library API takes.
+
+    :param jvm: the Py4J JVM view used to construct the struct type
+    :param resource_type: the resource type code the schema is for, named in any error
+    :param schema: the schema
+    :return: the schema as a Java ``StructType``
+    :raises TypeError: if the schema is not a StructType, naming the resource type
+    """
+    if not isinstance(schema, StructType):
+        raise TypeError(
+            f"The schema for {resource_type} is not a StructType: "
+            f"{type(schema).__name__}"
+        )
+    return jvm.org.apache.spark.sql.types.DataType.fromJson(schema.json())
+
+
+def _python_schema_set(java_schemas: JavaObject) -> Dict[str, StructType]:
+    """Converts a Java schema set from the library API to a dict, keeping its order.
+
+    :param java_schemas: a Java map of Spark struct types, keyed by resource type code
+    :return: the same schemas, keyed by resource type code
+    """
+    return {
+        entry.getKey(): StructType.fromJson(json.loads(entry.getValue().json()))
+        for entry in java_schemas.entrySet()
+    }
 
 
 def _convert_java_value(value):
@@ -102,6 +147,21 @@ def _build_spark_session(extra_configs: Optional[dict] = None) -> SparkSession:
     for key, value in (extra_configs or {}).items():
         builder = builder.config(key, value)
     return builder.getOrCreate()
+
+
+def _existing_spark_session() -> Optional[SparkSession]:
+    """Returns the Spark session already created in this process, if any.
+
+    The active session is local to a thread, so on a thread other than the one
+    that created a session there is none. Building a session there would return
+    the existing one with Pathling's settings applied to it, so it is used as it
+    is instead, as the Java library uses the default session.
+
+    :return: the existing session, or ``None`` if there is none or it has been
+           stopped.
+    """
+    session = SparkSession._instantiatedSession
+    return session if session is not None and session._sc._jsc is not None else None
 
 
 class StorageType:
@@ -182,6 +242,13 @@ class PathlingContext:
         enable_remote_debugging: Optional[bool] = False,
         debug_port: Optional[int] = 5005,
         debug_suspend: Optional[bool] = True,
+        enable_numeric_annotation: Optional[bool] = True,
+        enable_range_annotation: Optional[bool] = True,
+        enable_canonical_annotation: Optional[bool] = True,
+        recompute_annotations: Optional[bool] = False,
+        keep_unrequested_annotations: Optional[bool] = False,
+        drop_unknown_annotations: Optional[bool] = False,
+        store_primitive_metadata: Optional[bool] = False,
     ) -> "PathlingContext":
         """
         Creates a :class:`PathlingContext` with the given configuration options. This should only
@@ -200,7 +267,12 @@ class PathlingContext:
         coordinates from :func:`pathling._spark_defaults.managed_spark_defaults`.
 
         :param spark: a pre-configured :class:`SparkSession` instance, use this if you need to
-               control the way that the session is set up
+               control the way that the session is set up. Its settings are used as they are:
+               where range annotations are enabled and it does not set
+               ``spark.sql.parquet.outputTimestampType`` to ``TIMESTAMP_MICROS``, as the session
+               Pathling builds does, a warning is logged, and writing data that carries the range
+               annotations of dates to Parquet, Delta or a catalog table fails, because Pathling
+               stores them as INT64 microseconds adjusted to UTC.
         :param spark_conf: extra Spark configuration entries to apply when Pathling builds a
                new SparkSession, e.g. ``{"spark.driver.memory": "8g"}``. Keys must begin with
                ``spark.`` and values must be strings. The entries are merged with Pathling's
@@ -287,6 +359,34 @@ class PathlingContext:
         :param enable_remote_debugging: enables remote debugging for the JVM process.
         :param debug_port: the port for the debugger to listen on (default: 5005)
         :param debug_suspend: if true, the JVM will suspend until a debugger is attached
+        :param enable_numeric_annotation: whether encoding stores the numeric annotation of a
+               decimal, which it does by default. An annotation is a value derived from an
+               element and stored with it, which a query reads rather than computing again.
+               Turning one off makes the stored data narrower and never changes the answer to a
+               query, which computes an annotation the data does not carry. All three kinds
+               are stored in this release.
+        :param enable_range_annotation: whether encoding stores the range annotations of a date,
+               dateTime or instant, the bounds implied by its stated precision, which it does by
+               default
+        :param enable_canonical_annotation: whether encoding stores the canonical annotation of a
+               quantity, which it does by default
+        :param recompute_annotations: whether every annotation of a kind that is turned on is
+               computed again, rather than computed only where the input lacks it, which is the
+               default. Recomputing makes every such annotation consistent with its value, whatever
+               the input carried, including one of the wrong value or type. The default makes them
+               consistent only where the input's own annotations were consistent and not null.
+               A table merged from annotated and unannotated data holds null annotations in the
+               rows that came without them, and the default keeps those nulls; a query reads an
+               annotation wherever the schema carries it, so such a table needs recomputing.
+        :param keep_unrequested_annotations: whether an annotation in the input of a kind that is
+               turned off is kept as it stands, trusting its producer, rather than left out, which
+               is the default
+        :param drop_unknown_annotations: whether a field in the input named as an annotation, but
+               which is not one Pathling computes there, is left out rather than kept. Keeping it
+               is the default, with its value unchanged, after the annotations Pathling stores.
+        :param store_primitive_metadata: whether encoding stores the id and extensions of a
+               primitive element, beside it, so that they are written back out with it. They are
+               left out by default, which keeps the stored data narrower.
         :return: a :class:`PathlingContext` instance initialized with the specified configuration
         """
         # Validate the terminology mode up front, before paying the Spark cold start.
@@ -349,7 +449,12 @@ class PathlingContext:
                 )
             return _build_spark_session(extra_configs)
 
-        spark = spark or SparkSession.getActiveSession() or _new_spark_session()
+        spark = (
+            spark
+            or SparkSession.getActiveSession()
+            or _existing_spark_session()
+            or _new_spark_session()
+        )
         jvm = spark._jvm
 
         # Build an encoders configuration object from the provided parameters.
@@ -450,11 +555,25 @@ class PathlingContext:
             .build()
         )
 
+        # Build a schema configuration object from the provided parameters.
+        schema_config = (
+            jvm.au.csiro.pathling.schema.SchemaConfiguration.builder()
+            .enableNumericAnnotation(enable_numeric_annotation)
+            .enableRangeAnnotation(enable_range_annotation)
+            .enableCanonicalAnnotation(enable_canonical_annotation)
+            .recomputeAnnotations(recompute_annotations)
+            .keepUnrequestedAnnotations(keep_unrequested_annotations)
+            .dropUnknownAnnotations(drop_unknown_annotations)
+            .storePrimitiveMetadata(store_primitive_metadata)
+            .build()
+        )
+
         jpc: JavaObject = (
             jvm.au.csiro.pathling.library.PathlingContext.builder(spark._jsparkSession)
             .encodingConfiguration(encoders_config)
             .terminologyConfiguration(terminology_config)
             .queryConfiguration(query_config)
+            .schemaConfiguration(schema_config)
             .build()
         )
         return PathlingContext(spark, jpc)
@@ -679,10 +798,17 @@ class PathlingContext:
         resource_name: str,
         input_type: Optional[str] = None,
         column: Optional[str] = None,
+        schema: Optional[StructType] = None,
     ) -> DataFrame:
         """
         Takes a dataframe with a string representations of FHIR resources in the given column and
         encodes the resources of the given types as Spark dataframe.
+
+        Blank and null JSON documents are handled as Spark's JSON reader handles them in fail-fast
+        mode, with or without a schema: a blank document, one that is empty or holds only JSON
+        whitespace, gives no resource, and a null document fails the encode. With a schema, a null
+        document fails with Spark's ``USER_RAISED_EXCEPTION`` and a message naming it, where
+        without one it fails with ``MALFORMED_RECORD_IN_PARSING``.
 
         :param df: a :class:`DataFrame` containing the resources to encode.
         :param resource_name: the name of the FHIR resource to extract (Condition, Observation,
@@ -691,10 +817,23 @@ class PathlingContext:
                `application/fhir+json`.
         :param column: the column in which the resources to encode are stored. If 'None' then the
                input dataframe is assumed to have one column of type string.
+        :param schema: the schema to encode the resources with, as a :class:`StructType`, such
+               as one taken from an existing table's schemas. If 'None' then the schema is inferred
+               from the data, and a streaming dataframe is refused. With a schema, a streaming
+               dataframe is encoded as a streaming dataframe.
         :return: a :class:`DataFrame` containing the given type of resources encoded into Spark
                  columns
         """
 
+        if schema is not None:
+            return self._wrap_df(
+                self._jpc.encodeWithSchema(
+                    (df.select(column) if column is not None else df)._jdf,
+                    resource_name,
+                    input_type or MimeType.FHIR_JSON,
+                    _java_schema(self.spark._jvm, resource_name, schema),
+                )
+            )
         return self._wrap_df(
             self._jpc.encode(
                 df._jdf, resource_name, input_type or MimeType.FHIR_JSON, column
@@ -707,6 +846,7 @@ class PathlingContext:
         resource_name: str,
         input_type: Optional[str] = None,
         column: Optional[str] = None,
+        schema: Optional[StructType] = None,
     ) -> DataFrame:
         """
         Takes a dataframe with a string representations of FHIR bundles  in the given column and
@@ -719,14 +859,68 @@ class PathlingContext:
                `application/fhir+json`.
         :param column: the column in which the resources to encode are stored. If 'None' then the
                input dataframe is assumed to have one column of type string.
+        :param schema: the schema to encode the resources with, as a :class:`StructType`, such
+               as one taken from an existing table's schemas. If 'None' then the schema is inferred
+               from the data, and a streaming dataframe is refused. With a schema, a streaming
+               dataframe is encoded as a streaming dataframe.
         :return: a :class:`DataFrame` containing the given type of resources encoded into Spark
                  columns
         """
+        if schema is not None:
+            return self._wrap_df(
+                self._jpc.encodeBundleWithSchema(
+                    (df.select(column) if column is not None else df)._jdf,
+                    resource_name,
+                    input_type or MimeType.FHIR_JSON,
+                    _java_schema(self.spark._jvm, resource_name, schema),
+                )
+            )
         return self._wrap_df(
             self._jpc.encodeBundle(
                 df._jdf, resource_name, input_type or MimeType.FHIR_JSON, column
             )
         )
+
+    def canonical_schemas(
+        self, schemas: Dict[str, StructType]
+    ) -> Dict[str, StructType]:
+        """
+        Returns a schema set with each schema in canonical field order at every depth, the order
+        an inferred load gives, without reading any data.
+
+        Each field keeps its nullability and metadata. A field the FHIR definitions do not
+        describe is left out.
+
+        :param schemas: the schema set, keyed by resource type code
+        :return: the schema set in canonical order
+        :raises TypeError: if a schema in the set is not a StructType, naming its key
+        :raises py4j.protocol.Py4JJavaError: wrapping an ``IllegalArgumentException`` if a key is
+            not a resource type that can be stored, naming it, or if a field contradicts the FHIR
+            definitions in its type or cardinality, naming the resource type and the path of the
+            field
+        """
+        java_schemas = _java_schema_set(self.spark._jvm, schemas)
+        return _python_schema_set(self._jpc.canonicalSchemas(java_schemas))
+
+    def annotate(self, df: DataFrame, resource_name: str) -> DataFrame:
+        """
+        Annotates resources stored in the Parquet on FHIR layout, as the annotation options of
+        :meth:`create` say.
+
+        Encoding annotates what it encodes, so this is for resources stored without annotations,
+        such as Parquet or Delta written by another producer or with different options. Writing
+        resources does not add annotations, and neither does reading them for a query. The
+        numeric annotation of a decimal, the range annotations of a date, dateTime or instant,
+        and the canonical annotation of a quantity are defined in this release, so with the
+        default options resources without any of those are returned unchanged, and with
+        ``drop_unknown_annotations`` the only other effect is that fields whose names begin with
+        ``__`` are left out.
+
+        :param df: a :class:`DataFrame` of resources of one type, in the Parquet on FHIR layout
+        :param resource_name: the name of the type of the resources
+        :return: a :class:`DataFrame` containing the resources, annotated
+        """
+        return self._wrap_df(self._jpc.annotate(df._jdf, resource_name))
 
     @property
     def read(self) -> "DataSources":

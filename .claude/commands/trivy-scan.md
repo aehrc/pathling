@@ -96,7 +96,7 @@ Working directory: repository root.
 trivy repo . \
   --severity MEDIUM,HIGH,CRITICAL \
   --skip-files "examples/**/*,**/target/**/*,sql-on-fhir/**/*,licenses/**/*" \
-  --skip-dirs "server,ui,site,fhirpath-lab-api,benchmark,test-data,deployment,.idea" \
+  --skip-dirs "server,ui,site,fhirpath-lab-api,benchmark,test-data,deployment,specs,.idea" \
   --skip-db-update --exit-code 0
 ```
 

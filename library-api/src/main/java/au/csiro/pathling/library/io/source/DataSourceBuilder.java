@@ -20,20 +20,119 @@ package au.csiro.pathling.library.io.source;
 import static au.csiro.pathling.utilities.Preconditions.checkArgumentNotNull;
 
 import au.csiro.fhir.export.BulkExportClient;
+import au.csiro.pathling.definition.fhir.FhirDefinitionContext;
+import au.csiro.pathling.io.SchemaSet;
 import au.csiro.pathling.library.PathlingContext;
 import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import org.apache.spark.sql.types.StructType;
 
 /**
  * A factory for creating various different data sources capable of preparing FHIR data for query.
  *
+ * <p>The sources that read stored data (Parquet, Delta and catalog tables) classify the layout of
+ * each resource type's data as it is read, and refuse data in a layout this release does not read,
+ * such as the layout written by earlier releases, with an {@link UnsupportedLayoutException}
+ * (FR-037). {@link #withLayoutDetection(boolean)} disables this for the sources a builder creates,
+ * as an opt-out for conforming data the detector misclassifies (FR-040).
+ *
+ * <p>Layout detection at read time is the only check made. Data in the earlier layout that bypasses
+ * it, through a source with layout detection disabled or through {@link #datasets()}, is not
+ * supported, and the results of a query over it are undefined. Such data is migrated by
+ * re-importing it from its source or, where there is none, by converting it to NDJSON with the
+ * legacy export, the separate {@code au.csiro.pathling:legacy-export} artifact, and reading that
+ * with {@link #ndjson(String)}.
+ *
+ * <p>Every argument to the methods of this builder must be non-null. A null argument is rejected
+ * with an {@link IllegalArgumentException}.
+ *
+ * <p>A builder given a schema set with {@link #withSchemas(Map)} reads each resource type the set
+ * names with the set's schema, in every source it creates, and infers every other type as usual.
+ *
  * @param context the {@link PathlingContext} to use for creating the data sources
+ * @param layoutDetection whether the Parquet, Delta and catalog sources this builder creates
+ *     classify the layout of the data they read
+ * @param schemaSet the schema of each resource type the sources this builder creates read with,
+ *     keyed by resource type code; an empty set means no schemas
  * @author Piotr Szul
  * @author John Grimes
  */
-public record DataSourceBuilder(@Nonnull PathlingContext context) {
+public record DataSourceBuilder(
+    @Nonnull PathlingContext context,
+    boolean layoutDetection,
+    @Nonnull Map<String, StructType> schemaSet) {
+
+  /**
+   * Creates a builder, refusing a schema set that names something other than a resource type, or
+   * that has a null schema.
+   *
+   * @param context the {@link PathlingContext} to use for creating the data sources
+   * @param layoutDetection whether the Parquet, Delta and catalog sources this builder creates
+   *     classify the layout of the data they read
+   * @param schemaSet the schema of each resource type, keyed by resource type code
+   * @throws IllegalArgumentException if a key is not a resource type code, or its schema is null,
+   *     naming the key
+   */
+  public DataSourceBuilder {
+    checkArgumentNotNull(context);
+    final SchemaSet given = SchemaSet.of(checkArgumentNotNull(schemaSet));
+    // The definitions are only consulted when there is a key to check against them.
+    if (!given.isEmpty()) {
+      given.requireResourceTypes(FhirDefinitionContext.of(context.getFhirContext()));
+    }
+    schemaSet = given.schemas();
+  }
+
+  /**
+   * Creates a builder whose sources classify the layout of the data they read, with no schema set.
+   *
+   * @param context the {@link PathlingContext} to use for creating the data sources
+   */
+  public DataSourceBuilder(@Nonnull final PathlingContext context) {
+    this(context, true, Map.of());
+  }
+
+  /**
+   * Returns a builder whose Parquet, Delta and catalog sources classify the layout of the data they
+   * read, or do not. Each source keeps the setting it was created with, so disabling detection for
+   * one source leaves every other source, including those created from this builder, unaffected.
+   *
+   * @param layoutDetection false to skip layout detection in the sources the returned builder
+   *     creates
+   * @return a builder with the given setting
+   */
+  @Nonnull
+  public DataSourceBuilder withLayoutDetection(final boolean layoutDetection) {
+    return new DataSourceBuilder(context, layoutDetection, schemaSet);
+  }
+
+  /**
+   * Returns a builder whose every source projects each resource type the given schema set names to
+   * its schema, and infers every other type as usual.
+   *
+   * <p>A named type has the set's schema, in its order, with the annotations the configuration
+   * enables recomputed rather than taken from the given schema. Elements the schema lacks are
+   * dropped, and elements the data lacks are null. A stored field whose name differs from the
+   * schema's only in case fails the read, naming the resource type and both paths.
+   *
+   * @param schemaSet the schema of each resource type to project, keyed by resource type code
+   * @return a builder with the given schema set, in place of any this builder has
+   * @throws IllegalArgumentException if a key is not a resource type code, or its schema is null,
+   *     naming the key
+   */
+  @Nonnull
+  public DataSourceBuilder withSchemas(@Nonnull final Map<String, StructType> schemaSet) {
+    return new DataSourceBuilder(context, layoutDetection, schemaSet);
+  }
+
+  /** Returns the schema set of this builder in the form the sources take it. */
+  @Nonnull
+  private SchemaSet schemas() {
+    return SchemaSet.of(schemaSet);
+  }
 
   /**
    * Creates a new data source from a directory containing NDJSON encoded FHIR resource data, with
@@ -48,8 +147,13 @@ public record DataSourceBuilder(@Nonnull PathlingContext context) {
    * @return the new data source
    */
   @Nonnull
-  public QueryableDataSource ndjson(@Nullable final String ndjsonDir) {
-    return new NdjsonSource(context, checkArgumentNotNull(ndjsonDir));
+  public QueryableDataSource ndjson(@Nonnull final String ndjsonDir) {
+    return new NdjsonSource(
+        context,
+        checkArgumentNotNull(ndjsonDir),
+        "ndjson",
+        FileSource::resourceNameWithQualifierMapper,
+        schemas());
   }
 
   /**
@@ -69,8 +173,13 @@ public record DataSourceBuilder(@Nonnull PathlingContext context) {
    * @return the new data source
    */
   @Nonnull
-  public QueryableDataSource ndjson(@Nullable final String path, @Nullable final String extension) {
-    return new NdjsonSource(context, checkArgumentNotNull(path), checkArgumentNotNull(extension));
+  public QueryableDataSource ndjson(@Nonnull final String path, @Nonnull final String extension) {
+    return new NdjsonSource(
+        context,
+        checkArgumentNotNull(path),
+        checkArgumentNotNull(extension),
+        FileSource::resourceNameWithQualifierMapper,
+        schemas());
   }
 
   /**
@@ -87,14 +196,15 @@ public record DataSourceBuilder(@Nonnull PathlingContext context) {
    */
   @Nonnull
   public QueryableDataSource ndjson(
-      @Nullable final String path,
-      @Nullable final String extension,
-      @Nullable final Function<String, Set<String>> fileNameMapper) {
+      @Nonnull final String path,
+      @Nonnull final String extension,
+      @Nonnull final Function<String, Set<String>> fileNameMapper) {
     return new NdjsonSource(
         context,
         checkArgumentNotNull(path),
         checkArgumentNotNull(extension),
-        checkArgumentNotNull(fileNameMapper));
+        checkArgumentNotNull(fileNameMapper),
+        schemas());
   }
 
   /**
@@ -114,14 +224,15 @@ public record DataSourceBuilder(@Nonnull PathlingContext context) {
    */
   @Nonnull
   public QueryableDataSource bundles(
-      @Nullable final String path,
-      @Nullable final Set<String> resourceTypes,
-      @Nullable final String mimeType) {
+      @Nonnull final String path,
+      @Nonnull final Set<String> resourceTypes,
+      @Nonnull final String mimeType) {
     return new BundlesSource(
         context,
         checkArgumentNotNull(path),
         checkArgumentNotNull(mimeType),
-        checkArgumentNotNull(resourceTypes));
+        checkArgumentNotNull(resourceTypes),
+        schemas());
   }
 
   /**
@@ -132,7 +243,7 @@ public record DataSourceBuilder(@Nonnull PathlingContext context) {
    */
   @Nonnull
   public DatasetSource datasets() {
-    return new DatasetSource(context);
+    return new DatasetSource(context, schemas());
   }
 
   /**
@@ -144,8 +255,13 @@ public record DataSourceBuilder(@Nonnull PathlingContext context) {
    * @return the new data source
    */
   @Nonnull
-  public QueryableDataSource parquet(@Nullable final String path) {
-    return new ParquetSource(context, checkArgumentNotNull(path));
+  public QueryableDataSource parquet(@Nonnull final String path) {
+    return new ParquetSource(
+        context,
+        checkArgumentNotNull(path),
+        FileSource::resourceNameWithQualifierMapper,
+        schemas(),
+        layoutDetection);
   }
 
   /**
@@ -158,9 +274,13 @@ public record DataSourceBuilder(@Nonnull PathlingContext context) {
    */
   @Nonnull
   public QueryableDataSource parquet(
-      @Nullable final String path, @Nullable final Function<String, Set<String>> fileNameMapper) {
+      @Nonnull final String path, @Nonnull final Function<String, Set<String>> fileNameMapper) {
     return new ParquetSource(
-        context, checkArgumentNotNull(path), checkArgumentNotNull(fileNameMapper));
+        context,
+        checkArgumentNotNull(path),
+        checkArgumentNotNull(fileNameMapper),
+        schemas(),
+        layoutDetection);
   }
 
   /**
@@ -170,8 +290,8 @@ public record DataSourceBuilder(@Nonnull PathlingContext context) {
    * @return the new data source
    */
   @Nonnull
-  public QueryableDataSource delta(@Nullable final String path) {
-    return new DeltaSource(context, checkArgumentNotNull(path));
+  public QueryableDataSource delta(@Nonnull final String path) {
+    return new DeltaSource(context, checkArgumentNotNull(path), schemas(), layoutDetection);
   }
 
   /**
@@ -182,7 +302,14 @@ public record DataSourceBuilder(@Nonnull PathlingContext context) {
    */
   @Nonnull
   public QueryableDataSource tables() {
-    return new CatalogSource(context);
+    return new CatalogSource(
+        context,
+        Optional.empty(),
+        Optional.empty(),
+        Optional.empty(),
+        Optional.empty(),
+        schemas(),
+        layoutDetection);
   }
 
   /**
@@ -194,8 +321,15 @@ public record DataSourceBuilder(@Nonnull PathlingContext context) {
    * @return the new data source
    */
   @Nonnull
-  public QueryableDataSource tables(@Nullable final String schema) {
-    return new CatalogSource(context, checkArgumentNotNull(schema));
+  public QueryableDataSource tables(@Nonnull final String schema) {
+    return new CatalogSource(
+        context,
+        Optional.of(checkArgumentNotNull(schema)),
+        Optional.empty(),
+        Optional.empty(),
+        Optional.empty(),
+        schemas(),
+        layoutDetection);
   }
 
   /**
@@ -206,7 +340,7 @@ public record DataSourceBuilder(@Nonnull PathlingContext context) {
    * @return the new data source
    */
   @Nonnull
-  public QueryableDataSource bulk(@Nullable final BulkExportClient client) {
-    return new BulkDataSource(context, checkArgumentNotNull(client));
+  public QueryableDataSource bulk(@Nonnull final BulkExportClient client) {
+    return new BulkDataSource(context, checkArgumentNotNull(client), schemas());
   }
 }

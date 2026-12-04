@@ -40,8 +40,13 @@ spark-warehouse
 # AI
 .aider*
 
-# Isolated worktrees used when several issues are implemented concurrently.
+# Worktrees created by Claude Code's default worktree location.
 /.claude/worktrees/
+
+# Files kept out of version control. .local is matched without a trailing slash so that it may be a
+# symbolic link. .private holds per-checkout state, such as that of scripts/mvn-isolated.sh.
+/.local
+/.private/
 
 #server
 server/.idea
