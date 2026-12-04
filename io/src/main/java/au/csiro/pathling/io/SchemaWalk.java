@@ -225,7 +225,7 @@ final class SchemaWalk {
       // An annotation, which the inferred-JSON rule does not expect, and so drops.
       return Optional.empty();
     } else {
-      type = annotation(entry, given, node.field(entry.getName()), path);
+      type = annotation(entry, given, node.field(entry.getName()).orElse(null), path);
     }
     return Optional.of(withType(field, type));
   }
@@ -348,9 +348,7 @@ final class SchemaWalk {
       } else if (annotation.isPresent()) {
         // The inferred-JSON rule does not expect an annotation, and so drops it.
         if (!inferredJson) {
-          kept.put(
-              field.name(),
-              withType(field, annotation(annotation.get(), given, Optional.empty(), path)));
+          kept.put(field.name(), withType(field, annotation(annotation.get(), given, null, path)));
         }
       } else {
         undescribed(field, path);
@@ -361,26 +359,52 @@ final class SchemaWalk {
 
   /**
    * Checks an annotation at the type its kind stores it at, where this walk checks annotations, and
-   * orders the fields of one that is a structure in the order of its type.
+   * orders the fields of one that is a structure, or of each structure in an array of them, in the
+   * order of its type, where a structure is given.
    */
   @Nonnull
   private DataType annotation(
       @Nonnull final LayoutEntry entry,
       @Nonnull final DataType given,
-      @Nonnull final Optional<CanonicalStructure> structure,
+      @Nullable final CanonicalStructure structure,
       @Nonnull final String path) {
     if (checkAnnotations) {
       final Optional<DataType> stored =
           annotations.kindFor(entry).map(kind -> kind.getStoredType(entry.getName()));
-      if (stored.isPresent() && !Projection.sameExactly(stored.get(), given)) {
+      if (stored.isPresent() && !sameFields(stored.get(), given, path)) {
         throw new NonConformantSchemaException(
             message(path, stored.get().simpleString(), given.simpleString()));
       }
     }
-    if (given instanceof final StructType fields && structure.isPresent()) {
-      return ordered(structure.get().fieldOrder(), byName(fields, path));
+    if (structure == null) {
+      return given;
     }
-    return given;
+    return mapElements(
+        given,
+        value ->
+            value instanceof final StructType fields
+                ? ordered(structure.fieldOrder(), byName(fields, path))
+                : value);
+  }
+
+  /**
+   * Returns whether an annotation has the type it is stored at, taking the fields of a structure in
+   * any order, as canonicalisation orders them, and each at exactly its stored type.
+   */
+  private boolean sameFields(
+      @Nonnull final DataType stored, @Nonnull final DataType given, @Nonnull final String path) {
+    if (!(stored instanceof final StructType storedFields
+        && given instanceof final StructType givenFields)) {
+      return Projection.sameExactly(stored, given);
+    }
+    final Map<String, StructField> byName = byName(givenFields, path);
+    return storedFields.length() == byName.size()
+        && Stream.of(storedFields.fields())
+            .allMatch(
+                field ->
+                    byName.containsKey(field.name())
+                        && Projection.sameExactly(
+                            field.dataType(), byName.get(field.name()).dataType()));
   }
 
   /**

@@ -265,6 +265,12 @@ class SchemaCheckTest {
             + " struct<value:decimal(38,0),scale:bigint>");
     assertLayoutPasses(
         "Observation",
+        StructType.fromDDL(
+            "resourceType STRING, valueQuantity STRUCT<__canonical_value_exact:"
+                + " STRUCT<scale: INT, value: DECIMAL(38,0)>>"),
+        true);
+    assertLayoutPasses(
+        "Observation",
         StructType.fromDDL("resourceType STRING, valueQuantity STRUCT<value: STRING, __foo: INT>"),
         true);
   }
