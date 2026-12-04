@@ -7,7 +7,7 @@ conversions; then the decisions on the critical review and the plan, research.md
 (null positions are dropped on traversal, R31, reversing R27; column values, R32; then the owner's
 decisions on the readiness review, reversing R21, amending R26 and R28, and R33; then the owner's
 decisions on the second review, amending R29 and adding R34 and R35)
-**Status**: Draft
+**Status**: Ready
 **Rescopes**: [#2921](https://github.com/aehrc/pathling/issues/2921) (Run the engine in trust mode so
 conformant data gives correct answers) and [#2884](https://github.com/aehrc/pathling/issues/2884) (Handle
 non-conformant data beyond trust: modes, validate and schema checks).

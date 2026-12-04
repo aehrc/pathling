@@ -38,7 +38,7 @@ of its T024 and T025, and its moved lines of T049.
 
 ## Phase 1: Setup
 
-- [ ] T001 Rescope #2884's body to point at `specs/2884-schema-check-invalid-as-empty/spec.md`, and close
+- [x] T001 Rescope #2884's body to point at `specs/2884-schema-check-invalid-as-empty/spec.md`, and close
       #2921 as folded into #2884 (R6). The owner approves the text first. This is GitHub work, not part
       of a PR.
 - [ ] T002 Make `io`'s test resources and classes visible to `fhirpath` and `library-api` tests: add the
@@ -137,37 +137,37 @@ of its T024 and T025, and its moved lines of T049.
       which `PathlingContext.canonicalSchemas` (`PathlingContext.java:831`) passes on to its callers.
       The API (owner, 2026-12-03):
 
-          ```java
-          public final class SchemaCheck {
-            public static void layout(ResourceDefinition resource, StructType schema, boolean checkAnnotations);
-            public static void inferredJson(ResourceDefinition resource, StructType inferred);
-            public static void inferredXml(ResourceDefinition resource, StructType inferred);
-          }
-          ```
+            ```java
+            public final class SchemaCheck {
+              public static void layout(ResourceDefinition resource, StructType schema, boolean checkAnnotations);
+              public static void inferredJson(ResourceDefinition resource, StructType inferred);
+              public static void inferredXml(ResourceDefinition resource, StructType inferred);
+            }
+            ```
 
-          - `layout` applies the layout rule to stored schemas (`checkAnnotations` true: a known annotation of
-            the wrong type fails and an unknown `__` field is ignored) and to defined schemas (false: every
-            annotation is ignored). Each call site says in a comment what the flag means.
-          - The methods take the `ResourceDefinition`, not a definition context and a name. A caller resolves
-            it once with `DefinitionContext.findResourceDefinition`, which refuses a name that is not a
-            resource type, and `Bundle` stays refused where a type name comes in (the readers and
-            `canonicalSchemas`, through `StorableResourceType.require`). `SchemaCanonicalisation.canonicalSchema`
-            takes a `ResourceDefinition` too. Messages name the type with `getResourceCode()`.
-          - A failure throws a new public `NonConformantSchemaException` in `io`, extending
-            `IllegalArgumentException`, so existing catches keep working and the language libraries can tell
-            it apart.
-          - One walk over the definitions, extracted from `SchemaCanonicalisation`, serves both classes:
-            canonicalisation orders and drops fields with it, and `SchemaCheck` checks each field with it, so
-            both raise the same messages.
-          - Every message names the resource type, the path, what was expected and what was found:
-            - inferred JSON: `Patient: multipleBirthInteger: expected integer (inferred as bigint), found string`;
-            - several accepted inferred types:
-              `Observation: valueQuantity.value: expected decimal (inferred as double, bigint or decimal), found string`;
-            - cardinality: `Patient: name.given: expected an array of string, found string`;
-            - layout: `Observation: valueQuantity.value: expected decimal (stored as string), found double`;
-            - XML structure: `Patient: name: expected HumanName, found text`.
+            - `layout` applies the layout rule to stored schemas (`checkAnnotations` true: a known annotation of
+              the wrong type fails and an unknown `__` field is ignored) and to defined schemas (false: every
+              annotation is ignored). Each call site says in a comment what the flag means.
+            - The methods take the `ResourceDefinition`, not a definition context and a name. A caller resolves
+              it once with `DefinitionContext.findResourceDefinition`, which refuses a name that is not a
+              resource type, and `Bundle` stays refused where a type name comes in (the readers and
+              `canonicalSchemas`, through `StorableResourceType.require`). `SchemaCanonicalisation.canonicalSchema`
+              takes a `ResourceDefinition` too. Messages name the type with `getResourceCode()`.
+            - A failure throws a new public `NonConformantSchemaException` in `io`, extending
+              `IllegalArgumentException`, so existing catches keep working and the language libraries can tell
+              it apart.
+            - One walk over the definitions, extracted from `SchemaCanonicalisation`, serves both classes:
+              canonicalisation orders and drops fields with it, and `SchemaCheck` checks each field with it, so
+              both raise the same messages.
+            - Every message names the resource type, the path, what was expected and what was found:
+              - inferred JSON: `Patient: multipleBirthInteger: expected integer (inferred as bigint), found string`;
+              - several accepted inferred types:
+                `Observation: valueQuantity.value: expected decimal (inferred as double, bigint or decimal), found string`;
+              - cardinality: `Patient: name.given: expected an array of string, found string`;
+              - layout: `Observation: valueQuantity.value: expected decimal (stored as string), found double`;
+              - XML structure: `Patient: name: expected HumanName, found text`.
 
-          T006 and T007 assert these texts (FR-003 to FR-007).
+            T006 and T007 assert these texts (FR-003 to FR-007).
 
 - [ ] T053 [US1] Leave `quantity-example.json` out of the schema the fhirpath-js suite infers, in
       `SuiteInputs` and `SuiteSchemas` (`fhirpath/src/test/java/au/csiro/pathling/test/yaml/`), as
