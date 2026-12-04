@@ -1,0 +1,1 @@
+<Patient xmlns="http://hl7.org/fhir"><id value="p1"/><maritalStatus>married</maritalStatus></Patient>

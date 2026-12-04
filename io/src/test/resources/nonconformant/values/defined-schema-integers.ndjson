@@ -1,0 +1,3 @@
+{"resourceType":"Patient","id":"p1","multipleBirthInteger":"5"}
+{"resourceType":"Patient","id":"p2","multipleBirthInteger":1.5}
+{"resourceType":"Patient","id":"p3","multipleBirthInteger":99999999999}

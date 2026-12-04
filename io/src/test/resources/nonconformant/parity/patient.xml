@@ -1,0 +1,1 @@
+<Patient xmlns="http://hl7.org/fhir"><id value="p1"/><extension url="http://example.org/weight"><valueDecimal value="1.50"/></extension><active value="true"/><name><family value="Smith"/><given value="Ann"/><given value="Peter"/></name><gender value="female"/><birthDate value="1980-05-17"/><multipleBirthInteger value="2"/></Patient>

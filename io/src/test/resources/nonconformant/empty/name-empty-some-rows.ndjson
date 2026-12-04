@@ -1,0 +1,2 @@
+{"resourceType":"Patient","id":"p1","name":[]}
+{"resourceType":"Patient","id":"p2","name":[{"family":"Smith"}]}
