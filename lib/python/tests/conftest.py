@@ -130,3 +130,17 @@ def pathling_ctx(request, temp_warehouse_dir, derby_home):
 @fixture(scope="function")
 def mock_server():
     return MockServer(__name__, "localhost", 9876)
+
+
+@fixture(scope="function")
+def ftp_default_fs(pathling_ctx):
+    """
+    Points the default Hadoop file system at an FTP server for the duration of a
+    test, so that local `file:` paths lie outside the default file system. No
+    connection is made unless an operation runs against the FTP file system.
+    """
+    hadoop_conf = pathling_ctx.spark._jsc.hadoopConfiguration()
+    original = hadoop_conf.get("fs.defaultFS")
+    hadoop_conf.set("fs.defaultFS", "ftp://localhost:1")
+    yield
+    hadoop_conf.set("fs.defaultFS", original)

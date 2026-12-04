@@ -30,28 +30,23 @@ Build:
   one needs `clean`.
 - **`sql-on-fhir/` is a git submodule.** It needs `git submodule update --init` before the
   SQL-on-FHIR compliance tests can run.
-- **Python and R pick up Java changes only after the Ivy cache is cleared** — both `cache` and
-  `jars`, across every `~/.ivy2*` tree — unless the Python or R tests themselves run through
-  `scripts/mvn-isolated.sh`. Running pytest or R directly bypasses it and uses the shared trees
-  again. The SNAPSHOT filename never changes, so Ivy silently reuses a stale jar and the tests pass
-  without exercising the new code. See CONTRIBUTING.md for the exact sequence, including the
-  `mkdir` step that is required afterwards.
+- **Python and R tests silently reuse a stale `library-runtime` jar** after a Java change, and pass
+  without exercising it, unless they run through `scripts/mvn-isolated.sh`. See "Clearing the Ivy
+  cache" in CONTRIBUTING.md.
 
 Tooling:
 
-- **Untracked files and worktrees follow `docs/agents/local-and-worktrees.md`** — read it before
-  writing outside the source tree or working in a worktree. In short: per-branch scratch work goes
-  in `.local/work/<branch-name>/`, `.local` is shared by every checkout, `.private` belongs to one,
-  worktrees live under `.claude/worktrees/`, and Maven in a linked worktree runs through
-  `scripts/mvn-isolated.sh`.
+- **In a linked git worktree, run Maven through `scripts/mvn-isolated.sh`** in place of `mvn`, or
+  its installs replace the SNAPSHOT artifacts every other checkout builds against. See "Isolated
+  builds" in CONTRIBUTING.md.
 
 - **Specifications live under `specs/`**, tracked, one `<issue>-short-name` directory per spec,
-  named by its GitHub issue, with `archive/` holding the implemented ones. This overrides the `ssh:spec` and `ssh:build` skills,
-  which default to a gitignored `.local/specs/` — read and write `specs/` here instead. Each spec
-  carries an `evidence/` subdirectory with the measurements its decisions rest on and runnable
-  reproductions, because requirements that exist only because a measurement ruled out the obvious
-  alternative cannot be revisited once the evidence is lost. `specs/README.md` documents the
-  layout. This supersedes `openspec/` for work of this kind.
+  named by its GitHub issue, with `archive/` holding the implemented ones. Write specs there, not
+  in an untracked directory, whatever a spec-writing skill defaults to. Each spec carries an
+  `evidence/` subdirectory with the measurements its decisions rest on and runnable reproductions,
+  because requirements that exist only because a measurement ruled out the obvious alternative
+  cannot be revisited once the evidence is lost. `specs/README.md` documents the layout. This
+  supersedes `openspec/`.
 
 Tests:
 
@@ -106,6 +101,5 @@ Beyond `CONTRIBUTING.md`, two project-specific leanings:
 - Keep substantial logic in a dedicated `*Logic` class rather than inline in a function provider, as
   `ConversionFunctions` does with `ConversionLogic`.
 
-OpenSpec is not used for ordinary feature work. It is reserved for changes that extend the FHIRPath
-framework itself, where the design needs review before code exists — the `implement-pathling` skill
-escalates into it when that happens.
+A change that extends the FHIRPath framework itself needs its design reviewed before code exists.
+The `implement-pathling` skill stops for that review when its design gate fires.

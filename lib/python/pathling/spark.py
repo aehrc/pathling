@@ -23,7 +23,11 @@ from pyspark.sql import SparkSession
 
 
 class Dfs:
-    """A class for interacting with the Hadoop Distributed File System (HDFS) in Spark."""
+    """A class for interacting with the Hadoop Distributed File System (HDFS) in Spark.
+
+    Each operation uses the file system of the path it is given (e.g. `s3://`
+    or `file:`), rather than the default file system of the cluster.
+    """
 
     def __init__(self, spark: SparkSession):
         """
@@ -36,11 +40,22 @@ class Dfs:
         sc: SparkContext = spark.sparkContext
         self._jvm: JVMView = sc._jvm
         self._hadoop_conf: JavaObject = sc._jsc.hadoopConfiguration()
-        self._fs = self._jvm.org.apache.hadoop.fs.FileSystem.get(self._hadoop_conf)
+
+    def _resolve(self, path: str) -> tuple[JavaObject, JavaObject]:
+        """
+        Resolve a path string to a Hadoop path and the file system it belongs to.
+
+        :param path: Path to resolve. A path without a scheme belongs to the
+            default file system.
+        :return: A tuple of the Hadoop `FileSystem` and `Path`.
+        """
+        hadoop_path = self._jvm.org.apache.hadoop.fs.Path(path)
+        return hadoop_path.getFileSystem(self._hadoop_conf), hadoop_path
 
     def get_temp_dir_path(self, prefix: str = "tmp-app", qualified=True) -> str:
         """
-        Returns a unique path for a temporary directory in Spark's filesystem.
+        Returns a unique path for a temporary directory in the file system of
+        `hadoop.tmp.dir`.
 
         The path is constructed by appending a UUID to the base temporary directory,
         ensuring uniqueness for each call.
@@ -59,7 +74,7 @@ class Dfs:
             base_tmp_path, f"{prefix}-{uuid_suffix}"
         )
         return (
-            self._fs.makeQualified(tmp_path).toString()
+            tmp_path.getFileSystem(self._hadoop_conf).makeQualified(tmp_path).toString()
             if qualified
             else tmp_path.toString()
         )
@@ -71,8 +86,8 @@ class Dfs:
         :param path: Path to check for existence.
         :return: True if the path exists, False otherwise.
         """
-        hadoop_path = self._jvm.org.apache.hadoop.fs.Path(path)
-        return self._fs.exists(hadoop_path)
+        fs, hadoop_path = self._resolve(path)
+        return fs.exists(hadoop_path)
 
     def delete(self, path: str, recursive: bool = False) -> bool:
         """
@@ -82,8 +97,8 @@ class Dfs:
         :param recursive: If True, delete directories and their contents recursively.
         :return: True if deletion was successful, False otherwise.
         """
-        hadoop_path = self._jvm.org.apache.hadoop.fs.Path(path)
-        return self._fs.delete(hadoop_path, recursive)
+        fs, hadoop_path = self._resolve(path)
+        return fs.delete(hadoop_path, recursive)
 
     def mkdirs(self, path: str) -> bool:
         """
@@ -92,5 +107,5 @@ class Dfs:
         :param path: Path to the directory to create.
         :return: True if the directory was created successfully, False otherwise.
         """
-        hadoop_path = self._jvm.org.apache.hadoop.fs.Path(path)
-        return self._fs.mkdirs(hadoop_path)
+        fs, hadoop_path = self._resolve(path)
+        return fs.mkdirs(hadoop_path)

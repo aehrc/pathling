@@ -17,6 +17,7 @@
 
 import json
 import os
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
@@ -502,6 +503,27 @@ def test_datasource_bulk_with_existing_dir(pathling_ctx, bulk_server, func_temp_
         assert result.collect() == [
             ResultRow(71),
         ]
+
+
+def test_datasource_bulk_overwrites_existing_dir_outside_default_fs(
+    pathling_ctx, bulk_server, func_temp_dir, ftp_default_fs
+):
+    # An existing output directory on a file system other than the default must
+    # be removed before the export when `overwrite` is true.
+    stale_file = os.path.join(func_temp_dir, "stale.ndjson")
+    with open(stale_file, "w") as f:
+        f.write("{}\n")
+    with bulk_server.run():
+        data_source = pathling_ctx.read.bulk(
+            fhir_endpoint_url=bulk_server.url("/fhir"),
+            output_dir=Path(func_temp_dir).as_uri(),
+            overwrite=True,
+        )
+        result = ndjson_query(data_source)
+        assert result.collect() == [
+            ResultRow(71),
+        ]
+    assert not os.path.exists(stale_file)
 
 
 def ndjson_query(data_source: DataSource) -> DataFrame:

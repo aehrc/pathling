@@ -16,7 +16,7 @@ Repository: `aehrc/pathling`, default branch `main`.
 /implement-pathling <issue-number> [--worktree] [--unattended] [--base <ref>]
 ```
 
-- `--worktree` — work in an isolated worktree at `.claude/worktrees/issue/<issue-number>`. Use when
+- `--worktree` — work in an isolated git worktree on branch `issue/<issue-number>`. Use when
   several issues are in flight at once.
 - `--unattended` — no user is available. Every gate becomes an abort, except the test-matrix review
   and review triage (see table below), which proceed and report instead — though an uncertain case
@@ -39,11 +39,11 @@ This skill **stops at the PR**. It does not merge, and does not wait for CI.
 
 Three reference files carry the material that is only needed at one point in the run:
 
-| File                                | Read at                                         |
-| ----------------------------------- | ----------------------------------------------- |
-| `references/build-and-verify.md`    | Step 7, and again after review fixes in Step 10 |
-| `references/commit-and-pr.md`       | Steps 9, 10 and 11                              |
-| `references/openspec-escalation.md` | Only when the Step 4 design gate fires          |
+| File                             | Read at                                         |
+| -------------------------------- | ----------------------------------------------- |
+| `references/build-and-verify.md` | Step 7, and again after review fixes in Step 10 |
+| `references/commit-and-pr.md`    | Steps 9, 10 and 11                              |
+| `references/design-gate.md`      | Only when the Step 4 design gate fires          |
 
 ---
 
@@ -68,7 +68,7 @@ Gate behaviour by mode:
 | Issue not actionable (Step 1)                | Report what was found, wait for the user to redefine scope or confirm                                               | **Abort** with the finding                                                                             |
 | Branch already exists (Step 2)               | Report what exists, wait for the user to choose resume/rename/delete                                                | **Abort** with a report of what exists                                                                 |
 | Spec ambiguity (Step 3)                      | Present findings, wait                                                                                              | **Abort** with the ambiguity report                                                                    |
-| Design (Step 4)                              | Draft an OpenSpec change, wait                                                                                      | **Abort** with the drafted change in place                                                             |
+| Design (Step 4)                              | Write the design into the issue's specification, wait                                                               | **Abort** with the design in place                                                                     |
 | Test matrix review (Step 6)                  | Present matrix, wait for review                                                                                     | Proceed with the matrix as designed, excluding any case flagged uncertain from the generated test code |
 | Review triage (Step 10)                      | Ask about findings needing judgment; an escalation decides whether the PR opens now or the change is reworked first | Apply what is clear-cut, leave the rest unapplied, open the PR anyway, and list them                   |
 | Uncertain test case pending (before Step 11) | Does not occur — Step 6 already resolved matrix uncertainty when it was presented for review                        | **Abort** before pushing, with the uncertain case(s), the same as the Step 3 ambiguity report          |
@@ -77,7 +77,7 @@ Gate behaviour by mode:
 the decision needed. Do not guess past a gate.
 
 Print, for example:
-`Mode: worktree=.claude/worktrees/issue/2385, unattended=false, base=origin/main — will stop after
+`Mode: worktree=on, branch=issue/2385, unattended=false, base=origin/main — will stop after
 the PR is opened.`
 
 ## Step 1 — Read the issue and confirm it is actionable
@@ -145,6 +145,10 @@ left has to be established before implementing. That is the decision the gate ex
 
 Pathling's convention (CONTRIBUTING.md) is `issue/<number>` — no slug.
 
+With `--worktree`, first move into a new worktree, unless Step 0 found the session already in one.
+Prefer the `EnterWorktree` tool, which places it wherever this environment keeps worktrees. Then
+create the branch inside it:
+
 ```bash
 git fetch origin
 git switch -c issue/<N> <base>
@@ -160,16 +164,8 @@ on `main` — see the flag description above.
 local branches; silently reusing one builds on the wrong base. Report what exists; interactively,
 let the user decide whether to resume, rename, or delete it.
 
-With `--worktree`, create the worktree and branch together:
-
-```bash
-git worktree add .claude/worktrees/issue/<N> -b issue/<N> <base>
-cd .claude/worktrees/issue/<N>
-```
-
-In the worktree, follow `docs/agents/local-and-worktrees.md`, if the base branch has it: run every
-Maven command through `scripts/mvn-isolated.sh` in place of `mvn`, and keep working files in
-`.local/work/<branch-name>/`.
+In a worktree, run every Maven command through `scripts/mvn-isolated.sh` in place of `mvn`, if
+the base branch has it.
 
 ## Step 3 — Research the specification
 
@@ -228,11 +224,11 @@ delegates to `ConversionLogic`.
 
 Everything a later feature inherits belongs behind the gate.
 
-### What the gate does: escalate to OpenSpec
+### What the gate does: a design review
 
-When gated, stop implementation and follow `references/openspec-escalation.md` — it covers the
-proposal/design/specs/tasks handoff, the `--unattended` abort point, and a worked example
-distinguishing gated from non-gated issues.
+When gated, stop implementation and follow `references/design-gate.md`. It covers writing the
+design into the issue's specification, the approval hold, the `--unattended` abort point, and a
+worked example distinguishing gated from non-gated issues.
 
 ## Step 5 — Implement
 
