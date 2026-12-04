@@ -498,3 +498,15 @@ Regenerating the plan against the code raised these points.
   columns either: the engine assumed the encoders' schema, and Spark's coercion decided what happened.
   No production table carries annotations at another type. Detecting and refusing data that 10.x
   encoded is its own issue, #2922 (Identify the Parquet on FHIR layout with a versioned layout column).
+
+## R36. A field holding only `""` across a batch is absent (owner, 2026-12-04)
+
+- **Finding**: Spark infers a field that is `""` in every row of a batch as `NullType`, so with
+  `dropFieldIfAllNull` (R18) it is left out, as `null`, `[]` and `{}` are. Beside content in other rows
+  the field is inferred from that content, and `""` is stored as `""`
+  (`nonconformant/values/empty-strings.ndjson` and `empty-strings-only.ndjson`).
+- **Decision**: `""` is stored as `""` only where the field has content in other rows of the batch. A field
+  holding only `""` across the batch is absent, and the documentation lists it with the other empty
+  content (FR-022.3).
+- **Alternatives considered**: an inference pre-pass that keeps a `""` that is the only content. Rejected:
+  it adds a pass over the data for content that is invalid for every parsed-text type.

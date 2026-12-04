@@ -156,7 +156,7 @@ and check the stored data; repeat with a defined schema and check that it fails 
 3. **Given** JSON `"birthDate": "2020-02-30"`, or XML `<valueDecimal value="abc"/>`, **When** it is
    ingested with annotations enabled, **Then** the load succeeds, the text is stored as received, and its
    annotations are null.
-4. **Given** `"family": ""` or `"birthDate": ""`, **When** it is ingested, **Then** it is stored as `""`.
+4. **Given** `"family": ""` or `"birthDate": ""`, **When** it is ingested, **Then** it is stored as `""`, where the field has content in other rows; a field holding only `""` across the batch is absent (R36).
 5. **Given** a resource that is not well-formed JSON or XML, **When** it is ingested, **Then** the read
    fails, as today.
 6. **Given** a defined schema and a document with `"multipleBirthInteger": "5"`, `1.5` or `99999999999`,
@@ -260,7 +260,7 @@ functions, collection operations, search and SQL on FHIR columns over it.
 - **Empty content.** Inference leaves out a field that holds only `null`, only `[]`, or only `{}` across
   the batch, so it is absent. In a batch where the field has content in other rows, a singular `null` and
   `[]` are absent, a `null` inside an array is dropped unless stored metadata backs it (FR-013), `{}` is stored as a structure with every field null, so it exists, and `""` is stored as `""`, so
-  it exists; for a parsed-text type `""` is an invalid value (FR-012). Whether `{}` exists therefore depends
+  it exists, while a field holding only `""` across the batch is absent (R36); for a parsed-text type `""` is an invalid value (FR-012). Whether `{}` exists therefore depends
   on the rest of the batch (FR-022).
 - **Structures are left as stored.** A structure whose fields are all null, or all hold invalid values, is
   present. No emptiness is computed from the leaves up.
@@ -374,7 +374,7 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   holds any JSON value as its JSON text. Both are documented (FR-022).
 - **FR-009**: Apart from the failures of FR-003 to FR-008, no value MUST fail ingest, and no value MUST
   ever fail the engine. In JSON, a singular `null` and `[]` MUST be read as absent; a `null` inside an array
-  is handled as FR-013 says. `{}` and `""` MUST be stored as received. XML content that FHIR XML forbids is handled as decided
+  is handled as FR-013 says. `{}` and `""` MUST be stored as received, where the field has content in other rows; a field holding only `""` across the batch is absent (R36). XML content that FHIR XML forbids is handled as decided
   in spec 001 (the XML rows of its conformance levels).
 - **FR-010**: Every conversion, at ingest and in the engine, MUST use `try_cast` semantics: a value a safe
   Spark cast does not read is null, and the result MUST NOT depend on `spark.sql.ansi.enabled`. Without a
@@ -516,7 +516,7 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
        infers is read as that type: where a string is declared, an array or a number beside strings is
        stored as its JSON text. The outcome then depends on the rest of the batch, which the property "Same
        input, same outcome" of `docs/conformance.md` forbids for conformant input only;
-    3. a field holding only `null`, `[]` or `{}` across a batch is absent, while `{}` beside content in
+    3. a field holding only `null`, `[]`, `{}` or `""` across a batch is absent (R36), while `{}` beside content in
        other rows is a present structure, and `""` is stored as received;
     4. under a defined schema, any JSON value in a field stored as text is kept as its JSON text;
     5. stored annotations are trusted, whether or not they agree with their values;
