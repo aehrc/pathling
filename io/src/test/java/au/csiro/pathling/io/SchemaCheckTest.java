@@ -32,7 +32,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Tests the schema check from schemas alone: the layout rule for stored and defined schemas (T005,
- * FR-003, FR-006, FR-007) and the inferred-JSON rule (T006, FR-004, FR-006).
+ * FR-003, FR-006, FR-007), the inferred-JSON rule (T006, FR-004, FR-006) and the inferred-XML rule
+ * (FR-005).
  */
 class SchemaCheckTest {
 
@@ -71,10 +72,11 @@ class SchemaCheckTest {
       @Nonnull final StructType schema,
       final boolean checkAnnotations,
       @Nonnull final String message) {
+    final ResourceDefinition resource = resource(resourceType);
     final NonConformantSchemaException error =
         assertThrows(
             NonConformantSchemaException.class,
-            () -> SchemaCheck.layout(resource(resourceType), schema, checkAnnotations),
+            () -> SchemaCheck.layout(resource, schema, checkAnnotations),
             schema.simpleString());
     assertEquals(message, error.getMessage());
   }
@@ -97,10 +99,32 @@ class SchemaCheckTest {
       @Nonnull final String resourceType,
       @Nonnull final String ddl,
       @Nonnull final String message) {
+    final ResourceDefinition resource = resource(resourceType);
+    final StructType schema = StructType.fromDDL(ddl);
     final NonConformantSchemaException error =
         assertThrows(
             NonConformantSchemaException.class,
-            () -> SchemaCheck.inferredJson(resource(resourceType), StructType.fromDDL(ddl)),
+            () -> SchemaCheck.inferredJson(resource, schema),
+            ddl);
+    assertEquals(message, error.getMessage());
+  }
+
+  private static void assertInferredXmlPasses(
+      @Nonnull final String resourceType, @Nonnull final String ddl) {
+    assertDoesNotThrow(
+        () -> SchemaCheck.inferredXml(resource(resourceType), StructType.fromDDL(ddl)), ddl);
+  }
+
+  private static void assertInferredXmlFails(
+      @Nonnull final String resourceType,
+      @Nonnull final String ddl,
+      @Nonnull final String message) {
+    final ResourceDefinition resource = resource(resourceType);
+    final StructType schema = StructType.fromDDL(ddl);
+    final NonConformantSchemaException error =
+        assertThrows(
+            NonConformantSchemaException.class,
+            () -> SchemaCheck.inferredXml(resource, schema),
             ddl);
     assertEquals(message, error.getMessage());
   }
@@ -401,5 +425,33 @@ class SchemaCheckTest {
             + " contained ARRAY<STRUCT<resourceType: STRING>>,"
             + " name ARRAY<STRUCT<family: STRING, note: STRUCT<text: BIGINT>>>,"
             + " _birthDate STRUCT<id: STRING, __start: BIGINT>");
+  }
+
+  // The inferred-XML rule (FR-005), on schemas shaped as Spark's XML inference gives them.
+
+  @Test
+  void inferredXmlPassesARepeatingElementSeenOnceAndTextInAPrimitive() {
+    assertInferredXmlPasses(
+        "Patient",
+        "_xmlns STRING, id STRUCT<_value: STRING>, gender STRING,"
+            + " birthDate STRUCT<_value: STRING, extension: STRUCT<_url: STRING,"
+            + " valueString: STRUCT<_value: STRING>>>,"
+            + " name STRUCT<family: STRUCT<_value: STRING>>");
+  }
+
+  @Test
+  void inferredXmlFailsASingularElementSeenTwiceAndTextWhereAStructureIsExpected() {
+    assertInferredXmlFails(
+        "Patient",
+        "gender ARRAY<STRUCT<_value: STRING>>",
+        "Patient: gender: expected code, found an array of structures");
+    assertInferredXmlFails(
+        "Patient",
+        "maritalStatus STRING",
+        "Patient: maritalStatus: expected CodeableConcept, found text");
+    assertInferredXmlFails(
+        "Patient",
+        "birthDate STRUCT<_value: STRING, extension: STRING>",
+        "Patient: birthDate.extension: expected Extension, found text");
   }
 }
