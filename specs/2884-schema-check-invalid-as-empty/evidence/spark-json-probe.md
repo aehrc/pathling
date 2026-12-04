@@ -129,7 +129,8 @@ field is kept as its JSON text): holds.**
 ## Probe 3: `dropFieldIfAllNull` on null-only arrays and single resources
 
 Run on 2026-12-02 with pyspark 4.1.1 by `spark-json-probe-empty.py`, reading each case from a file with
-`FAILFAST`. It settles the open point of research.md R18.
+`FAILFAST`. It settles the open point of research.md R18. The two `""` rows were added and the script
+rerun on 2026-12-04, with the same pyspark, for research.md R36; the other rows were unchanged.
 
 | Case                                                   | Default                                     | `dropFieldIfAllNull`                     |
 | ------------------------------------------------------ | ------------------------------------------- | ---------------------------------------- |
@@ -141,7 +142,12 @@ Run on 2026-12-02 with pyspark 4.1.1 by `spark-json-probe-empty.py`, reading eac
 | One Patient, `"active": null`                          | `struct<active:string,resourceType:string>` | `struct<resourceType:string>`, one row   |
 | One Patient with only `null`, `[]` and `{}` elements   | `active: string`, `name: array<string>`     | `struct<resourceType:string>`, one row   |
 | One document `{}`                                      | `struct<>`, one row                         | `struct<>`, one row                      |
+| `f: ""` in every row                                   | `string`, stored `""`                       | `f` left out                             |
+| `f: ""` in one row, `"x"` in another                   | `string`, stored `""` and `"x"`             | the same                                 |
 
 Consequences: `dropFieldIfAllNull` leaves out every field holding no content, at every depth, including
 arrays of nulls, and keeps a metadata array that holds content, so FR-014's pairing can rebuild positional
-nulls. A batch of one resource keeps its row and `resourceType`. FR-004 and R18 hold.
+nulls. A batch of one resource keeps its row and `resourceType`. FR-004 and R18 hold. A field that is
+`""` in every row is treated as a field holding no content: by default it becomes `string`, as a
+`null`-only field does, and `dropFieldIfAllNull` leaves it out. Beside content in another row it takes
+that content's type and keeps `""`. R36 holds.

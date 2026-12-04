@@ -504,7 +504,9 @@ Regenerating the plan against the code raised these points.
 - **Finding**: Spark infers a field that is `""` in every row of a batch as `NullType`, so with
   `dropFieldIfAllNull` (R18) it is left out, as `null`, `[]` and `{}` are. Beside content in other rows
   the field is inferred from that content, and `""` is stored as `""`
-  (`nonconformant/values/empty-strings.ndjson` and `empty-strings-only.ndjson`).
+  (`nonconformant/values/empty-strings.ndjson` and `empty-strings-only.ndjson`). Measured in
+  `evidence/spark-json-probe.md`, Probe 3: `""` in every row gives `string` by default and is left
+  out with `dropFieldIfAllNull`; `""` beside `"x"` gives `string` and stores `""` either way.
 - **Decision**: `""` is stored as `""` only where the field has content in other rows of the batch. A field
   holding only `""` across the batch is absent, and the documentation lists it with the other empty
   content (FR-022.3).
