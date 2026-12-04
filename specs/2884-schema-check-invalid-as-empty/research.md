@@ -506,16 +506,19 @@ Regenerating the plan against the code raised these points.
   `dropFieldIfAllNull` (R18) it is left out, as `null`, `[]` and `{}` are. Beside content in other rows
   the field is inferred from that content. Beside string content `""` is stored as `""`
   (`nonconformant/values/empty-strings.ndjson` and `empty-strings-only.ndjson`). Beside numeric or
-  boolean content the field takes that type, `bigint` or `boolean`, so the check passes, and the
-  `FAILFAST` read then fails on the `""` row while it runs, with `EMPTY_JSON_FIELD_VALUE`, as a wrong JSON
-  type for a native field does (FR-008). Measured in `evidence/spark-json-probe.md`, Probe 3: `""` in
-  every row gives `string` by default and is left out with `dropFieldIfAllNull`; `""` beside `"x"` gives
-  `string` and stores `""`; `""` beside `5` gives `bigint` and beside `true` gives `boolean`, and both
-  reads fail; each the same with and without `dropFieldIfAllNull`.
+  boolean content the field takes that type, `bigint`, `double` or `boolean`. Where the element accepts
+  it (an integer, decimal or boolean element, such as `multipleBirthInteger` or `active`), the check
+  passes, and the `FAILFAST` read then fails on the `""` row while it runs, with `EMPTY_JSON_FIELD_VALUE`,
+  as a wrong JSON type for a native field does (FR-008). Where it does not (a text or date element, such
+  as `family` or `birthDate`), the check fails before any job (FR-004, T006). Measured in
+  `evidence/spark-json-probe.md`, Probe 3: `""` in every row gives `string` by default and is left out
+  with `dropFieldIfAllNull`; `""` beside `"x"` gives `string` and stores `""`; `""` beside `5` gives
+  `bigint`, beside `1.5` `double` and beside `true` `boolean`, and each read fails; each the same with
+  and without `dropFieldIfAllNull`.
 - **Decision**: `""` is stored as `""` only where the field has string content in other rows of the batch.
   A field holding only `""` across the batch is absent, and the documentation lists it with the other
-  empty content (FR-022.3). Beside numeric or boolean content, `""` fails the read while it runs, and the
-  documentation lists it with the wrong JSON types for a native field; this case was recorded on the
-  owner's decision of 2026-12-04.
+  empty content (FR-022.3). Beside numeric or boolean content, `""` fails the read while it runs where
+  the element accepts the inferred type, and fails the check where it does not, and the documentation
+  lists it in the same item (FR-022.3); this case was recorded on the owner's decision of 2026-12-04.
 - **Alternatives considered**: an inference pre-pass that keeps a `""` that is the only content. Rejected:
   it adds a pass over the data for content that is invalid for every parsed-text type.
