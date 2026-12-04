@@ -64,6 +64,11 @@ final class TransformFixtures {
               // builds write them (decision 138), so that the fixtures match the production layout.
               .config(TimestampStorage.OUTPUT_TIMESTAMP_TYPE, TimestampStorage.TIMESTAMP_MICROS)
               .getOrCreate();
+      // The suite also runs with ANSI mode off, selected by the property that the fhirpath
+      // harness reads, so that no conversion can depend on the setting.
+      if ("false".equalsIgnoreCase(System.getProperty("pathling.test.ansiEnabled"))) {
+        session.conf().set("spark.sql.ansi.enabled", false);
+      }
     }
     return session;
   }
