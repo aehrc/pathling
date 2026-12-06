@@ -173,6 +173,11 @@ class SchemaCheckTest {
         "Patient",
         "resourceType STRING, photo ARRAY<STRUCT<data: STRING>>",
         "Patient: photo.data: expected base64Binary (stored as binary), found string");
+    // A collated string is a type of its own, not the string the layout stores text at.
+    assertLayoutFails(
+        "Patient",
+        "resourceType STRING, gender STRING COLLATE UTF8_LCASE",
+        "Patient: gender: expected code (stored as string), found string collate UTF8_LCASE");
     assertLayoutFails(
         "Patient", "resourceType INT", "Patient: resourceType: expected string, found int");
   }
