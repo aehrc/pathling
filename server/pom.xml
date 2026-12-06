@@ -113,9 +113,10 @@
          DeltaClassPathTest guards this. It can all be removed once library-runtime no longer
          bundles these classes, or is built against the same Delta release.
 
-         Every dependency of these artifacts is excluded, so that the declarations change the
-         order of the class path and nothing else. What they depend on is supplied by Spark and
-         by delta-spark and unitycatalog-spark below. -->
+         The declarations also fix the version of the kernel artifacts, which would otherwise be
+         the version that the Pathling library depends on. Every dependency of these artifacts is
+         excluded, so that the declarations bring in nothing else. What they depend on is supplied
+         by Spark and by delta-spark and unitycatalog-spark below. -->
     <dependency>
       <groupId>io.delta</groupId>
       <artifactId>delta-storage</artifactId>
@@ -152,17 +153,6 @@
     <dependency>
       <groupId>io.delta</groupId>
       <artifactId>delta-kernel-defaults</artifactId>
-      <version>${pathling.deltaVersion}</version>
-      <exclusions>
-        <exclusion>
-          <groupId>*</groupId>
-          <artifactId>*</artifactId>
-        </exclusion>
-      </exclusions>
-    </dependency>
-    <dependency>
-      <groupId>io.delta</groupId>
-      <artifactId>delta-kernel-unitycatalog</artifactId>
       <version>${pathling.deltaVersion}</version>
       <exclusions>
         <exclusion>

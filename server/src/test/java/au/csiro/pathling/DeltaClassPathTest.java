@@ -19,7 +19,12 @@ package au.csiro.pathling;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.delta.tables.DeltaTable;
+import io.unitycatalog.client.ApiClient;
 import jakarta.annotation.Nonnull;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -38,20 +43,39 @@ import org.junit.jupiter.params.provider.CsvSource;
 class DeltaClassPathTest {
 
   // Each of these classes exists both in an artifact of the server's Delta release and in the
-  // library runtime. The copy that is loaded must be the one from the server's Delta release.
+  // library runtime. The copy that is loaded must be the one from the server's Delta release, at
+  // the version of delta-spark.
   @ParameterizedTest
   @CsvSource({
     "io.delta.storage.LogStore, delta-storage",
     "io.delta.storage.commit.uccommitcoordinator.UCClient, delta-storage",
     "io.delta.kernel.Table, delta-kernel-api",
-    "io.delta.kernel.defaults.engine.DefaultEngine, delta-kernel-defaults",
-    "io.unitycatalog.client.ApiClient, unitycatalog-client"
+    "io.delta.kernel.defaults.engine.DefaultEngine, delta-kernel-defaults"
   })
-  void classIsLoadedFromTheServersDeltaRelease(final String className, final String artifact)
+  void deltaClassIsLoadedFromTheServersDeltaRelease(final String className, final String artifact)
       throws ClassNotFoundException {
+    final String deltaVersion = versionOf(locationOf(DeltaTable.class));
+
     assertThat(locationOf(Class.forName(className)))
-        .contains(artifact)
+        .endsWith("/" + artifact + "-" + deltaVersion + ".jar");
+  }
+
+  // The Unity Catalog client is versioned separately from Delta. The copy that is loaded must be
+  // the one from its own artifact, which is the release that the server's Delta release is built
+  // against.
+  @Test
+  void unityCatalogClientIsLoadedFromItsOwnArtifact() {
+    assertThat(locationOf(ApiClient.class))
+        .contains("/unitycatalog-client-")
         .doesNotContain("library-runtime");
+  }
+
+  /** Extracts the version from the location of a JAR, e.g. 4.4.1 from delta-storage-4.4.1.jar. */
+  @Nonnull
+  private static String versionOf(@Nonnull final String location) {
+    final Matcher matcher = Pattern.compile("-(\\d[^-/]*)\\.jar$").matcher(location);
+    assertThat(matcher.find()).as("version in %s", location).isTrue();
+    return matcher.group(1);
   }
 
   @Nonnull
