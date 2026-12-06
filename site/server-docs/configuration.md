@@ -498,6 +498,10 @@ Here are a few that you might be particularly interested in:
   number of data partitions used to distribute data between child tasks. This
   can be tuned to higher numbers for larger data sets. It also controls the
   granularity of requests made to the configured terminology service.
+- `spark.databricks.delta.snapshotPartitions` - (default: `2`) The number of
+  partitions that Delta uses to work out the state of a table from its
+  transaction log, which it does on every write. A small number makes writes
+  faster. A larger number may suit tables with a very large number of files.
 
 This is the default Spark configuration:
 
@@ -517,6 +521,7 @@ spark:
             schema:
                 autoMerge:
                     enabled: false
+            snapshotPartitions: 2
     scheduler:
         mode: FAIR
 ```

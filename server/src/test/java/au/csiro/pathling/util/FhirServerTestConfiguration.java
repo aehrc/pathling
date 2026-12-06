@@ -90,6 +90,7 @@ public class FhirServerTestConfiguration {
                 "spark.sql.catalog.spark_catalog",
                 "org.apache.spark.sql.delta.catalog.DeltaCatalog")
             .config(Spark.DELTA_CONNECTOR_MODE, "NONE")
+            .config("spark.databricks.delta.snapshotPartitions", "2")
             .config("spark.sql.catalogImplementation", "hive")
             .config(
                 "spark.sql.warehouse.dir",
