@@ -358,6 +358,14 @@ is converted without the terminology layer.
   filesystem (`file://`) URL.
 - `pathling.storage.databaseName` - (default: `default`) The subdirectory within
   the warehouse path used to read and write data.
+- `pathling.storage.catalogSchema` - The name of a schema in a Spark catalog
+  that holds the resource tables, optionally qualified with the name of its
+  catalog (e.g. `synthea.au_core_1k`). When this is set, each resource type is
+  read from and written to a Delta table named after it within the schema (e.g.
+  `synthea.au_core_1k.patient`), and the warehouse path is used only for the
+  output of asynchronous jobs and for import staging. Each part of the name can
+  contain letters, digits and underscores. The schema must already exist. See
+  [Catalog tables](./deployment/catalog) for how to configure the catalog.
 - `pathling.storage.cacheDatasets` - (default: `true`) This controls whether the
   built-in caching within Spark is used for resource datasets. It may be useful
   to turn this off for large datasets in memory-constrained environments.
