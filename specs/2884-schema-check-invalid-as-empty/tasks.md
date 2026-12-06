@@ -475,6 +475,8 @@ by metadata is an item exactly where the metadata is stored.
       describe the same behaviour: `site/docs/libraries/running-queries.md`, the FHIRPath documentation
       under `site/docs/fhirpath/`, the Python and R docstrings for decimal columns and `toString()`, and
       the canonicalisation entry of `CONTEXT.md` (`:118-121`), beside which the schema check is defined.
+      Correct the docstring at `lib/python/pathling/context.py:897` too: a refused read raises
+      `pyspark.errors.IllegalArgumentException`, not a `Py4JJavaError` wrapping one (#3075 review).
 - [ ] T046 [US2] Rewrite FR-063 in `specs/001-parquet-on-fhir/spec.md`, keeping FR-016's exception 3 and
       noting that the option decides whether a null value backed by metadata is an item (FR-020);
       mark `specs/001-parquet-on-fhir/issues/31-engine-trust-mode.md` as superseded by this
