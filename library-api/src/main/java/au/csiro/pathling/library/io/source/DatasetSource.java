@@ -96,12 +96,16 @@ public class DatasetSource extends AbstractSource {
    * @param dataset the dataset
    * @return this data source, for chaining
    * @throws IllegalArgumentException if a field of the dataset differs from a field of the set's
-   *     schema only in case, or a struct of it holds two fields differing only in case
+   *     schema only in case, or a struct of it holds two fields differing only in case, or if the
+   *     resource type is {@code Bundle} or is not a resource type
+   * @throws au.csiro.pathling.io.NonConformantSchemaException if the dataset's schema does not
+   *     comply with the layout
    */
   public DatasetSource dataset(
       @Nullable final String resourceType, @Nullable final Dataset<Row> dataset) {
     requireNonNull(resourceType);
     requireNonNull(dataset);
+    checkStoredSchema(resourceType, dataset.schema());
     resourceMap.put(resourceType, reads.project(dataset, resourceType));
     return this;
   }

@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import au.csiro.pathling.encoders.AnsiTestSupport;
+import au.csiro.pathling.io.NonConformantSchemaException;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
 import jakarta.annotation.Nonnull;
@@ -370,8 +371,9 @@ class FileSourceDetectionTest {
     final List<Long> before = fileStatistics();
     try {
       source(kind, true, layoutDetection).read("Patient");
-    } catch (final UnsupportedLayoutException ignored) {
-      // The refusal is the expected outcome with detection enabled; only the access is measured.
+    } catch (final UnsupportedLayoutException | NonConformantSchemaException ignored) {
+      // The refusal is the expected outcome, by the detector with detection enabled and by the
+      // stored check with it disabled (R30); only the access is measured.
     }
     final List<Long> after = fileStatistics();
     return List.of(

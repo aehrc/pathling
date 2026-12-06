@@ -31,7 +31,7 @@ import jakarta.annotation.Nonnull;
  * runs a job to infer a schema, and again by the transform, so that it holds whatever route reaches
  * the layout.
  */
-final class StorableResourceType {
+public final class StorableResourceType {
 
   /** The resource type a bundle is, and which is never stored. */
   @Nonnull static final String BUNDLE = "Bundle";
@@ -47,7 +47,7 @@ final class StorableResourceType {
    * @throws IllegalArgumentException if the type is {@code Bundle} or is not a resource type
    */
   @Nonnull
-  static ResourceDefinition require(
+  public static ResourceDefinition require(
       @Nonnull final DefinitionContext definitions, @Nonnull final String resourceType) {
     if (BUNDLE.equals(resourceType)) {
       throw new IllegalArgumentException("A bundle is never stored as a resource type");

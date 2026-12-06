@@ -209,6 +209,7 @@ public class CatalogSource extends AbstractSource {
     if (layoutDetection) {
       LayoutDetector.check(resourceCode, table.schema());
     }
+    checkStoredSchema(resourceCode, table.schema());
     // A table of a type the schema set names is projected onto its schema before any operator.
     table = reads.project(table, resourceCode);
     if (universalOperator.isPresent()) {

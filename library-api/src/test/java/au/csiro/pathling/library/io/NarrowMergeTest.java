@@ -23,10 +23,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import au.csiro.pathling.encoders.AnsiTestSupport;
+import au.csiro.pathling.io.source.DataSource;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
+import au.csiro.pathling.library.io.sink.DataSinkBuilder;
 import ca.uhn.fhir.parser.IParser;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
@@ -37,6 +41,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.apache.commons.io.FileUtils;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
@@ -268,8 +273,12 @@ class NarrowMergeTest {
     write(encode(targetPatients()), warehouse, "overwrite");
     final Dataset<Row> widerSource = encode(sourcePatients()).withColumn("unexpected", lit(1));
 
-    // Act.
-    write(widerSource, warehouse, "merge");
+    // Act: a dataset source refuses a dataset whose schema fails the stored check, so the wider
+    // source is a stub that serves the dataset as given.
+    final DataSource source = mock(DataSource.class);
+    when(source.getResourceTypes()).thenReturn(Set.of("Patient"));
+    when(source.read("Patient")).thenReturn(widerSource);
+    new DataSinkBuilder(context, source).saveMode("merge").delta(warehouse);
 
     // Assert: the target gained the column, which holds the source's value on the rows it wrote
     // and is null on the row it did not.

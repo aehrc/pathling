@@ -137,4 +137,10 @@ public class DeltaSource extends FileSource {
         resourceType -> true,
         layoutDetection);
   }
+
+  /** Delta tables hold stored data, whose schema is checked as each type is read. */
+  @Override
+  protected boolean readsStoredData() {
+    return true;
+  }
 }

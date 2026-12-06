@@ -237,6 +237,12 @@ public class ParquetSource extends FileSource {
         layoutDetection);
   }
 
+  /** Parquet files hold stored data, whose schema is checked as each type is read. */
+  @Override
+  protected boolean readsStoredData() {
+    return true;
+  }
+
   /**
    * Returns a reader that merges the schemas of the files it reads into their union.
    *

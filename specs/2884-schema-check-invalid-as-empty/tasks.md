@@ -121,7 +121,7 @@ of its T024 and T025, and its moved lines of T049.
       annotation fields are not refused (US1 scenario 9; #2881's T007, T008 and T015 refusal cases).
       Add the same for `encodeWithSchema` and `encodeBundleWithSchema` in
       `library-api/src/test/java/au/csiro/pathling/library/StreamingEncodeTest.java` (#2881's T029).
-- [ ] T009 [P] [US1] Test stored reads in `library-api/…/source/StoredSchemaCheckTest.java` over T004's
+- [x] T009 [P] [US1] Test stored reads in `library-api/…/source/StoredSchemaCheckTest.java` over T004's
       tables, for parquet, delta, tables and datasets, with and without a schema set, writing each kind
       with `SchemaSetSources.write(kind, …)` and `LayoutFixtures` rather than a new writer: US1 scenarios
       10 to 12, and a stored type that clashes failing before projection (#2881's T019 stored-clash
@@ -201,7 +201,7 @@ of its T024 and T025, and its moved lines of T049.
 - [x] T014 [US1] Check every defined schema by the layout rule in `DefinedSchemaLogic.observedShape`
       (`io/src/main/java/au/csiro/pathling/io/DefinedSchemaLogic.java`), which every defined read and
       `DefinedSchemaReads.layoutSchema` reach (FR-007; #2881's FR-006b and T015).
-- [ ] T015 [US1] Check every stored schema where its type's dataset is built, after `LayoutDetector.check`
+- [x] T015 [US1] Check every stored schema where its type's dataset is built, after `LayoutDetector.check`
       where layout detection is on and whatever a schema set says, before any projection: in
       `FileSource.load` (`FileSource.java:374-382`) only where `ParquetSource` and `DeltaSource` opt in,
       through a hook or a flag, because `load` also serves `NdjsonSource` and `BundlesSource`, whose
@@ -215,7 +215,7 @@ of its T024 and T025, and its moved lines of T049.
       `DecimalCollectionTest.anAnnotationStoredAtAnotherTypeIsDecodedToSystemDecimal`
       (`fhirpath/src/test/java/au/csiro/pathling/fhirpath/collection/DecimalCollectionTest.java:277`)
       (FR-007, R35; the removal of the test is approved by the owner).
-- [ ] T055 [US1] Make every `SchemaCheck` call that T012 to T015 add take a `ResourceDefinition` obtained
+- [x] T055 [US1] Make every `SchemaCheck` call that T012 to T015 add take a `ResourceDefinition` obtained
       through `StorableResourceType.require`, because `SchemaCheck` itself accepts any definition,
       `Bundle` included. Test that each reader and source refuses `Bundle` with the check wired in (PR
       #3069 review).

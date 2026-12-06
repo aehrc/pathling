@@ -25,6 +25,7 @@ import au.csiro.fhir.export.BulkExportResult;
 import au.csiro.pathling.definition.fhir.FhirDefinitionContext;
 import au.csiro.pathling.io.FhirReader;
 import au.csiro.pathling.library.PathlingContext;
+import au.csiro.pathling.library.io.LayoutFixtures;
 import jakarta.annotation.Nonnull;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -205,30 +206,38 @@ final class SchemaSetSources {
       }
       case BUNDLES_JSON -> writeFile(directory.resolve("bundle.json"), jsonBundle());
       case BUNDLES_XML -> writeFile(directory.resolve("bundle.xml"), xmlBundle());
-      case PARQUET -> {
-        encodedPatients(context).write().parquet(directory.resolve("Patient.parquet").toString());
-        encodedConditions(context)
-            .write()
-            .parquet(directory.resolve("Condition.parquet").toString());
-      }
-      case DELTA -> {
-        encodedPatients(context)
-            .write()
-            .format("delta")
-            .save(directory.resolve("Patient.parquet").toString());
-        encodedConditions(context)
-            .write()
-            .format("delta")
-            .save(directory.resolve("Condition.parquet").toString());
-      }
-      case TABLES -> {
-        encodedPatients(context).write().format("delta").saveAsTable(database + "." + PATIENT);
-        encodedConditions(context).write().format("delta").saveAsTable(database + "." + CONDITION);
+      case PARQUET, DELTA, TABLES -> {
+        write(kind, PATIENT, encodedPatients(context), directory, database);
+        write(kind, CONDITION, encodedConditions(context), directory, database);
       }
       case DATASETS -> {
         // A dataset source is given its datasets when it is opened.
       }
       default -> throw new IllegalArgumentException("Unknown source: " + kind);
+    }
+  }
+
+  /**
+   * Writes the stored data of a resource type where a kind of stored source reads it.
+   *
+   * @param kind the kind of source: Parquet, Delta or catalog tables
+   * @param resourceType the resource type
+   * @param stored the stored data
+   * @param directory the directory a file-based source reads
+   * @param database the catalog database the table source reads
+   */
+  static void write(
+      @Nonnull final String kind,
+      @Nonnull final String resourceType,
+      @Nonnull final Dataset<Row> stored,
+      @Nonnull final Path directory,
+      @Nonnull final String database) {
+    final String table = resourceType + ".parquet";
+    switch (kind) {
+      case PARQUET -> LayoutFixtures.writeParquet(stored, directory, table);
+      case DELTA -> LayoutFixtures.writeDelta(stored, directory, table);
+      case TABLES -> stored.write().format("delta").saveAsTable(database + "." + resourceType);
+      default -> throw new IllegalArgumentException("Not a stored source: " + kind);
     }
   }
 

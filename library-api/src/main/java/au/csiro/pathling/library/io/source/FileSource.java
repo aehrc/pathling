@@ -361,7 +361,8 @@ public abstract class FileSource extends DatasetSource {
 
   /**
    * Builds the dataset of a resource type from its files, refusing it first if layout detection is
-   * enabled and the stored data is in a layout this release does not read.
+   * enabled and the stored data is in a layout this release does not read, or if the source reads
+   * stored data whose schema does not comply with the layout.
    *
    * <p>The classification reads only the schema the load has already resolved, so it adds no file
    * access to the read (FR-038). A refused type is not cached, so every read of it is refused.
@@ -369,6 +370,8 @@ public abstract class FileSource extends DatasetSource {
    * @param resourceType the resource type
    * @return the dataset
    * @throws UnsupportedLayoutException if the stored data is in a layout this release does not read
+   * @throws au.csiro.pathling.io.NonConformantSchemaException if the source reads stored data whose
+   *     schema does not comply with the layout
    */
   @Nonnull
   private Dataset<Row> load(@Nonnull final String resourceType) {
@@ -378,7 +381,20 @@ public abstract class FileSource extends DatasetSource {
     if (layoutDetection) {
       LayoutDetector.check(resourceType, stored.schema());
     }
+    if (readsStoredData()) {
+      checkStoredSchema(resourceType, stored.schema());
+    }
     return transformer.apply(stored, resourceType);
+  }
+
+  /**
+   * Says whether this source reads stored data, whose schema is checked by the layout rule as each
+   * type's dataset is built, rather than text whose columns are encoded by the transformer.
+   *
+   * @return true if the files hold stored data
+   */
+  protected boolean readsStoredData() {
+    return false;
   }
 
   @Nonnull
