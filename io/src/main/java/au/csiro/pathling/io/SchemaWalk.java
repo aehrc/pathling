@@ -211,7 +211,7 @@ final class SchemaWalk {
       type = mapElements(given, value -> metadataGroup(group, (StructType) value, path));
     } else if (entry.isResourceType()) {
       if (!DataTypes.StringType.equals(given)) {
-        throw contradiction(path, DataTypes.StringType.simpleString(), given);
+        throw contradiction(path, text(), given);
       }
       type = given;
     } else if (inferredJson) {
@@ -271,6 +271,16 @@ final class SchemaWalk {
     return inferredType(stored).equals(value);
   }
 
+  /**
+   * Describes the text a resource type or a metadata group's id is held as, in the same form as a
+   * primitive's under the inferred-JSON rule.
+   */
+  @Nonnull
+  private String text() {
+    final String string = DataTypes.StringType.simpleString();
+    return inferredJson ? string + " (inferred as " + string + ")" : string;
+  }
+
   /** Describes the types a primitive may have, as {@link #accepts} decides them. */
   @Nonnull
   private String accepted(
@@ -317,7 +327,7 @@ final class SchemaWalk {
               .findFirst();
       if (LayoutFields.METADATA_GROUP_ID.equals(field.name())) {
         if (!DataTypes.StringType.equals(given)) {
-          throw contradiction(path, DataTypes.StringType.simpleString(), given);
+          throw contradiction(path, text(), given);
         }
         kept.put(field.name(), field);
       } else if (LayoutFields.METADATA_GROUP_EXTENSION.equals(field.name())) {

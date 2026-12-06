@@ -201,7 +201,9 @@ class PrimitiveMetadataTransformTest {
                     "Patient",
                     numeric,
                     "{\"resourceType\":\"Patient\",\"id\":\"1\",\"_birthDate\":{\"id\":5,\"bogus\":1}}"));
-    assertEquals("Patient: _birthDate.id: expected string, found bigint", error.getMessage());
+    assertEquals(
+        "Patient: _birthDate.id: expected string (inferred as string), found bigint",
+        error.getMessage());
   }
 
   /**
