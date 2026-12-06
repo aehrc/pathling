@@ -115,7 +115,7 @@ of its T024 and T025, and its moved lines of T049.
       inference, and scenario 1's error holding the exact text
       `expected integer (inferred as bigint), found string`. Add the XML cases of scenario 7, read as
       documents and as bundles, text where a structure is expected included (FR-003 to FR-006, R33).
-- [ ] T008 [P] [US1] Test defined schemas in `io/…/io/DefinedSchemaReadTest.java` and
+- [x] T008 [P] [US1] Test defined schemas in `io/…/io/DefinedSchemaReadTest.java` and
       `io/…/io/DefinedSchemaLogicTest.java`: a schema with an undescribed field, or with
       `multipleBirthInteger` as `long`, fails every JSON and XML read with no Spark job, and its
       annotation fields are not refused (US1 scenario 9; #2881's T007, T008 and T015 refusal cases).
@@ -189,7 +189,7 @@ of its T024 and T025, and its moved lines of T049.
       `XmlIngestShape.of` (`io/src/main/java/au/csiro/pathling/io/XmlIngestShape.java`), as
       `FhirXmlReader`'s inferred layout calls it. Text where the definitions give a structure fails, like
       any other structural mismatch (FR-005, R33).
-- [ ] T052 [US1] Make `YamlSupport.definitionToStruct` give the layout's types, so that the DSL and YAML
+- [x] T052 [US1] Make `YamlSupport.definitionToStruct` give the layout's types, so that the DSL and YAML
       subjects pass T014's check. `ArbitraryObjectResolverFactory` (`:74-86`) reads each subject with the
       schema it gives, and its `FHIR_TO_SQL` (`YamlSupport.java:192-205`) maps a decimal to
       `DecimalCollection.getDecimalType()`, a Quantity to `QuantityEncoding.dataType()`, a Coding to
@@ -198,7 +198,7 @@ of its T024 and T025, and its moved lines of T049.
       of the generated schema, and so is absent. A decimal subject changes from `DECIMAL(38,6)` to text,
       which can change DSL and YAML results; list every expectation that changes for the owner before
       changing it (FR-007; owner approval).
-- [ ] T014 [US1] Check every defined schema by the layout rule in `DefinedSchemaLogic.observedShape`
+- [x] T014 [US1] Check every defined schema by the layout rule in `DefinedSchemaLogic.observedShape`
       (`io/src/main/java/au/csiro/pathling/io/DefinedSchemaLogic.java`), which every defined read and
       `DefinedSchemaReads.layoutSchema` reach (FR-007; #2881's FR-006b and T015).
 - [ ] T015 [US1] Check every stored schema where its type's dataset is built, after `LayoutDetector.check`

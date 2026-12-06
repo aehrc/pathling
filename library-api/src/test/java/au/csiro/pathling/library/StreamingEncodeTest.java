@@ -25,7 +25,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import au.csiro.pathling.definition.fhir.FhirDefinitionContext;
 import au.csiro.pathling.io.FhirReader;
+import au.csiro.pathling.io.NonConformantSchemaException;
 import au.csiro.pathling.library.io.SchemaEquality;
+import au.csiro.pathling.test.JobCountingListener;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.IOException;
@@ -52,6 +54,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -344,18 +347,83 @@ class StreamingEncodeTest {
         () -> assertEquals(expected, sortedJson(fromParquet), "Parquet rows"));
   }
 
+  /**
+   * An encode of documents or bundles with a schema that does not comply with the layout, because
+   * it has a field the definitions do not describe or a primitive of another type than the layout
+   * stores it at, fails with no Spark job (#2884's T008, US1 scenario 9, FR-007).
+   */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        ENCODE_JSON
+            + "|foo STRING|Patient: foo: expected no field (not described by the"
+            + " definitions), found string",
+        ENCODE_XML
+            + "|foo STRING|Patient: foo: expected no field (not described by the"
+            + " definitions), found string",
+        BUNDLE_JSON
+            + "|foo STRING|Patient: foo: expected no field (not described by the"
+            + " definitions), found string",
+        BUNDLE_XML
+            + "|foo STRING|Patient: foo: expected no field (not described by the"
+            + " definitions), found string",
+        ENCODE_JSON
+            + "|multipleBirthInteger BIGINT|Patient: multipleBirthInteger: expected"
+            + " integer (stored as int), found bigint",
+        ENCODE_XML
+            + "|multipleBirthInteger BIGINT|Patient: multipleBirthInteger: expected"
+            + " integer (stored as int), found bigint",
+        BUNDLE_JSON
+            + "|multipleBirthInteger BIGINT|Patient: multipleBirthInteger: expected"
+            + " integer (stored as int), found bigint",
+        BUNDLE_XML
+            + "|multipleBirthInteger BIGINT|Patient: multipleBirthInteger: expected"
+            + " integer (stored as int), found bigint"
+      })
+  void encodeWithSchemaThatDoesNotComplyFailsWithNoJob(
+      @Nonnull final String encoding, @Nonnull final String field, @Nonnull final String message)
+      throws TimeoutException {
+    final StructType nonConformant = StructType.fromDDL("resourceType STRING, id STRING, " + field);
+    final Dataset<Row> text = batchOf(lines(encoding));
+    final List<String> messages = new ArrayList<>();
+
+    final int jobs =
+        JobCountingListener.jobsRunBy(
+            spark.sparkContext(),
+            () ->
+                messages.add(
+                    assertThrows(
+                            NonConformantSchemaException.class,
+                            () -> encodeWithSchema(encoding, text, nonConformant))
+                        .getMessage()));
+
+    assertEquals(List.of(message), messages);
+    assertEquals(0, jobs);
+  }
+
   /** Encodes documents or bundles with the defined schema, as the encoding names. */
   @Nonnull
   private static Dataset<Row> encodeWithSchema(
       @Nonnull final String encoding, @Nonnull final Dataset<Row> text) {
+    return encodeWithSchema(encoding, text, schema);
+  }
+
+  /** Encodes documents or bundles with a schema, as the encoding names. */
+  @Nonnull
+  private static Dataset<Row> encodeWithSchema(
+      @Nonnull final String encoding,
+      @Nonnull final Dataset<Row> text,
+      @Nonnull final StructType definedSchema) {
     return switch (encoding) {
       case ENCODE_JSON ->
-          context.encodeWithSchema(text, PATIENT, PathlingContext.FHIR_JSON, schema);
-      case ENCODE_XML -> context.encodeWithSchema(text, PATIENT, PathlingContext.FHIR_XML, schema);
+          context.encodeWithSchema(text, PATIENT, PathlingContext.FHIR_JSON, definedSchema);
+      case ENCODE_XML ->
+          context.encodeWithSchema(text, PATIENT, PathlingContext.FHIR_XML, definedSchema);
       case BUNDLE_JSON ->
-          context.encodeBundleWithSchema(text, PATIENT, PathlingContext.FHIR_JSON, schema);
+          context.encodeBundleWithSchema(text, PATIENT, PathlingContext.FHIR_JSON, definedSchema);
       case BUNDLE_XML ->
-          context.encodeBundleWithSchema(text, PATIENT, PathlingContext.FHIR_XML, schema);
+          context.encodeBundleWithSchema(text, PATIENT, PathlingContext.FHIR_XML, definedSchema);
       default -> throw new IllegalArgumentException("Unknown encoding: " + encoding);
     };
   }

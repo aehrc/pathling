@@ -31,6 +31,11 @@ import org.apache.spark.sql.types.StructType;
  *
  * <p>Every read is for one resource type. {@code Bundle} is never a type that is stored, and asking
  * for it, or for a name that is not a resource type, is refused before anything is read (FR-007).
+ *
+ * <p>The schema a resource type is read with is checked against the definitions before any row is
+ * stored, and a {@link NonConformantSchemaException} names what does not comply: the schema
+ * inferred from the documents (FR-004, FR-005), or a schema defined up front, which is checked by
+ * the layout rule before anything is read (FR-007).
  */
 public sealed interface FhirFormatReader permits FhirJsonReader, FhirXmlReader {
 
@@ -46,6 +51,8 @@ public sealed interface FhirFormatReader permits FhirJsonReader, FhirXmlReader {
    * @param documents the documents
    * @return the resources, in this layout
    * @throws IllegalArgumentException if the type is {@code Bundle} or is not a resource type
+   * @throws NonConformantSchemaException if the schema inferred from the resources does not comply
+   *     with the definitions
    */
   @Nonnull
   Dataset<Row> read(@Nonnull String resourceType, @Nonnull Dataset<String> documents);
@@ -64,6 +71,7 @@ public sealed interface FhirFormatReader permits FhirJsonReader, FhirXmlReader {
    * @param schema the schema of the resources, in this layout
    * @return the resources, in this layout
    * @throws IllegalArgumentException if the type is {@code Bundle} or is not a resource type
+   * @throws NonConformantSchemaException if the schema does not comply with the layout
    */
   @Nonnull
   Dataset<Row> read(
@@ -78,6 +86,7 @@ public sealed interface FhirFormatReader permits FhirJsonReader, FhirXmlReader {
    * @param schema the schema of the resources, in this layout
    * @return the resources, in this layout
    * @throws IllegalArgumentException if the type is {@code Bundle} or is not a resource type
+   * @throws NonConformantSchemaException if the schema does not comply with the layout
    */
   @Nonnull
   Dataset<Row> read(@Nonnull String resourceType, @Nonnull String path, @Nonnull StructType schema);
@@ -102,6 +111,8 @@ public sealed interface FhirFormatReader permits FhirJsonReader, FhirXmlReader {
    * @param bundles the bundles
    * @return the resources of that type, in this layout
    * @throws IllegalArgumentException if the type is {@code Bundle} or is not a resource type
+   * @throws NonConformantSchemaException if the schema inferred from the resources does not comply
+   *     with the definitions
    */
   @Nonnull
   Dataset<Row> readBundles(@Nonnull String resourceType, @Nonnull Dataset<String> bundles);
@@ -117,6 +128,7 @@ public sealed interface FhirFormatReader permits FhirJsonReader, FhirXmlReader {
    * @param schema the schema of the resources, in this layout
    * @return the resources of that type, in this layout
    * @throws IllegalArgumentException if the type is {@code Bundle} or is not a resource type
+   * @throws NonConformantSchemaException if the schema does not comply with the layout
    */
   @Nonnull
   Dataset<Row> readBundles(

@@ -38,6 +38,7 @@ import au.csiro.pathling.fhirpath.collection.StringCollection;
 import au.csiro.pathling.fhirpath.encoding.CodingSchema;
 import au.csiro.pathling.fhirpath.encoding.QuantityEncoding;
 import au.csiro.pathling.fhirpath.literal.CodingLiteral;
+import au.csiro.pathling.schema.PrimitiveTypes;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonSerializer;
@@ -484,10 +485,68 @@ public class YamlSupport {
     }
   }
 
+  /**
+   * Returns the schema a subject is read with, in the layout's types, so that it passes the layout
+   * rule of the schema check (FR-007): each primitive at the type the layout stores it at, a
+   * decimal among them as text, and each complex element, a Coding or a Quantity included, as a
+   * structure of its own elements. An element whose only value is null has the null type, which the
+   * layout does not store, so it is left out of the schema and is absent.
+   *
+   * @param resourceDefinition the definition derived from the subject
+   * @return the schema of the subject
+   */
   @Nonnull
   public static StructType definitionToStruct(
       @Nonnull final DefaultResourceDefinition resourceDefinition) {
-    return childrenToStruct(resourceDefinition.getChildren());
+    return layoutStruct(resourceDefinition.getChildren());
+  }
+
+  @Nonnull
+  private static StructType layoutStruct(
+      @Nonnull final Collection<ChildDefinition> childDefinitions) {
+    return new StructType(
+        childDefinitions.stream().flatMap(YamlSupport::layoutField).toArray(StructField[]::new));
+  }
+
+  @Nonnull
+  private static Stream<StructField> layoutField(@Nonnull final ChildDefinition childDefinition) {
+    return switch (childDefinition) {
+      case final DefaultPrimitiveDefinition primitive
+          when primitive.getType() == FHIRDefinedType.NULL ->
+          Stream.empty();
+      case final DefaultPrimitiveDefinition primitive ->
+          Stream.of(
+              structField(
+                  primitive.getName(),
+                  primitive.isRepeating(),
+                  PrimitiveTypes.storageTypeOf(primitive.getType())
+                      .orElseThrow(
+                          () ->
+                              new IllegalArgumentException(
+                                  "No stored type for " + primitive.getFhirType()))));
+      case final DefaultCompositeDefinition composite ->
+          Stream.of(
+              structField(
+                  composite.getName(),
+                  composite.isRepeating(),
+                  layoutStruct(composite.getChildren())));
+      case final DefaultChoiceDefinition choice ->
+          Stream.of(
+              layoutStruct(
+                      choice.getChoices().stream()
+                          .filter(c -> !c.getName().startsWith("_"))
+                          .toList())
+                  .fields());
+      default ->
+          throw new IllegalArgumentException("Unsupported child definition: " + childDefinition);
+    };
+  }
+
+  @Nonnull
+  private static StructField structField(
+      @Nonnull final String name, final boolean repeating, @Nonnull final DataType type) {
+    return new StructField(
+        name, repeating ? new ArrayType(type, true) : type, true, Metadata.empty());
   }
 
   @Nonnull
