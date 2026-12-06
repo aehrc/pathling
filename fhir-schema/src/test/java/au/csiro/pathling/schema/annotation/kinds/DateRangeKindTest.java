@@ -22,7 +22,9 @@ import static au.csiro.pathling.schema.LayoutFields.START_ANNOTATION;
 import static org.apache.spark.sql.functions.col;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.util.List;
 import org.apache.spark.sql.Column;
 import org.junit.jupiter.api.Test;
 
@@ -43,20 +45,23 @@ class DateRangeKindTest {
     assertNotEquals(DateRangeKind.INSTANCE.start(value), DateRangeKind.INSTANCE.end(value));
   }
 
+  /**
+   * A text that does not parse as a date has no bounds, and computing them does not throw, so that
+   * an invalid date is annotated with nulls and compares as empty (FR-011).
+   */
   @Test
-  void aTextThatMayNotBeADateHasBoundsOfItsOwn() {
-    final Column value = col("value");
-    assertNotEquals(DateRangeKind.INSTANCE.start(value), DateRangeKind.INSTANCE.startOrNull(value));
-    assertNotEquals(DateRangeKind.INSTANCE.end(value), DateRangeKind.INSTANCE.endOrNull(value));
-    assertNotEquals(
-        DateRangeKind.INSTANCE.startOrNull(value), DateRangeKind.INSTANCE.endOrNull(value));
+  void aTextThatIsNotADateHasNoBounds() {
+    for (final String text : List.of("2020-02-30", "garbage", "", "2020-01-01T25:00")) {
+      assertNull(DateRangeKind.startOf(text), text);
+      assertNull(DateRangeKind.endOf(text), text);
+    }
   }
 
   @Test
   void buildingTheColumnsParsesNoDate() {
     final long before = DateRangeKind.getParseCount();
     DateRangeKind.INSTANCE.compute(START_ANNOTATION, col("value"));
-    DateRangeKind.INSTANCE.endOrNull(col("value"));
+    DateRangeKind.INSTANCE.end(col("value"));
     assertEquals(before, DateRangeKind.getParseCount());
   }
 }

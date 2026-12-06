@@ -17,6 +17,7 @@
 package au.csiro.pathling.fhirpath.comparison;
 
 import au.csiro.pathling.fhirpath.column.StoredDecimal;
+import au.csiro.pathling.sql.SqlFunctions;
 import jakarta.annotation.Nonnull;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
@@ -79,9 +80,28 @@ public final class StoredDecimalComparator implements ColumnComparator, ElementW
     return NUMERIC.greaterThanOrEqual(StoredDecimal.number(left), StoredDecimal.number(right));
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * <p>A decimal is keyed by its number. One whose number is null, an invalid value or one the
+   * System.Decimal cannot hold, is keyed by its stored text instead, in a field of its own, so that
+   * it never shares the key of a valid value (R26).
+   */
   @Override
   @Nonnull
   public Optional<UnaryOperator<Column>> deduplicationKey() {
-    return Optional.of(decimal -> functions.struct(StoredDecimal.number(decimal)));
+    return Optional.of(
+        stored ->
+            SqlFunctions.let(
+                stored,
+                decimal ->
+                    SqlFunctions.let(
+                        StoredDecimal.number(decimal),
+                        number ->
+                            functions.struct(
+                                number.alias("number"),
+                                functions
+                                    .when(number.isNull(), StoredDecimal.text(decimal))
+                                    .alias("text")))));
   }
 }

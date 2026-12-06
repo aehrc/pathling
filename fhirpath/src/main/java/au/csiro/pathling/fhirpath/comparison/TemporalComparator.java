@@ -122,6 +122,10 @@ public class TemporalComparator implements ColumnComparator, ElementWiseEquality
    * the range are separate fields of the key, exactly one of them set, so the two kinds never
    * collide. A date without a time part never has the range of one with a time part, so this loses
    * no equality.
+   *
+   * <p>A timed date whose range is null, an invalid value, is keyed by its text instead, so that
+   * invalid values with the same text are one value and those with different texts are not (R26).
+   * Its text has a time part, so it never collides with the key of an untimed date.
    */
   @Nonnull
   private static Column dateKey(@Nonnull final Column date) {
@@ -129,16 +133,18 @@ public class TemporalComparator implements ColumnComparator, ElementWiseEquality
     // evaluated once (#2594).
     return SqlFunctions.let(
         date,
-        d ->
-            functions.when(
-                d.isNotNull(),
-                functions.struct(
-                    functions
-                        .when(timed(d), functions.lit(null))
-                        .otherwise(SystemDateTime.text(d))
-                        .alias("text"),
-                    functions.when(timed(d), SystemDateTime.lowerBound(d)).alias("start"),
-                    functions.when(timed(d), SystemDateTime.upperBound(d)).alias("end"))));
+        d -> {
+          final Column ranged = timed(d).and(SystemDateTime.lowerBound(d).isNotNull());
+          return functions.when(
+              d.isNotNull(),
+              functions.struct(
+                  functions
+                      .when(ranged, functions.lit(null))
+                      .otherwise(SystemDateTime.text(d))
+                      .alias("text"),
+                  functions.when(ranged, SystemDateTime.lowerBound(d)).alias("start"),
+                  functions.when(ranged, SystemDateTime.upperBound(d)).alias("end")));
+        });
   }
 
   /** Whether a date has a time part. */

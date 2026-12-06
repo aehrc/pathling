@@ -236,18 +236,18 @@ of its T024 and T025, and its moved lines of T049.
 
 ### Tests ⚠️ write first, confirm failing
 
-- [ ] T017 [P] [US5] Test that `compute`, `start` and `end` give null for `2020-02-30`, `garbage`, `""`
+- [x] T017 [P] [US5] Test that `compute`, `start` and `end` give null for `2020-02-30`, `garbage`, `""`
       and `2020-01-01T25:00`, and never throw, in
       `fhir-schema/src/test/java/au/csiro/pathling/schema/annotation/kinds/DateRangeKindTest.java`
       (FR-011).
-- [ ] T018 [P] [US5] Test that both time boundary functions give null for `25:61:00` and `abc` in
+- [x] T018 [P] [US5] Test that both time boundary functions give null for `25:61:00` and `abc` in
       `fhirpath/…/sql/misc/TimeBoundaryTest.java` (FR-011).
-- [ ] T019 [P] [US5] Test that a quantity with an invalid value, or a unit UCUM does not know, gets null
+- [x] T019 [P] [US5] Test that a quantity with an invalid value, or a unit UCUM does not know, gets null
       annotations and does not throw, in
       `fhir-schema/src/test/java/au/csiro/pathling/schema/annotation/kinds/QuantityCanonicalKindTest.java`
       (FR-015.4). This is a pinning test, expected to pass when first run: `UcumUnits.canonicalize`
       already catches `RuntimeException` (`UcumUnits.java:83`), so no implementation task follows it.
-- [ ] T020 [P] [US5] Test that ingest stores an invalid date or decimal as received with null annotations,
+- [x] T020 [P] [US5] Test that ingest stores an invalid date or decimal as received with null annotations,
       in `io/…/io/NonConformantIngestTest.java` (US3 scenario 3, FR-016).
 - [ ] T021 [P] [US5] Test US5 scenarios 1 to 5 and 8, and a valid decimal beyond `DECIMAL(38,6)` that
       exists and is empty on conversion (R29), over T004's tables, each with and without
@@ -283,21 +283,21 @@ of its T024 and T025, and its moved lines of T049.
 
 ### Implementation
 
-- [ ] T026 [US5] Make `compute`, `start` and `end` give null on text that does not parse, and remove the
+- [x] T026 [US5] Make `compute`, `start` and `end` give null on text that does not parse, and remove the
       `…OrNull` variants, moving their callers (`SystemDateTime.tryFromText`, `ValidationLogic`) to the
       merged methods, in
       `fhir-schema/src/main/java/au/csiro/pathling/schema/annotation/kinds/DateRangeKind.java` (FR-011).
-- [ ] T027 [P] [US5] Return null on invalid input in
+- [x] T027 [P] [US5] Return null on invalid input in
       `fhirpath/src/main/java/au/csiro/pathling/sql/misc/LowBoundaryForTime.java` and
       `HighBoundaryForTime.java` (FR-011).
-- [ ] T028 [US5] Stop removing decimals that do not decode: drop `StoredDecimal.decodable` and its uses in
+- [x] T028 [US5] Stop removing decimals that do not decode: drop `StoredDecimal.decodable` and its uses in
       `DefaultRepresentation.storedValues` and `traverseStored`, in
       `fhirpath/src/main/java/au/csiro/pathling/fhirpath/column/DefaultRepresentation.java` and
       `StoredDecimal.java`. Remove with it the code that only served the removal: the decimal-only branch
       of `traverseStored` (`DefaultRepresentation.java:214-230`), the null-item filter in
       `DecimalCollection.toEngineForm` (`:221-240`), and the passage of `StoredDecimal`'s class comment
       that describes it. A decimal beyond `DECIMAL(38,6)` becomes an element too (FR-012, R29).
-- [ ] T029 [US5] Give empty for `toString()` of an invalid date, dateTime, time or decimal, the rendered
+- [x] T029 [US5] Give empty for `toString()` of an invalid date, dateTime, time or decimal, the rendered
       number for a valid stored decimal, `1.50` giving `1.5` (`DecimalCollection.asStringPath`, R25), and
       empty for every `toX()` of an invalid value, with `convertsToX()` false. This covers the
       conversions to other types as well as the identity one: `ConversionLogic.isStoredNumber`
@@ -316,7 +316,7 @@ of its T024 and T025, and its moved lines of T049.
       `ValidationLogic.java`, and `DecimalCollection.java`, `DateCollection.java`,
       `DateTimeCollection.java` and `TimeCollection.java` in `fhirpath/…/fhirpath/collection/`
       (FR-015.1).
-- [ ] T030 [US5] Key an invalid value by its stored text in deduplication (R26): a timed date whose bounds
+- [x] T030 [US5] Key an invalid value by its stored text in deduplication (R26): a timed date whose bounds
       are null falls back to its text in `TemporalComparator.dateKey` (an untimed date is keyed by text
       already), and a decimal whose number is null falls back to its text in
       `StoredDecimalComparator.deduplicationKey`, each kept apart from a valid value's key, in

@@ -82,18 +82,6 @@ public final class DateRangeKind extends AnnotationKind {
           .udf((UDF1<String, Instant>) DateRangeKind::endOf, DataTypes.TimestampType)
           .withName("date_end");
 
-  @Nonnull
-  private static final UserDefinedFunction START_OR_NULL =
-      functions
-          .udf((UDF1<String, Instant>) DateRangeKind::startOrNullOf, DataTypes.TimestampType)
-          .withName("date_start_or_null");
-
-  @Nonnull
-  private static final UserDefinedFunction END_OR_NULL =
-      functions
-          .udf((UDF1<String, Instant>) DateRangeKind::endOrNullOf, DataTypes.TimestampType)
-          .withName("date_end_or_null");
-
   private DateRangeKind() {
     super(
         AnnotationSwitch.RANGE,
@@ -105,12 +93,12 @@ public final class DateRangeKind extends AnnotationKind {
   /**
    * Computes one bound of the range of a date from its stored text.
    *
-   * <p>A text that does not follow FHIR's date grammar fails the computation with an {@link
-   * IllegalArgumentException}, as it fails a comparison in the engine.
+   * <p>A text that does not follow FHIR's date grammar, or names a date or time that does not
+   * exist, has no bound: the computation gives null and never fails (FR-011).
    *
    * @param field the bound, {@code __start} or {@code __end}
    * @param value the stored text of the date
-   * @return the bound, typed as a timestamp, null where the text is
+   * @return the bound, typed as a timestamp, null where the text is or where it is not a date
    */
   @Override
   @Nonnull
@@ -122,7 +110,7 @@ public final class DateRangeKind extends AnnotationKind {
    * Computes the lower bound of the range of a date from its stored text, {@code date_start}.
    *
    * @param value the stored text of the date
-   * @return the lower bound, null where the text is
+   * @return the lower bound, null where the text is or where it is not a date
    */
   @Nonnull
   public Column start(@Nonnull final Column value) {
@@ -133,35 +121,11 @@ public final class DateRangeKind extends AnnotationKind {
    * Computes the upper bound of the range of a date from its stored text, {@code date_end}.
    *
    * @param value the stored text of the date
-   * @return the upper bound, null where the text is
+   * @return the upper bound, null where the text is or where it is not a date
    */
   @Nonnull
   public Column end(@Nonnull final Column value) {
     return END.apply(value);
-  }
-
-  /**
-   * Computes the lower bound of the range of a text that may not be a date, as a conversion to a
-   * date does.
-   *
-   * @param value the text
-   * @return the lower bound, null where the text is or where it does not follow FHIR's date grammar
-   */
-  @Nonnull
-  public Column startOrNull(@Nonnull final Column value) {
-    return START_OR_NULL.apply(value);
-  }
-
-  /**
-   * Computes the upper bound of the range of a text that may not be a date, as a conversion to a
-   * date does.
-   *
-   * @param value the text
-   * @return the upper bound, null where the text is or where it does not follow FHIR's date grammar
-   */
-  @Nonnull
-  public Column endOrNull(@Nonnull final Column value) {
-    return END_OR_NULL.apply(value);
   }
 
   /**
@@ -180,43 +144,19 @@ public final class DateRangeKind extends AnnotationKind {
    * engine compares them with (decision 138).
    */
   @Nullable
-  private static Instant startOf(@Nullable final String text) {
+  static Instant startOf(@Nullable final String text) {
     return boundOf(text, FhirDateTime::getLowerBoundary);
   }
 
   /** The upper bound of a parsed date. */
   @Nullable
-  private static Instant endOf(@Nullable final String text) {
+  static Instant endOf(@Nullable final String text) {
     return boundOf(text, FhirDateTime::getUpperBoundary);
-  }
-
-  @Nullable
-  private static Instant startOrNullOf(@Nullable final String text) {
-    return boundOrNullOf(text, FhirDateTime::getLowerBoundary);
-  }
-
-  @Nullable
-  private static Instant endOrNullOf(@Nullable final String text) {
-    return boundOrNullOf(text, FhirDateTime::getUpperBoundary);
-  }
-
-  /** A bound of a date, failing where the text is not a date. */
-  @Nullable
-  private static Instant boundOf(
-      @Nullable final String text, @Nonnull final Function<FhirDateTime, Instant> bound) {
-    if (text == null) {
-      return null;
-    }
-    try {
-      return bound.apply(PARSES.get(text));
-    } catch (final DateTimeParseException e) {
-      throw new IllegalArgumentException("Invalid date/dateTime format: " + text, e);
-    }
   }
 
   /** A bound of a text that may not be a date, null where it is not one. */
   @Nullable
-  private static Instant boundOrNullOf(
+  private static Instant boundOf(
       @Nullable final String text, @Nonnull final Function<FhirDateTime, Instant> bound) {
     if (text == null) {
       return null;

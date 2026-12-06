@@ -95,8 +95,10 @@ public class CollectionOperations {
     final Collection collection = unified.get(0);
     final Collection typeAdjustedElement = unified.get(1);
 
-    // The element must be a singular value for the contains operation.
-    final ColumnRepresentation singular = typeAdjustedElement.getColumn().singular();
+    // The element must be a singular value for the contains operation. An invalid element has no
+    // System value, so it is empty, and so is the result (FR-015.3).
+    final ColumnRepresentation singular =
+        typeAdjustedElement.getColumn().singular().transform(typeAdjustedElement::validOrNull);
 
     if (!collection.isComparableTo(typeAdjustedElement)) {
 

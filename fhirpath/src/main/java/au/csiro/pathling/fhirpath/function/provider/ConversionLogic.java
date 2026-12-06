@@ -202,9 +202,9 @@ class ConversionLogic {
     if (source instanceof EmptyCollection) {
       return EmptyCollection.getInstance();
     }
-    // A stored decimal's string is its stored text (decision 147), and a stored quantity's is
-    // formatted from its stored text, which converting it first would lose.
-    if (targetType == FhirPathType.STRING && isStoredNumber(source)) {
+    // A stored quantity's string is formatted from its stored text, which converting it first
+    // would lose.
+    if (targetType == FhirPathType.STRING && isStoredQuantity(source)) {
       return ((StringCoercible) source).asStringPath();
     }
     // A conversion computes with the values, so a stored value is taken as the System value it
@@ -222,8 +222,14 @@ class ConversionLogic {
     // Use Nothing when the type is not known to enforce default value for a non-convertible type
     final FhirPathType sourceType = input.getType().orElse(FhirPathType.NOTHING);
     final boolean isIdentity = sourceType == targetType && sourceType != FhirPathType.QUANTITY;
+    // An invalid value has no System value, so it converts to nothing (FR-015).
     final Column converted =
-        let(singularValue, value -> isIdentity ? value : conversionLogic.apply(sourceType, value));
+        let(
+            singularValue,
+            value -> {
+              final Column system = input.validOrNull(value);
+              return isIdentity ? system : conversionLogic.apply(sourceType, system);
+            });
 
     return collectionBuilder.apply(
         new DefaultRepresentation(
@@ -236,10 +242,9 @@ class ConversionLogic {
                 : converted));
   }
 
-  /** Whether a collection holds stored decimals or stored quantities, which keep their text. */
-  private boolean isStoredNumber(@Nonnull final Collection source) {
-    return source instanceof final DecimalCollection decimal && decimal.isStored()
-        || source instanceof final QuantityCollection quantity && quantity.isStored();
+  /** Whether a collection holds stored quantities, which keep their text. */
+  private boolean isStoredQuantity(@Nonnull final Collection source) {
+    return source instanceof final QuantityCollection quantity && quantity.isStored();
   }
 
   /**

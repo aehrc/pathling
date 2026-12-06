@@ -52,8 +52,9 @@ import org.apache.spark.sql.types.StructType;
  * it and computes it from the text otherwise, decided by Spark as it resolves the plan (design
  * §4.3). The two bounds computed from one text share one memoised parse of it (decision 145).
  *
- * <p>A text outside FHIR's date grammar is not conformant, and under {@code trust} the engine's
- * behaviour on it is undefined (ticket 31).
+ * <p>A text outside FHIR's date grammar, or one that names a date or time that does not exist, is
+ * an invalid value. It is still an element, but it has no bounds, so it has no System value: {@link
+ * #valid} gives null for it, and every comparison over it is empty (FR-012, FR-015).
  */
 public final class SystemDateTime {
 
@@ -100,7 +101,21 @@ public final class SystemDateTime {
   @Nonnull
   public static Column tryFromText(@Nonnull final Column text) {
     return let(
-        text, t -> when(DateRangeKind.INSTANCE.startOrNull(t).isNotNull(), struct(t.alias(VALUE))));
+        text, t -> when(DateRangeKind.INSTANCE.start(t).isNotNull(), struct(t.alias(VALUE))));
+  }
+
+  /**
+   * Returns a date where it has a System value, and null where it is an invalid value: where its
+   * lower bound, the stored annotation or the bound computed from its text, is null (FR-015).
+   *
+   * @param date the date
+   * @return the date, null where it is invalid
+   */
+  @Nonnull
+  public static Column valid(@Nonnull final Column date) {
+    // The date is bound once, as the guard and the value both read it, and a traced date must be
+    // evaluated once (#2594).
+    return let(date, d -> when(lowerBound(d).isNotNull(), d));
   }
 
   /**

@@ -1016,6 +1016,19 @@ public class Collection implements Equatable {
   }
 
   /**
+   * Returns one value of this collection where it has a System value, and null where it is an
+   * invalid value, a value of a parsed-text type whose text does not parse (FR-012, FR-015). By
+   * default every value has one.
+   *
+   * @param value one value of this collection, as it is held
+   * @return the value, null where it is invalid
+   */
+  @Nonnull
+  public Column validOrNull(@Nonnull final Column value) {
+    return value;
+  }
+
+  /**
    * Returns the System value of one primitive held with its id and extensions: by default its
    * value, as the System types without annotations hold it. A type whose System value carries
    * annotations keeps those the primitive has.
