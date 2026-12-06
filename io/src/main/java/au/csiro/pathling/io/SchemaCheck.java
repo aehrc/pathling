@@ -88,6 +88,6 @@ public final class SchemaCheck {
    */
   public static void inferredXml(
       @Nonnull final ResourceDefinition resource, @Nonnull final StructType inferred) {
-    SchemaWalk.inferredXml(resource).walkXml(inferred);
+    SchemaWalk.walkXml(resource, inferred);
   }
 }

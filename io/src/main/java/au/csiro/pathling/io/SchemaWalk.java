@@ -138,17 +138,6 @@ final class SchemaWalk {
   }
 
   /**
-   * Returns the walk of the inferred-XML rule, which {@link #walkXml} applies (FR-005).
-   *
-   * @param resource the resource type the schema describes
-   * @return the walk
-   */
-  @Nonnull
-  static SchemaWalk inferredXml(@Nonnull final ResourceDefinition resource) {
-    return new SchemaWalk(resource, false, false, false);
-  }
-
-  /**
    * Walks a schema in the layout, or as Spark's JSON inference gives it.
    *
    * @param schema the schema
@@ -166,14 +155,18 @@ final class SchemaWalk {
    * primitive's value among them, as fields prefixed with an underscore, which hold text and are
    * not checked; a repeating element that occurs once is a single value; and a primitive is a
    * structure holding its value, id and extensions. What the definitions do not describe is left to
-   * be dropped.
+   * be dropped. This is the inferred-XML rule (FR-005), whose walk is made here, so that it cannot
+   * be applied with the flags of another rule.
    *
+   * @param resource the resource type the schema describes
    * @param schema the inferred schema
    * @throws NonConformantSchemaException if a singular element occurs more than once, or if text is
    *     found where the definitions give a complex type
    */
-  void walkXml(@Nonnull final StructType schema) {
-    xmlStructure(DefinitionCanonicalStructure.of(resource, true), null, true, schema, "");
+  static void walkXml(
+      @Nonnull final ResourceDefinition resource, @Nonnull final StructType schema) {
+    new SchemaWalk(resource, false, false, false)
+        .xmlStructure(DefinitionCanonicalStructure.of(resource, true), null, true, schema, "");
   }
 
   /** Walks a structure the definitions describe, and orders the fields it keeps. */
