@@ -67,7 +67,7 @@ public class TemporalComparator implements ColumnComparator, ElementWiseEquality
       new TemporalComparator(
           time -> functions.callUDF(LowBoundaryForTime.FUNCTION_NAME, time),
           time -> functions.callUDF(HighBoundaryForTime.FUNCTION_NAME, time),
-          Optional.empty());
+          Optional.of(TemporalComparator::timeKey));
 
   /** The accessor of the lower bound of an operand. */
   @Nonnull private final UnaryOperator<Column> start;
@@ -145,6 +145,35 @@ public class TemporalComparator implements ColumnComparator, ElementWiseEquality
                   functions.when(ranged, SystemDateTime.lowerBound(d)).alias("start"),
                   functions.when(ranged, SystemDateTime.upperBound(d)).alias("end")));
         });
+  }
+
+  /**
+   * The deduplication key of a time: two times are equal exactly where their ranges are, so a valid
+   * time's key is its range, as for a timed date. A time whose range is null, an invalid value, is
+   * keyed by its text instead, so that invalid values with the same text are one value and those
+   * with different texts are not (R26). The text and the range are separate fields of the key,
+   * exactly one of them set, so the two kinds never collide.
+   */
+  @Nonnull
+  private static Column timeKey(@Nonnull final Column time) {
+    // The time and its lower bound are bound once, as the guard and the key both read them, so that
+    // a traced time is evaluated, and its bound computed, once (#2594).
+    return SqlFunctions.let(
+        time,
+        t ->
+            SqlFunctions.let(
+                functions.callUDF(LowBoundaryForTime.FUNCTION_NAME, t),
+                low -> {
+                  final Column ranged = low.isNotNull();
+                  return functions.when(
+                      t.isNotNull(),
+                      functions.struct(
+                          functions.when(ranged, functions.lit(null)).otherwise(t).alias("text"),
+                          functions.when(ranged, low).alias("start"),
+                          functions
+                              .when(ranged, functions.callUDF(HighBoundaryForTime.FUNCTION_NAME, t))
+                              .alias("end")));
+                }));
   }
 
   /** Whether a date has a time part. */

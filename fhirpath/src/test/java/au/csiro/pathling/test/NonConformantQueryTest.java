@@ -30,8 +30,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 import org.apache.spark.sql.Dataset;
+import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
+import org.apache.spark.sql.types.StructType;
 import org.hl7.fhir.r4.model.Enumerations.ResourceType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -214,6 +216,34 @@ class NonConformantQueryTest {
     assertObservations(
         "(component.value.ofType(Quantity).value | component.value.ofType(Quantity).value).count()",
         "o5=2");
+    final Dataset<Row> times =
+        store(
+            "times",
+            spark
+                .read()
+                .schema(
+                    StructType.fromDDL(
+                        "resourceType STRING, id STRING,"
+                            + " component ARRAY<STRUCT<valueTime: STRING>>"))
+                .json(
+                    spark.createDataset(
+                        List.of(
+                            "{\"resourceType\": \"Observation\", \"id\": \"t1\", \"component\":"
+                                + " [{\"valueTime\": \"25:61:00\"}, {\"valueTime\": \"abc\"},"
+                                + " {\"valueTime\": \"abc\"}, {\"valueTime\": \"10:00:00\"}]}"),
+                        Encoders.STRING())));
+    assertThat(
+            rows(
+                times, ResourceType.OBSERVATION, "component.value.ofType(time).distinct().count()"))
+        .isEqualTo("t1=3");
+    assertThat(rows(times, ResourceType.OBSERVATION, "component.value.ofType(time).isDistinct()"))
+        .isEqualTo("t1=false");
+    assertThat(
+            rows(
+                times,
+                ResourceType.OBSERVATION,
+                "(component.value.ofType(time) | component.value.ofType(time)).count()"))
+        .isEqualTo("t1=3");
   }
 
   /**
