@@ -192,6 +192,8 @@ error response and is excluded from the CapabilityStatement.
   [$sql-export](./operations/sql-export) operation.
 - `pathling.operations.bulkSubmitEnabled` - (default: `true`) Enables the
   [$bulk-submit](./operations/bulk-submit) operation.
+- `pathling.operations.invalidateCacheEnabled` - (default: `true`) Enables the
+  [$invalidate-cache](./operations/invalidate-cache) operation.
 
 ### SQL query
 
