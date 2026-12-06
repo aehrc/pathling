@@ -219,7 +219,7 @@ of its T024 and T025, and its moved lines of T049.
       through `StorableResourceType.require`, because `SchemaCheck` itself accepts any definition,
       `Bundle` included. Test that each reader and source refuses `Bundle` with the check wired in (PR
       #3069 review).
-- [ ] T016 [US1] Run every suite, and confirm that no conformant schema fails (SC-001). Change the reason
+- [x] T016 [US1] Run every suite, and confirm that no conformant schema fails (SC-001). Change the reason
       of the rule "Non-conformant input fixture: answer is not an array" to the schema check in
       `fhirpath/src/test/resources/fhirpath-js/config.yaml`, and the comments on
       `NON_CONFORMANT_FIXTURES` in `fhirpath/…/test/AnnotationFreeSuiteTest.java` and on `RESOURCE_FILES`
