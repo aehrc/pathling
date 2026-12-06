@@ -70,6 +70,9 @@ public class OperationConfiguration {
   /** Enables $bulk-submit operation. */
   private boolean bulkSubmitEnabled = true;
 
+  /** Enables the $invalidate-cache operation. */
+  private boolean invalidateCacheEnabled = true;
+
   /**
    * Returns true if any operation that serves its results through the {@code $result} endpoint is
    * enabled. This covers the Bulk Data exports as well as the SQL on FHIR asynchronous export

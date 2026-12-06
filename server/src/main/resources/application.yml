@@ -80,6 +80,7 @@ pathling:
     sqlRunEnabled: true
     sqlExportEnabled: true
     bulkSubmitEnabled: true
+    invalidateCacheEnabled: true
 
   auth:
     # Enables authorization.
