@@ -173,7 +173,8 @@ public class ParquetSource extends FileSource {
    * not read, such as the layout written by earlier releases, with an {@link
    * UnsupportedLayoutException}. Disabling it is an opt-out for conforming data the detector
    * misclassifies, and applies to this source alone (FR-040). Data in the earlier layout read with
-   * it disabled is not supported, and the results of a query over it are undefined.
+   * it disabled is refused by the stored schema check with a {@link
+   * au.csiro.pathling.io.NonConformantSchemaException}.
    *
    * @param context the PathlingContext to use
    * @param path the path to the Parquet file or directory
@@ -211,7 +212,8 @@ public class ParquetSource extends FileSource {
    * not read, such as the layout written by earlier releases, with an {@link
    * UnsupportedLayoutException}. Disabling it is an opt-out for conforming data the detector
    * misclassifies, and applies to this source alone (FR-040). Data in the earlier layout read with
-   * it disabled is not supported, and the results of a query over it are undefined.
+   * it disabled is refused by the stored schema check with a {@link
+   * au.csiro.pathling.io.NonConformantSchemaException}.
    *
    * @param context the PathlingContext to use
    * @param files a map where keys are resource type names and values are collections of file paths

@@ -203,12 +203,12 @@ public abstract class AnnotationKind {
   /**
    * Takes an annotation, as applying the kind resolved it, as the engine reads it.
    *
-   * <p>A stored annotation is taken at whatever type it was written at, so a kind whose readers
-   * expect one type converts it here. The engine applies this wherever it resolves the annotation,
+   * <p>The stored schema check refuses a known annotation stored at a type other than its kind's
+   * (FR-007), so a stored annotation reaches the engine at its kind's type, as a computed one does.
+   * No built-in kind converts it here. The engine applies this wherever it resolves the annotation,
    * for one value and for all the values of a repeating element alike, so every reader of the kind
-   * sees the same type. The computed annotation already has that type, and converting it to its own
-   * type is left out of the plan. The annotation step does not apply it, so that what it keeps is
-   * stored as it was found.
+   * sees the same type. The annotation step does not apply it, so that what it keeps is stored as
+   * it was found.
    *
    * <p>By default the annotation is taken as it was resolved.
    *

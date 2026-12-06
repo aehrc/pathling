@@ -161,9 +161,9 @@ pathling_read_bundles <- function(pc, path, resource_types, mime_type = MimeType
 #' Creates an immutable, ad-hoc data source from a named list of Spark datasets indexed with
 #' resource type codes.
 #'
-#' The datasets are expected in the Parquet on FHIR layout. Their layout is not checked. Datasets in
-#' the layout written by earlier releases of Pathling are not supported, and the results of a query
-#' over them are undefined.
+#' The datasets are expected in the Parquet on FHIR layout. Their layout is not classified, but the
+#' schema of each is checked against the definitions, so a dataset in the layout written by earlier
+#' releases of Pathling is refused with an error naming the field that does not comply.
 #'
 #' @param pc The PathlingContext object.
 #' @param resources A name list of Spark datasets, where the keys are resource type codes
@@ -226,7 +226,7 @@ pathling_read_datasets <- function(pc, resources, schemas = NULL) {
 #'   read, refusing data in the layout written by earlier releases of Pathling. Defaults to
 #'   \code{TRUE}. Set it to \code{FALSE} only for conforming data that the detector misclassifies;
 #'   it applies to this data source alone. Data in the earlier layout read with it disabled is
-#'   not supported, and the results of a query over it are undefined.
+#'   refused by the stored schema check, with an error naming the field that does not comply.
 #' @return A DataSource object that can be used to run queries against the data.
 #'
 #' @seealso \href{https://pathling.csiro.au/docs/libraries/io#parquet}{Pathling documentation - Reading Parquet}
@@ -306,7 +306,7 @@ to_java_schema_map <- function(sc, schemas) {
 #'   read, refusing data in the layout written by earlier releases of Pathling. Defaults to
 #'   \code{TRUE}. Set it to \code{FALSE} only for conforming data that the detector misclassifies;
 #'   it applies to this data source alone. Data in the earlier layout read with it disabled is
-#'   not supported, and the results of a query over it are undefined.
+#'   refused by the stored schema check, with an error naming the field that does not comply.
 #' @return A DataSource object that can be used to run queries against the data.
 #'
 #' @seealso \href{https://pathling.csiro.au/docs/libraries/io#delta-lake}{Pathling documentation - Reading Delta}
@@ -352,7 +352,7 @@ pathling_read_delta <- function(pc, path, schemas = NULL, layout_detection = TRU
 #'   read, refusing data in the layout written by earlier releases of Pathling. Defaults to
 #'   \code{TRUE}. Set it to \code{FALSE} only for conforming data that the detector misclassifies;
 #'   it applies to this data source alone. Data in the earlier layout read with it disabled is
-#'   not supported, and the results of a query over it are undefined.
+#'   refused by the stored schema check, with an error naming the field that does not comply.
 #' @return A DataSource object that can be used to run queries against the data.
 #'
 #' @seealso \href{https://pathling.csiro.au/docs/libraries/io#managed-tables}{Pathling documentation - Reading managed tables}
