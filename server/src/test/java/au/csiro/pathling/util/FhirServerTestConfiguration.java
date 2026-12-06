@@ -92,6 +92,8 @@ public class FhirServerTestConfiguration {
             // microsecond-precision int64, and ${...} references in SQL text are left unchanged.
             .config("spark.sql.parquet.outputTimestampType", "TIMESTAMP_MICROS")
             .config("spark.sql.variable.substitute", "false")
+            // Matches the server's default, which keeps writes fast on small tables.
+            .config("spark.databricks.delta.snapshotPartitions", "2")
             .config(
                 "spark.sql.warehouse.dir",
                 "file://"

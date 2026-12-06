@@ -238,6 +238,11 @@ spark:
       schema:
         autoMerge:
           enabled: false
+      # The number of partitions used to work out the state of a Delta table from its transaction
+      # log, which happens on every write. The Delta default of 50 suits tables with a very large
+      # number of files. Each partition is a task with a fixed cost, which is far larger than the
+      # work it has to do on the transaction logs of the size the server produces.
+      snapshotPartitions: 2
   scheduler:
     mode: FAIR
 
