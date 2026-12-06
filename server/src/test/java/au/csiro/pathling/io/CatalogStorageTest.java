@@ -19,6 +19,7 @@ package au.csiro.pathling.io;
 
 import static org.apache.spark.sql.functions.col;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import au.csiro.pathling.cache.CacheableDatabase;
@@ -94,7 +95,7 @@ class CatalogStorageTest {
     schema = "cs_" + UUID.randomUUID().toString().replace("-", "");
     sparkSession.sql("CREATE SCHEMA " + schema + " LOCATION '" + tempDir.toUri() + "'");
     store = new CatalogTableStore(sparkSession, schema);
-    wireComponents();
+    wireComponents(false);
   }
 
   @AfterEach
@@ -185,7 +186,7 @@ class CatalogStorageTest {
         .write()
         .format("delta")
         .saveAsTable(schema + ".patient");
-    wireComponents();
+    wireComponents(false);
 
     assertThat(dataSource.getResourceTypes()).containsExactly("Patient");
     assertThat(ids(dataSource.read("Patient"))).containsExactly("p1");
@@ -202,7 +203,7 @@ class CatalogStorageTest {
     sparkSession.sql("CREATE TABLE " + schema + ".condition (id STRING) USING parquet");
 
     try (final LogCapture logCapture = LogCapture.forClass(CatalogTableStore.class)) {
-      wireComponents();
+      wireComponents(false);
 
       assertThat(dataSource.read("Condition").count()).isZero();
       assertThat(logCapture.events())
@@ -216,11 +217,11 @@ class CatalogStorageTest {
     }
   }
 
-  // A table in the layout written by earlier releases is not migrated, as tables under the
-  // warehouse path are. A warning at startup names it, a read of its resource type is refused with
-  // the library's explanation rather than answered with wrong data, and so is a write.
+  // A table in the layout written by earlier releases cannot be served, and tables in a catalog
+  // schema are not migrated at startup as tables under the warehouse path are. The server does not
+  // start over such a table, and the failure names the table and says what to do about it.
   @Test
-  void legacyLayoutTableIsRefused() {
+  void legacyLayoutTableStopsStartup() {
     sparkSession
         .createDataset(
             List.of(patient("p1", AdministrativeGender.MALE)), fhirEncoders.of(Patient.class))
@@ -229,23 +230,30 @@ class CatalogStorageTest {
         .format("delta")
         .saveAsTable(schema + ".patient");
 
-    try (final LogCapture logCapture = LogCapture.forClass(CatalogTableStore.class)) {
-      wireComponents();
+    assertThatThrownBy(() -> wireComponents(false))
+        .isInstanceOf(IllegalStateException.class)
+        .hasCauseInstanceOf(UnsupportedLayoutException.class)
+        .hasMessageContaining(schema + ".Patient")
+        .hasMessageContaining("not migrated");
+  }
 
+  // A schema that is dropped while the server is running cannot be listed. Enumeration falls back
+  // to the resource types already known, and refreshing the cache key after a write does not fail.
+  @Test
+  void droppedSchemaDoesNotFailEnumerationOrInvalidation() {
+    updateExecutor.merge("Patient", patient("p1", AdministrativeGender.MALE));
+    sparkSession.sql("DROP SCHEMA " + schema + " CASCADE");
+
+    try (final LogCapture logCapture = LogCapture.forClass(DynamicDeltaSource.class)) {
+      assertThat(dataSource.getResourceTypes()).containsExactly("Patient");
       assertThat(logCapture.events())
           .anySatisfy(
               event -> {
                 assertThat(event.getLevel()).isEqualTo(Level.WARN);
-                assertThat(event.getFormattedMessage())
-                    .contains(schema + ".Patient")
-                    .contains("will not be served");
+                assertThat(event.getFormattedMessage()).contains("Failed to list the tables");
               });
     }
-    assertThatThrownBy(() -> dataSource.read("Patient"))
-        .isInstanceOf(UnsupportedLayoutException.class);
-    final Patient update = patient("p2", AdministrativeGender.MALE);
-    assertThatThrownBy(() -> updateExecutor.merge("Patient", update))
-        .isInstanceOf(UnsupportedLayoutException.class);
+    assertThatNoException().isThrownBy(() -> cacheableDatabase.invalidate());
   }
 
   // ---- import ----
@@ -280,6 +288,38 @@ class CatalogStorageTest {
     importExecutor.execute(importRequest(patientUrl, SaveMode.OVERWRITE), "job-3");
 
     assertThat(dataSource.read("Patient").count()).isEqualTo(imported);
+  }
+
+  // An overwrite import drops and creates the table. A table that was being served from the start,
+  // with dataset caching enabled, is served with its new contents afterwards, and can be written
+  // to.
+  @Test
+  void overwriteImportReplacesATableServedFromStartup() {
+    encode(patient("old", AdministrativeGender.MALE))
+        .write()
+        .format("delta")
+        .saveAsTable(schema + ".patient");
+    wireComponents(true);
+    assertThat(ids(dataSource.read("Patient"))).containsExactly("old");
+    final ImportExecutor importExecutor =
+        new ImportExecutor(
+            Optional.empty(),
+            pathlingContext,
+            store,
+            serverConfiguration,
+            cacheableDatabase,
+            true,
+            dataSource);
+    final String patientUrl = "file://" + IMPORT_DATA.resolve("Patient.ndjson").toAbsolutePath();
+
+    importExecutor.execute(importRequest(patientUrl, SaveMode.OVERWRITE), "job-1");
+
+    final long imported = dataSource.read("Patient").count();
+    assertThat(imported).isGreaterThan(1);
+    assertThat(ids(dataSource.read("Patient"))).doesNotContain("old");
+
+    updateExecutor.merge("Patient", patient("extra", AdministrativeGender.MALE));
+    assertThat(dataSource.read("Patient").count()).isEqualTo(imported + 1);
   }
 
   // ---- cache key ----
@@ -320,9 +360,9 @@ class CatalogStorageTest {
    * Builds the storage components over the catalog store in the order the server does at startup:
    * the data source, then the cache key, then the executors.
    */
-  private void wireComponents() {
+  private void wireComponents(final boolean cacheDatasets) {
     final StorageConfiguration storageConfiguration =
-        StorageConfiguration.builder().catalogSchema(schema).cacheDatasets(false).build();
+        StorageConfiguration.builder().catalogSchema(schema).cacheDatasets(cacheDatasets).build();
     dataSource =
         new DynamicDeltaSource(
             pathlingContext, store.source(pathlingContext), store, storageConfiguration);

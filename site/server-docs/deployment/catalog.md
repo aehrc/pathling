@@ -47,11 +47,13 @@ The following rules apply:
 - The tables must be Delta tables in the
   [Parquet on FHIR layout](/docs/libraries/io/schema), which is the layout that
   this release of the library writes. A table in another format is not served,
-  and is named in a warning in the log at startup.
+  and is named in a warning in the log at startup. An
+  [import](../operations/import) with the `overwrite` save mode replaces such a
+  table, and other writes to its resource type fail.
 - Tables in the layout written by earlier releases of Pathling are not migrated
-  at startup, as tables in a warehouse directory are. Such a table is named in
-  a warning in the log at startup, and requests for its resource type are
-  refused.
+  at startup, as tables in a warehouse directory are. The server will not start
+  while the schema holds such a table. Write the table again with this release
+  of the library, or remove it.
 - A resource type that has no table is served as empty. Its table is created
   the first time a resource of that type is written.
 - `pathling.storage.warehouseUrl` and `pathling.storage.databaseName` are still
@@ -63,7 +65,8 @@ The following rules apply:
   another process are picked up reliably only after a restart.
 - An [import](../operations/import) with the `overwrite` save mode drops each
   table and creates it again. Privileges that were granted on the table within
-  the catalog are lost when this happens.
+  the catalog are lost when this happens, and requests for the resource type
+  can fail until the table has been created again.
 
 All of the operations of the server are available, and the
 `pathling.storage.cacheDatasets` setting behaves in the same way as it does

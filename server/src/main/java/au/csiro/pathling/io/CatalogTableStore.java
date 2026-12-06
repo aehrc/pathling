@@ -47,9 +47,9 @@ import org.apache.spark.sql.SparkSession;
  * catalog, or a catalog registered through a {@code spark.sql.catalog.[name]} setting such as the
  * Unity Catalog client.
  *
- * <p>Catalogs fold table names to lower case, so a table is matched to its resource type without
- * regard to case. A table that is not in Delta format is treated as absent, because merge, delete,
- * history and time travel all depend on Delta.
+ * <p>Catalogs fold table names to lower case, so a table is listed under its resource type without
+ * regard to the case of its name. A table that is not in Delta format is treated as absent, because
+ * merge, delete, history and time travel all depend on Delta.
  *
  * @author John Grimes
  */
@@ -98,29 +98,43 @@ public class CatalogTableStore implements TableStore {
    * Lists the tables in the schema whose names match a supported resource type.
    *
    * @return the canonical resource type code of each matching table
+   * @throws IllegalStateException if the schema cannot be listed
    */
   @Nonnull
   @Override
   public Set<String> list() {
-    // SHOW TABLES is a single request to the catalog, where the Spark catalog API loads the
-    // metadata of every table it lists. It also returns temporary views, which belong to the
-    // session rather than the schema.
-    return spark
-        .sql("SHOW TABLES IN " + quotedSchema)
-        .filter("NOT isTemporary")
-        .select("tableName")
-        .collectAsList()
-        .stream()
-        .map(row -> row.getString(0))
-        .map(ResourceTypes::matchSupportedResourceType)
-        .flatMap(Optional::stream)
-        .collect(Collectors.toUnmodifiableSet());
+    try {
+      // SHOW TABLES is a single request to the catalog, where the Spark catalog API loads the
+      // metadata of every table it lists. It also returns temporary views, which belong to the
+      // session rather than the schema.
+      return spark
+          .sql("SHOW TABLES IN " + quotedSchema)
+          .filter("NOT isTemporary")
+          .select("tableName")
+          .collectAsList()
+          .stream()
+          .map(row -> row.getString(0))
+          .map(ResourceTypes::matchSupportedResourceType)
+          .flatMap(Optional::stream)
+          .collect(Collectors.toUnmodifiableSet());
+    } catch (final Exception e) {
+      // Spark raises analysis failures, such as a schema that no longer exists, as checked
+      // exceptions that Scala does not declare. Callers that tolerate a listing failure catch
+      // unchecked exceptions.
+      throw new IllegalStateException("Failed to list the tables in the schema " + schema, e);
+    }
   }
 
   @Override
   public boolean exists(@Nonnull final String resourceCode) {
-    // A code that cannot be a table name has no table.
-    if (!RESOURCE_CODE.matcher(resourceCode).matches()) {
+    // The catalog resolves a table name in any case, so that "patient" and "Patient" would both
+    // find the Patient table. Only the canonical code has a table, as it does under the warehouse
+    // path. This also rules out anything that is not a resource type code.
+    final boolean canonical =
+        ResourceTypes.matchSupportedResourceType(resourceCode)
+            .filter(resourceCode::equals)
+            .isPresent();
+    if (!canonical) {
       return false;
     }
     final String tableName = tableName(resourceCode);
@@ -170,13 +184,13 @@ public class CatalogTableStore implements TableStore {
    * are resolved once, here, so that reading a resource type does not go back to the catalog to
    * find out which tables exist.
    *
-   * <p>A table in another format is left out, with a warning. So is a table in a layout the library
-   * does not read, such as the layout written by earlier releases of Pathling. Tables in a catalog
-   * schema are not migrated at startup, and a request for the resource type of such a table is
-   * refused with the library's explanation.
+   * <p>A table in another format is left out, with a warning.
    *
    * @param context the Pathling context
    * @return a data source over the Delta tables in the schema
+   * @throws IllegalStateException if a table is in a layout the library does not read, such as the
+   *     layout written by earlier releases of Pathling. Tables in a catalog schema are not migrated
+   *     as tables under the warehouse path are, and the server cannot serve such a table.
    */
   @Nonnull
   @Override
@@ -185,8 +199,9 @@ public class CatalogTableStore implements TableStore {
     for (final String resourceCode : list()) {
       if (!exists(resourceCode)) {
         log.warn(
-            "The table {} is not a Delta table. It will not be served, and writes to the {} "
-                + "resource type will fail until it is removed or converted to Delta.",
+            "The table {} is not a Delta table. It will not be served. An import with the "
+                + "overwrite save mode will replace it, and other writes to the {} resource type "
+                + "will fail until it is removed or converted to Delta.",
             describe(resourceCode),
             resourceCode);
         continue;
@@ -194,10 +209,16 @@ public class CatalogTableStore implements TableStore {
       final Dataset<Row> table = read(resourceCode);
       try {
         LayoutDetector.check(resourceCode, table.schema());
-        source.dataset(resourceCode, table);
       } catch (final UnsupportedLayoutException e) {
-        log.warn("The table {} will not be served: {}", describe(resourceCode), e.getMessage());
+        throw new IllegalStateException(
+            "The table "
+                + describe(resourceCode)
+                + " cannot be served. Tables in a catalog schema are not migrated at startup. "
+                + "Write the table again with this release of Pathling, or remove it. "
+                + e.getMessage(),
+            e);
       }
+      source.dataset(resourceCode, table);
     }
     return source;
   }

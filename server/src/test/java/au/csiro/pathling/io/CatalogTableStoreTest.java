@@ -130,6 +130,30 @@ class CatalogTableStoreTest extends TableStoreContractTest {
     assertThat(store.exists("Condition")).isFalse();
   }
 
+  // A table is matched to a resource type code only when the code is in its canonical form. The
+  // catalog would resolve a code in any case to the same table, and the server would then treat
+  // "patient" and "Patient" as two resource types.
+  @Test
+  void matchesOnlyCanonicalResourceTypeCodes() {
+    sparkSession.sql("CREATE TABLE " + schema + ".patient (id STRING) USING delta");
+
+    assertThat(store.exists("Patient")).isTrue();
+    assertThat(store.exists("patient")).isFalse();
+    assertThat(store.exists("PATIENT")).isFalse();
+  }
+
+  // A schema that cannot be listed, such as one dropped while the server is running, is reported
+  // to the caller as an unchecked exception that names the schema. The callers that tolerate a
+  // listing failure catch unchecked exceptions, and Spark raises a checked one.
+  @Test
+  void listingFailureIsReported() {
+    sparkSession.sql("DROP SCHEMA " + schema + " CASCADE");
+
+    assertThatThrownBy(store::list)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining(schema);
+  }
+
   // A schema that does not exist is a configuration error. It is reported when the store is
   // created, with a message that names the schema and the setting it came from.
   @Test
