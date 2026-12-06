@@ -241,6 +241,34 @@ class ProjectedColumnTest {
   }
 
   /**
+   * Stored decimals combined with a computed one leave out the items with no System value: the
+   * decimals {@code 1.5} and {@code abc} with {@code 2.0} give {@code [1.5, 2]}, and a decimal
+   * beyond {@code DECIMAL(38,6)} with {@code 2.0} gives {@code [2]} (FR-017a, R29).
+   */
+  @Test
+  void aStoredDecimalArrayCombinedWithALiteralLeavesOutInvalidValues() {
+    for (final boolean annotated : List.of(false, true)) {
+      assertThat(
+              rows(
+                  "Observation",
+                  NonConformantParquetFixtures.invalidObservations(spark, annotated),
+                  """
+                  {"column": [
+                    {"name": "id", "path": "id"},
+                    {"name": "union", "path": "component.value.ofType(Quantity).value | 2.0",
+                     "collection": true},
+                    {"name": "combined",
+                     "path": "component.value.ofType(Quantity).value.combine(2.0)",
+                     "collection": true},
+                    {"name": "beyond", "path": "value.ofType(Quantity).value | 2.0",
+                     "collection": true}
+                  ]}
+                  """))
+          .contains("o4|[2]|[2]|[2]", "o5|[1.5, 2]|[1.5, 2]|[2]");
+    }
+  }
+
+  /**
    * The rows of a view with one select over a stored table, each as its values joined with {@code
    * |}, an array as a list.
    */

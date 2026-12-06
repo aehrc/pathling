@@ -340,7 +340,8 @@ public class DecimalCollection extends Collection
    *
    * <p>A stored decimal that the engine's System.Decimal holds is output as its stored text, and a
    * computed one as its number (R28). A stored decimal without a number, an invalid one or one the
-   * System.Decimal cannot hold, has no System value and is left out (FR-017, FR-017a, R29).
+   * System.Decimal cannot hold, has no System value and is left out (FR-017, FR-017a, R29), and so
+   * is the null item such a decimal becomes where it is combined with a computed one.
    */
   @Override
   @Nonnull
@@ -360,6 +361,7 @@ public class DecimalCollection extends Collection
     }
     return getColumn()
         .transformWithUdf(DecimalToLiteral.FUNCTION_NAME, DefaultRepresentation.empty())
+        .removeNulls()
         .getValue();
   }
 
