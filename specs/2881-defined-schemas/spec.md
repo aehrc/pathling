@@ -190,11 +190,12 @@ with the binding's write and read functions, and pass it to every source.
   the read with an error naming the resource type and path (#2884 FR-003 and FR-007). The
   projection of this feature casts nothing.
 - **A stored field whose name differs from the defined schema's only in case**, such as a stored
-  `Patient.name.Family` where the schema has `name.family`, fails the read with an error naming
-  the resource type and both paths. So does a stored struct holding two fields whose names differ
-  only in case, among the structs the schema keeps; a subtree the schema drops is not inspected.
-  FHIR names are case-exact, so neither is read as a match or as two unrelated
-  fields.
+  `Patient.name.Family` where the schema has `name.family`, fails the stored schema check (#2884
+  FR-007) with an error naming the resource type and the stored field's path, instead of both
+  paths. So does a stored struct holding two fields whose names differ only in case, with an error
+  naming the resource type and the path of the field the definitions do not describe, wherever the
+  struct is in the stored schema, since the check runs before the projection. FHIR names are
+  case-exact, so neither is read as a match or as two unrelated fields.
 - **NDJSON, bundle, XML and streaming input carrying content the defined schema has no field for**
   loses that content silently, with no error, as a read of the same data without a schema loses
   content the definitions do not describe (#2884 FR-006). Content the definitions describe but whose

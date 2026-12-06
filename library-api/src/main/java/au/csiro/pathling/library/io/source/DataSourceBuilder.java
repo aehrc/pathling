@@ -116,7 +116,8 @@ public record DataSourceBuilder(
    * <p>A named type has the set's schema, in its order, with the annotations the configuration
    * enables recomputed rather than taken from the given schema. Elements the schema lacks are
    * dropped, and elements the data lacks are null. A stored field whose name differs from the
-   * schema's only in case fails the read, naming the resource type and both paths.
+   * schema's only in case fails the stored schema check, naming the resource type and the stored
+   * field's path.
    *
    * @param schemaSet the schema of each resource type to project, keyed by resource type code
    * @return a builder with the given schema set, in place of any this builder has

@@ -356,22 +356,20 @@ A Parquet or Delta file holding columns whose names differ only in case fails
 to load with Spark's own `COLUMN_ALREADY_EXISTS` error, with or without a schema
 set.
 
-A read of Parquet files, Delta tables, catalog tables or datasets with a schema
-refuses data that has a field whose name differs only in case from a field of
-the schema, and data that has a structure with two fields whose names differ
-only in case. The check covers the structures the schema keeps. A structure that
-the schema drops is not inspected, so a dataset with both `name.family` and
-`name.Family`, read with a schema that omits `name`, is accepted. The error names
-the resource type and both paths, for example:
+A read of Parquet files, Delta tables, catalog tables or datasets, with or
+without a schema, refuses data that has a field whose name differs only in case
+from an element's, such as `name.Family`, because the definitions do not
+describe it. The stored data is checked before any schema is applied, so a
+structure that the schema omits is inspected too. The error names the resource
+type and the stored field's path, for example:
 
 ```
-Cannot read Patient with its schema: The field `name.Family` differs only in
-case from the field `name.family` of the target schema
+Patient: name.Family: expected no field (not described by the definitions), found string
 ```
 
 Merging resources into a Delta table that has a field whose name differs only
-in case from a field of the resources fails in the same way, with or without a
-schema set.
+in case from a field of the resources fails too, with or without a schema set,
+with an error naming the resource type and both paths.
 
 ### Writing data read with a schema
 
