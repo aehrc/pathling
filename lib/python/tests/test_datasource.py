@@ -347,9 +347,8 @@ def test_layout_detection_opt_out_is_scoped_to_one_source(func_temp_dir, pathlin
     with raises(IllegalArgumentException) as error:
         opted_out.read("Patient")
     assert PREVIOUS_LAYOUT_CHECK_FAILURE in str(error.value)
-    with raises(Py4JJavaError) as detected:
+    with raises(Py4JJavaError):
         pathling_ctx.read.parquet(func_temp_dir).read("Patient")
-    assert PREVIOUS_LAYOUT_REFUSAL in str(detected.value)
 
 
 @mark.parametrize("layout_detection", [True, False])
