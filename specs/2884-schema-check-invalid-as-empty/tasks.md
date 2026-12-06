@@ -249,14 +249,14 @@ of its T024 and T025, and its moved lines of T049.
       already catches `RuntimeException` (`UcumUnits.java:83`), so no implementation task follows it.
 - [x] T020 [P] [US5] Test that ingest stores an invalid date or decimal as received with null annotations,
       in `io/…/io/NonConformantIngestTest.java` (US3 scenario 3, FR-016).
-- [ ] T021 [P] [US5] Test US5 scenarios 1 to 5 and 8, and a valid decimal beyond `DECIMAL(38,6)` that
+- [x] T021 [P] [US5] Test US5 scenarios 1 to 5 and 8, and a valid decimal beyond `DECIMAL(38,6)` that
       exists and is empty on conversion (R29), over T004's tables, each with and without
       annotations giving identical answers, in `fhirpath/…/test/NonConformantQueryTest.java`. Cover every
       conversion over an invalid value, not only the identity one: `toDateTime()` and
       `convertsToDateTime()` of an invalid date, `toInteger()` and `toQuantity()` of an invalid decimal,
       and the rest of the `toX()` family. Assert also the answer a stored annotation that is null beside a
       valid date, or that disagrees with it, implies (FR-012, FR-015, FR-016, SC-004; owner approval).
-- [ ] T022 [US5] Test `distinct()`, `isDistinct()` and `union` (invalid values keyed by stored text, and
+- [x] T022 [US5] Test `distinct()`, `isDistinct()` and `union` (invalid values keyed by stored text, and
       null values backed by metadata by one key: `distinct().count()` of the stored values
       `2020-13-45`, `2020-13-45`, `abc`, null, null and `2020-01-01` is 4 where both nulls carry
       extensions and metadata is stored, and 3 without the metadata), `intersect` and `exclude` (an
@@ -266,9 +266,9 @@ of its T024 and T025, and its moved lines of T049.
       equivalent to `{}`), over invalid dates, timed
       and untimed, and invalid decimals, and `is`, `as` and `ofType`, in
       `fhirpath/…/test/NonConformantQueryTest.java` (FR-015.2, FR-015.3; owner approval).
-- [ ] T023 [P] [US5] Test that a `birthdate` search over an invalid value does not match and succeeds, in
+- [x] T023 [P] [US5] Test that a `birthdate` search over an invalid value does not match and succeeds, in
       `fhirpath/…/search/NonConformantSearchTest.java` (US5 scenario 7).
-- [ ] T024 [P] [US5] Test US5 scenario 6 for dates, times and decimals, with no `sqlType`, with a `DATE`
+- [x] T024 [P] [US5] Test US5 scenario 6 for dates, times and decimals, with no `sqlType`, with a `DATE`
       or numeric `sqlType`, and selecting `toString()`, in `fhirpath/…/projection/ProjectedColumnTest.java`.
       An invalid value gives NULL in a singular column and is left out of a `collection: true` one, so the
       decimals `1.5` and `abc` give `["1.5"]`, and the dates `["2020-01-01", "2020-02-30"]` give
