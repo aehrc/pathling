@@ -786,7 +786,10 @@
               junit.jupiter.execution.parallel.enabled=true
             </configurationParameters>
           </properties>
-          <argLine>@{argLine} ${pathling.test.jvmModuleOpts}</argLine>
+          <!-- The unit test Spark session uses a Hive catalog backed by an embedded Derby
+               metastore, which only one JVM can open at a time. Each fork gets its own, so that
+               tests which create catalog tables can run in both forks. -->
+          <argLine>@{argLine} ${pathling.test.jvmModuleOpts} -Dderby.system.home=${project.build.directory}/derby/${surefire.forkNumber}</argLine>
         </configuration>
       </plugin>
       <plugin>

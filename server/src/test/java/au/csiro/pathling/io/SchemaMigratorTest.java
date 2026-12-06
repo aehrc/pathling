@@ -358,7 +358,8 @@ class SchemaMigratorTest {
       @Nonnull final String databasePath,
       final boolean schemaAutoMerge,
       @Nonnull final FhirEncoders encoders) {
-    return new SchemaMigrator(sparkSession, encoders, databasePath, schemaAutoMerge);
+    return new SchemaMigrator(
+        sparkSession, encoders, new PathTableStore(sparkSession, databasePath), schemaAutoMerge);
   }
 
   /**

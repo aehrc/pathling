@@ -213,7 +213,7 @@ class SnapshotDeltaSourceTest {
         pathlingContext,
         baseSource,
         sparkSession,
-        databasePath,
+        new PathTableStore(sparkSession, databasePath),
         fhirEncoders,
         storageConfiguration,
         driftedTypes);

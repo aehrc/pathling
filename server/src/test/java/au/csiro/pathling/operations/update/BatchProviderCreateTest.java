@@ -24,6 +24,7 @@ import au.csiro.pathling.cache.CacheableDatabase;
 import au.csiro.pathling.config.ServerConfiguration;
 import au.csiro.pathling.config.StorageConfiguration;
 import au.csiro.pathling.encoders.FhirEncoders;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import au.csiro.pathling.operations.delete.DeleteExecutor;
@@ -88,7 +89,7 @@ class BatchProviderCreateTest {
         new UpdateExecutor(
             pathlingContext,
             fhirEncoders,
-            tempDatabasePath.toAbsolutePath().toString(),
+            new PathTableStore(sparkSession, tempDatabasePath.toAbsolutePath().toString()),
             cacheableDatabase,
             new StorageConfiguration(),
             mock(QueryableDataSource.class));
@@ -96,7 +97,8 @@ class BatchProviderCreateTest {
     // Create DeleteExecutor with the temp database path.
     deleteExecutor =
         new DeleteExecutor(
-            pathlingContext, tempDatabasePath.toAbsolutePath().toString(), cacheableDatabase);
+            new PathTableStore(sparkSession, tempDatabasePath.toAbsolutePath().toString()),
+            cacheableDatabase);
 
     // Create the BatchProvider.
     batchProvider = new BatchProvider(updateExecutor, deleteExecutor, configuration);

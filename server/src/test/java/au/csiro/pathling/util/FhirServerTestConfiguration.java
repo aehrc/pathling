@@ -25,6 +25,7 @@ import au.csiro.pathling.async.StageMap;
 import au.csiro.pathling.cache.CacheableDatabase;
 import au.csiro.pathling.config.ServerConfiguration;
 import au.csiro.pathling.io.JobDirectoryFileSystem;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.DataSourceBuilder;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
@@ -158,7 +159,8 @@ public class FhirServerTestConfiguration {
       SparkSession sparkSession,
       @Value("${pathling.storage.warehouseUrl}") String warehouseUrl,
       ThreadPoolTaskExecutor threadPoolTaskExecutor) {
-    return new CacheableDatabase(sparkSession, warehouseUrl, threadPoolTaskExecutor);
+    return new CacheableDatabase(
+        sparkSession, new PathTableStore(sparkSession, warehouseUrl), threadPoolTaskExecutor);
   }
 
   @Primary

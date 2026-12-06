@@ -318,7 +318,7 @@ class DynamicDeltaSourceTest {
             pathlingContext,
             delegate,
             sparkSession,
-            "nosuchscheme://host/database",
+            new PathTableStore(sparkSession, "nosuchscheme://host/database"),
             fhirEncoders,
             storageConfiguration,
             Set.of());
@@ -332,8 +332,7 @@ class DynamicDeltaSourceTest {
           .anySatisfy(
               event -> {
                 assertThat(event.getLevel()).isEqualTo(Level.WARN);
-                assertThat(event.getFormattedMessage())
-                    .contains("Failed to list the database directory");
+                assertThat(event.getFormattedMessage()).contains("Failed to list the tables in");
               });
     }
   }
@@ -377,7 +376,7 @@ class DynamicDeltaSourceTest {
         pathlingContext,
         baseSource,
         sparkSession,
-        databasePath,
+        new PathTableStore(sparkSession, databasePath),
         fhirEncoders,
         storageConfiguration,
         driftedTypes);

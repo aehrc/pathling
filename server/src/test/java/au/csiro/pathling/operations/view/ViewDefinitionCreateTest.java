@@ -26,6 +26,7 @@ import au.csiro.pathling.encoders.FhirEncoders;
 import au.csiro.pathling.encoders.ViewDefinitionResource;
 import au.csiro.pathling.encoders.ViewDefinitionResource.ColumnComponent;
 import au.csiro.pathling.encoders.ViewDefinitionResource.SelectComponent;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import au.csiro.pathling.operations.create.CreateProvider;
@@ -87,7 +88,7 @@ class ViewDefinitionCreateTest {
         new UpdateExecutor(
             pathlingContext,
             fhirEncoders,
-            tempDatabasePath.toAbsolutePath().toString(),
+            new PathTableStore(sparkSession, tempDatabasePath.toAbsolutePath().toString()),
             cacheableDatabase,
             new StorageConfiguration(),
             mock(QueryableDataSource.class));

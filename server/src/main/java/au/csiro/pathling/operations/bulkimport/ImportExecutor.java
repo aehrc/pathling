@@ -22,6 +22,7 @@ import au.csiro.pathling.config.ServerConfiguration;
 import au.csiro.pathling.config.UrlAllowlist;
 import au.csiro.pathling.errors.AccessDeniedError;
 import au.csiro.pathling.io.DynamicDeltaSource;
+import au.csiro.pathling.io.TableStore;
 import au.csiro.pathling.io.source.DataSource;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.sink.DataSinkBuilder;
@@ -59,7 +60,8 @@ public class ImportExecutor {
   @Nonnull private final Optional<AccessRules> accessRules;
   private final PathlingContext pathlingContext;
 
-  private final String databasePath;
+  @Nonnull private final TableStore store;
+
   private final ServerConfiguration serverConfiguration;
 
   @Nonnull private final CacheableDatabase cacheableDatabase;
@@ -73,7 +75,8 @@ public class ImportExecutor {
    *
    * @param accessRules a {@link AccessRules} for validating access to URLs
    * @param pathlingContext the Pathling context for Spark and FHIR operations
-   * @param databasePath directory to where the data will be imported
+   * @param store the store holding the Delta table for each resource type, into which the data will
+   *     be imported
    * @param serverConfiguration the server configuration including authentication settings
    * @param cacheableDatabase the cacheable database for cache invalidation
    * @param allowInsecureUrls whether plain-http URLs are accepted; defaults to false so that
@@ -84,15 +87,14 @@ public class ImportExecutor {
   public ImportExecutor(
       @Nonnull final Optional<AccessRules> accessRules,
       final PathlingContext pathlingContext,
-      @Value("${pathling.storage.warehouseUrl}/${pathling.storage.databaseName}")
-          final String databasePath,
+      @Nonnull final TableStore store,
       final ServerConfiguration serverConfiguration,
       @Nonnull final CacheableDatabase cacheableDatabase,
       @Value("${pathling.allowInsecureUrls:false}") final boolean allowInsecureUrls,
       @Nonnull final QueryableDataSource dataSource) {
     this.accessRules = accessRules;
     this.pathlingContext = pathlingContext;
-    this.databasePath = databasePath;
+    this.store = store;
     this.serverConfiguration = serverConfiguration;
     this.cacheableDatabase = cacheableDatabase;
     this.allowInsecureUrls = allowInsecureUrls;
@@ -152,9 +154,9 @@ public class ImportExecutor {
 
     // Always write to Delta format regardless of source format.
     final WriteDetails writeDetails =
-        new DataSinkBuilder(pathlingContext, importSource)
-            .saveMode(request.saveMode().getCode())
-            .delta(databasePath);
+        store.save(
+            new DataSinkBuilder(pathlingContext, importSource)
+                .saveMode(request.saveMode().getCode()));
 
     // Invalidate the cache to ensure subsequent requests see the updated data.
     cacheableDatabase.invalidate();

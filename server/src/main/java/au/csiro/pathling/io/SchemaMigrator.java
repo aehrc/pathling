@@ -17,28 +17,19 @@
 
 package au.csiro.pathling.io;
 
-import static au.csiro.pathling.library.io.FileSystemPersistence.safelyJoinPaths;
-
 import au.csiro.pathling.QueryHelpers;
 import au.csiro.pathling.encoders.FhirEncoders;
-import io.delta.tables.DeltaTable;
 import jakarta.annotation.Nonnull;
-import java.io.IOException;
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 import java.util.SortedSet;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.hadoop.fs.FileStatus;
-import org.apache.hadoop.fs.FileSystem;
-import org.apache.hadoop.fs.Path;
 import org.apache.spark.sql.SaveMode;
 import org.apache.spark.sql.SparkSession;
 import org.apache.spark.sql.types.StructType;
 
 /**
- * Reports, at startup, every Delta table in the warehouse whose schema differs from the current
+ * Reports, at startup, every Delta table in the table store whose schema differs from the current
  * FHIR encoders, in either direction, and migrates the migratable direction when {@code
  * schemaAutoMerge} is enabled.
  *
@@ -57,14 +48,11 @@ import org.apache.spark.sql.types.StructType;
 @Slf4j
 public class SchemaMigrator {
 
-  /** The file extension used for Delta table directories within the warehouse. */
-  private static final String TABLE_EXTENSION = ".parquet";
-
   @Nonnull private final SparkSession spark;
 
   @Nonnull private final FhirEncoders fhirEncoders;
 
-  @Nonnull private final String databasePath;
+  @Nonnull private final TableStore store;
 
   private final boolean schemaAutoMerge;
 
@@ -73,22 +61,22 @@ public class SchemaMigrator {
    *
    * @param spark the Spark session for Delta table operations
    * @param fhirEncoders the FHIR encoders whose schemas are the migration target
-   * @param databasePath the path to the Delta database
+   * @param store the store holding the Delta table for each resource type
    * @param schemaAutoMerge whether schema migration is enabled
    */
   public SchemaMigrator(
       @Nonnull final SparkSession spark,
       @Nonnull final FhirEncoders fhirEncoders,
-      @Nonnull final String databasePath,
+      @Nonnull final TableStore store,
       final boolean schemaAutoMerge) {
     this.spark = spark;
     this.fhirEncoders = fhirEncoders;
-    this.databasePath = databasePath;
+    this.store = store;
     this.schemaAutoMerge = schemaAutoMerge;
   }
 
   /**
-   * Compares every Delta table in the database path against the current encoder schema for its
+   * Compares every Delta table in the table store against the current encoder schema for its
    * resource type, migrating drifted tables when {@code schemaAutoMerge} is enabled. Migration is
    * additive only and never fails startup: per-table failures are logged and reported through the
    * returned set.
@@ -110,15 +98,14 @@ public class SchemaMigrator {
    */
   private void checkTable(
       @Nonnull final String resourceCode, @Nonnull final Set<String> driftedTypes) {
-    final String tablePath = safelyJoinPaths(databasePath, resourceCode + TABLE_EXTENSION);
     final SortedSet<String> missingFields;
     final SortedSet<String> excessFields;
     try {
-      if (!DeltaTable.isDeltaTable(spark, tablePath)) {
+      if (!store.exists(resourceCode)) {
         return;
       }
       final StructType encoderSchema = fhirEncoders.of(resourceCode).schema();
-      final StructType tableSchema = spark.read().format("delta").load(tablePath).schema();
+      final StructType tableSchema = store.read(resourceCode).schema();
       missingFields = SchemaDrift.missingFieldPaths(encoderSchema, tableSchema);
       excessFields = SchemaDrift.excessFieldPaths(encoderSchema, tableSchema);
     } catch (final Exception e) {
@@ -164,12 +151,12 @@ public class SchemaMigrator {
       // A zero-row append with mergeSchema adds the missing fields (including fields nested
       // inside structs, arrays and maps) to the table schema without touching any data; existing
       // rows present the new fields as null.
-      QueryHelpers.createEmptyDataset(spark, fhirEncoders, resourceCode)
-          .write()
-          .format("delta")
-          .mode(SaveMode.Append)
-          .option("mergeSchema", "true")
-          .save(tablePath);
+      store.save(
+          QueryHelpers.createEmptyDataset(spark, fhirEncoders, resourceCode)
+              .write()
+              .mode(SaveMode.Append)
+              .option("mergeSchema", "true"),
+          resourceCode);
       log.info("Migrated schema of {} table, added fields: {}", resourceCode, missingFields);
     } catch (final Exception e) {
       log.error(
@@ -183,29 +170,16 @@ public class SchemaMigrator {
   }
 
   /**
-   * Lists the resource type codes for which a Delta table directory exists in the database path.
-   * Non-directories and entries without the expected extension are skipped; a missing or empty
-   * database path yields an empty list.
+   * Lists the resource type codes with an entry in the table store. A store that cannot be listed
+   * yields no codes, so that startup carries on without drift detection.
    */
   @Nonnull
-  private List<String> listTableResourceCodes() {
-    final List<String> resourceCodes = new ArrayList<>();
+  private Set<String> listTableResourceCodes() {
     try {
-      final Path dbPath = new Path(databasePath);
-      final FileSystem fileSystem =
-          dbPath.getFileSystem(spark.sparkContext().hadoopConfiguration());
-      if (!fileSystem.exists(dbPath)) {
-        return resourceCodes;
-      }
-      for (final FileStatus status : fileSystem.listStatus(dbPath)) {
-        final String name = status.getPath().getName();
-        if (status.isDirectory() && name.endsWith(TABLE_EXTENSION)) {
-          resourceCodes.add(name.substring(0, name.length() - TABLE_EXTENSION.length()));
-        }
-      }
-    } catch (final IOException e) {
-      log.warn("Unable to scan the warehouse for schema drift: {}", e.getMessage());
+      return store.list();
+    } catch (final RuntimeException e) {
+      log.warn("Unable to scan {} for schema drift: {}", store, e.getMessage());
+      return Set.of();
     }
-    return resourceCodes;
   }
 }

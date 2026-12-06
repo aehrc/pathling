@@ -25,6 +25,7 @@ import au.csiro.pathling.cache.CacheableDatabase;
 import au.csiro.pathling.config.StorageConfiguration;
 import au.csiro.pathling.encoders.FhirEncoders;
 import au.csiro.pathling.errors.InvalidUserInputError;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import au.csiro.pathling.operations.update.UpdateExecutor;
@@ -91,7 +92,7 @@ class CreateProviderTest {
         new UpdateExecutor(
             pathlingContext,
             fhirEncoders,
-            tempDatabasePath.toAbsolutePath().toString(),
+            new PathTableStore(sparkSession, tempDatabasePath.toAbsolutePath().toString()),
             cacheableDatabase,
             new StorageConfiguration(),
             mock(QueryableDataSource.class));

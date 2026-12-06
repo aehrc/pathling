@@ -20,8 +20,11 @@ package au.csiro.pathling;
 import au.csiro.pathling.config.ServerConfiguration;
 import au.csiro.pathling.config.StorageConfiguration;
 import au.csiro.pathling.encoders.FhirEncoders;
+import au.csiro.pathling.io.CatalogTableStore;
 import au.csiro.pathling.io.DynamicDeltaSource;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.io.SchemaMigrator;
+import au.csiro.pathling.io.TableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import ca.uhn.fhir.context.FhirContext;
@@ -77,33 +80,49 @@ public class Dependencies {
     return fhirContext.newJsonParser();
   }
 
+  /**
+   * Selects where the resource tables are kept: a schema in a Spark catalog when {@code
+   * pathling.storage.catalogSchema} is set, and otherwise the warehouse path.
+   */
+  @Bean
+  @ConditionalOnMissingBean
+  @Nonnull
+  static TableStore tableStore(
+      @Nonnull final SparkSession spark, @Nonnull final ServerConfiguration serverConfiguration) {
+    final StorageConfiguration storage = serverConfiguration.getStorage();
+    final String catalogSchema = storage.getCatalogSchema();
+    if (catalogSchema != null) {
+      log.info("Resource tables are kept in the catalog schema {}", catalogSchema);
+      return new CatalogTableStore(spark, catalogSchema);
+    }
+    final String databaseLocation = storage.getWarehouseUrl() + "/" + storage.getDatabaseName();
+    log.info("Resource tables are kept in the warehouse at {}", databaseLocation);
+    return new PathTableStore(spark, databaseLocation);
+  }
+
   @Bean
   @ConditionalOnMissingBean
   @Nonnull
   static QueryableDataSource deltaLake(
       @Nonnull final PathlingContext pathlingContext,
-      @Nonnull final ServerConfiguration serverConfiguration) {
-    final String databaseLocation =
-        serverConfiguration.getStorage().getWarehouseUrl()
-            + "/"
-            + serverConfiguration.getStorage().getDatabaseName();
+      @Nonnull final ServerConfiguration serverConfiguration,
+      @Nonnull final TableStore store) {
     // Migrate any tables whose schemas are behind the current encoders before the delegate scans
-    // the warehouse, so its resource map is built from already-migrated tables. Types that remain
+    // the store, so its resource map is built from already-migrated tables. Types that remain
     // drifted (flag disabled, or migration failure) are reported to the data source so requests
     // against them fail with an actionable error.
     final Set<String> driftedTypes =
         new SchemaMigrator(
                 pathlingContext.getSpark(),
                 pathlingContext.getFhirEncoders(),
-                databaseLocation,
+                store,
                 serverConfiguration.getStorage().getSchemaAutoMerge())
             .migrate();
-    final QueryableDataSource baseSource = pathlingContext.read().delta(databaseLocation);
     return new DynamicDeltaSource(
         pathlingContext,
-        baseSource,
+        store.source(pathlingContext),
         pathlingContext.getSpark(),
-        databaseLocation,
+        store,
         pathlingContext.getFhirEncoders(),
         serverConfiguration.getStorage(),
         driftedTypes);

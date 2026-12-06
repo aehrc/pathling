@@ -26,6 +26,7 @@ import au.csiro.pathling.config.StorageConfiguration;
 import au.csiro.pathling.encoders.FhirEncoders;
 import au.csiro.pathling.errors.InvalidUserInputError;
 import au.csiro.pathling.errors.ResourceNotFoundError;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import au.csiro.pathling.operations.update.UpdateExecutor;
@@ -88,7 +89,7 @@ class DeleteProviderTest {
         new UpdateExecutor(
             pathlingContext,
             fhirEncoders,
-            tempDatabasePath.toAbsolutePath().toString(),
+            new PathTableStore(sparkSession, tempDatabasePath.toAbsolutePath().toString()),
             cacheableDatabase,
             new StorageConfiguration(),
             mock(QueryableDataSource.class));
@@ -96,7 +97,8 @@ class DeleteProviderTest {
     // Create DeleteExecutor with the temp database path.
     final DeleteExecutor deleteExecutor =
         new DeleteExecutor(
-            pathlingContext, tempDatabasePath.toAbsolutePath().toString(), cacheableDatabase);
+            new PathTableStore(sparkSession, tempDatabasePath.toAbsolutePath().toString()),
+            cacheableDatabase);
 
     // Create the DeleteProvider.
     deleteProvider = new DeleteProvider(configuration, deleteExecutor, fhirContext, Patient.class);

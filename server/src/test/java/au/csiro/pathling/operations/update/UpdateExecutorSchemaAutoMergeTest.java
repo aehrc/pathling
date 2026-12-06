@@ -32,6 +32,7 @@ import au.csiro.pathling.encoders.ViewDefinitionResource;
 import au.csiro.pathling.encoders.ViewDefinitionResource.ColumnComponent;
 import au.csiro.pathling.encoders.ViewDefinitionResource.SelectComponent;
 import au.csiro.pathling.io.DynamicDeltaSource;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.io.SchemaDrift;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
@@ -380,7 +381,8 @@ class UpdateExecutorSchemaAutoMergeTest {
     return new UpdateExecutor(
         pathlingContext,
         encoders,
-        tempDatabasePath.toAbsolutePath().toString(),
+        new PathTableStore(
+            pathlingContext.getSpark(), tempDatabasePath.toAbsolutePath().toString()),
         cacheableDatabase,
         storageConfiguration,
         dataSource);

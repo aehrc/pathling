@@ -21,22 +21,17 @@ import au.csiro.pathling.QueryHelpers;
 import au.csiro.pathling.config.StorageConfiguration;
 import au.csiro.pathling.encoders.FhirEncoders;
 import au.csiro.pathling.library.PathlingContext;
-import au.csiro.pathling.library.io.FileSystemPersistence;
 import au.csiro.pathling.library.io.source.DatasetSource;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
-import io.delta.tables.DeltaTable;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
-import java.io.IOException;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.hadoop.fs.FileStatus;
-import org.apache.hadoop.fs.FileSystem;
-import org.apache.hadoop.fs.Path;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
@@ -44,12 +39,12 @@ import org.apache.spark.sql.SparkSession;
 /**
  * A {@link DriftGuardedSource} that dynamically discovers new resource types created after startup.
  * Delegates to the underlying data source for known types, and attempts on-demand discovery for
- * unknown types by checking if a Delta table exists at the expected path.
+ * unknown types by checking if a Delta table exists in the table store.
  *
  * <p>Discovery on read is matched by discovery on enumeration: {@link #getResourceTypes} also lists
- * the warehouse database directory, so a table that exists but has never been read is still
- * enumerable. Reads and enumeration therefore agree, and an unnarrowed export cannot silently omit
- * a type merely because nothing happened to read it first.
+ * the table store, so a table that exists but has never been read is still enumerable. Reads and
+ * enumeration therefore agree, and an unnarrowed export cannot silently omit a type merely because
+ * nothing happened to read it first.
  *
  * <p>The drift guard behaviour, including its propagation into derived sources, is inherited from
  * {@link DriftGuardedSource}. The drifted types set is mutable so that a successful {@link
@@ -60,12 +55,9 @@ import org.apache.spark.sql.SparkSession;
 @Slf4j
 public class DynamicDeltaSource extends DriftGuardedSource {
 
-  /** The directory-name suffix under which each resource type's Delta table is stored. */
-  private static final String TABLE_SUFFIX = ".parquet";
-
   @Nonnull private final SparkSession spark;
 
-  @Nonnull private final String databasePath;
+  @Nonnull private final TableStore store;
 
   @Nonnull private final FhirEncoders fhirEncoders;
 
@@ -77,10 +69,10 @@ public class DynamicDeltaSource extends DriftGuardedSource {
    * Constructs a new DynamicDeltaSource with no drifted types.
    *
    * @param context the Pathling context, used to construct derived sources and to check whether a
-   *     listed table directory names a supported resource type
+   *     listed table names a supported resource type
    * @param delegate the underlying QueryableDataSource to delegate to
-   * @param spark the Spark session for Delta table operations
-   * @param databasePath the path to the Delta database
+   * @param spark the Spark session, used to build empty datasets
+   * @param store the store holding the Delta table for each resource type
    * @param fhirEncoders the FHIR encoders for creating empty datasets
    * @param storageConfiguration the storage configuration
    */
@@ -88,20 +80,20 @@ public class DynamicDeltaSource extends DriftGuardedSource {
       @Nonnull final PathlingContext context,
       @Nonnull final QueryableDataSource delegate,
       @Nonnull final SparkSession spark,
-      @Nonnull final String databasePath,
+      @Nonnull final TableStore store,
       @Nonnull final FhirEncoders fhirEncoders,
       @Nonnull final StorageConfiguration storageConfiguration) {
-    this(context, delegate, spark, databasePath, fhirEncoders, storageConfiguration, Set.of());
+    this(context, delegate, spark, store, fhirEncoders, storageConfiguration, Set.of());
   }
 
   /**
    * Constructs a new DynamicDeltaSource.
    *
    * @param context the Pathling context, used to construct derived sources and to check whether a
-   *     listed table directory names a supported resource type
+   *     listed table names a supported resource type
    * @param delegate the underlying QueryableDataSource to delegate to
-   * @param spark the Spark session for Delta table operations
-   * @param databasePath the path to the Delta database
+   * @param spark the Spark session, used to build empty datasets
+   * @param store the store holding the Delta table for each resource type
    * @param fhirEncoders the FHIR encoders for creating empty datasets
    * @param storageConfiguration the storage configuration
    * @param driftedTypes the resource types left drifted and unmigrated at startup
@@ -111,13 +103,13 @@ public class DynamicDeltaSource extends DriftGuardedSource {
       @Nonnull final PathlingContext context,
       @Nonnull final QueryableDataSource delegate,
       @Nonnull final SparkSession spark,
-      @Nonnull final String databasePath,
+      @Nonnull final TableStore store,
       @Nonnull final FhirEncoders fhirEncoders,
       @Nonnull final StorageConfiguration storageConfiguration,
       @Nonnull final Set<String> driftedTypes) {
     super(context, delegate, concurrentCopyOf(driftedTypes));
     this.spark = spark;
-    this.databasePath = databasePath;
+    this.store = store;
     this.fhirEncoders = fhirEncoders;
     this.cacheDatasets = storageConfiguration.getCacheDatasets();
   }
@@ -154,15 +146,14 @@ public class DynamicDeltaSource extends DriftGuardedSource {
 
     // If we've already discovered this type dynamically, read from Delta.
     if (dynamicallyDiscoveredTypes.contains(resourceCode)) {
-      return cacheIfEnabled(readFromDelta(resourceCode));
+      return cacheIfEnabled(store.read(resourceCode));
     }
 
     // Try to discover the Delta table.
-    final String tablePath = getTablePath(resourceCode);
-    if (DeltaTable.isDeltaTable(spark, tablePath)) {
+    if (store.exists(resourceCode)) {
       log.debug("Dynamically discovered Delta table for resource type: {}", resourceCode);
       dynamicallyDiscoveredTypes.add(resourceCode);
-      return cacheIfEnabled(readFromDelta(resourceCode));
+      return cacheIfEnabled(store.read(resourceCode));
     }
 
     // No data found - return an empty dataset with the correct schema.
@@ -179,8 +170,7 @@ public class DynamicDeltaSource extends DriftGuardedSource {
    * @param resourceCode the resource type code to refresh
    */
   public void refresh(@Nonnull final String resourceCode) {
-    final String tablePath = getTablePath(resourceCode);
-    if (!DeltaTable.isDeltaTable(spark, tablePath)) {
+    if (!store.exists(resourceCode)) {
       log.debug("No Delta table found for resource type {}, nothing to refresh", resourceCode);
       return;
     }
@@ -191,7 +181,7 @@ public class DynamicDeltaSource extends DriftGuardedSource {
       delegate.read(resourceCode).unpersist();
     }
 
-    final Dataset<Row> refreshed = spark.read().format("delta").load(tablePath);
+    final Dataset<Row> refreshed = store.read(resourceCode);
     if (delegate instanceof final DatasetSource datasetSource) {
       // Replace the pinned entry in the delegate's resource map, so every consumer that resolves
       // datasets through the delegate observes the evolved schema.
@@ -212,15 +202,14 @@ public class DynamicDeltaSource extends DriftGuardedSource {
 
   /**
    * Returns every resource type this source can serve: those the delegate knew at startup, those
-   * discovered on demand since, and those whose table directory is present in the warehouse
-   * database directory.
+   * discovered on demand since, and those with an entry in the table store.
    *
-   * <p>The directory listing is what makes a table created after startup - by this server or by
-   * another process sharing the warehouse - enumerable before anything has read it. Without it, an
-   * unnarrowed export would silently omit such a type until an unrelated request happened to read
-   * it. Listed names are filtered to supported resource types, so an unrelated directory in the
-   * warehouse is not mistaken for one; whether a listed table is actually readable is left to
-   * {@link #read}, which falls back to an empty dataset.
+   * <p>Listing the store is what makes a table created after startup - by this server or by another
+   * process sharing the store - enumerable before anything has read it. Without it, an unnarrowed
+   * export would silently omit such a type until an unrelated request happened to read it. Listed
+   * names are filtered to supported resource types, so an unrelated entry in the store is not
+   * mistaken for one; whether a listed table is actually readable is left to {@link #read}, which
+   * falls back to an empty dataset.
    *
    * @return the resource types this source can serve
    */
@@ -229,37 +218,25 @@ public class DynamicDeltaSource extends DriftGuardedSource {
   public Set<String> getResourceTypes() {
     final Set<String> types = new HashSet<>(delegate.getResourceTypes());
     types.addAll(dynamicallyDiscoveredTypes);
-    types.addAll(listTableDirectories());
+    types.addAll(listStoredTypes());
     return types;
   }
 
   /**
-   * Lists the resource types with a table directory in the database directory. A listing failure is
-   * an enhancement lost rather than a request lost: it is logged and the caller falls back to the
+   * Lists the supported resource types with an entry in the table store. A listing failure is an
+   * enhancement lost rather than a request lost: it is logged and the caller falls back to the
    * types already known.
    */
   @Nonnull
-  private Set<String> listTableDirectories() {
-    final Set<String> listed = new HashSet<>();
+  private Set<String> listStoredTypes() {
     try {
-      final Path databaseDir = new Path(databasePath);
-      final FileSystem fileSystem =
-          databaseDir.getFileSystem(spark.sparkContext().hadoopConfiguration());
-      if (fileSystem.exists(databaseDir)) {
-        for (final FileStatus status : fileSystem.listStatus(databaseDir)) {
-          final String name = status.getPath().getName();
-          if (status.isDirectory() && name.endsWith(TABLE_SUFFIX)) {
-            final String resourceType = name.substring(0, name.length() - TABLE_SUFFIX.length());
-            if (context.isResourceTypeSupported(resourceType)) {
-              listed.add(resourceType);
-            }
-          }
-        }
-      }
-    } catch (final IOException e) {
-      log.warn("Failed to list the database directory while enumerating resource types", e);
+      return store.list().stream()
+          .filter(context::isResourceTypeSupported)
+          .collect(Collectors.toSet());
+    } catch (final RuntimeException e) {
+      log.warn("Failed to list the tables in {} while enumerating resource types", store, e);
+      return Set.of();
     }
-    return listed;
   }
 
   /**
@@ -279,17 +256,14 @@ public class DynamicDeltaSource extends DriftGuardedSource {
     final Map<String, Long> pinnedVersions = new HashMap<>();
 
     for (final String resourceType : getResourceTypes()) {
-      final String tablePath = getTablePath(resourceType);
-      if (!DeltaTable.isDeltaTable(spark, tablePath)) {
+      if (!store.exists(resourceType)) {
         continue;
       }
-      final long version = currentVersion(tablePath);
+      final long version = currentVersion(resourceType);
       pinnedVersions.put(resourceType, version);
       // Read with versionAsOf rather than through the delegate, so the pinned dataset is
       // independent of the mutable dataset cache, whose entries track the current table.
-      pinnedDatasets.put(
-          resourceType,
-          spark.read().format("delta").option("versionAsOf", version).load(tablePath));
+      pinnedDatasets.put(resourceType, store.readVersion(resourceType, version));
     }
 
     log.debug("Pinned {} resource-type tables for a snapshot read", pinnedVersions.size());
@@ -298,8 +272,8 @@ public class DynamicDeltaSource extends DriftGuardedSource {
   }
 
   /** Reads the current version of a Delta table from its transaction log. */
-  private long currentVersion(@Nonnull final String tablePath) {
-    return DeltaTable.forPath(spark, tablePath).history(1).select("version").first().getLong(0);
+  private long currentVersion(@Nonnull final String resourceCode) {
+    return store.deltaTable(resourceCode).history(1).select("version").first().getLong(0);
   }
 
   @Nonnull
@@ -308,16 +282,5 @@ public class DynamicDeltaSource extends DriftGuardedSource {
       return dataset.cache();
     }
     return dataset;
-  }
-
-  @Nonnull
-  private Dataset<Row> readFromDelta(@Nonnull final String resourceCode) {
-    final String tablePath = getTablePath(resourceCode);
-    return spark.read().format("delta").load(tablePath);
-  }
-
-  @Nonnull
-  private String getTablePath(@Nonnull final String resourceCode) {
-    return FileSystemPersistence.safelyJoinPaths(databasePath, resourceCode + TABLE_SUFFIX);
   }
 }

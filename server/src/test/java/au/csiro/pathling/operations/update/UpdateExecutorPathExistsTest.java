@@ -24,6 +24,7 @@ import static org.mockito.Mockito.mock;
 import au.csiro.pathling.cache.CacheableDatabase;
 import au.csiro.pathling.config.StorageConfiguration;
 import au.csiro.pathling.encoders.FhirEncoders;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import au.csiro.pathling.test.SpringBootUnitTest;
@@ -128,7 +129,8 @@ class UpdateExecutorPathExistsTest {
     return new UpdateExecutor(
         pathlingContext,
         fhirEncoders,
-        tempDatabasePath.toAbsolutePath().toString(),
+        new PathTableStore(
+            pathlingContext.getSpark(), tempDatabasePath.toAbsolutePath().toString()),
         cacheableDatabase,
         storageConfiguration,
         mock(QueryableDataSource.class));

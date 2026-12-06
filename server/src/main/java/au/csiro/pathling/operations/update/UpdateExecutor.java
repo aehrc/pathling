@@ -17,7 +17,6 @@
 
 package au.csiro.pathling.operations.update;
 
-import static au.csiro.pathling.library.io.FileSystemPersistence.safelyJoinPaths;
 import static au.csiro.pathling.utilities.Preconditions.checkUserInput;
 
 import au.csiro.pathling.cache.CacheableDatabase;
@@ -25,6 +24,7 @@ import au.csiro.pathling.config.StorageConfiguration;
 import au.csiro.pathling.encoders.FhirEncoders;
 import au.csiro.pathling.io.DynamicDeltaSource;
 import au.csiro.pathling.io.SchemaDrift;
+import au.csiro.pathling.io.TableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import io.delta.tables.DeltaMergeBuilder;
@@ -43,7 +43,6 @@ import org.apache.spark.sql.SparkSession;
 import org.apache.spark.sql.types.StructType;
 import org.hl7.fhir.instance.model.api.IBaseResource;
 import org.hl7.fhir.r4.model.Enumerations.ResourceType;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -59,7 +58,7 @@ public class UpdateExecutor {
 
   @Nonnull private final FhirEncoders fhirEncoders;
 
-  @Nonnull private final String databasePath;
+  @Nonnull private final TableStore store;
 
   @Nonnull private final CacheableDatabase cacheableDatabase;
 
@@ -82,7 +81,7 @@ public class UpdateExecutor {
    *
    * @param pathlingContext the Pathling context for Spark operations
    * @param fhirEncoders encoders for converting FHIR resources to Spark Datasets
-   * @param databasePath the path to the Delta database
+   * @param store the store holding the Delta table for each resource type
    * @param cacheableDatabase the cacheable database for cache invalidation
    * @param storageConfiguration the storage configuration, used to read the {@code schemaAutoMerge}
    *     flag
@@ -91,14 +90,13 @@ public class UpdateExecutor {
   public UpdateExecutor(
       @Nonnull final PathlingContext pathlingContext,
       @Nonnull final FhirEncoders fhirEncoders,
-      @Value("${pathling.storage.warehouseUrl}/${pathling.storage.databaseName}") @Nonnull
-          final String databasePath,
+      @Nonnull final TableStore store,
       @Nonnull final CacheableDatabase cacheableDatabase,
       @Nonnull final StorageConfiguration storageConfiguration,
       @Nonnull final QueryableDataSource dataSource) {
     this.pathlingContext = pathlingContext;
     this.fhirEncoders = fhirEncoders;
-    this.databasePath = databasePath;
+    this.store = store;
     this.cacheableDatabase = cacheableDatabase;
     this.schemaAutoMerge = storageConfiguration.getSchemaAutoMerge();
     this.dataSource = dataSource;
@@ -157,10 +155,9 @@ public class UpdateExecutor {
         spark.createDataset(resources, fhirEncoders.of(resourceCode)).toDF();
 
     log.debug("Merging {} resource(s) of type {}", resources.size(), resourceCode);
-    final String tablePath = getTablePath(resourceCode);
 
-    if (deltaTableExists(spark, tablePath)) {
-      mergeIntoExistingTable(spark, resourceCode, tablePath, updates);
+    if (store.exists(resourceCode)) {
+      mergeIntoExistingTable(resourceCode, updates);
     } else {
       // Serialise first-creates of this resource type so that concurrent requests cannot race the
       // initial write. The existence check is repeated inside the lock: the loser of a race finds
@@ -168,39 +165,34 @@ public class UpdateExecutor {
       final Object creationLock =
           tableCreationLocks.computeIfAbsent(resourceCode, key -> new Object());
       synchronized (creationLock) {
-        if (deltaTableExists(spark, tablePath)) {
+        if (store.exists(resourceCode)) {
           log.debug(
               "Delta table for resource type {} was created concurrently; merging instead",
               resourceCode);
-          mergeIntoExistingTable(spark, resourceCode, tablePath, updates);
+          mergeIntoExistingTable(resourceCode, updates);
         } else {
           // Create a new table with the resources.
           log.debug("Creating new Delta table for resource type: {}", resourceCode);
-          updates.write().format("delta").mode(SaveMode.ErrorIfExists).save(tablePath);
+          store.save(updates.write().mode(SaveMode.ErrorIfExists), resourceCode);
         }
       }
     }
 
     // Invalidate the cache to ensure subsequent requests see the updated data. Use the optimised
     // single-table invalidation since we know exactly which table was modified.
-    cacheableDatabase.invalidate(tablePath);
+    cacheableDatabase.invalidate(resourceCode);
   }
 
   /**
    * Merges updates into an existing Delta table, evolving the table schema first when {@code
    * schemaAutoMerge} is enabled and the encoder output contains fields the table lacks.
    *
-   * @param spark the Spark session
    * @param resourceCode the type code of the resources being merged
-   * @param tablePath the path of the existing Delta table
    * @param updates the dataset of resources to merge
    */
   private void mergeIntoExistingTable(
-      @Nonnull final SparkSession spark,
-      @Nonnull final String resourceCode,
-      @Nonnull final String tablePath,
-      @Nonnull final Dataset<Row> updates) {
-    DeltaTable table = DeltaTable.forPath(spark, tablePath);
+      @Nonnull final String resourceCode, @Nonnull final Dataset<Row> updates) {
+    DeltaTable table = store.deltaTable(resourceCode);
     boolean schemaEvolved = false;
 
     final SortedSet<String> missingFields =
@@ -227,14 +219,10 @@ public class UpdateExecutor {
       //
       // After the warmup write the table snapshot has changed, so we re-resolve DeltaTable
       // before the MERGE.
-      updates
-          .limit(0)
-          .write()
-          .format("delta")
-          .mode(SaveMode.Append)
-          .option("mergeSchema", "true")
-          .save(tablePath);
-      table = DeltaTable.forPath(spark, tablePath);
+      store.save(
+          updates.limit(0).write().mode(SaveMode.Append).option("mergeSchema", "true"),
+          resourceCode);
+      table = store.deltaTable(resourceCode);
       schemaEvolved = true;
       log.info("Evolved schema of {} table, added fields: {}", resourceCode, missingFields);
     }
@@ -314,28 +302,5 @@ public class UpdateExecutor {
             && resource.getIdElement().getIdPart().equals(id),
         "Resource ID missing or does not match supplied ID");
     return resource;
-  }
-
-  /**
-   * Gets the path to the Delta table for a given resource type.
-   *
-   * @param resourceCode the resource type code
-   * @return the table path
-   */
-  @Nonnull
-  private String getTablePath(@Nonnull final String resourceCode) {
-    return safelyJoinPaths(databasePath, resourceCode + ".parquet");
-  }
-
-  /**
-   * Checks if a Delta table exists at the specified path.
-   *
-   * @param spark the Spark session
-   * @param tablePath the path to check
-   * @return true if a Delta table exists at the path
-   */
-  private static boolean deltaTableExists(
-      @Nonnull final SparkSession spark, @Nonnull final String tablePath) {
-    return DeltaTable.isDeltaTable(spark, tablePath);
   }
 }

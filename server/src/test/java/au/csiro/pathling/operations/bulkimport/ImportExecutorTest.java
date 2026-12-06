@@ -29,6 +29,7 @@ import au.csiro.pathling.config.ImportConfiguration;
 import au.csiro.pathling.config.ServerConfiguration;
 import au.csiro.pathling.errors.AccessDeniedError;
 import au.csiro.pathling.io.DynamicDeltaSource;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.SaveMode;
 import au.csiro.pathling.library.io.sink.FileInformation;
@@ -88,7 +89,7 @@ class ImportExecutorTest {
         new ImportExecutor(
             Optional.empty(), // No access rules for most tests
             pathlingContext,
-            databasePath,
+            new PathTableStore(pathlingContext.getSpark(), databasePath),
             serverConfiguration,
             cacheableDatabase,
             true,
@@ -413,7 +414,8 @@ class ImportExecutorTest {
         new ImportExecutor(
             Optional.of(new AccessRules(serverConfiguration, true)),
             pathlingContext,
-            "file://" + uniqueTempDir.toAbsolutePath(),
+            new PathTableStore(
+                pathlingContext.getSpark(), "file://" + uniqueTempDir.toAbsolutePath()),
             serverConfiguration,
             cacheableDatabase,
             true,
@@ -445,7 +447,8 @@ class ImportExecutorTest {
         new ImportExecutor(
             Optional.of(new AccessRules(serverConfiguration, true)),
             pathlingContext,
-            "file://" + uniqueTempDir.toAbsolutePath(),
+            new PathTableStore(
+                pathlingContext.getSpark(), "file://" + uniqueTempDir.toAbsolutePath()),
             serverConfiguration,
             cacheableDatabase,
             true,
@@ -496,7 +499,8 @@ class ImportExecutorTest {
         new ImportExecutor(
             Optional.of(new AccessRules(serverConfiguration, true)),
             pathlingContext,
-            "file://" + uniqueTempDir.toAbsolutePath(),
+            new PathTableStore(
+                pathlingContext.getSpark(), "file://" + uniqueTempDir.toAbsolutePath()),
             serverConfiguration,
             cacheableDatabase,
             true,
@@ -576,7 +580,8 @@ class ImportExecutorTest {
         new ImportExecutor(
             Optional.of(new AccessRules(serverConfiguration, true)),
             pathlingContext,
-            "file://" + uniqueTempDir.toAbsolutePath(),
+            new PathTableStore(
+                pathlingContext.getSpark(), "file://" + uniqueTempDir.toAbsolutePath()),
             serverConfiguration,
             cacheableDatabase,
             true,
@@ -806,7 +811,8 @@ class ImportExecutorTest {
         new ImportExecutor(
             Optional.empty(),
             pathlingContext,
-            "file://" + uniqueTempDir.toAbsolutePath(),
+            new PathTableStore(
+                pathlingContext.getSpark(), "file://" + uniqueTempDir.toAbsolutePath()),
             serverConfiguration,
             cacheableDatabase,
             true,

@@ -20,6 +20,7 @@ package au.csiro.pathling;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import au.csiro.pathling.cache.CacheableDatabase;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.test.SpringBootUnitTest;
 import au.csiro.pathling.util.FhirServerTestConfiguration;
 import au.csiro.pathling.util.TestDataSetup;
@@ -72,7 +73,9 @@ class CacheableDatabaseTest {
   void cacheKeyIsEmptyIfNoFiles() {
     cacheableDatabase =
         new CacheableDatabase(
-            sparkSession, "file://" + tempDir.resolve("delta"), createNoOpExecutor());
+            sparkSession,
+            new PathTableStore(sparkSession, "file://" + tempDir.resolve("delta")),
+            createNoOpExecutor());
     assertThat(cacheableDatabase.getCacheKey()).isEmpty();
   }
 
@@ -81,7 +84,9 @@ class CacheableDatabaseTest {
     TestDataSetup.copyTestDataToTempDir(tempDir);
     cacheableDatabase =
         new CacheableDatabase(
-            sparkSession, "file://" + tempDir.resolve("delta"), createNoOpExecutor());
+            sparkSession,
+            new PathTableStore(sparkSession, "file://" + tempDir.resolve("delta")),
+            createNoOpExecutor());
     assertThat(cacheableDatabase.getCacheKey()).isPresent();
   }
 
@@ -90,10 +95,14 @@ class CacheableDatabaseTest {
     TestDataSetup.copyTestDataToTempDir(tempDir);
     cacheableDatabase =
         new CacheableDatabase(
-            sparkSession, "file://" + tempDir.resolve("delta"), createNoOpExecutor());
+            sparkSession,
+            new PathTableStore(sparkSession, "file://" + tempDir.resolve("delta")),
+            createNoOpExecutor());
     final CacheableDatabase other =
         new CacheableDatabase(
-            sparkSession, "file://" + tempDir.resolve("delta"), createNoOpExecutor());
+            sparkSession,
+            new PathTableStore(sparkSession, "file://" + tempDir.resolve("delta")),
+            createNoOpExecutor());
     assertThat(cacheableDatabase.getCacheKey()).isEqualTo(other.getCacheKey());
     assertThat(cacheableDatabase.cacheKeyMatches(other.getCacheKey().orElse(""))).isTrue();
   }
@@ -107,7 +116,10 @@ class CacheableDatabaseTest {
     executor.initialize();
 
     cacheableDatabase =
-        new CacheableDatabase(sparkSession, "file://" + tempDir.resolve("delta"), executor);
+        new CacheableDatabase(
+            sparkSession,
+            new PathTableStore(sparkSession, "file://" + tempDir.resolve("delta")),
+            executor);
     final String originalCacheKey = cacheableDatabase.getCacheKey().orElse("");
     assertThat(originalCacheKey).isNotEmpty();
 
@@ -128,14 +140,16 @@ class CacheableDatabaseTest {
 
   @Test
   void invalidateWithTablePathUpdatesCacheKey() {
-    // This test verifies that invalidate(tablePath) queries only the specified table and updates
+    // This test verifies that invalidate(resourceCode) queries only the specified table and updates
     // the cache key based on its Delta timestamp.
     TestDataSetup.copyTestDataToTempDir(tempDir);
     final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
     executor.initialize();
 
     final String databasePath = "file://" + tempDir.resolve("delta");
-    cacheableDatabase = new CacheableDatabase(sparkSession, databasePath, executor);
+    cacheableDatabase =
+        new CacheableDatabase(
+            sparkSession, new PathTableStore(sparkSession, databasePath), executor);
     final String originalCacheKey = cacheableDatabase.getCacheKey().orElse("");
     assertThat(originalCacheKey).isNotEmpty();
 
@@ -144,8 +158,8 @@ class CacheableDatabaseTest {
     final DeltaTable patientTable = DeltaTable.forPath(sparkSession, patientTablePath);
     patientTable.toDF().limit(1).write().format("delta").mode("append").save(patientTablePath);
 
-    // Call invalidate with the specific table path.
-    cacheableDatabase.invalidate(patientTablePath);
+    // Call invalidate with the resource code of the modified table.
+    cacheableDatabase.invalidate("Patient");
 
     // Wait for the executor to process the task.
     Awaitility.await()
@@ -162,20 +176,22 @@ class CacheableDatabaseTest {
 
   @Test
   void invalidateWithTablePathCompletesQuickly() {
-    // This test verifies that invalidate(tablePath) completes in O(1) time by querying only the
+    // This test verifies that invalidate(resourceCode) completes in O(1) time by querying only the
     // specified table, rather than scanning all tables in the database.
     TestDataSetup.copyTestDataToTempDir(tempDir);
     final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
     executor.initialize();
 
     final String databasePath = "file://" + tempDir.resolve("delta");
-    cacheableDatabase = new CacheableDatabase(sparkSession, databasePath, executor);
+    cacheableDatabase =
+        new CacheableDatabase(
+            sparkSession, new PathTableStore(sparkSession, databasePath), executor);
 
     final String patientTablePath = databasePath + "/Patient.parquet";
 
-    // Call invalidate with the specific table path and measure the time.
+    // Call invalidate with the resource code of a single table and measure the time.
     final long startTime = System.currentTimeMillis();
-    cacheableDatabase.invalidate(patientTablePath);
+    cacheableDatabase.invalidate("Patient");
 
     // Wait for the executor to process the task.
     Awaitility.await()
