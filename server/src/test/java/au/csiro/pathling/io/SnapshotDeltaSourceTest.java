@@ -188,7 +188,10 @@ class SnapshotDeltaSourceTest {
     storageConfiguration.setCacheDatasets(cacheDatasets);
     final QueryableDataSource baseSource = pathlingContext.read().delta(databasePath);
     return new DynamicDeltaSource(
-        pathlingContext, baseSource, sparkSession, databasePath, storageConfiguration);
+        pathlingContext,
+        baseSource,
+        new PathTableStore(sparkSession, databasePath),
+        storageConfiguration);
   }
 
   /** Writes a new single-column Delta table with the given number of rows. */

@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.mockito.Mockito.mock;
 
 import au.csiro.pathling.cache.CacheableDatabase;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import au.csiro.pathling.test.SpringBootUnitTest;
@@ -121,7 +122,8 @@ class UpdateExecutorPathExistsTest {
   private UpdateExecutor newExecutor() {
     return new UpdateExecutor(
         pathlingContext,
-        tempDatabasePath.toAbsolutePath().toString(),
+        new PathTableStore(
+            pathlingContext.getSpark(), tempDatabasePath.toAbsolutePath().toString()),
         cacheableDatabase,
         mock(QueryableDataSource.class));
   }

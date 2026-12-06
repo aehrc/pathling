@@ -17,17 +17,16 @@
 
 package au.csiro.pathling.operations.update;
 
-import static au.csiro.pathling.library.io.FileSystemPersistence.safelyJoinPaths;
 import static au.csiro.pathling.utilities.Preconditions.checkUserInput;
 
 import au.csiro.pathling.cache.CacheableDatabase;
 import au.csiro.pathling.io.DynamicDeltaSource;
 import au.csiro.pathling.io.ResourceEncoding;
+import au.csiro.pathling.io.TableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.sink.DataSinkBuilder;
 import au.csiro.pathling.library.io.source.DatasetSource;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
-import io.delta.tables.DeltaTable;
 import jakarta.annotation.Nonnull;
 import java.util.List;
 import java.util.Optional;
@@ -36,11 +35,9 @@ import java.util.concurrent.ConcurrentMap;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
-import org.apache.spark.sql.SparkSession;
 import org.apache.spark.sql.types.StructType;
 import org.hl7.fhir.instance.model.api.IBaseResource;
 import org.hl7.fhir.r4.model.Enumerations.ResourceType;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -54,7 +51,7 @@ public class UpdateExecutor {
 
   @Nonnull private final PathlingContext pathlingContext;
 
-  @Nonnull private final String databasePath;
+  @Nonnull private final TableStore store;
 
   @Nonnull private final CacheableDatabase cacheableDatabase;
 
@@ -76,19 +73,18 @@ public class UpdateExecutor {
    * Constructs a new UpdateExecutor.
    *
    * @param pathlingContext the Pathling context, used to encode and write the resources
-   * @param databasePath the path to the Delta database
+   * @param store the store holding the Delta table for each resource type
    * @param cacheableDatabase the cacheable database for cache invalidation
    * @param dataSource the data source serving queries, refreshed after a write that changes a
    *     table's schema
    */
   public UpdateExecutor(
       @Nonnull final PathlingContext pathlingContext,
-      @Value("${pathling.storage.warehouseUrl}/${pathling.storage.databaseName}") @Nonnull
-          final String databasePath,
+      @Nonnull final TableStore store,
       @Nonnull final CacheableDatabase cacheableDatabase,
       @Nonnull final QueryableDataSource dataSource) {
     this.pathlingContext = pathlingContext;
-    this.databasePath = databasePath;
+    this.store = store;
     this.cacheableDatabase = cacheableDatabase;
     this.dataSource = dataSource;
   }
@@ -145,12 +141,10 @@ public class UpdateExecutor {
       return;
     }
 
-    final SparkSession spark = pathlingContext.getSpark();
     final Dataset<Row> updates = ResourceEncoding.encode(pathlingContext, resourceCode, resources);
 
     log.debug("Merging {} resource(s) of type {}", resources.size(), resourceCode);
-    final String tablePath = getTablePath(resourceCode);
-    final Optional<StructType> schemaBefore = tableSchema(spark, tablePath);
+    final Optional<StructType> schemaBefore = tableSchema(resourceCode);
 
     if (schemaBefore.isPresent()) {
       write(resourceCode, updates);
@@ -166,14 +160,14 @@ public class UpdateExecutor {
 
     // Invalidate the cache to ensure subsequent requests see the updated data. Use the optimised
     // single-table invalidation since we know exactly which table was modified.
-    cacheableDatabase.invalidate(tablePath);
+    cacheableDatabase.invalidate(resourceCode);
 
     // A dataset loaded from a Delta table keeps the schema it was loaded with, so after a write
     // that changed the table's schema, refresh the dataset served for this resource type so that
     // in-process consumers can see the new elements. Comparing the schemas rather than tracking
     // whether the write widened the table also covers a table created or widened by a concurrent
     // writer.
-    if (!tableSchema(spark, tablePath).equals(schemaBefore)
+    if (!tableSchema(resourceCode).equals(schemaBefore)
         && dataSource instanceof final DynamicDeltaSource dynamicDataSource) {
       dynamicDataSource.refresh(resourceCode);
     }
@@ -187,7 +181,7 @@ public class UpdateExecutor {
    */
   private void write(@Nonnull final String resourceCode, @Nonnull final Dataset<Row> updates) {
     final DatasetSource source = new DatasetSource(pathlingContext).dataset(resourceCode, updates);
-    new DataSinkBuilder(pathlingContext, source).saveMode("merge").delta(databasePath);
+    store.save(new DataSinkBuilder(pathlingContext, source).saveMode("merge"));
   }
 
   /**
@@ -216,28 +210,15 @@ public class UpdateExecutor {
   }
 
   /**
-   * Gets the path to the Delta table for a given resource type.
+   * Returns the schema of the Delta table for a resource type, if one exists.
    *
    * @param resourceCode the resource type code
-   * @return the table path
+   * @return the schema of the table, or empty if there is no Delta table for the resource type
    */
   @Nonnull
-  private String getTablePath(@Nonnull final String resourceCode) {
-    return safelyJoinPaths(databasePath, resourceCode + ".parquet");
-  }
-
-  /**
-   * Returns the schema of the Delta table at the specified path, if one exists there.
-   *
-   * @param spark the Spark session
-   * @param tablePath the path to check
-   * @return the schema of the table, or empty if there is no Delta table at the path
-   */
-  @Nonnull
-  private static Optional<StructType> tableSchema(
-      @Nonnull final SparkSession spark, @Nonnull final String tablePath) {
-    return DeltaTable.isDeltaTable(spark, tablePath)
-        ? Optional.of(DeltaTable.forPath(spark, tablePath).toDF().schema())
+  private Optional<StructType> tableSchema(@Nonnull final String resourceCode) {
+    return store.exists(resourceCode)
+        ? Optional.of(store.deltaTable(resourceCode).toDF().schema())
         : Optional.empty();
   }
 }

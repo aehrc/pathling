@@ -22,6 +22,7 @@ import static org.mockito.Mockito.mock;
 
 import au.csiro.pathling.cache.CacheableDatabase;
 import au.csiro.pathling.config.ServerConfiguration;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import au.csiro.pathling.operations.delete.DeleteExecutor;
@@ -83,14 +84,17 @@ class BatchProviderCreateTest {
     updateExecutor =
         new UpdateExecutor(
             pathlingContext,
-            tempDatabasePath.toAbsolutePath().toString(),
+            new PathTableStore(
+                pathlingContext.getSpark(), tempDatabasePath.toAbsolutePath().toString()),
             cacheableDatabase,
             mock(QueryableDataSource.class));
 
     // Create DeleteExecutor with the temp database path.
     deleteExecutor =
         new DeleteExecutor(
-            pathlingContext, tempDatabasePath.toAbsolutePath().toString(), cacheableDatabase);
+            new PathTableStore(
+                pathlingContext.getSpark(), tempDatabasePath.toAbsolutePath().toString()),
+            cacheableDatabase);
 
     // Create the BatchProvider.
     batchProvider = new BatchProvider(updateExecutor, deleteExecutor, configuration);

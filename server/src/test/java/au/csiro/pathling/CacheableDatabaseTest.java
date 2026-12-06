@@ -20,6 +20,7 @@ package au.csiro.pathling;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import au.csiro.pathling.cache.CacheableDatabase;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.test.SpringBootUnitTest;
 import au.csiro.pathling.util.FhirServerTestConfiguration;
 import au.csiro.pathling.util.TestDataSetup;
@@ -52,23 +53,30 @@ class CacheableDatabaseTest {
 
   @Test
   void cacheKeyIsEmptyIfNoFiles() {
-    cacheableDatabase = new CacheableDatabase(sparkSession, "file://" + tempDir.resolve("delta"));
+    cacheableDatabase =
+        new CacheableDatabase(
+            sparkSession, new PathTableStore(sparkSession, "file://" + tempDir.resolve("delta")));
     assertThat(cacheableDatabase.getCacheKey()).isEmpty();
   }
 
   @Test
   void cacheKeyIsPresentWhenFilesExist() {
     TestDataSetup.copyTestDataToTempDir(tempDir);
-    cacheableDatabase = new CacheableDatabase(sparkSession, "file://" + tempDir.resolve("delta"));
+    cacheableDatabase =
+        new CacheableDatabase(
+            sparkSession, new PathTableStore(sparkSession, "file://" + tempDir.resolve("delta")));
     assertThat(cacheableDatabase.getCacheKey()).isPresent();
   }
 
   @Test
   void cacheKeyIsSameForSameFiles() {
     TestDataSetup.copyTestDataToTempDir(tempDir);
-    cacheableDatabase = new CacheableDatabase(sparkSession, "file://" + tempDir.resolve("delta"));
+    cacheableDatabase =
+        new CacheableDatabase(
+            sparkSession, new PathTableStore(sparkSession, "file://" + tempDir.resolve("delta")));
     final CacheableDatabase other =
-        new CacheableDatabase(sparkSession, "file://" + tempDir.resolve("delta"));
+        new CacheableDatabase(
+            sparkSession, new PathTableStore(sparkSession, "file://" + tempDir.resolve("delta")));
     assertThat(cacheableDatabase.getCacheKey()).isEqualTo(other.getCacheKey());
     assertThat(cacheableDatabase.cacheKeyMatches(other.getCacheKey().orElse(""))).isTrue();
   }
@@ -79,7 +87,8 @@ class CacheableDatabaseTest {
     // after the write is not answered with 304 Not Modified for the data from before it.
     TestDataSetup.copyTestDataToTempDir(tempDir);
     final String databasePath = "file://" + tempDir.resolve("delta");
-    cacheableDatabase = new CacheableDatabase(sparkSession, databasePath);
+    cacheableDatabase =
+        new CacheableDatabase(sparkSession, new PathTableStore(sparkSession, databasePath));
     final String originalCacheKey = cacheableDatabase.getCacheKey().orElse("");
     assertThat(originalCacheKey).isNotEmpty();
 
@@ -91,32 +100,34 @@ class CacheableDatabaseTest {
   }
 
   @Test
-  void invalidateWithTablePathUpdatesCacheKeyBeforeReturning() {
+  void invalidateWithResourceCodeUpdatesCacheKeyBeforeReturning() {
     // Invalidating a single table must refresh the cache key from that table's latest Delta
     // timestamp before it returns, for the same reason as the full invalidation.
     TestDataSetup.copyTestDataToTempDir(tempDir);
     final String databasePath = "file://" + tempDir.resolve("delta");
-    cacheableDatabase = new CacheableDatabase(sparkSession, databasePath);
+    cacheableDatabase =
+        new CacheableDatabase(sparkSession, new PathTableStore(sparkSession, databasePath));
     final String originalCacheKey = cacheableDatabase.getCacheKey().orElse("");
     assertThat(originalCacheKey).isNotEmpty();
 
-    final String patientTablePath = appendToPatientTable(databasePath);
-    cacheableDatabase.invalidate(patientTablePath);
+    appendToPatientTable(databasePath);
+    cacheableDatabase.invalidate("Patient");
 
     assertThat(cacheableDatabase.getCacheKey()).isPresent().get().isNotEqualTo(originalCacheKey);
     assertThat(cacheableDatabase.cacheKeyMatches(originalCacheKey)).isFalse();
   }
 
   @Test
-  void invalidateWithTablePathCompletesQuickly() {
+  void invalidateWithResourceCodeCompletesQuickly() {
     // Invalidating a single table queries only that table, rather than scanning every table in the
     // database, so it adds little to the time taken by the write that precedes it.
     TestDataSetup.copyTestDataToTempDir(tempDir);
     final String databasePath = "file://" + tempDir.resolve("delta");
-    cacheableDatabase = new CacheableDatabase(sparkSession, databasePath);
+    cacheableDatabase =
+        new CacheableDatabase(sparkSession, new PathTableStore(sparkSession, databasePath));
 
     final long startTime = System.currentTimeMillis();
-    cacheableDatabase.invalidate(databasePath + "/Patient.parquet");
+    cacheableDatabase.invalidate("Patient");
     final long duration = System.currentTimeMillis() - startTime;
 
     assertThat(duration).isLessThan(1000);
@@ -129,11 +140,12 @@ class CacheableDatabaseTest {
     // be read must not cause the invalidation to throw. The previous cache key is kept.
     TestDataSetup.copyTestDataToTempDir(tempDir);
     final String databasePath = "file://" + tempDir.resolve("delta");
-    cacheableDatabase = new CacheableDatabase(sparkSession, databasePath);
+    cacheableDatabase =
+        new CacheableDatabase(sparkSession, new PathTableStore(sparkSession, databasePath));
     final Optional<String> originalCacheKey = cacheableDatabase.getCacheKey();
     assertThat(originalCacheKey).isPresent();
 
-    cacheableDatabase.invalidate(databasePath + "/Missing.parquet");
+    cacheableDatabase.invalidate("Missing");
 
     assertThat(cacheableDatabase.getCacheKey()).isEqualTo(originalCacheKey);
   }
@@ -142,12 +154,10 @@ class CacheableDatabaseTest {
    * Appends a row to the Patient table, creating a new Delta version with a newer timestamp.
    *
    * @param databasePath the path to the database
-   * @return the path to the Patient table
    */
-  private String appendToPatientTable(final String databasePath) {
+  private void appendToPatientTable(final String databasePath) {
     final String patientTablePath = databasePath + "/Patient.parquet";
     final DeltaTable patientTable = DeltaTable.forPath(sparkSession, patientTablePath);
     patientTable.toDF().limit(1).write().format("delta").mode("append").save(patientTablePath);
-    return patientTablePath;
   }
 }

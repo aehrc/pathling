@@ -24,6 +24,7 @@ import static org.mockito.Mockito.mock;
 import au.csiro.pathling.cache.CacheableDatabase;
 import au.csiro.pathling.errors.InvalidUserInputError;
 import au.csiro.pathling.errors.ResourceNotFoundError;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import au.csiro.pathling.operations.update.UpdateExecutor;
@@ -83,14 +84,17 @@ class DeleteProviderTest {
     updateExecutor =
         new UpdateExecutor(
             pathlingContext,
-            tempDatabasePath.toAbsolutePath().toString(),
+            new PathTableStore(
+                pathlingContext.getSpark(), tempDatabasePath.toAbsolutePath().toString()),
             cacheableDatabase,
             mock(QueryableDataSource.class));
 
     // Create DeleteExecutor with the temp database path.
     final DeleteExecutor deleteExecutor =
         new DeleteExecutor(
-            pathlingContext, tempDatabasePath.toAbsolutePath().toString(), cacheableDatabase);
+            new PathTableStore(
+                pathlingContext.getSpark(), tempDatabasePath.toAbsolutePath().toString()),
+            cacheableDatabase);
 
     // Create the DeleteProvider.
     deleteProvider = new DeleteProvider(configuration, deleteExecutor, fhirContext, Patient.class);

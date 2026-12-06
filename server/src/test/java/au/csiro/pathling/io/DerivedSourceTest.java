@@ -228,7 +228,10 @@ class DerivedSourceTest {
     storageConfiguration.setCacheDatasets(false);
     final QueryableDataSource baseSource = pathlingContext.read().delta(databasePath);
     return new DynamicDeltaSource(
-        pathlingContext, baseSource, sparkSession, databasePath, storageConfiguration);
+        pathlingContext,
+        baseSource,
+        new PathTableStore(sparkSession, databasePath),
+        storageConfiguration);
   }
 
   /** Creates the Patient table in the warehouse, from the encoded test data. */

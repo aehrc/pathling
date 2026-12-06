@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import au.csiro.pathling.config.StorageConfiguration;
 import au.csiro.pathling.io.DynamicDeltaSource;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import au.csiro.pathling.operations.compartment.PatientCompartmentService;
@@ -124,6 +125,9 @@ class ExportDataSourceBuilderDynamicTest {
     storageConfiguration.setCacheDatasets(false);
     final QueryableDataSource baseSource = pathlingContext.read().delta(databasePath);
     return new DynamicDeltaSource(
-        pathlingContext, baseSource, sparkSession, databasePath, storageConfiguration);
+        pathlingContext,
+        baseSource,
+        new PathTableStore(sparkSession, databasePath),
+        storageConfiguration);
   }
 }
