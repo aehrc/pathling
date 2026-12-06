@@ -332,7 +332,7 @@ of its T024 and T025, and its moved lines of T049.
       so every DSL test over a stored decimal. List the expectations this changes for the owner before
       changing them.
 - T032 (removed). FR-016a is dropped (R21, owner, 2026-12-03), so there is no guard on choice elements.
-- [ ] T033 [US5] Run every suite and update the expectations that pinned the stored text of `toString()`
+- [x] T033 [US5] Run every suite and update the expectations that pinned the stored text of `toString()`
       or the removal of invalid and out-of-range decimals, or SQL on FHIR decimal output. List the
       expected changes for the owner first, starting with
       `PrimitiveMetadataTest.aRepeatingDateTimeOrDecimalWithoutAValue`

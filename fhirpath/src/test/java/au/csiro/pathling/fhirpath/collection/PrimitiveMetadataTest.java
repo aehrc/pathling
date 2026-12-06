@@ -619,8 +619,9 @@ class PrimitiveMetadataTest {
 
   /**
    * A singular primitive outside a lambda reads from its metadata group only the fields it needs:
-   * its id and extensions, which decide whether it is an element where it has no value, and the
-   * annotations only where it is compared, never the group itself.
+   * its id and extensions, which decide whether it is an element where it has no value, and of the
+   * annotations only those it reads, never the group itself. An output date reads its lower bound,
+   * which decides whether it is valid (FR-017a), and a compared one reads both bounds.
    */
   @Test
   void aSingularPrimitiveReadsOnlyTheFieldsItNeeds() {
@@ -628,7 +629,7 @@ class PrimitiveMetadataTest {
         evaluate(annotated, ResourceType.PATIENT, "birthDate").toIdExternalValueDataset();
     assertThat(readSchema(output))
         .contains("_birthDate:struct<extension:")
-        .doesNotContain("__start")
+        .contains("__start")
         .doesNotContain("__end");
     final Dataset<Row> compared =
         evaluate(annotated, ResourceType.PATIENT, "birthDate < @1975").toIdExternalValueDataset();
