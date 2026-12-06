@@ -126,9 +126,11 @@ class CacheableDatabaseTest {
     // Call invalidate - this triggers an async refresh.
     cacheableDatabase.invalidate();
 
-    // Wait for the executor to process the task.
+    // Wait for the executor to process the task. The refresh reads the history of every table,
+    // which takes several seconds on a busy build machine, and this test is about the refresh
+    // completing rather than how long it takes.
     Awaitility.await()
-        .atMost(5, TimeUnit.SECONDS)
+        .atMost(30, TimeUnit.SECONDS)
         .pollInterval(100, TimeUnit.MILLISECONDS)
         .until(() -> executor.getThreadPoolExecutor().getCompletedTaskCount() >= 1);
 
