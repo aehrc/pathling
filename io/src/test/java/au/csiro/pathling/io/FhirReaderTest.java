@@ -17,6 +17,7 @@
 
 package au.csiro.pathling.io;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -26,6 +27,7 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
+import org.apache.spark.sql.types.StructType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -93,6 +95,52 @@ class FhirReaderTest {
             route ->
                 Stream.of("Bundle", "bundle", "BUNDLE", "patient", "NotAResource")
                     .map(type -> Arguments.of(route.get()[0], type, route.get()[1])));
+  }
+
+  /**
+   * Every route refuses {@code Bundle} as a type that may not be stored before its schema is
+   * checked, whether inferred or defined, because the check itself accepts the definition of any
+   * resource type, a bundle's included (T055). The documents are bundles and the schema complies
+   * with a bundle's definition, so a read that reached the check would pass it.
+   */
+  @ParameterizedTest(name = "{0} refuses Bundle")
+  @MethodSource("bundleRoutes")
+  void refusesBundleBeforeItsSchemaIsChecked(
+      @Nonnull final String route, @Nonnull final Consumer<String> read) {
+    final IllegalArgumentException error =
+        assertThrows(IllegalArgumentException.class, () -> read.accept("Bundle"));
+
+    assertEquals("A bundle is never stored as a resource type", error.getMessage());
+  }
+
+  @Nonnull
+  static Stream<Arguments> bundleRoutes() {
+    final FhirReader reader = TransformFixtures.fhirReader();
+    final Dataset<String> json =
+        TransformFixtures.spark()
+            .createDataset(
+                List.of("{\"resourceType\":\"Bundle\",\"type\":\"collection\"}"),
+                Encoders.STRING());
+    final Dataset<String> xml =
+        TransformFixtures.spark()
+            .createDataset(
+                List.of(
+                    "<Bundle xmlns=\"http://hl7.org/fhir\"><type value=\"collection\"/></Bundle>"),
+                Encoders.STRING());
+    final StructType schema = StructType.fromDDL("resourceType STRING, id STRING, type STRING");
+    return Stream.of(
+        route("json files", type -> reader.json().read(type, MISSING)),
+        route("json documents", type -> reader.json().read(type, json)),
+        route("json bundles", type -> reader.json().readBundles(type, json)),
+        route("xml files", type -> reader.xml().read(type, MISSING)),
+        route("xml documents", type -> reader.xml().read(type, xml)),
+        route("xml bundles", type -> reader.xml().readBundles(type, xml)),
+        route("json files with a schema", type -> reader.json().read(type, MISSING, schema)),
+        route("json documents with a schema", type -> reader.json().read(type, json, schema)),
+        route("json bundles with a schema", type -> reader.json().readBundles(type, json, schema)),
+        route("xml files with a schema", type -> reader.xml().read(type, MISSING, schema)),
+        route("xml documents with a schema", type -> reader.xml().read(type, xml, schema)),
+        route("xml bundles with a schema", type -> reader.xml().readBundles(type, xml, schema)));
   }
 
   @Nonnull

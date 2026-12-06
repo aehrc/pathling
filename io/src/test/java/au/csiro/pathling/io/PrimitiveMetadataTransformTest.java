@@ -19,6 +19,7 @@ package au.csiro.pathling.io;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import au.csiro.pathling.schema.SchemaConfiguration;
@@ -176,7 +177,8 @@ class PrimitiveMetadataTransformTest {
 
   /**
    * A group's content is checked against its own shape, without a finding (FR-063): what is not an
-   * id or an extension is not stored, and an id is stored as text whatever the source typed it as.
+   * id or an extension is not stored. An id the source typed as a number fails the schema check
+   * before anything is stored (FR-004).
    */
   @Test
   void storesOnlyTheIdAndExtensionsOfAGroup(@TempDir @Nonnull final Path directory) {
@@ -185,20 +187,21 @@ class PrimitiveMetadataTransformTest {
             "Patient",
             directory.resolve("bogus"),
             "{\"resourceType\":\"Patient\",\"id\":\"1\",\"_birthDate\":{\"bogus\":1}}");
-    final Dataset<Row> numeric =
-        storing(
-            "Patient",
-            directory.resolve("numeric"),
-            "{\"resourceType\":\"Patient\",\"id\":\"1\",\"_birthDate\":{\"id\":5,\"bogus\":1}}");
+    final Path numeric = directory.resolve("numeric");
 
     assertTrue(groups(bogus.schema()).isEmpty(), "a group holding neither is not stored");
     assertTrue(
         bogus.selectExpr("birthDate is null").first().getBoolean(0),
         "the primitive is stored as a typed null all the same");
-    final StructType group = (StructType) numeric.schema().apply("_birthDate").dataType();
-    assertEquals(List.of("id"), List.of(group.fieldNames()));
-    assertEquals("string", group.apply("id").dataType().typeName());
-    assertEquals("5", numeric.selectExpr("_birthDate.id").first().getString(0));
+    final NonConformantSchemaException error =
+        assertThrows(
+            NonConformantSchemaException.class,
+            () ->
+                storing(
+                    "Patient",
+                    numeric,
+                    "{\"resourceType\":\"Patient\",\"id\":\"1\",\"_birthDate\":{\"id\":5,\"bogus\":1}}"));
+    assertEquals("Patient: _birthDate.id: expected string, found bigint", error.getMessage());
   }
 
   /**

@@ -63,7 +63,8 @@ import org.springframework.beans.factory.annotation.Autowired;
  * Tests that the YAML suites load their FHIR resources with the schemas of the suite (path 1 of
  * R11, FR-021b): every case of a suite whose subject or input file is a FHIR resource is loaded
  * with one set of suite schemas, which is inferred from every file of the suite's resource
- * directory and every inline subject of the suite that is a FHIR resource.
+ * directory but its non-conformant fixtures, and every inline subject of the suite that is a FHIR
+ * resource.
  *
  * @author Piotr Szul
  */
@@ -79,7 +80,7 @@ class YamlTestArgumentProviderTest {
   @Nonnull
   static Stream<Arguments> suites() {
     return Stream.of(
-        arguments(YamlReferenceImplTest.class, 19), arguments(YamlFhirPathTest.class, 4));
+        arguments(YamlReferenceImplTest.class, 18), arguments(YamlFhirPathTest.class, 4));
   }
 
   @ParameterizedTest(name = "{0}")
@@ -150,12 +151,19 @@ class YamlTestArgumentProviderTest {
         .filter(method -> method.isAnnotationPresent(YamlTest.class));
   }
 
-  /** The contents of every file in the suite's resource directory. */
+  /**
+   * The contents of every file in the suite's resource directory but quantity-example.json, whose
+   * inferred schema fails the schema check, and which is therefore not a suite input (FR-019).
+   */
   @Nonnull
   private static List<String> resourceFiles(@Nonnull final Class<?> suiteClass) {
     final String base = suiteClass.getAnnotation(YamlTestConfiguration.class).resourceBase();
     try (final Stream<Path> files = Files.list(Path.of(getResourceAsUrl(base).toURI()))) {
-      return files.sorted().map(YamlTestArgumentProviderTest::read).toList();
+      return files
+          .filter(file -> !"quantity-example.json".equals(file.getFileName().toString()))
+          .sorted()
+          .map(YamlTestArgumentProviderTest::read)
+          .toList();
     } catch (final IOException e) {
       throw new UncheckedIOException(e);
     } catch (final URISyntaxException e) {

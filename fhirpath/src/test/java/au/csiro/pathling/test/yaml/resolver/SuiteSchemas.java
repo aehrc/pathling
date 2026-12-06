@@ -33,8 +33,10 @@ import org.apache.spark.sql.types.StructType;
 /**
  * The schemas a YAML suite loads its FHIR resources with (path 1 of R11, FR-021b): for each
  * resource type, the schema inferred from all of the suite's input resources of that type, which
- * are the input files of its resource directory and its inline FHIR subjects. Each schema is
- * derived on first use and kept for the life of the suite.
+ * are the input files of its resource directory and its inline FHIR subjects. An input file whose
+ * inferred schema fails the schema check is not one of them ({@link
+ * au.csiro.pathling.test.yaml.SuiteInputs}), so that it does not fail the schema of every resource
+ * of its type. Each schema is derived on first use and kept for the life of the suite.
  *
  * @author Piotr Szul
  */

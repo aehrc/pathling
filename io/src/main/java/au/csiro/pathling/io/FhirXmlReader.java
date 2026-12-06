@@ -18,6 +18,7 @@
 package au.csiro.pathling.io;
 
 import au.csiro.pathling.definition.DefinitionContext;
+import au.csiro.pathling.definition.ResourceDefinition;
 import au.csiro.pathling.schema.DefinitionCanonicalStructure;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
@@ -47,14 +48,17 @@ import org.apache.spark.sql.types.StructType;
  * as JSON's are with Spark's JSON inference. Cardinality and types come from the definitions, so a
  * repeating element that occurs once is stored as an array.
  *
- * <p>Ingest is in {@code trust} (owner, 2026-10-22): what does not conform is not checked, and what
- * is not stored is left out without a finding. A narrative is held to L2: written back out, it
- * parses to the same XHTML as the source. It is taken from the document by a streaming parse rather
- * than by Spark, which cannot tell markup from escaped text. The read fails, naming the document,
- * only where carrying on would be unsafe or would leave what the data is ambiguous: text after the
- * root or a second root, a document type declaration, and a root outside the FHIR namespace. A
- * document in the FHIR namespace under a prefix is read, and an element in another namespace,
- * outside a narrative, is left out rather than read as FHIR.
+ * <p>The schema Spark's XML inference gives is checked for structure before any row is stored, and
+ * the read fails where a singular element occurs more than once or where text stands at a path the
+ * definitions give a complex type (FR-005, R33). Beyond that, ingest is in {@code trust} (owner,
+ * 2026-10-22): what does not conform is not checked, and what is not stored is left out without a
+ * finding. A narrative is held to L2: written back out, it parses to the same XHTML as the source.
+ * It is taken from the document by a streaming parse rather than by Spark, which cannot tell markup
+ * from escaped text. The read fails, naming the document, only where carrying on would be unsafe or
+ * would leave what the data is ambiguous: text after the root or a second root, a document type
+ * declaration, and a root outside the FHIR namespace. A document in the FHIR namespace under a
+ * prefix is read, and an element in another namespace, outside a narrative, is left out rather than
+ * read as FHIR.
  */
 public final class FhirXmlReader implements FhirFormatReader {
 
@@ -125,6 +129,8 @@ public final class FhirXmlReader implements FhirFormatReader {
    * @param path the path to read from, which may name a file or a directory
    * @return the resources of that type, in this layout
    * @throws IllegalArgumentException if the type is {@code Bundle} or is not a resource type
+   * @throws NonConformantSchemaException if the schema inferred from the files does not comply with
+   *     the definitions
    */
   @Nonnull
   public Dataset<Row> read(@Nonnull final String resourceType, @Nonnull final String path) {
@@ -143,6 +149,7 @@ public final class FhirXmlReader implements FhirFormatReader {
       @Nonnull final String resourceType,
       @Nonnull final String path,
       @Nonnull final StructType schema) {
+    transformer.requireStorable(resourceType);
     return read(resourceType, spark.read().textFile(path), schema);
   }
 
@@ -159,8 +166,11 @@ public final class FhirXmlReader implements FhirFormatReader {
   @Nonnull
   public Dataset<Row> read(
       @Nonnull final String resourceType, @Nonnull final Dataset<String> documents) {
-    transformer.requireStorable(resourceType);
-    return inferredLayout(resourceType, prepared(resourceType, documents), null);
+    return inferredLayout(
+        transformer.requireStorable(resourceType),
+        resourceType,
+        prepared(resourceType, documents),
+        null);
   }
 
   /**
@@ -189,8 +199,8 @@ public final class FhirXmlReader implements FhirFormatReader {
   @Nonnull
   public Dataset<Row> readBundles(
       @Nonnull final String resourceType, @Nonnull final Dataset<String> bundles) {
-    transformer.requireStorable(resourceType);
     return inferredLayout(
+        transformer.requireStorable(resourceType),
         resourceType,
         BundleResource.resources(bundles, SPLIT, resourceType),
         functions.col(BundleResource.REFERENCES_COLUMN));
@@ -227,11 +237,13 @@ public final class FhirXmlReader implements FhirFormatReader {
   }
 
   /**
-   * Stores documents of one type, prepared for Spark, with the shape inferred from them, resolving
-   * their references through the resolutions beside them where they came from a bundle.
+   * Stores documents of one type, prepared for Spark, with the shape inferred from them once it has
+   * passed the structural check, resolving their references through the resolutions beside them
+   * where they came from a bundle.
    */
   @Nonnull
   private Dataset<Row> inferredLayout(
+      @Nonnull final ResourceDefinition resource,
       @Nonnull final String resourceType,
       @Nonnull final Dataset<Row> documents,
       @Nullable final Column references) {
@@ -243,11 +255,7 @@ public final class FhirXmlReader implements FhirFormatReader {
             .option(ROW_TAG, resourceType)
             .xml(documents.select(BundleResource.DOCUMENT_COLUMN).as(Encoders.STRING()))
             .schema();
-    final XmlIngestShape shape =
-        XmlIngestShape.of(
-            DefinitionCanonicalStructure.forResource(definitions, resourceType),
-            resourceType,
-            inferred);
+    final XmlIngestShape shape = XmlIngestShape.of(resource, resourceType, inferred);
     return toLayout(resourceType, documents, references, shape, transformer);
   }
 

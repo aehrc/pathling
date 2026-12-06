@@ -108,7 +108,7 @@ of its T024 and T025, and its moved lines of T049.
       for an integer, `string` for a decimal, and an array or a structure in the wrong place fail;
       undescribed fields pass. The failure of US1 scenario 1 asserts its exact text,
       `expected integer (inferred as bigint), found string` (FR-004, FR-006).
-- [ ] T007 [P] [US1] Test inferred reads over `nonconformant/schema/`, `nonconformant/empty/` and
+- [x] T007 [P] [US1] Test inferred reads over `nonconformant/schema/`, `nonconformant/empty/` and
       `nonconformant/passing/` in
       `io/…/io/SchemaCheckReadTest.java`, for JSON files, documents and bundles: US1 scenarios 1 to 6
       and 8, each failure raised before any row is stored, with a `SparkListener` showing no job beyond
@@ -177,15 +177,15 @@ of its T024 and T025, and its moved lines of T049.
 
     T006 and T007 assert these texts (FR-003 to FR-007).
 
-- [ ] T053 [US1] Leave `quantity-example.json` out of the schema the fhirpath-js suite infers, in
+- [x] T053 [US1] Leave `quantity-example.json` out of the schema the fhirpath-js suite infers, in
       `SuiteInputs` and `SuiteSchemas` (`fhirpath/src/test/java/au/csiro/pathling/test/yaml/`), as
       `AnnotationFreeSuiteTest.NON_CONFORMANT_FIXTURES` does. `SuiteSchemas.schemaFor`
       (`SuiteSchemas.java:78-86`) infers one QuestionnaireResponse schema across the suite's fixtures, so
       once T012 checks it, that one fixture fails inference for all of them (FR-019).
-- [ ] T012 [US1] Set `dropFieldIfAllNull` in `FhirJsonReader.json`, and check the inferred schema before
+- [x] T012 [US1] Set `dropFieldIfAllNull` in `FhirJsonReader.json`, and check the inferred schema before
       `toLayout` in the inferred `read(path)`, `read(documents)` and `readBundles`, in
       `io/src/main/java/au/csiro/pathling/io/FhirJsonReader.java` (FR-004).
-- [ ] T013 [US1] Check the schema Spark infers from XML for structure before it is shaped, in
+- [x] T013 [US1] Check the schema Spark infers from XML for structure before it is shaped, in
       `XmlIngestShape.of` (`io/src/main/java/au/csiro/pathling/io/XmlIngestShape.java`), as
       `FhirXmlReader`'s inferred layout calls it. Text where the definitions give a structure fails, like
       any other structural mismatch (FR-005, R33).

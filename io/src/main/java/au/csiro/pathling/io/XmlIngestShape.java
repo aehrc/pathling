@@ -21,6 +21,7 @@ import static au.csiro.pathling.utilities.SparkTypes.elementTypeOf;
 import static au.csiro.pathling.utilities.SparkTypes.fieldOf;
 
 import au.csiro.pathling.definition.ElementDefinition;
+import au.csiro.pathling.definition.ResourceDefinition;
 import au.csiro.pathling.schema.DefinitionCanonicalStructure;
 import au.csiro.pathling.schema.LayoutEntry;
 import au.csiro.pathling.schema.LayoutFields;
@@ -92,18 +93,23 @@ final class XmlIngestShape {
 
   /**
    * Plans the shape of the resources of one type, from the schema Spark's XML reader inferred from
-   * them.
+   * them, once that schema has passed the structural check (FR-005, R33).
    *
-   * @param resource the canonical structure of the type
+   * @param definition the definition of the type, which a caller obtains through {@link
+   *     StorableResourceType#require}, because the check accepts any resource type
    * @param resourceType the type
    * @param inferred the schema inferred from the documents
    * @return the plan
+   * @throws NonConformantSchemaException if a singular element occurs more than once, or if text is
+   *     found where the definitions give a complex type
    */
   @Nonnull
   static XmlIngestShape of(
-      @Nonnull final DefinitionCanonicalStructure resource,
+      @Nonnull final ResourceDefinition definition,
       @Nonnull final String resourceType,
       @Nonnull final StructType inferred) {
+    SchemaCheck.inferredXml(definition, inferred);
+    final DefinitionCanonicalStructure resource = DefinitionCanonicalStructure.of(definition, true);
     return new XmlIngestShape(
         resource, resourceType, parseStructure(resource, null, true, inferred));
   }

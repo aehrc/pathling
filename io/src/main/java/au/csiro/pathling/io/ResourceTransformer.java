@@ -23,6 +23,7 @@ import static au.csiro.pathling.utilities.SparkTypes.fieldOf;
 import au.csiro.pathling.definition.DefinitionContext;
 import au.csiro.pathling.definition.ElementDefinition;
 import au.csiro.pathling.definition.NodeDefinition;
+import au.csiro.pathling.definition.ResourceDefinition;
 import au.csiro.pathling.schema.DefinitionCanonicalStructure;
 import au.csiro.pathling.schema.LayoutEntry;
 import au.csiro.pathling.schema.LayoutFields;
@@ -210,10 +211,12 @@ final class ResourceTransformer {
    * and {@link #toLayout} asks again (FR-007).
    *
    * @param resourceType the resource type to check
+   * @return the definition of the resource type, which the schema a read infers is checked against
    * @throws IllegalArgumentException if the type is {@code Bundle} or is not a resource type
    */
-  void requireStorable(@Nonnull final String resourceType) {
-    StorableResourceType.require(definitions, resourceType);
+  @Nonnull
+  ResourceDefinition requireStorable(@Nonnull final String resourceType) {
+    return StorableResourceType.require(definitions, resourceType);
   }
 
   /**
