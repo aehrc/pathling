@@ -197,6 +197,26 @@ class InvalidateCacheIT {
         .is4xxClientError();
   }
 
+  // A caller that does not ask for FHIR JSON, such as curl with its default Accept header, gets the
+  // ETag as a plain JSON property instead of a Parameters resource.
+  @Test
+  @Order(5)
+  void plainJsonIsReturnedWithoutFhirAcceptHeader() {
+    final String currentEtag = invalidateCache();
+
+    webTestClient
+        .post()
+        .uri("http://localhost:" + port + "/fhir/$invalidate-cache")
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectHeader()
+        .contentTypeCompatibleWith("application/json")
+        .expectBody()
+        .jsonPath("$.etag")
+        .isEqualTo(currentEtag);
+  }
+
   // ---------------------------------------------------------------------------------------------
   // Helpers.
   // ---------------------------------------------------------------------------------------------

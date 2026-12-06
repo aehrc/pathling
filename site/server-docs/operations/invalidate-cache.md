@@ -21,6 +21,7 @@ restart.
 
 ```
 POST [FHIR endpoint]/$invalidate-cache
+Accept: application/fhir+json
 ```
 
 The request has no parameters, and no request body is required. The operation
@@ -29,9 +30,8 @@ is only available through `POST`, as it changes the state of the server.
 The operation:
 
 1. Reloads the dataset served for each resource type from its Delta table, so
-   that queries use the current schema of the table. Without this, a table
-   rewritten without a column it previously had would cause every query
-   against it to fail.
+   that queries use the current schema of the table, including any elements
+   added by another process.
 2. Clears the Spark cache, including cached resource datasets and search
    results.
 3. Recalculates the cache key from the latest update time across all Delta
@@ -43,10 +43,10 @@ warehouse.
 
 ## Response
 
-The response is a `Parameters` resource with an `etag` parameter. It holds the
-ETag that responses from the server will now carry, in the same form as the
-`ETag` response header, so it can be used directly in an `If-None-Match`
-header.
+When the request carries `Accept: application/fhir+json`, the response is a
+`Parameters` resource with an `etag` parameter. It holds the ETag that responses
+from the server will now carry, in the same form as the `ETag` response header,
+so it can be used directly in an `If-None-Match` header.
 
 ```json
 {
@@ -62,6 +62,12 @@ header.
 
 The `etag` parameter is omitted if the warehouse contains no Delta tables.
 
+With any other `Accept` header, or none, the response is plain JSON instead:
+
+```json
+{ "etag": "W/\"mi3k2x0g\"" }
+```
+
 If the data in the warehouse has not changed since the last write or
 invalidation, the returned ETag is the same as the previous one. HTTP caches
 holding responses with that ETag can continue to use them.
@@ -75,13 +81,11 @@ the cache key has changed, a new request starts a new job against the current
 data. Jobs that have already completed are not affected, and their results
 remain available for download.
 
-## Schema drift
+## Limitations
 
-A resource type whose table was found at startup to be behind the server's
-encoders, and could not be migrated (see `pathling.storage.schemaAutoMerge` in
-[configuration](../configuration#storage)), is not reloaded by this operation.
-Requests for that type continue to fail with an error describing the drift
-until the server is restarted.
+The operation does not handle a table that has been deleted from the warehouse
+altogether. Requests for that resource type fail until the server is
+restarted.
 
 ## Authorisation
 
