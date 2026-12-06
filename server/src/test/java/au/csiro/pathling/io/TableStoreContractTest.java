@@ -21,23 +21,22 @@ import static org.apache.spark.sql.functions.col;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import au.csiro.pathling.encoders.FhirEncoders;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.sink.DataSinkBuilder;
 import au.csiro.pathling.library.io.source.DatasetSource;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import io.delta.tables.DeltaTable;
 import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import java.util.Arrays;
 import java.util.List;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
+import org.apache.spark.sql.RowFactory;
 import org.apache.spark.sql.SaveMode;
 import org.apache.spark.sql.SparkSession;
-import org.hl7.fhir.instance.model.api.IBaseResource;
-import org.hl7.fhir.r4.model.Condition;
-import org.hl7.fhir.r4.model.Enumerations.AdministrativeGender;
-import org.hl7.fhir.r4.model.Patient;
+import org.apache.spark.sql.types.DataTypes;
+import org.apache.spark.sql.types.StructType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -50,11 +49,14 @@ import org.springframework.beans.factory.annotation.Autowired;
  */
 abstract class TableStoreContractTest {
 
+  private static final StructType SCHEMA =
+      new StructType()
+          .add("id", DataTypes.StringType, false)
+          .add("gender", DataTypes.StringType, true);
+
   @Autowired protected SparkSession sparkSession;
 
   @Autowired protected PathlingContext pathlingContext;
-
-  @Autowired protected FhirEncoders fhirEncoders;
 
   /**
    * Returns the store under test. It holds no tables at the start of each test.
@@ -143,8 +145,7 @@ abstract class TableStoreContractTest {
   void deltaTableSupportsMergeDeleteAndHistory() {
     store().save(patients("p1", "p2").write().mode(SaveMode.ErrorIfExists), "Patient");
 
-    final Dataset<Row> updates =
-        encode("Patient", patient("p2", AdministrativeGender.FEMALE), patient("p3", null));
+    final Dataset<Row> updates = rows(row("p2", "female"), row("p3", null));
     store()
         .deltaTable("Patient")
         .as("original")
@@ -173,7 +174,7 @@ abstract class TableStoreContractTest {
   void sinkWritesEachResourceTypeToItsOwnTable() {
     final DatasetSource source = new DatasetSource(pathlingContext);
     source.dataset("Patient", patients("p1"));
-    source.dataset("Condition", encode("Condition", condition("c1")));
+    source.dataset("Condition", rows(row("c1", null)));
 
     store().save(new DataSinkBuilder(pathlingContext, source).saveMode("overwrite"));
 
@@ -189,9 +190,7 @@ abstract class TableStoreContractTest {
     store().save(patients("p1", "p2").write().mode(SaveMode.ErrorIfExists), "Patient");
 
     final DatasetSource merged = new DatasetSource(pathlingContext);
-    merged.dataset(
-        "Patient",
-        encode("Patient", patient("p2", AdministrativeGender.FEMALE), patient("p3", null)));
+    merged.dataset("Patient", rows(row("p2", "female"), row("p3", null)));
     store().save(new DataSinkBuilder(pathlingContext, merged).saveMode("merge"));
 
     assertThat(ids(store().read("Patient"))).containsExactlyInAnyOrder("p1", "p2", "p3");
@@ -232,36 +231,25 @@ abstract class TableStoreContractTest {
 
   // ---- helpers ----
 
-  /** Encodes Patient resources with the given identifiers and a male gender. */
+  /**
+   * Creates rows with the given identifiers and a male gender. The store does not depend on the
+   * shape of the data it holds, so these tests use two columns rather than the full schema of a
+   * FHIR resource, which is far slower to write.
+   */
   @Nonnull
   protected Dataset<Row> patients(@Nonnull final String... ids) {
-    return encode(
-        "Patient",
-        Arrays.stream(ids)
-            .map(id -> patient(id, AdministrativeGender.MALE))
-            .toArray(IBaseResource[]::new));
+    return rows(Arrays.stream(ids).map(id -> row(id, "male")).toArray(Row[]::new));
   }
 
-  /** Encodes the given resources with the current encoder for their type. */
+  /** Creates a dataset of the given rows, with an {@code id} and a {@code gender} column. */
   @Nonnull
-  protected Dataset<Row> encode(
-      @Nonnull final String resourceCode, @Nonnull final IBaseResource... resources) {
-    return sparkSession.createDataset(List.of(resources), fhirEncoders.of(resourceCode)).toDF();
+  protected Dataset<Row> rows(@Nonnull final Row... rows) {
+    return sparkSession.createDataFrame(List.of(rows), SCHEMA);
   }
 
   @Nonnull
-  private static Patient patient(@Nonnull final String id, final AdministrativeGender gender) {
-    final Patient patient = new Patient();
-    patient.setId(id);
-    patient.setGender(gender);
-    return patient;
-  }
-
-  @Nonnull
-  private static Condition condition(@Nonnull final String id) {
-    final Condition condition = new Condition();
-    condition.setId(id);
-    return condition;
+  protected static Row row(@Nonnull final String id, @Nullable final String gender) {
+    return RowFactory.create(id, gender);
   }
 
   /** Collects the logical identifiers of the rows in a dataset. */
