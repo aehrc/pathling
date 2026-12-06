@@ -322,7 +322,7 @@ of its T024 and T025, and its moved lines of T049.
       `StoredDecimalComparator.deduplicationKey`, each kept apart from a valid value's key, in
       `fhirpath/…/fhirpath/comparison/TemporalComparator.java` and
       `fhirpath/…/fhirpath/comparison/StoredDecimalComparator.java` (FR-015.3).
-- [ ] T031 [US5] Output the stored text of every valid stored decimal the System decimal holds, and
+- [x] T031 [US5] Output the stored text of every valid stored decimal the System decimal holds, and
       leave out an invalid one or one beyond `DECIMAL(38,6)`, which has no System value, singular and in
       array output, in `DecimalCollection.toExternalValue` (`DecimalCollection.java:312`), the SQL on FHIR
       output (FR-017, FR-017a, R28, R29). Only `toExternalValue` changes. `getOutputColumn`
