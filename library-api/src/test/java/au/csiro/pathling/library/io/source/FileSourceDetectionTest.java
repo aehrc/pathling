@@ -21,7 +21,6 @@ import static au.csiro.pathling.library.io.LayoutFixtures.newPatients;
 import static au.csiro.pathling.library.io.LayoutFixtures.previousPatients;
 import static au.csiro.pathling.library.io.LayoutFixtures.writeDelta;
 import static au.csiro.pathling.library.io.LayoutFixtures.writeParquet;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -83,6 +82,10 @@ class FileSourceDetectionTest {
           + "earlier layout cannot be converted in place. Where the data is a directory of "
           + "files, the directory holds files of the earlier layout: remove them, or "
           + "re-import their data from its source.";
+
+  /** The refusal of data in the previous layout by the stored schema check (R30). */
+  private static final String PREVIOUS_LAYOUT_CHECK_FAILURE =
+      "Patient: id_versioned: expected no field (not described by the definitions), found string";
 
   @TempDir static Path root;
 
@@ -238,21 +241,27 @@ class FileSourceDetectionTest {
         error.getMessage());
   }
 
-  // T043: the opt-out permits the read, and is scoped to one source.
+  // T043: the opt-out is scoped to one source; the stored check still refuses the previous layout.
 
-  /** With detection disabled, data in the previous layout is read as stored. */
+  /**
+   * With detection disabled, data in the previous layout is refused by the stored schema check
+   * instead, with its generic message (R30).
+   */
   @ParameterizedTest
   @EnumSource(Kind.class)
-  void optOutPermitsTheRead(@Nonnull final Kind kind) {
-    final Dataset<Row> patients = source(kind, true, false).read("Patient");
+  void optOutLeavesThePreviousLayoutToTheStoredCheck(@Nonnull final Kind kind) {
+    final QueryableDataSource source = source(kind, true, false);
 
-    assertTrue(List.of(patients.schema().fieldNames()).contains("id_versioned"));
-    assertEquals(1, patients.count());
+    final NonConformantSchemaException error =
+        assertThrows(NonConformantSchemaException.class, () -> source.read("Patient"));
+
+    assertEquals(PREVIOUS_LAYOUT_CHECK_FAILURE, error.getMessage());
   }
 
   /**
    * Disabling detection for one source leaves another source over the same data, and the builder it
-   * came from, detecting.
+   * came from, detecting: the opted-out source is refused by the stored schema check, the detecting
+   * one by the detector.
    */
   @ParameterizedTest
   @EnumSource(Kind.class)
@@ -260,18 +269,30 @@ class FileSourceDetectionTest {
     final QueryableDataSource optedOut = source(kind, true, false);
     final QueryableDataSource detecting = source(kind, true, true);
 
-    assertDoesNotThrow(() -> optedOut.read("Patient").count());
+    final NonConformantSchemaException error =
+        assertThrows(NonConformantSchemaException.class, () -> optedOut.read("Patient"));
+    assertEquals(PREVIOUS_LAYOUT_CHECK_FAILURE, error.getMessage());
     assertThrows(UnsupportedLayoutException.class, () -> detecting.read("Patient"));
   }
 
-  /** The opt-out survives the operations that build a new source from an existing one. */
+  /**
+   * The opt-out survives the operations that build a new source from an existing one: a derived
+   * source is refused by the stored schema check rather than by the detector.
+   */
   @ParameterizedTest
   @EnumSource(Kind.class)
   void optOutSurvivesDerivedSources(@Nonnull final Kind kind) {
     final QueryableDataSource source = source(kind, true, false);
 
-    assertEquals(1, source.cache().read("Patient").count());
-    assertEquals(1, source.filterByResourceType("Patient"::equals).read("Patient").count());
+    final NonConformantSchemaException cached =
+        assertThrows(NonConformantSchemaException.class, () -> source.cache().read("Patient"));
+    final NonConformantSchemaException filtered =
+        assertThrows(
+            NonConformantSchemaException.class,
+            () -> source.filterByResourceType("Patient"::equals).read("Patient"));
+
+    assertEquals(PREVIOUS_LAYOUT_CHECK_FAILURE, cached.getMessage());
+    assertEquals(PREVIOUS_LAYOUT_CHECK_FAILURE, filtered.getMessage());
   }
 
   /** The builder detects by default, and disabling detection returns a new builder. */

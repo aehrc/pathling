@@ -375,6 +375,10 @@ previous_layout_refusal <- paste0(
   "The Patient data is stored in the layout written by earlier releases of Pathling"
 )
 
+previous_layout_check_failure <- paste0(
+  "Patient: id_versioned: expected no field (not described by the definitions), found string"
+)
+
 # Writes Patients carrying the root versioned id that the layout of earlier releases stores beside
 # every resource id, through the given kind of storage, and returns a function that opens a data
 # source over them, taking the layout detection setting.
@@ -419,15 +423,19 @@ for (kind in c("parquet", "delta", "tables")) {
     expect_error(open_source(TRUE) %>% ds_read("Patient"), previous_layout_refusal)
   })
 
-  test_that(paste("layout detection opt-out permits the read from", kind), {
+  # With layout detection disabled, the stored schema check refuses the previous layout (R30).
+  test_that(paste(
+    "layout detection opt-out leaves the previous layout to the stored check from", kind
+  ), {
     spark <- def_spark()
     pc <- def_pathling_context(spark)
     open_source <- write_previous_layout(spark, pc, kind)
 
-    patients <- open_source(FALSE) %>% ds_read("Patient")
-
-    expect_true("id_versioned" %in% colnames(patients))
-    expect_equal(sparklyr::sdf_nrow(patients), 1)
+    expect_error(
+      open_source(FALSE) %>% ds_read("Patient"),
+      previous_layout_check_failure,
+      fixed = TRUE
+    )
   })
 }
 
@@ -438,7 +446,8 @@ test_that("layout detection opt-out is scoped to one source", {
   opted_out <- open_source(FALSE)
   detecting <- open_source(TRUE)
 
-  expect_equal(sparklyr::sdf_nrow(opted_out %>% ds_read("Patient")), 1)
+  # The opted-out source is refused by the stored schema check, the detecting one by the detector.
+  expect_error(opted_out %>% ds_read("Patient"), previous_layout_check_failure, fixed = TRUE)
   expect_error(detecting %>% ds_read("Patient"), previous_layout_refusal)
 })
 

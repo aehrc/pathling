@@ -23,6 +23,7 @@ from uuid import uuid4
 
 from flask import Response
 from py4j.protocol import Py4JJavaError
+from pyspark.errors import IllegalArgumentException
 from pyspark.sql import DataFrame, Row
 from pyspark.sql.types import StructType
 from pytest import fixture, mark, raises
@@ -271,6 +272,11 @@ PREVIOUS_LAYOUT_REFUSAL = (
     "The Patient data is stored in the layout written by earlier releases of Pathling"
 )
 
+PREVIOUS_LAYOUT_CHECK_FAILURE = (
+    "Patient: id_versioned: expected no field (not described by the definitions), "
+    "found string"
+)
+
 
 def write_previous_layout(pathling_ctx, kind: str, warehouse: str):
     """
@@ -314,22 +320,36 @@ def test_previous_layout_is_refused(kind, func_temp_dir, pathling_ctx):
 
 
 @mark.parametrize("kind", ["parquet", "delta", "tables"])
-def test_layout_detection_opt_out_permits_the_read(kind, func_temp_dir, pathling_ctx):
+def test_layout_detection_opt_out_leaves_previous_layout_to_stored_check(
+    kind, func_temp_dir, pathling_ctx
+):
+    """
+    With layout detection disabled, data in the previous layout is refused by the stored
+    schema check instead, with its generic message (R30).
+    """
     open_source = write_previous_layout(pathling_ctx, kind, func_temp_dir)
 
-    patients = open_source(False).read("Patient")
+    with raises(IllegalArgumentException) as error:
+        open_source(False).read("Patient")
 
-    assert "id_versioned" in patients.columns
-    assert patients.count() == 1
+    assert PREVIOUS_LAYOUT_CHECK_FAILURE in str(error.value)
 
 
 def test_layout_detection_opt_out_is_scoped_to_one_source(func_temp_dir, pathling_ctx):
+    """
+    Disabling layout detection for one source leaves another source over the same data
+    detecting: the opted-out source is refused by the stored schema check, the detecting one
+    by the detector.
+    """
     open_source = write_previous_layout(pathling_ctx, "parquet", func_temp_dir)
     opted_out = open_source(False)
 
-    assert opted_out.read("Patient").count() == 1
-    with raises(Py4JJavaError):
+    with raises(IllegalArgumentException) as error:
+        opted_out.read("Patient")
+    assert PREVIOUS_LAYOUT_CHECK_FAILURE in str(error.value)
+    with raises(Py4JJavaError) as detected:
         pathling_ctx.read.parquet(func_temp_dir).read("Patient")
+    assert PREVIOUS_LAYOUT_REFUSAL in str(detected.value)
 
 
 @mark.parametrize("layout_detection", [True, False])
