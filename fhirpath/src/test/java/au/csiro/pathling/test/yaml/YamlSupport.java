@@ -490,7 +490,8 @@ public class YamlSupport {
    * rule of the schema check (FR-007): each primitive at the type the layout stores it at, a
    * decimal among them as text, and each complex element, a Coding or a Quantity included, as a
    * structure of its own elements. An element whose only value is null has the null type, which the
-   * layout does not store, so it is left out of the schema and is absent.
+   * layout does not store, so it is left out of the schema and is absent; so is a complex element
+   * whose elements are all left out.
    *
    * @param resourceDefinition the definition derived from the subject
    * @return the schema of the subject
@@ -524,12 +525,12 @@ public class YamlSupport {
                           () ->
                               new IllegalArgumentException(
                                   "No stored type for " + primitive.getFhirType()))));
-      case final DefaultCompositeDefinition composite ->
-          Stream.of(
-              structField(
-                  composite.getName(),
-                  composite.isRepeating(),
-                  layoutStruct(composite.getChildren())));
+      case final DefaultCompositeDefinition composite -> {
+        final StructType struct = layoutStruct(composite.getChildren());
+        yield struct.isEmpty()
+            ? Stream.empty()
+            : Stream.of(structField(composite.getName(), composite.isRepeating(), struct));
+      }
       case final DefaultChoiceDefinition choice ->
           Stream.of(
               layoutStruct(
