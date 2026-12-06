@@ -108,14 +108,14 @@ of its T024 and T025, and its moved lines of T049.
       for an integer, `string` for a decimal, and an array or a structure in the wrong place fail;
       undescribed fields pass. The failure of US1 scenario 1 asserts its exact text,
       `expected integer (inferred as bigint), found string` (FR-004, FR-006).
-- [ ] T007 [P] [US1] Test inferred reads over `nonconformant/schema/`, `nonconformant/empty/` and
+- [x] T007 [P] [US1] Test inferred reads over `nonconformant/schema/`, `nonconformant/empty/` and
       `nonconformant/passing/` in
       `io/…/io/SchemaCheckReadTest.java`, for JSON files, documents and bundles: US1 scenarios 1 to 6
       and 8, each failure raised before any row is stored, with a `SparkListener` showing no job beyond
       inference, and scenario 1's error holding the exact text
       `expected integer (inferred as bigint), found string`. Add the XML cases of scenario 7, read as
       documents and as bundles, text where a structure is expected included (FR-003 to FR-006, R33).
-- [ ] T008 [P] [US1] Test defined schemas in `io/…/io/DefinedSchemaReadTest.java` and
+- [x] T008 [P] [US1] Test defined schemas in `io/…/io/DefinedSchemaReadTest.java` and
       `io/…/io/DefinedSchemaLogicTest.java`: a schema with an undescribed field, or with
       `multipleBirthInteger` as `long`, fails every JSON and XML read with no Spark job, and its
       annotation fields are not refused (US1 scenario 9; #2881's T007, T008 and T015 refusal cases).
@@ -177,19 +177,19 @@ of its T024 and T025, and its moved lines of T049.
 
     T006 and T007 assert these texts (FR-003 to FR-007).
 
-- [ ] T053 [US1] Leave `quantity-example.json` out of the schema the fhirpath-js suite infers, in
+- [x] T053 [US1] Leave `quantity-example.json` out of the schema the fhirpath-js suite infers, in
       `SuiteInputs` and `SuiteSchemas` (`fhirpath/src/test/java/au/csiro/pathling/test/yaml/`), as
       `AnnotationFreeSuiteTest.NON_CONFORMANT_FIXTURES` does. `SuiteSchemas.schemaFor`
       (`SuiteSchemas.java:78-86`) infers one QuestionnaireResponse schema across the suite's fixtures, so
       once T012 checks it, that one fixture fails inference for all of them (FR-019).
-- [ ] T012 [US1] Set `dropFieldIfAllNull` in `FhirJsonReader.json`, and check the inferred schema before
+- [x] T012 [US1] Set `dropFieldIfAllNull` in `FhirJsonReader.json`, and check the inferred schema before
       `toLayout` in the inferred `read(path)`, `read(documents)` and `readBundles`, in
       `io/src/main/java/au/csiro/pathling/io/FhirJsonReader.java` (FR-004).
-- [ ] T013 [US1] Check the schema Spark infers from XML for structure before it is shaped, in
+- [x] T013 [US1] Check the schema Spark infers from XML for structure before it is shaped, in
       `XmlIngestShape.of` (`io/src/main/java/au/csiro/pathling/io/XmlIngestShape.java`), as
       `FhirXmlReader`'s inferred layout calls it. Text where the definitions give a structure fails, like
       any other structural mismatch (FR-005, R33).
-- [ ] T052 [US1] Make `YamlSupport.definitionToStruct` give the layout's types, so that the DSL and YAML
+- [x] T052 [US1] Make `YamlSupport.definitionToStruct` give the layout's types, so that the DSL and YAML
       subjects pass T014's check. `ArbitraryObjectResolverFactory` (`:74-86`) reads each subject with the
       schema it gives, and its `FHIR_TO_SQL` (`YamlSupport.java:192-205`) maps a decimal to
       `DecimalCollection.getDecimalType()`, a Quantity to `QuantityEncoding.dataType()`, a Coding to
@@ -198,7 +198,7 @@ of its T024 and T025, and its moved lines of T049.
       of the generated schema, and so is absent. A decimal subject changes from `DECIMAL(38,6)` to text,
       which can change DSL and YAML results; list every expectation that changes for the owner before
       changing it (FR-007; owner approval).
-- [ ] T014 [US1] Check every defined schema by the layout rule in `DefinedSchemaLogic.observedShape`
+- [x] T014 [US1] Check every defined schema by the layout rule in `DefinedSchemaLogic.observedShape`
       (`io/src/main/java/au/csiro/pathling/io/DefinedSchemaLogic.java`), which every defined read and
       `DefinedSchemaReads.layoutSchema` reach (FR-007; #2881's FR-006b and T015).
 - [ ] T015 [US1] Check every stored schema where its type's dataset is built, after `LayoutDetector.check`

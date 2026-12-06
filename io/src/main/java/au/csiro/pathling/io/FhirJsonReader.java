@@ -17,6 +17,7 @@
 
 package au.csiro.pathling.io;
 
+import au.csiro.pathling.definition.ResourceDefinition;
 import jakarta.annotation.Nonnull;
 import java.util.List;
 import java.util.Map;
@@ -39,10 +40,12 @@ import org.apache.spark.sql.types.StructType;
  *
  * <p>Types, cardinality and field order come from the definitions, and what the text carries
  * decides only which elements are present (FR-008, FR-012). Text that is not JSON at all fails the
- * read. The input is assumed to conform to the definitions and nothing else is checked: where it
- * does not, the outcome is undefined, and the read may fail, a value may become null or wrong, or
- * an element may be stored in a shape the definitions do not declare (ingest in {@code trust},
- * FR-063).
+ * read. A read without a schema checks the schema Spark infers against the definitions before any
+ * row is stored, and fails where it does not comply (FR-004); a field that holds only {@code null},
+ * {@code []} or {@code {}} in every row is left out of it, and so is absent (R18). Beyond that, the
+ * input is assumed to conform to the definitions: where it does not, the outcome is undefined, and
+ * the read may fail, a value may become null or wrong, or an element may be stored in a shape the
+ * definitions do not declare (ingest in {@code trust}, FR-063).
  *
  * <p>Every resource read in one call is of that one type. This is not checked: a document of
  * another type is read as though it were of the named type, which is non-conformant input with the
@@ -70,6 +73,13 @@ public final class FhirJsonReader implements FhirFormatReader {
    * is a silent truncation rather than an ignored field.
    */
   @Nonnull private static final String FAIL_FAST = "FAILFAST";
+
+  /**
+   * The reader option that leaves out of an inferred schema a field holding only {@code null},
+   * {@code []} or {@code {}} in every row, which inference would otherwise type as text or as an
+   * array of text, so that such a field is absent rather than failing the schema check (R18).
+   */
+  @Nonnull private static final String DROP_FIELD_IF_ALL_NULL = "dropFieldIfAllNull";
 
   /**
    * Matches a document that holds a character other than JSON whitespace. Only the space, tab,
@@ -115,11 +125,13 @@ public final class FhirJsonReader implements FhirFormatReader {
    * @param path the path to read from, which may name a file or a directory
    * @return the resources, in this layout
    * @throws IllegalArgumentException if the type is {@code Bundle} or is not a resource type
+   * @throws NonConformantSchemaException if the schema inferred from the files does not comply with
+   *     the definitions
    */
   @Nonnull
   public Dataset<Row> read(@Nonnull final String resourceType, @Nonnull final String path) {
-    transformer.requireStorable(resourceType);
-    return transformer.toLayout(resourceType, json(spark).json(path));
+    final ResourceDefinition resource = transformer.requireStorable(resourceType);
+    return transformer.toLayout(resourceType, conforming(resource, json(spark).json(path)));
   }
 
   /**
@@ -149,8 +161,9 @@ public final class FhirJsonReader implements FhirFormatReader {
   @Nonnull
   public Dataset<Row> read(
       @Nonnull final String resourceType, @Nonnull final Dataset<String> documents) {
-    transformer.requireStorable(resourceType);
-    return transformer.toLayout(resourceType, json(documents.sparkSession()).json(documents));
+    final ResourceDefinition resource = transformer.requireStorable(resourceType);
+    return transformer.toLayout(
+        resourceType, conforming(resource, json(documents.sparkSession()).json(documents)));
   }
 
   /**
@@ -208,12 +221,13 @@ public final class FhirJsonReader implements FhirFormatReader {
   @Nonnull
   public Dataset<Row> readBundles(
       @Nonnull final String resourceType, @Nonnull final Dataset<String> bundles) {
-    transformer.requireStorable(resourceType);
+    final ResourceDefinition resource = transformer.requireStorable(resourceType);
     final Dataset<Row> resources = BundleResource.resources(bundles, SPLIT, resourceType);
     final StructType observed =
         json(bundles.sparkSession())
             .json(resources.select(BundleResource.DOCUMENT_COLUMN).as(Encoders.STRING()))
             .schema();
+    SchemaCheck.inferredJson(resource, observed);
     return stored(resourceType, resources, observed, transformer);
   }
 
@@ -289,8 +303,19 @@ public final class FhirJsonReader implements FhirFormatReader {
         : functions.from_json(text, observed, Map.of(READ_MODE, FAIL_FAST));
   }
 
+  /**
+   * Checks the schema Spark inferred from resources of a type against the definitions, before any
+   * row is stored (FR-004), returning the resources.
+   */
+  @Nonnull
+  private static Dataset<Row> conforming(
+      @Nonnull final ResourceDefinition resource, @Nonnull final Dataset<Row> inferred) {
+    SchemaCheck.inferredJson(resource, inferred.schema());
+    return inferred;
+  }
+
   @Nonnull
   private static DataFrameReader json(@Nonnull final SparkSession session) {
-    return session.read().option(READ_MODE, FAIL_FAST);
+    return session.read().option(READ_MODE, FAIL_FAST).option(DROP_FIELD_IF_ALL_NULL, true);
   }
 }

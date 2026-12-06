@@ -39,12 +39,24 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
 /**
  * The input resources of a YAML suite (path 1 of R11, FR-021b), which its suite schemas are
  * inferred from. A suite is a test class: its inputs are every file in the resource directory its
- * {@code YamlTestConfiguration} names, and the subject of each of its YAML files that is a FHIR
- * resource.
+ * {@code YamlTestConfiguration} names, but for the non-conformant fixtures, and the subject of each
+ * of its YAML files that is a FHIR resource.
  *
  * @author Piotr Szul
  */
 public final class SuiteInputs {
+
+  /**
+   * The input files that are left out of a suite's inputs, and so of the schemas inferred from
+   * them, because the schema inferred from each fails the schema check (FR-019, R16). In
+   * quantity-example.json, QuestionnaireResponse.item.answer is an object where FHIR JSON requires
+   * an array, so a schema inferred across it and the suite's other QuestionnaireResponse resources
+   * would fail for all of them. A case over such a file still loads it, and fails.
+   *
+   * <p>Other tests that read the suites' input files leave out the same files.
+   */
+  @Nonnull
+  public static final List<String> NON_CONFORMANT_FIXTURES = List.of("quantity-example.json");
 
   private SuiteInputs() {}
 
@@ -96,7 +108,13 @@ public final class SuiteInputs {
   @Nonnull
   private static Stream<String> filesIn(@Nonnull final String base) {
     try (final Stream<Path> files = Files.list(Path.of(getResourceAsUrl(base).toURI()))) {
-      return files.filter(Files::isRegularFile).sorted().map(SuiteInputs::read).toList().stream();
+      return files
+          .filter(Files::isRegularFile)
+          .filter(file -> !NON_CONFORMANT_FIXTURES.contains(file.getFileName().toString()))
+          .sorted()
+          .map(SuiteInputs::read)
+          .toList()
+          .stream();
     } catch (final IOException e) {
       throw new UncheckedIOException(e);
     } catch (final URISyntaxException e) {

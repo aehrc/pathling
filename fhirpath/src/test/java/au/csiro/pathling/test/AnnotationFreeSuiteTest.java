@@ -31,6 +31,7 @@ import au.csiro.pathling.schema.LayoutEntry;
 import au.csiro.pathling.schema.LayoutFields;
 import au.csiro.pathling.test.datasource.PrunedSchemaReader;
 import au.csiro.pathling.test.layout.PofDatasets;
+import au.csiro.pathling.test.yaml.SuiteInputs;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.Nonnull;
@@ -123,13 +124,6 @@ class AnnotationFreeSuiteTest {
   /** The directories holding the resources the conformance suites evaluate over. */
   private static final List<String> CONFORMANCE_CORPORA =
       List.of("/fhirpath-js/resources", "/fhirpath-ptl/resources");
-
-  /**
-   * Fixtures that are not conformant FHIR, which ingest under {@code trust} cannot read. In
-   * quantity-example.json, QuestionnaireResponse.item.answer is an object where FHIR JSON requires
-   * an array. They are read again once ingest tolerates such input (ticket 26).
-   */
-  private static final List<String> NON_CONFORMANT_FIXTURES = List.of("quantity-example.json");
 
   private static final List<String> PATIENTS =
       List.of(
@@ -540,7 +534,9 @@ class AnnotationFreeSuiteTest {
       try (final Stream<Path> listing = Files.list(dir)) {
         listing
             .filter(file -> file.toString().endsWith(".json"))
-            .filter(file -> !NON_CONFORMANT_FIXTURES.contains(file.getFileName().toString()))
+            .filter(
+                file ->
+                    !SuiteInputs.NON_CONFORMANT_FIXTURES.contains(file.getFileName().toString()))
             .sorted()
             .forEach(files::add);
       }
