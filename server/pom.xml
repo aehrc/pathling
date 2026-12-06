@@ -42,7 +42,15 @@
     <pathling.sparkVersion>4.0.2</pathling.sparkVersion>
     <pathling.hadoopVersion>3.4.1</pathling.hadoopVersion>
     <pathling.scalaVersion>2.13</pathling.scalaVersion>
-    <pathling.deltaVersion>4.0.1</pathling.deltaVersion>
+    <!-- The Spark minor version that the Delta and Unity Catalog artifacts are built against.
+         From Delta 4.1 the unsuffixed delta-spark artifact tracks the newest Spark release, and
+         builds for earlier Spark versions carry the Spark version in the artifact name. Must
+         match the major and minor version of pathling.sparkVersion. -->
+    <pathling.sparkCompatVersion>4.0</pathling.sparkCompatVersion>
+    <pathling.deltaVersion>4.4.1</pathling.deltaVersion>
+    <!-- Each Delta release is built against one Unity Catalog release, which delta-storage
+         declares as a dependency. Keep this in step with it when changing the Delta version. -->
+    <pathling.unityCatalogVersion>0.6.0</pathling.unityCatalogVersion>
     <pathling.nettyVersion>4.1.137.Final</pathling.nettyVersion>
     <pathling.httpClient5Version>5.6.4</pathling.httpClient5Version>
     <pathling.httpCore5Version>5.4.3</pathling.httpCore5Version>
@@ -88,6 +96,64 @@
   </repositories>
 
   <dependencies>
+    <!-- Delta Lake. delta-storage is declared ahead of library-runtime on purpose.
+
+         library-runtime is a shaded JAR that carries its own copy of two Delta packages, from the
+         earlier Delta release that the Pathling library is built against: io.delta.storage and
+         io.delta.kernel. The class path follows the order of declaration (including in the Docker
+         image, which is started from the class path file written by Jib), so where a class is in
+         two places, the first declaration wins. The two packages need opposite answers:
+
+         - io.delta.storage must come from this Delta release, because delta-spark calls it. With
+           the copy in library-runtime, reading a table with catalog-managed commits fails with an
+           AbstractMethodError. Hence delta-storage comes first.
+         - io.delta.kernel must stay as the copy in library-runtime, because the terminology store
+           in the Pathling library calls kernel methods that later releases changed. Hence the
+           kernel artifacts of this Delta release are excluded. delta-spark only uses the kernel in
+           its v2 connector, which the server turns off (see Spark.java).
+
+         DeltaClassPathTest guards both. All of this can be removed, along with the connector
+         setting, once library-runtime no longer bundles Delta classes.
+
+         The remaining exclusions keep these declarations from changing anything else: each
+         excluded artifact is also supplied by Spark, at the version Spark is built against. -->
+    <dependency>
+      <groupId>io.delta</groupId>
+      <artifactId>delta-storage</artifactId>
+      <version>${pathling.deltaVersion}</version>
+      <exclusions>
+        <!-- Brought in by the Unity Catalog client. The server logs through Logback; a second
+             SLF4J binding would compete with it. -->
+        <exclusion>
+          <groupId>org.apache.logging.log4j</groupId>
+          <artifactId>log4j-slf4j2-impl</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>io.delta</groupId>
+      <artifactId>delta-spark_${pathling.sparkCompatVersion}_${pathling.scalaVersion}</artifactId>
+      <version>${pathling.deltaVersion}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>io.delta</groupId>
+          <artifactId>delta-kernel-api</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>io.delta</groupId>
+          <artifactId>delta-kernel-defaults</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>io.delta</groupId>
+          <artifactId>delta-kernel-unitycatalog</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.scala-lang</groupId>
+          <artifactId>scala-library</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+
     <!-- Pathling -->
     <dependency>
       <groupId>au.csiro.pathling</groupId>
@@ -216,10 +282,40 @@
       <artifactId>bundle</artifactId>
       <version>${pathling.awsSdkVersion}</version>
     </dependency>
+    <!-- The Unity Catalog Spark client, which lets pathling.storage.catalogSchema name a schema
+         in a Unity Catalog metastore (including Databricks) through a spark.sql.catalog.*
+         setting. -->
     <dependency>
-      <groupId>io.delta</groupId>
-      <artifactId>delta-spark_${pathling.scalaVersion}</artifactId>
-      <version>${pathling.deltaVersion}</version>
+      <groupId>io.unitycatalog</groupId>
+      <artifactId>unitycatalog-spark_${pathling.sparkCompatVersion}_${pathling.scalaVersion}</artifactId>
+      <version>${pathling.unityCatalogVersion}</version>
+      <exclusions>
+        <!-- The ANTLR tool is only needed to generate parsers; Spark supplies the runtime. -->
+        <exclusion>
+          <groupId>org.antlr</groupId>
+          <artifactId>antlr4</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.slf4j</groupId>
+          <artifactId>slf4j-api</artifactId>
+        </exclusion>
+        <!-- The server logs through Logback; a second SLF4J binding would compete with it. -->
+        <exclusion>
+          <groupId>org.apache.logging.log4j</groupId>
+          <artifactId>log4j-slf4j2-impl</artifactId>
+        </exclusion>
+        <!-- Not referenced by the client. On the class path it would make Spring offer XML
+             representations of the server's own JSON endpoints. -->
+        <exclusion>
+          <groupId>com.fasterxml.jackson.dataformat</groupId>
+          <artifactId>jackson-dataformat-xml</artifactId>
+        </exclusion>
+        <!-- Supplied by Spark, at the version of Hadoop that Spark is built against. -->
+        <exclusion>
+          <groupId>org.apache.hadoop</groupId>
+          <artifactId>hadoop-client-runtime</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>org.apache.spark</groupId>

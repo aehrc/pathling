@@ -47,6 +47,12 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class Spark {
 
+  /**
+   * The Spark setting that selects which of Delta's connectors is used. The server always sets it
+   * to {@code NONE}, which selects the v1 connector for every operation.
+   */
+  public static final String DELTA_CONNECTOR_MODE = "spark.databricks.delta.v2.enableMode";
+
   private Spark() {}
 
   /**
@@ -84,6 +90,12 @@ public class Spark {
             .config(
                 "spark.sql.catalog.spark_catalog",
                 "org.apache.spark.sql.delta.catalog.DeltaCatalog")
+            // Delta's v2 connector is built on the Delta kernel. The kernel on the class path is
+            // the earlier release bundled in the Pathling library runtime, which the terminology
+            // store depends on, so the v2 connector cannot be used. The v1 connector does not use
+            // the kernel. This takes precedence over any value given in the configuration. See
+            // the Delta Lake dependencies in the POM.
+            .config(DELTA_CONNECTOR_MODE, "NONE")
             .getOrCreate();
     sparkListener.ifPresent(l -> spark.sparkContext().addSparkListener(l));
 

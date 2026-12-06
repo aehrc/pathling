@@ -29,6 +29,7 @@ import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.DataSourceBuilder;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import au.csiro.pathling.operations.bulkexport.ExportResultRegistry;
+import au.csiro.pathling.spark.Spark;
 import au.csiro.pathling.sql.udf.TerminologyUdfRegistrar;
 import au.csiro.pathling.terminology.TerminologyServiceFactory;
 import au.csiro.pathling.test.stubs.TestTerminologyServiceFactory;
@@ -87,6 +88,7 @@ public class FhirServerTestConfiguration {
             .config(
                 "spark.sql.catalog.spark_catalog",
                 "org.apache.spark.sql.delta.catalog.DeltaCatalog")
+            .config(Spark.DELTA_CONNECTOR_MODE, "NONE")
             .config("spark.sql.catalogImplementation", "hive")
             .config(
                 "spark.sql.warehouse.dir",
