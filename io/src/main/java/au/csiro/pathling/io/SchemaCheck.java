@@ -50,6 +50,10 @@ public final class SchemaCheck {
   /**
    * Checks a stored or a defined schema by the layout rule (FR-007).
    *
+   * <p>A structure that names a field more than once fails wherever it is found, inside a known
+   * annotation too, even when {@code checkAnnotations} is false. Only a field that is ignored, one
+   * whose name starts with {@code __} but that no annotation defines, is not looked inside.
+   *
    * @param resource the definition of the resource type the schema describes
    * @param schema the schema
    * @param checkAnnotations true for a stored schema, where a known annotation of the wrong type
