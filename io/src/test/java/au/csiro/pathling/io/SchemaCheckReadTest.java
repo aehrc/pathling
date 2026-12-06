@@ -111,6 +111,11 @@ class SchemaCheckReadTest {
             arguments(
                 "schema/complex-text.xml",
                 "Patient",
+                "Patient: maritalStatus: expected CodeableConcept, found text"),
+            // R33: an empty complex element in every resource is inferred as text, so it fails.
+            arguments(
+                "schema/empty-complex.xml",
+                "Patient",
                 "Patient: maritalStatus: expected CodeableConcept, found text"));
     return Stream.concat(
         json.flatMap(c -> JSON_ROUTES.stream().map(route -> withRoute(route, c))),
