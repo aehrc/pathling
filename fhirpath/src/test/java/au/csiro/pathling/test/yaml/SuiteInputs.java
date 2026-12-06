@@ -52,9 +52,11 @@ public final class SuiteInputs {
    * quantity-example.json, QuestionnaireResponse.item.answer is an object where FHIR JSON requires
    * an array, so a schema inferred across it and the suite's other QuestionnaireResponse resources
    * would fail for all of them. A case over such a file still loads it, and fails.
+   *
+   * <p>Other tests that read the suites' input files leave out the same files.
    */
   @Nonnull
-  private static final List<String> NON_CONFORMANT_FIXTURES = List.of("quantity-example.json");
+  public static final List<String> NON_CONFORMANT_FIXTURES = List.of("quantity-example.json");
 
   private SuiteInputs() {}
 
