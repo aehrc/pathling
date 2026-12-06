@@ -272,6 +272,9 @@ functions, collection operations, search and SQL on FHIR columns over it.
   does (FR-008, R36); where it does not (a text or date element, such as `family` or `birthDate`), the
   check fails before any job (FR-004). A field holding only `""` across the batch is absent (R36); for a parsed-text type `""` is an invalid value
   (FR-012). Whether `{}` exists therefore depends on the rest of the batch (FR-022).
+  In XML, a complex element with content in no row of the batch (`<meta/>`) is inferred as text and
+  fails the check (FR-005, R33); it breaks FHIR's invariant ele-1. Beside content in another row it
+  passes.
 - **Structures are left as stored.** A structure whose fields are all null, or all hold invalid values, is
   present. No emptiness is computed from the leaves up.
 - **Text-only types** (`string`, `code`, `id`, `uri` and the like) are not checked against their regex and

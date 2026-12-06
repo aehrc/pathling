@@ -472,6 +472,12 @@ Regenerating the plan against the code raised these points.
 - **Decision** (owner, 2026-12-03): where the schema Spark infers from XML
   holds text at a path the definitions give a complex type, the structural check of FR-005 fails, like any
   other structural mismatch (T013).
+- **Consequence** (owner, 2026-12-05): Spark's XML reader infers an empty element (`<meta/>`) as text
+  when it has no content in any row of the batch, so a complex element empty in every row fails the
+  check (`Patient: meta: expected Meta, found text`). Telling it apart from real text would need a job
+  before the check. Such an element breaks FHIR's invariant ele-1 ("All FHIR elements must have a
+  @value or children"). Beside content in another row it is inferred as a structure and passes. The
+  JSON `{}` of US1 scenario 4 differs only because inference leaves that field out.
 
 ## R34. JSON egress of a stored decimal (owner, 2026-12-03)
 

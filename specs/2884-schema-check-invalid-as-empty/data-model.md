@@ -20,7 +20,8 @@ type only, with an error naming the resource type, the path, the type expected a
 Every rule requires an array exactly where the definitions give one, and a structure where they give a
 complex type. The XML rule accepts a single occurrence of a repeating element, because Spark's XML
 reader gives an element seen once as a single value, and refuses text where the definitions give a
-complex type (R33). A field omitted from any schema is absent.
+complex type (R33), including a complex element with content in no row, which Spark infers as text. A
+field omitted from any schema is absent.
 
 ### Types of each primitive
 

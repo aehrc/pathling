@@ -131,8 +131,8 @@ public final class SchemaSet {
    * @param definitions the definitions the canonical order is taken from
    * @return the canonical set
    * @throws IllegalArgumentException if a key is not a resource type code, or if a schema
-   *     contradicts the definitions in the type or cardinality of a field, naming the type and the
-   *     path of the field
+   *     contradicts the definitions in the type or cardinality of a field, naming the type, the
+   *     path of the field, what was expected and what was found
    */
   @Nonnull
   public SchemaSet canonical(@Nonnull final DefinitionContext definitions) {
@@ -142,7 +142,8 @@ public final class SchemaSet {
         (resourceType, schema) ->
             canonical.put(
                 resourceType,
-                SchemaCanonicalisation.canonicalSchema(definitions, resourceType, schema)));
+                SchemaCanonicalisation.canonicalSchema(
+                    StorableResourceType.require(definitions, resourceType), schema)));
     return new SchemaSet(Collections.unmodifiableMap(canonical));
   }
 

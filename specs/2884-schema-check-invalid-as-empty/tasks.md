@@ -16,7 +16,7 @@ expectations need owner approval before they are committed; those tasks say "own
 | --- | ------------------------------------------------------- | ------------------------------- | ---------- |
 | —   | GitHub tracking, not part of a PR                       | T001                            | —          |
 | 1a  | Setup, foundation, and US1's `SchemaCheck` from schemas | T002–T006, T010, T011, T051     | —          |
-| 1b  | US1: the check in every reader and source               | T007–T009, T012–T016, T052–T054 | PR 1a      |
+| 1b  | US1: the check in every reader and source               | T007–T009, T012–T016, T052–T055 | PR 1a      |
 | 2   | US5 (invalid values are elements)                       | T017–T024, T026–T031, T033      | PR 1b      |
 | 3   | US3 and US4 (values and null positions)                 | T034–T038, T040–T043            | PR 2       |
 | 4   | US2 (documentation) and the final phase                 | T044–T050                       | PR 3       |
@@ -95,7 +95,7 @@ of its T024 and T025, and its moved lines of T049.
 
 ### Tests ⚠️ write first, confirm failing
 
-- [ ] T005 [P] [US1] Test the layout rule in `io/…/io/SchemaCheckTest.java`, from schemas alone with no
+- [x] T005 [P] [US1] Test the layout rule in `io/…/io/SchemaCheckTest.java`, from schemas alone with no
       Spark job: each primitive passes only with its stored type of data-model.md (`long` for
       `multipleBirthInteger`, or a Parquet decimal for a decimal, fails); cardinality both ways; metadata
       groups; an undescribed field fails at the top level and nested, `_rescued_data` and `contained`
@@ -103,7 +103,7 @@ of its T024 and T025, and its moved lines of T049.
       `string`) fails and `__foo` is ignored; a defined schema's annotations are ignored; nullability and
       field metadata are ignored. Each error names the resource type, path, expected type and found
       type (FR-003, FR-006, FR-007).
-- [ ] T006 [US1] Test the inferred-JSON rule in `io/…/io/SchemaCheckTest.java`: every accepted type of
+- [x] T006 [US1] Test the inferred-JSON rule in `io/…/io/SchemaCheckTest.java`: every accepted type of
       data-model.md passes; `string` for an integer, `bigint` for a string, `double` and a decimal type
       for an integer, `string` for a decimal, and an array or a structure in the wrong place fail;
       undescribed fields pass. The failure of US1 scenario 1 asserts its exact text,
@@ -131,12 +131,12 @@ of its T024 and T025, and its moved lines of T049.
 
 ### Implementation
 
-- [ ] T010 [US1] Give each annotation field its stored type (`__numeric` as `SystemDecimal.TYPE`,
+- [x] T010 [US1] Give each annotation field its stored type (`__numeric` as `SystemDecimal.TYPE`,
       `__start` and `__end` as timestamps, `__canonical_code` as text, `__canonical_value_exact` as
       `ExactDecimal.TYPE`) in
       `fhir-schema/src/main/java/au/csiro/pathling/schema/annotation/AnnotationKind.java` and its kinds
       (FR-007).
-- [ ] T011 [US1] Implement `SchemaCheck` with the layout, inferred-JSON and inferred-XML rules in
+- [x] T011 [US1] Implement `SchemaCheck` with the layout, inferred-JSON and inferred-XML rules in
       `io/src/main/java/au/csiro/pathling/io/SchemaCheck.java`, sharing the walk of
       `io/src/main/java/au/csiro/pathling/io/SchemaCanonicalisation.java`. Both places where that walk
       reads annotations take T010's types: the annotation branch of `ordered` (`:117-121`) and
@@ -215,6 +215,10 @@ of its T024 and T025, and its moved lines of T049.
       `DecimalCollectionTest.anAnnotationStoredAtAnotherTypeIsDecodedToSystemDecimal`
       (`fhirpath/src/test/java/au/csiro/pathling/fhirpath/collection/DecimalCollectionTest.java:277`)
       (FR-007, R35; the removal of the test is approved by the owner).
+- [ ] T055 [US1] Make every `SchemaCheck` call that T012 to T015 add take a `ResourceDefinition` obtained
+      through `StorableResourceType.require`, because `SchemaCheck` itself accepts any definition,
+      `Bundle` included. Test that each reader and source refuses `Bundle` with the check wired in (PR
+      #3069 review).
 - [ ] T016 [US1] Run every suite, and confirm that no conformant schema fails (SC-001). Change the reason
       of the rule "Non-conformant input fixture: answer is not an array" to the schema check in
       `fhirpath/src/test/resources/fhirpath-js/config.yaml`, and the comments on
@@ -499,9 +503,9 @@ by metadata is an item exactly where the metadata is stored.
 
 - **Setup and Foundational (T001–T004, T051)**: T001 is GitHub work, outside the PRs. T002 before any
   `fhirpath` or `library-api` test that reads the corpus. T051 before the tests of PR 1a.
-- **US1 (T005–T016, T052–T054)**: tests first. PR 1a holds T005, T006, T010 and T011, with T002–T004
+- **US1 (T005–T016, T052–T055)**: tests first. PR 1a holds T005, T006, T010 and T011, with T002–T004
   and T051 of the setup and foundation; PR 1b the rest of US1, after PR 1a. T010 before T011; T011
-  before T012–T015. T053 with T012, T052 before T014, T054 after T015. T016 last.
+  before T012–T015. T053 with T012, T052 before T014, T054 and T055 after T015. T016 last.
 - **US5 (T017–T033)**: after US1, whose corpus and fixtures it uses. T026 before T029 and T030. T028
   before T031. T033 last. T025 and T032 are removed.
 - **US3 and US4 (T034–T043)**: after US5, because ingest of invalid dates throws until T026. T042
