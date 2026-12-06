@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import au.csiro.pathling.encoders.AnsiTestSupport;
 import au.csiro.pathling.io.FhirFormatReader;
+import au.csiro.pathling.io.NonConformantSchemaException;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
 import au.csiro.pathling.library.io.SchemaEquality;
@@ -37,7 +38,6 @@ import jakarta.annotation.Nonnull;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -248,9 +248,10 @@ class DefinedSchemaSourceTest {
   }
 
   /**
-   * A stored field whose name differs from the schema's only in case fails the read, naming the
-   * resource type and both paths, rather than being read as a match or as an unrelated field (spec
-   * edge case "A stored field whose name differs from the defined schema's only in case").
+   * A stored field whose name differs from the schema's only in case fails the stored schema check,
+   * naming the resource type and the stored field's path, rather than being read as a match or as
+   * an unrelated field (spec edge case "A stored field whose name differs from the defined schema's
+   * only in case", #2884 FR-007).
    */
   @ParameterizedTest
   @ValueSource(strings = {"parquet", "delta", "tables"})
@@ -263,16 +264,19 @@ class DefinedSchemaSourceTest {
     store(kind, stored);
     final QueryableDataSource source = open(kind, Map.of(PATIENT, schema));
 
-    final IllegalArgumentException failure =
-        assertThrows(IllegalArgumentException.class, () -> source.read(PATIENT));
+    final NonConformantSchemaException failure =
+        assertThrows(NonConformantSchemaException.class, () -> source.read(PATIENT));
 
-    assertNames(failure, PATIENT, "name.Family", "name.family");
+    assertEquals(
+        "Patient: name.Family: expected no field (not described by the definitions), found string",
+        failure.getMessage());
   }
 
   /**
-   * A struct holding two fields whose names differ only in case fails when it is added to a source,
-   * naming the resource type and both paths, rather than with Spark's ambiguous reference (spec
-   * edge case "A stored field whose name differs from the defined schema's only in case").
+   * A struct holding two fields whose names differ only in case fails the stored schema check when
+   * it is added to a source, naming the resource type and the path of the field the definitions do
+   * not describe, rather than with Spark's ambiguous reference (spec edge case "A stored field
+   * whose name differs from the defined schema's only in case", #2884 FR-007).
    *
    * <p>The struct is held by a dataset, because neither Parquet nor Delta can give one to a source:
    * Delta refuses to store it, and Spark refuses to load a Parquet file holding it, top-level or
@@ -286,19 +290,21 @@ class DefinedSchemaSourceTest {
 
     final DatasetSource source = withSchemas(Map.of(PATIENT, schema)).datasets();
 
-    // The dataset is projected onto the defined schema as it is added to the source.
-    final IllegalArgumentException failure =
-        assertThrows(IllegalArgumentException.class, () -> source.dataset(PATIENT, stored));
+    // The dataset's stored schema is checked as it is added to the source.
+    final NonConformantSchemaException failure =
+        assertThrows(NonConformantSchemaException.class, () -> source.dataset(PATIENT, stored));
 
-    assertNames(failure, PATIENT, "id", "ID");
+    assertEquals(
+        "Patient: ID: expected no field (not described by the definitions), found string",
+        failure.getMessage());
   }
 
   /**
-   * A struct holding two fields whose names differ only in case fails when it is added to a source,
-   * even where the defined schema names neither of them, since a projection that descends into the
-   * struct cannot tell which of the two is meant (spec edge case "A stored field whose name differs
-   * from the defined schema's only in case"). The struct is held by a dataset, for the reason given
-   * on {@link #aStoredStructWithFieldsDifferingOnlyInCaseFailsWhenAdded}.
+   * A struct holding two fields whose names differ only in case fails the stored schema check when
+   * it is added to a source, even where the defined schema names neither of them, naming the path
+   * of the field the definitions do not describe (spec edge case "A stored field whose name differs
+   * from the defined schema's only in case", #2884 FR-007). The struct is held by a dataset, for
+   * the reason given on {@link #aStoredStructWithFieldsDifferingOnlyInCaseFailsWhenAdded}.
    */
   @Test
   void aStoredStructWithFieldsDifferingOnlyInCaseFailsWhenAddedEvenIfTheSchemaNamesNeither() {
@@ -320,11 +326,13 @@ class DefinedSchemaSourceTest {
 
     final DatasetSource source = withSchemas(Map.of(PATIENT, schema)).datasets();
 
-    // The dataset is projected onto the defined schema as it is added to the source.
-    final IllegalArgumentException failure =
-        assertThrows(IllegalArgumentException.class, () -> source.dataset(PATIENT, stored));
+    // The dataset's stored schema is checked as it is added to the source.
+    final NonConformantSchemaException failure =
+        assertThrows(NonConformantSchemaException.class, () -> source.dataset(PATIENT, stored));
 
-    assertNames(failure, PATIENT, "name.family", "name.Family");
+    assertEquals(
+        "Patient: name.Family: expected no field (not described by the definitions), found string",
+        failure.getMessage());
   }
 
   /**
@@ -514,23 +522,5 @@ class DefinedSchemaSourceTest {
         PATIENT,
         spark.read().option("wholetext", true).format("text").load(files).as(Encoders.STRING()),
         schema);
-  }
-
-  /**
-   * Asserts that a failure names a resource type, and each of a number of paths delimited by
-   * backticks, so that a path is not matched inside a longer name.
-   */
-  private static void assertNames(
-      @Nonnull final IllegalArgumentException failure,
-      @Nonnull final String resourceType,
-      @Nonnull final String... paths) {
-    final String message = failure.getMessage();
-    assertTrue(
-        message.contains(resourceType), () -> "should name " + resourceType + ": " + message);
-    Arrays.stream(paths)
-        .map(path -> "`" + path + "`")
-        .forEach(
-            path ->
-                assertTrue(message.contains(path), () -> "should name " + path + ": " + message));
   }
 }

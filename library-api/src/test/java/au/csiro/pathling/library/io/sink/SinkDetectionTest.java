@@ -29,8 +29,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import au.csiro.pathling.encoders.AnsiTestSupport;
+import au.csiro.pathling.io.source.DataSource;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
 import au.csiro.pathling.library.io.source.DatasetSource;
@@ -43,6 +46,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.apache.spark.sql.Dataset;
@@ -244,11 +248,7 @@ class SinkDetectionTest {
    */
   @Test
   void parquetAppendBesideRenamedPreviousLayoutFilesIsRefused() throws IOException {
-    context
-        .read()
-        .datasets()
-        .dataset("Patient", previousPatients(spark, "p1"))
-        .write()
+    new DataSinkBuilder(context, previousLayoutSource(previousPatients(spark, "p1")))
         .parquet(directory.toString());
     final List<Path> filesBefore = files(directory);
     assertTrue(
@@ -289,11 +289,7 @@ class SinkDetectionTest {
    */
   @Test
   void parquetOverwriteReplacesPreviousLayoutFiles() throws IOException {
-    context
-        .read()
-        .datasets()
-        .dataset("Patient", previousPatients(spark, "p1"))
-        .write()
+    new DataSinkBuilder(context, previousLayoutSource(previousPatients(spark, "p1")))
         .parquet(directory.toString());
     placeAsEarlierReleaseFile(previousPatients(spark, "p0"), "Patient.00000.parquet");
 
@@ -413,5 +409,18 @@ class SinkDetectionTest {
     final String database = "db_" + UUID.randomUUID().toString().replace("-", "");
     spark.sql("CREATE DATABASE " + database);
     return database;
+  }
+
+  /**
+   * Returns a source holding Patients in the layout written by earlier releases. A dataset source
+   * cannot hold them, since it refuses a dataset whose schema fails the stored check, so the source
+   * is a stub that serves them as given.
+   */
+  @Nonnull
+  private static DataSource previousLayoutSource(@Nonnull final Dataset<Row> patients) {
+    final DataSource source = mock(DataSource.class);
+    when(source.getResourceTypes()).thenReturn(Set.of("Patient"));
+    when(source.read("Patient")).thenReturn(patients);
+    return source;
   }
 }

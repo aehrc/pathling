@@ -39,12 +39,12 @@ import org.apache.spark.sql.types.StructType;
  * (FR-037). {@link #withLayoutDetection(boolean)} disables this for the sources a builder creates,
  * as an opt-out for conforming data the detector misclassifies (FR-040).
  *
- * <p>Layout detection at read time is the only check made. Data in the earlier layout that bypasses
- * it, through a source with layout detection disabled or through {@link #datasets()}, is not
- * supported, and the results of a query over it are undefined. Such data is migrated by
- * re-importing it from its source or, where there is none, by converting it to NDJSON with the
- * legacy export, the separate {@code au.csiro.pathling:legacy-export} artifact, and reading that
- * with {@link #ndjson(String)}.
+ * <p>Data in the earlier layout that bypasses layout detection, through a source with layout
+ * detection disabled or through {@link #datasets()}, is refused by the stored schema check with a
+ * {@link au.csiro.pathling.io.NonConformantSchemaException}. Such data is migrated by re-importing
+ * it from its source or, where there is none, by converting it to NDJSON with the legacy export,
+ * the separate {@code au.csiro.pathling:legacy-export} artifact, and reading that with {@link
+ * #ndjson(String)}.
  *
  * <p>Every argument to the methods of this builder must be non-null. A null argument is rejected
  * with an {@link IllegalArgumentException}.
@@ -116,7 +116,8 @@ public record DataSourceBuilder(
    * <p>A named type has the set's schema, in its order, with the annotations the configuration
    * enables recomputed rather than taken from the given schema. Elements the schema lacks are
    * dropped, and elements the data lacks are null. A stored field whose name differs from the
-   * schema's only in case fails the read, naming the resource type and both paths.
+   * schema's only in case fails the stored schema check, naming the resource type and the stored
+   * field's path.
    *
    * @param schemaSet the schema of each resource type to project, keyed by resource type code
    * @return a builder with the given schema set, in place of any this builder has

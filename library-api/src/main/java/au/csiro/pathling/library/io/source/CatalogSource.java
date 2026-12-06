@@ -121,7 +121,8 @@ public class CatalogSource extends AbstractSource {
    * read, such as the layout written by earlier releases, with an {@link
    * UnsupportedLayoutException}. Disabling it is an opt-out for conforming data the detector
    * misclassifies, and applies to this source alone (FR-040). Data in the earlier layout read with
-   * it disabled is not supported, and the results of a query over it are undefined.
+   * it disabled is refused by the stored schema check with a {@link
+   * au.csiro.pathling.io.NonConformantSchemaException}.
    *
    * @param context the PathlingContext to use
    * @param schema optional schema name for the catalog tables
@@ -209,6 +210,7 @@ public class CatalogSource extends AbstractSource {
     if (layoutDetection) {
       LayoutDetector.check(resourceCode, table.schema());
     }
+    checkStoredSchema(resourceCode, table.schema());
     // A table of a type the schema set names is projected onto its schema before any operator.
     table = reads.project(table, resourceCode);
     if (universalOperator.isPresent()) {

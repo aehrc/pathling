@@ -19,6 +19,9 @@ package au.csiro.pathling.library.io.source;
 
 import static java.util.Objects.requireNonNull;
 
+import au.csiro.pathling.definition.fhir.FhirDefinitionContext;
+import au.csiro.pathling.io.SchemaCheck;
+import au.csiro.pathling.io.StorableResourceType;
 import au.csiro.pathling.io.source.DataSource;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.sink.DataSinkBuilder;
@@ -29,6 +32,7 @@ import au.csiro.pathling.views.FhirView;
 import au.csiro.pathling.views.FhirViewExecutor;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
+import org.apache.spark.sql.types.StructType;
 
 /**
  * Provides common functionality for all queryable data sources.
@@ -54,6 +58,26 @@ public abstract class AbstractSource implements QueryableDataSource {
     // The 'this' escape is safe because buildDispatcher() only stores the reference in
     // FhirViewExecutor; no methods are called on 'this' until after construction completes.
     dispatcher = buildDispatcher(context, this);
+  }
+
+  /**
+   * Checks the stored schema of a resource type by the layout rule, before any row of it is read or
+   * any projection is applied to it (FR-003, FR-007).
+   *
+   * @param resourceType the resource type
+   * @param stored the stored schema
+   * @throws IllegalArgumentException if the type is {@code Bundle} or is not a resource type
+   * @throws au.csiro.pathling.io.NonConformantSchemaException if the stored schema does not comply
+   */
+  protected void checkStoredSchema(
+      @Nonnull final String resourceType, @Nonnull final StructType stored) {
+    // A stored schema's annotations are checked: a known annotation of the wrong type fails, and a
+    // field named as an annotation that no annotation defines is ignored.
+    SchemaCheck.layout(
+        StorableResourceType.require(
+            FhirDefinitionContext.of(context.getFhirContext()), resourceType),
+        stored,
+        true);
   }
 
   @Nonnull

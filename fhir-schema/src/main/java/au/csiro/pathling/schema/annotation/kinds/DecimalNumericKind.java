@@ -64,21 +64,8 @@ public final class DecimalNumericKind extends AnnotationKind {
   }
 
   /**
-   * Takes a numeric annotation as the engine reads it: at the engine's System.Decimal type, decoded
-   * from whatever type it was stored at, as {@link #decode} decodes any number.
-   *
-   * @param resolved the resolved annotation
-   * @return the annotation, typed as {@link SystemDecimal#TYPE}
-   */
-  @Override
-  @Nonnull
-  public Column read(@Nonnull final Column resolved) {
-    return decode(resolved);
-  }
-
-  /**
-   * Decodes a number to the engine's System.Decimal type: the stored text of a decimal, a stored
-   * numeric annotation of whatever type it was written at, or another number.
+   * Decodes a number to the engine's System.Decimal type: the stored text of a decimal, or another
+   * number.
    *
    * <p>A value with more fractional digits than the type holds is rounded, and one beyond its range
    * is null. The cast is a safe one, so the result does not depend on the session's ANSI setting.

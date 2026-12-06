@@ -36,9 +36,11 @@ import org.apache.spark.sql.Row;
 /**
  * A class for making FHIR data with Spark datasets available for query.
  *
- * <p>The datasets are expected in the Parquet on FHIR layout. Their layout is not classified. A
- * dataset in the layout written by earlier releases, such as one built with the encoder of those
- * releases, is not supported, and the results of a query over it are undefined.
+ * <p>The datasets are expected in the Parquet on FHIR layout. Their layout is not classified, but
+ * each schema is checked against the definitions as the dataset is added with {@link
+ * #dataset(String, Dataset)}. A dataset in the layout written by earlier releases, such as one
+ * built with the encoder of those releases, is refused there with a {@link
+ * au.csiro.pathling.io.NonConformantSchemaException}.
  *
  * @author John Grimes
  * @author Piotr Szul
@@ -95,13 +97,17 @@ public class DatasetSource extends AbstractSource {
    * @param resourceType the resource code
    * @param dataset the dataset
    * @return this data source, for chaining
-   * @throws IllegalArgumentException if a field of the dataset differs from a field of the set's
-   *     schema only in case, or a struct of it holds two fields differing only in case
+   * @throws IllegalArgumentException if the resource type is {@code Bundle} or is not a resource
+   *     type
+   * @throws au.csiro.pathling.io.NonConformantSchemaException if the dataset's schema does not
+   *     comply with the layout, which includes a field whose name differs only in case from an
+   *     element's
    */
   public DatasetSource dataset(
       @Nullable final String resourceType, @Nullable final Dataset<Row> dataset) {
     requireNonNull(resourceType);
     requireNonNull(dataset);
+    checkStoredSchema(resourceType, dataset.schema());
     resourceMap.put(resourceType, reads.project(dataset, resourceType));
     return this;
   }

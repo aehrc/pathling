@@ -32,7 +32,6 @@ import au.csiro.pathling.search.SearchColumnBuilder;
 import au.csiro.pathling.test.SpringBootUnitTest;
 import au.csiro.pathling.test.layout.AnnotatedDatasets;
 import au.csiro.pathling.test.layout.PofDatasets;
-import au.csiro.pathling.utilities.SystemDecimal;
 import jakarta.annotation.Nonnull;
 import java.nio.file.Path;
 import java.util.List;
@@ -46,7 +45,6 @@ import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
 import org.apache.spark.sql.functions;
 import org.apache.spark.sql.types.DataTypes;
-import org.apache.spark.sql.types.DecimalType;
 import org.hl7.fhir.r4.model.Enumerations.ResourceType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.TestInstance;
@@ -83,9 +81,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 class DecimalCollectionTest {
 
   private static final Parser PARSER = new Parser();
-
-  /** A type other than System.Decimal's, at which a numeric annotation may have been stored. */
-  private static final DecimalType WIDER = DataTypes.createDecimalType(38, 8);
 
   private static final List<String> LOCATIONS =
       List.of(
@@ -251,78 +246,6 @@ class DecimalCollectionTest {
       @Nonnull final List<String> expected) {
     assertThat(evaluate(annotated.get(resourceType), resourceType, expression))
         .containsExactlyInAnyOrderElementsOf(expected);
-  }
-
-  @Nonnull
-  Stream<Arguments> widerAnnotationCases() {
-    return Stream.of(
-        arguments(
-            "Location", "position.latitude", List.of("l1=1.500000", "l2=9.500000", "l3=0.123457")),
-        arguments(
-            "RiskAssessment",
-            "prediction.probability.ofType(decimal).first()",
-            List.of("r1=0.250000", "r2=0.500000")),
-        arguments(
-            "ChargeItem",
-            "factorOverride",
-            List.of("c1=12345678901234567890.000000", "c2=3.000000")));
-  }
-
-  /**
-   * A numeric annotation stored at a type other than the engine's System.Decimal is decoded to it,
-   * so the decimal has the type and value it would have had from the text.
-   */
-  @ParameterizedTest(name = "{1}")
-  @MethodSource("widerAnnotationCases")
-  void anAnnotationStoredAtAnotherTypeIsDecodedToSystemDecimal(
-      @Nonnull final String resourceType,
-      @Nonnull final String expression,
-      @Nonnull final List<String> expected) {
-    final Dataset<Row> wider = withWiderAnnotation(resourceType, annotated.get(resourceType));
-    assertThat(wider.schema().simpleString()).contains("__numeric:" + WIDER.simpleString());
-
-    assertThat(select(wider, resourceType, expression).schema().apply("x").dataType())
-        .isIn(SystemDecimal.TYPE, DataTypes.createArrayType(SystemDecimal.TYPE));
-    assertThat(evaluate(wider, resourceType, expression))
-        .containsExactlyInAnyOrderElementsOf(expected);
-  }
-
-  /** Stores each numeric annotation of a fixture at {@link #WIDER} rather than as encoded. */
-  @Nonnull
-  private Dataset<Row> withWiderAnnotation(
-      @Nonnull final String resourceType, @Nonnull final Dataset<Row> resources) {
-    final Dataset<Row> wider =
-        switch (resourceType) {
-          case "Location" ->
-              resources.withColumn(
-                  "position",
-                  functions
-                      .col("position")
-                      .withField(
-                          "_latitude.__numeric",
-                          functions.col("position._latitude.__numeric").cast(WIDER)));
-          case "RiskAssessment" ->
-              resources.withColumn(
-                  "prediction",
-                  functions.transform(
-                      functions.col("prediction"),
-                      p ->
-                          p.withField(
-                              "_probabilityDecimal.__numeric",
-                              p.getField("_probabilityDecimal")
-                                  .getField("__numeric")
-                                  .cast(WIDER))));
-          default ->
-              resources.withColumn(
-                  "_factorOverride",
-                  functions
-                      .col("_factorOverride")
-                      .withField(
-                          "__numeric", functions.col("_factorOverride.__numeric").cast(WIDER)));
-        };
-    final String directory = tempDir.resolve("wider-" + resourceType).toString();
-    wider.write().parquet(directory);
-    return spark.read().parquet(directory);
   }
 
   /**

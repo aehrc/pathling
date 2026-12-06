@@ -5,13 +5,13 @@ excludeSet:
     glob: "*.yaml"
     exclude:
       - title: "Non-conformant input fixture: answer is not an array"
-        type: feature
+        type: wontfix
         comment: |
           In quantity-example.json, QuestionnaireResponse.item.answer is an object
-          where FHIR JSON requires an array. Ingest under trust (FR-063) does not
-          read such input and fails with Spark's own error. Re-enable these cases
-          when ingest gains the tolerate mode (#2884). The other cases over this
-          fixture are excluded under #2163.
+          where FHIR JSON requires an array, so the schema inferred from it fails
+          the schema check (#2884, FR-004), and every case over it fails with that
+          check's error. The fixture is not conformant, so these cases stay
+          excluded. The other cases over this fixture are excluded under #2163.
         any:
           - "QuestionnaireResponse.item[0].answer.value ~ 2 'a'"
           - "QuestionnaireResponse.item[2].answer.value.toQuantity()"

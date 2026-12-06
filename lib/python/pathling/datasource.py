@@ -240,9 +240,11 @@ class DataSources(SparkConversionsMixin):
         Creates an immutable, ad-hoc data source from a dictionary of Spark DataFrames indexed with
         resource type codes.
 
-        The data frames are expected in the Parquet on FHIR layout. Their layout is not checked.
-        Data frames in the layout written by earlier releases of Pathling are not supported, and
-        the results of a query over them are undefined.
+        The data frames are expected in the Parquet on FHIR layout. Their layout is not
+        classified, but the schema of each is checked against the definitions, so a data frame in
+        the layout written by earlier releases of Pathling is refused with a
+        ``pyspark.errors.IllegalArgumentException``, raised from the Java
+        ``NonConformantSchemaException``, that names the field that does not comply.
 
         :param resources: A dictionary of Spark DataFrames, where the keys are resource type codes
                and the values are the data frames containing the resource data.
@@ -286,8 +288,9 @@ class DataSources(SparkConversionsMixin):
                it is read, refusing data in the layout written by earlier releases of Pathling.
                Defaults to True. Set it to False only for conforming data that the detector
                misclassifies; it applies to this data source alone. Data in the earlier
-               layout read with it disabled is not supported, and the results of a query over it
-               are undefined.
+               layout read with it disabled is refused by the stored schema check, with a
+               ``pyspark.errors.IllegalArgumentException`` raised from the Java
+               ``NonConformantSchemaException``.
         :return: A DataSource object that can be used to run queries against the data.
         """
         return self._wrap_ds(self._sources(schemas, layout_detection).parquet(path))
@@ -318,8 +321,9 @@ class DataSources(SparkConversionsMixin):
                it is read, refusing data in the layout written by earlier releases of Pathling.
                Defaults to True. Set it to False only for conforming data that the detector
                misclassifies; it applies to this data source alone. Data in the earlier
-               layout read with it disabled is not supported, and the results of a query over it
-               are undefined.
+               layout read with it disabled is refused by the stored schema check, with a
+               ``pyspark.errors.IllegalArgumentException`` raised from the Java
+               ``NonConformantSchemaException``.
         :return: A DataSource object that can be used to run queries against the data.
         """
         return self._wrap_ds(self._sources(schemas, layout_detection).delta(path))
@@ -351,8 +355,9 @@ class DataSources(SparkConversionsMixin):
                it is read, refusing data in the layout written by earlier releases of Pathling.
                Defaults to True. Set it to False only for conforming data that the detector
                misclassifies; it applies to this data source alone. Data in the earlier
-               layout read with it disabled is not supported, and the results of a query over it
-               are undefined.
+               layout read with it disabled is refused by the stored schema check, with a
+               ``pyspark.errors.IllegalArgumentException`` raised from the Java
+               ``NonConformantSchemaException``.
         :return: A DataSource object that can be used to run queries against the data.
         """
         sources = self._sources(schemas, layout_detection)
