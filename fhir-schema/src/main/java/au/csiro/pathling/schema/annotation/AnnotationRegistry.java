@@ -37,6 +37,14 @@ import java.util.stream.Collectors;
  */
 public final class AnnotationRegistry {
 
+  /**
+   * The kinds Pathling defines: the numeric annotation of a decimal, the range annotations of a
+   * date and the canonical annotation of a quantity.
+   */
+  @Nonnull
+  public static final List<AnnotationKind> BUILT_IN_KINDS =
+      List.of(DecimalNumericKind.INSTANCE, DateRangeKind.INSTANCE, QuantityCanonicalKind.INSTANCE);
+
   @Nonnull private final Map<String, AnnotationKind> kindsByField;
 
   private AnnotationRegistry(@Nonnull final Map<String, AnnotationKind> kindsByField) {
@@ -44,17 +52,14 @@ public final class AnnotationRegistry {
   }
 
   /**
-   * Returns the registry of the kinds Pathling defines, which is what every public entry point
-   * uses: the numeric annotation of a decimal, the range annotations of a date and the canonical
-   * annotation of a quantity.
+   * Returns the registry of the {@link #BUILT_IN_KINDS}, which is what every public entry point
+   * uses.
    *
    * @return the registry of the built-in kinds
    */
   @Nonnull
   public static AnnotationRegistry builtIn() {
-    return of(
-        List.of(
-            DecimalNumericKind.INSTANCE, DateRangeKind.INSTANCE, QuantityCanonicalKind.INSTANCE));
+    return of(BUILT_IN_KINDS);
   }
 
   /**

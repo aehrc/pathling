@@ -21,8 +21,10 @@ import static org.apache.spark.sql.functions.col;
 import static org.apache.spark.sql.functions.lit;
 import static org.apache.spark.sql.functions.struct;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import au.csiro.pathling.schema.annotation.AnnotationKind;
+import au.csiro.pathling.schema.annotation.AnnotationRegistry;
 import au.csiro.pathling.schema.annotation.kinds.DateRangeKind;
 import au.csiro.pathling.schema.annotation.kinds.DecimalNumericKind;
 import au.csiro.pathling.schema.annotation.kinds.QuantityCanonicalKind;
@@ -42,7 +44,7 @@ import org.junit.jupiter.params.provider.MethodSource;
  */
 class AnnotationStoredTypeTest {
 
-  /** A realistic stored value of the element each kind annotates. */
+  /** A realistic stored value of the element each built-in kind annotates. */
   @Nonnull
   private static final Map<AnnotationKind, Column> VALUES =
       Map.of(
@@ -59,7 +61,7 @@ class AnnotationStoredTypeTest {
 
   @Nonnull
   static Stream<Arguments> fields() {
-    return VALUES.keySet().stream()
+    return AnnotationRegistry.BUILT_IN_KINDS.stream()
         .flatMap(kind -> kind.getFields().stream().map(field -> Arguments.of(kind, field)));
   }
 
@@ -67,10 +69,13 @@ class AnnotationStoredTypeTest {
   @MethodSource("fields")
   void computesEachFieldAtItsStoredType(
       @Nonnull final AnnotationKind kind, @Nonnull final String field) {
+    final Column value = VALUES.get(kind);
+    assertNotNull(
+        value, "No sample value for the built-in kind " + kind.getClass().getSimpleName());
     final Dataset<Row> computed =
         TransformFixtures.spark()
             .range(1)
-            .select(VALUES.get(kind).as("value"))
+            .select(value.as("value"))
             .select(kind.compute(field, col("value")).as(field));
     // The row is evaluated, so that the type is the one the computation gives at run time too.
     computed.collectAsList();
