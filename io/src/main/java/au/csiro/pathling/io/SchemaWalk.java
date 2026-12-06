@@ -589,11 +589,10 @@ final class SchemaWalk {
                 Function.identity(),
                 (first, second) -> {
                   throw new NonConformantSchemaException(
-                      "The schema of "
-                          + resource.getResourceCode()
-                          + " names "
-                          + path(path, first.name())
-                          + " more than once");
+                      message(
+                          path(path, first.name()),
+                          "one field named " + first.name(),
+                          "more than one"));
                 },
                 LinkedHashMap::new));
   }

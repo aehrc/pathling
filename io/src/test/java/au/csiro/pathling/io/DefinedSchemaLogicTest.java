@@ -466,8 +466,10 @@ class DefinedSchemaLogicTest {
                   IllegalArgumentException.class,
                   () -> logic.canonicalSchema("Patient", schema),
                   schema.simpleString());
-          assertTrue(error.getMessage().contains("Patient"), error.getMessage());
-          assertTrue(error.getMessage().contains(path + " more than once"), error.getMessage());
+          final String name = path.substring(path.lastIndexOf('.') + 1);
+          assertEquals(
+              "Patient: " + path + ": expected one field named " + name + ", found more than one",
+              error.getMessage());
         });
   }
 
