@@ -209,7 +209,7 @@ of its T024 and T025, and its moved lines of T049.
       (`library-api/…/source/`), which the server's `SnapshotDeltaSource` and `DynamicDeltaSource` also
       reach. Not in `DatasetSource.read`, which NDJSON reads inherit (FR-003, FR-007; #2881's T024 and
       T025). With layout detection off, legacy-layout data fails with the generic message (R30).
-- [ ] T054 [US1] Remove the decoding from other stored types in `DecimalNumericKind.read`
+- [x] T054 [US1] Remove the decoding from other stored types in `DecimalNumericKind.read`
       (`fhir-schema/…/schema/annotation/kinds/DecimalNumericKind.java:76`), which the stored check makes
       dead once a `__numeric` of another type is refused, and remove the test that pins it,
       `DecimalCollectionTest.anAnnotationStoredAtAnotherTypeIsDecodedToSystemDecimal`

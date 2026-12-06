@@ -461,7 +461,7 @@ public final class QuantityEncoding {
    * <p>The value is not tested for presence. A stored annotation is taken as given (ticket 31), and
    * the annotation step computes it as null wherever the text is null, so it is null wherever the
    * value is absent. The annotation is read as the kind reads it, at the engine's System.Decimal
-   * type, whatever type it was stored at.
+   * type, which is the type the stored check requires it to be stored at (FR-007).
    *
    * @param quantity a stored quantity, or a System quantity
    * @return the value, typed as {@link SystemDecimal#TYPE}

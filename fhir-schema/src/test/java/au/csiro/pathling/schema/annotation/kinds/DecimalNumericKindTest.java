@@ -39,9 +39,11 @@ class DecimalNumericKindTest {
   }
 
   @Test
-  void aStoredAnnotationIsReadAtTheEnginesDecimal() {
+  void aStoredAnnotationIsReadAsStored() {
+    // The stored check refuses a numeric annotation stored at any type but the engine's decimal, so
+    // a stored one is not decoded again (R35).
     final Column resolved = col("resolved");
-    assertEquals(DecimalNumericKind.decode(resolved), DecimalNumericKind.INSTANCE.read(resolved));
+    assertEquals(resolved, DecimalNumericKind.INSTANCE.read(resolved));
     assertEquals(resolved.try_cast(SystemDecimal.TYPE), DecimalNumericKind.decode(resolved));
   }
 
