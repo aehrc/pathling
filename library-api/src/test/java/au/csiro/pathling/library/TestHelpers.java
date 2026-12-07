@@ -37,6 +37,8 @@ public class TestHelpers {
     return SparkSession.builder()
         .master("local[*]")
         .appName("testing")
+        // Delta rebuilds a table's state over 50 partitions by default, on every read of its log.
+        .config("spark.databricks.delta.snapshotPartitions", "2")
         .config("spark.ui.enabled", "false")
         .config("spark.driver.bindAddress", "localhost")
         .config("spark.driver.host", "localhost")
