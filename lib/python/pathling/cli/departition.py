@@ -74,9 +74,8 @@ def _filesystem(
 def remove_path(spark: SparkSession, path: Union[str, Path]) -> None:
     """Removes a file or directory over its Hadoop ``FileSystem``, if it exists.
 
-    Used to clear an existing target before an overwrite and to clean up the
-    temporary departition directory. The operation is idempotent: a path that
-    does not exist is left untouched.
+    Used to clean up the temporary departition directory. The operation is
+    idempotent: a path that does not exist is left untouched.
 
     :param spark: the Spark session, used to reach the JVM gateway and Hadoop
            configuration.
