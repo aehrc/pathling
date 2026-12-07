@@ -26,6 +26,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
@@ -216,27 +217,23 @@ public class CacheableDatabase implements Cacheable {
    * happen at the current time, the modified table's timestamp will always be greater than or equal
    * to any other table's timestamp, making this an O(1) operation instead of O(n).
    *
-   * <p>A table that was not there when the key was last derived changes the set of tables that the
-   * key depends on, so in that case every table is scanned, as in {@link #invalidate()}.
+   * <p>A table that was not there when the key was last derived is added to the set of tables that
+   * the key depends on, so that the key agrees with the one a scan of every table would arrive at.
    *
    * @param resourceCode the resource type code of the table that was modified
    */
   public void invalidate(@Nonnull final String resourceCode) {
-    final Set<String> tables = state.get().tables();
-    if (tables.contains(resourceCode)) {
-      try {
-        final Optional<String> cacheKey =
-            latestUpdateToTable(store.deltaTable(resourceCode))
-                .map(updated -> cacheKey(updated, tables));
-        state.set(new State(cacheKey, tables));
-      } catch (final Exception e) {
-        log.debug(
-            "Unable to access table for cache invalidation, clearing cache: {}",
-            store.describe(resourceCode),
-            e);
-      }
-    } else {
-      state.set(scan());
+    try {
+      final Optional<Long> updated = latestUpdateToTable(store.deltaTable(resourceCode));
+      final Set<String> tables =
+          Stream.concat(state.get().tables().stream(), Stream.of(resourceCode))
+              .collect(Collectors.toUnmodifiableSet());
+      state.set(new State(updated.map(latest -> cacheKey(latest, tables)), tables));
+    } catch (final Exception e) {
+      log.debug(
+          "Unable to access table for cache invalidation, keeping the cache key: {}",
+          store.describe(resourceCode),
+          e);
     }
     spark.sqlContext().clearCache();
   }
