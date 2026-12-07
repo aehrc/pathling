@@ -483,7 +483,9 @@ jobs:
           tar --extract --file pathling-repository.tar --directory ~/.m2/repository
 
       # A module whose tests ran in shards has one execution data file per shard. They are merged,
-      # and the module's reports generated from the result, as its unsharded test job would have.
+      # and the module's own report generated from the result. Its aggregate report is not, because
+      # in a reactor of several modules it covers sources that SonarCloud cannot match to the
+      # module; it is regenerated with every other module's after the analysis.
       - name: Merge sharded coverage
         run: |
           modules=()
@@ -503,8 +505,7 @@ jobs:
               "${module}"/target/jacoco-shards/*.exec \
               --destfile "${module}/target/jacoco.exec"
           done
-          mvn --batch-mode jacoco:report@report jacoco:report-aggregate@report-aggregate \
-            -pl "$(IFS=,; echo "${modules[*]}")"
+          mvn --batch-mode jacoco:report@report -pl "$(IFS=,; echo "${modules[*]}")"
 
       # The Scala source roots are registered by the build, which does not run in this job, so they
       # are registered first without compiling anything. The scanner skips the roots that this adds
