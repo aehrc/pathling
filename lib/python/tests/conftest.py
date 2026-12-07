@@ -15,11 +15,9 @@
 # limitations under the License.
 #
 
-import fcntl
 import logging
 import os
-from contextlib import contextmanager
-from tempfile import TemporaryDirectory, gettempdir
+from tempfile import TemporaryDirectory
 
 from pyspark import SparkContext
 from pyspark.sql import SparkSession
@@ -36,6 +34,19 @@ from tests.mockserver import MockServer
 HERE = os.path.abspath(os.path.dirname(__file__))
 LIB_API_DIR = os.path.normpath(os.path.join(HERE, "..", "..", "..", "library-api"))
 TEST_DATA_DIR = os.path.join(LIB_API_DIR, "src", "test", "resources", "test-data")
+
+# The packages of every test session, for which see get_or_create_session.
+SPARK_PACKAGES = (
+    f"au.csiro.pathling:library-runtime:{__java_version__},"
+    f"io.delta:delta-spark_{__scala_version__}:{__delta_version__}"
+)
+
+try:
+    import fcntl
+except ImportError:
+    # Windows has no fcntl. The tests only run in parallel in the Maven build,
+    # which runs them from a Unix virtual environment, so the lock is not needed.
+    fcntl = None
 
 
 @fixture(scope="module")
@@ -70,24 +81,35 @@ def temp_warehouse_dir(temp_dir):
 
 
 # noinspection PyProtectedMember
-@contextmanager
-def jvm_launch_lock():
+def get_or_create_session(builder):
     """
-    Serialises the launch of the JVM across test processes.
+    Gets or creates the session that a builder describes, with the packages that
+    every test session needs, launching the JVM in turn with any other test
+    process.
 
-    Spark resolves its packages into the shared Ivy cache when it launches the
-    JVM, and processes that resolve at the same time, as parallel test workers
-    do, overwrite each other's downloads. A process whose JVM is already running
-    resolves nothing, so it does not wait.
+    A test worker runs several test modules in one JVM, and the packages are
+    fixed when it launches, so every session names all of them, whichever
+    module comes first.
+
+    Spark resolves the packages into the Ivy cache when it launches the JVM, and
+    processes that resolve at the same time, as parallel test workers do,
+    overwrite each other's downloads. Every session is created here, so that a
+    launch always waits for any other worker's. A process whose JVM is already
+    running resolves nothing, so it does not wait. The lock is kept in the build
+    directory, so that runs from other checkouts, which have their own Ivy cache
+    under an isolated build, do not wait on it.
+
+    :param builder: the builder of the session.
+    :return: the session.
     """
-    if SparkContext._gateway is not None:
-        yield
-        return
-    with open(
-        os.path.join(gettempdir(), "pathling-tests-jvm-launch.lock"), "w"
-    ) as lock:
+    builder = builder.config("spark.jars.packages", SPARK_PACKAGES)
+    if SparkContext._gateway is not None or fcntl is None:
+        return builder.getOrCreate()
+    lock_path = os.path.join(HERE, "..", "target", "jvm-launch.lock")
+    os.makedirs(os.path.dirname(lock_path), exist_ok=True)
+    with open(lock_path, "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        yield
+        return builder.getOrCreate()
 
 
 # noinspection PyProtectedMember
@@ -100,38 +122,28 @@ def pathling_ctx(request, temp_warehouse_dir, derby_home):
     gateway_log = logging.getLogger("java_gateway")
     gateway_log.setLevel(logging.ERROR)
 
-    # Get the shaded JAR for testing purposes.
-    with jvm_launch_lock():
-        spark = (
-            SparkSession.builder.appName("pathling-test")
-            .master("local[1]")
-            .config("spark.driver.memory", "4g")
-            .config("spark.sql.mapKeyDedupPolicy", "LAST_WIN")
-            .config("spark.sql.parquet.outputTimestampType", "TIMESTAMP_MICROS")
-            .config(
-                "spark.jars.packages",
-                f"au.csiro.pathling:library-runtime:{__java_version__},"
-                f"io.delta:delta-spark_{__scala_version__}:{__delta_version__}",
-            )
-            .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
-            .config(
-                "spark.sql.catalog.spark_catalog",
-                "org.apache.spark.sql.delta.catalog.DeltaCatalog",
-            )
-            .config("spark.sql.catalogImplementation", "hive")
-            .config("spark.sql.warehouse.dir", temp_warehouse_dir)
-            # Skip Delta work that the tiny test tables do not need: snapshots over
-            # 50 partitions, checksum files and file statistics.
-            .config("spark.databricks.delta.snapshotPartitions", "1")
-            .config("spark.databricks.delta.writeChecksumFile.enabled", "false")
-            .config("spark.databricks.delta.stats.collect", "false")
-            # Derby otherwise keeps the metastore in the working directory, where
-            # a run inherits the databases and warehouse locations of the last.
-            .config(
-                "spark.driver.extraJavaOptions", f"-Dderby.system.home={derby_home}"
-            )
-            .getOrCreate()
+    spark = get_or_create_session(
+        SparkSession.builder.appName("pathling-test")
+        .master("local[1]")
+        .config("spark.driver.memory", "4g")
+        .config("spark.sql.mapKeyDedupPolicy", "LAST_WIN")
+        .config("spark.sql.parquet.outputTimestampType", "TIMESTAMP_MICROS")
+        .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
+        .config(
+            "spark.sql.catalog.spark_catalog",
+            "org.apache.spark.sql.delta.catalog.DeltaCatalog",
         )
+        .config("spark.sql.catalogImplementation", "hive")
+        .config("spark.sql.warehouse.dir", temp_warehouse_dir)
+        # Skip Delta work that the tiny test tables do not need: snapshots over
+        # 50 partitions, checksum files and file statistics.
+        .config("spark.databricks.delta.snapshotPartitions", "1")
+        .config("spark.databricks.delta.writeChecksumFile.enabled", "false")
+        .config("spark.databricks.delta.stats.collect", "false")
+        # Derby otherwise keeps the metastore in the working directory, where
+        # a run inherits the databases and warehouse locations of the last.
+        .config("spark.driver.extraJavaOptions", f"-Dderby.system.home={derby_home}")
+    )
     # The option above takes effect only where this session launches the JVM,
     # and another test module may have launched it first. Derby reads the
     # property when it boots, on the first use of the metastore, which only
