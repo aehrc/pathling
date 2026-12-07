@@ -171,6 +171,14 @@ class QuantityNumericAnnotationTest {
         arguments(
             "(1000000000000000000000000000 'km').toQuantity('nm').exists()",
             everyObservation("false")),
+        // A literal within the range whose conversion is beyond it, 1e41 nm, is empty, and does
+        // not convert (ADR-0009, decisions D4 and D5).
+        arguments(
+            "(100000000000000000000000000000 'km').toQuantity('nm').exists()",
+            everyObservation("false")),
+        arguments(
+            "(100000000000000000000000000000 'km').convertsToQuantity('nm')",
+            everyObservation("false")),
         arguments(
             value + ".combine(7 'g').count()", List.of("o1=2", "o2=2", "o3=1", "o4=1", "o5=2")),
         // Text converts only where the conversion gives a value, as for convertsToDecimal().
@@ -205,7 +213,12 @@ class QuantityNumericAnnotationTest {
    * decimal literal is, rather than a rounded quantity.
    */
   @ParameterizedTest(name = "{0}")
-  @ValueSource(strings = {"1.000000001 'mg'", "999999999999999999999999999999.999999999 'g'"})
+  @ValueSource(
+      strings = {
+        "1.000000001 'mg'",
+        "1.000000001 'g'",
+        "999999999999999999999999999999.999999999 'g'"
+      })
   void aQuantityLiteralBeyondTheScaleIsAnError(@Nonnull final String literal) {
     final Dataset<Row> data = Objects.requireNonNull(datasets.get("read"));
     assertThatThrownBy(() -> evaluate(data, "(" + literal + ").value"))

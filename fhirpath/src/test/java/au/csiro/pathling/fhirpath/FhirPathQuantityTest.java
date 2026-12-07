@@ -634,8 +634,6 @@ class FhirPathQuantityTest {
             sourceValue, sourceUnit.code()));
   }
 
-  /** Computes the canonical form a quantity's annotations carry. */
-  @Nullable
   /**
    * A calendar duration conversion is rounded once, at the scale asked for. The exact result,
    * 0.0000000049999996829…, rounds to 0 at eight places; rounded first at fifteen places it would
@@ -657,6 +655,8 @@ class FhirPathQuantityTest {
         FhirPathQuantity.ofUcum(seconds, "s"));
   }
 
+  /** Computes the canonical form a quantity's annotations carry. */
+  @Nullable
   private static CanonicalQuantity canonicalOf(@Nonnull final FhirPathQuantity quantity) {
     return QuantityCanonicalKind.canonicalOf(
         quantity.getValue(), quantity.getSystem(), quantity.getCode());

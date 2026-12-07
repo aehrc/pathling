@@ -748,6 +748,10 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testFalse(
             "'notNumber'.convertsToDecimal()",
             "convertsToDecimal() returns false for invalid string")
+        .testFalse(
+            "'1234567890123456789012345678901'.convertsToDecimal()",
+            "convertsToDecimal() returns false for a string with more than 30 integer digits, as"
+                + " toDecimal() gives no value for it")
         .group("convertsToDecimal() with empty values")
         .testEmpty(
             "emptyDec.convertsToDecimal()", "convertsToDecimal() returns empty for empty Decimal")

@@ -113,6 +113,8 @@ class DecimalArithmeticPrecisionTest {
         arguments("position.latitude + 0", "1.12345680"),
         // An eighth digit that is a tie rounds away from zero.
         arguments("position.longitude + 2", "0.87654330"),
+        // A literal's eighth digit is lost too (ADR-0009, decision D1).
+        arguments("0.00000001 + 0", "0E-8"),
         // Subtraction keeps seven fractional digits.
         arguments("position.latitude - position.longitude", "2.24691350"),
         arguments("position.latitude - '0.7'.toDecimal()", "0.42345680"),
@@ -141,6 +143,7 @@ class DecimalArithmeticPrecisionTest {
         arguments("2.5 / position.latitude", "2.22527500"),
         arguments("2 / position.latitude", "1.78022000"),
         arguments("position.longitude / 2", "-0.56172800"),
+        arguments("1.2 / 1.8", "0.66666700"),
         // The division of two integers converts only the numerator, and keeps eight digits.
         arguments("1 / 3", "0.33333333"),
         arguments("10 / 4", "2.50000000"),
@@ -181,6 +184,39 @@ class DecimalArithmeticPrecisionTest {
   @ParameterizedTest(name = "{0}")
   @MethodSource("identities")
   void anIdentityHoldsOnlyWhereEveryDigitIsKept(
+      @Nonnull final String expression, @Nonnull final String expected) {
+    assertThat(evaluate(expression)).containsExactly("l1=" + expected);
+  }
+
+  @Nonnull
+  Stream<Arguments> unaryMinus() {
+    final String widest = "123456789012345678901234567890.12345678";
+    return Stream.of(
+        // Unary minus keeps every digit of a value of up to 34 significant digits.
+        arguments("-position.latitude", "-1.12345678"),
+        arguments("-(12345678901234567890123456.12345678)", "-12345678901234567890123456.12345678"),
+        // Spark negates a decimal at 34 significant digits, rounded half away from zero, so a
+        // value with more loses its last digits.
+        arguments(
+            "-(1234567890123456789012345678.12345678)", "-1234567890123456789012345678.12345700"),
+        arguments("-(" + widest + ")", "-123456789012345678901234567890.12350000"),
+        arguments("-(-(" + widest + "))", "123456789012345678901234567890.12350000"),
+        // Subtraction from zero keeps seven fractional digits, as any subtraction does, so it
+        // agrees with unary minus on neither value.
+        arguments("0 - " + widest, "-123456789012345678901234567890.12345680"),
+        arguments("-(" + widest + ") = 0 - " + widest, "false"),
+        arguments("0 - position.latitude", "-1.12345680"),
+        arguments("-position.latitude = 0 - position.latitude", "false"));
+  }
+
+  /**
+   * Unary minus is exact up to 34 significant digits, and rounds a value with more to 34, where
+   * subtraction from zero keeps seven fractional digits. Both are precision limits of Spark's
+   * decimal arithmetic, which #3050 removes.
+   */
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("unaryMinus")
+  void unaryMinusKeepsThirtyFourSignificantDigits(
       @Nonnull final String expression, @Nonnull final String expected) {
     assertThat(evaluate(expression)).containsExactly("l1=" + expected);
   }
