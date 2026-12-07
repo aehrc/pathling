@@ -313,6 +313,49 @@ class ProjectedColumnTest {
   }
 
   /**
+   * A stored decimal is still stored after {@code select($this)} and {@code repeat()}, so a column
+   * over it outputs its stored text, {@code 1.50}, singular and in a {@code collection: true}
+   * column, where a computed one outputs its number (FR-017, R28).
+   */
+  @Test
+  void aStoredDecimalKeepsItsTextThroughSelectAndRepeat() {
+    final Dataset<Row> observations =
+        spark
+            .read()
+            .schema(
+                StructType.fromDDL(
+                    "resourceType STRING, id STRING, valueQuantity STRUCT<value: STRING>,"
+                        + " component ARRAY<STRUCT<valueQuantity: STRUCT<value: STRING>>>"))
+            .json(
+                spark.createDataset(
+                    List.of(
+                        "{\"resourceType\": \"Observation\", \"id\": \"o1\", \"valueQuantity\":"
+                            + " {\"value\": \"1.50\"}, \"component\": [{\"valueQuantity\":"
+                            + " {\"value\": \"1.50\"}}, {\"valueQuantity\": {\"value\":"
+                            + " \"2.0\"}}]}"),
+                    Encoders.STRING()));
+    assertThat(
+            rows(
+                "Observation",
+                observations,
+                """
+                {"column": [
+                  {"name": "id", "path": "id"},
+                  {"name": "selected", "path": "value.ofType(Quantity).value.select($this)"},
+                  {"name": "repeated", "path": "value.ofType(Quantity).value.repeat($this)"},
+                  {"name": "computed", "path": "value.ofType(Quantity).value.select($this + 0)"},
+                  {"name": "selectedAll",
+                   "path": "component.value.ofType(Quantity).value.select($this)",
+                   "collection": true},
+                  {"name": "repeatedAll",
+                   "path": "component.value.ofType(Quantity).value.repeat($this)",
+                   "collection": true}
+                ]}
+                """))
+        .containsExactly("o1|1.50|1.50|1.5|[1.50, 2.0]|[1.50, 2.0]");
+  }
+
+  /**
    * A null position of a repeating primitive under a repeating parent, read without primitive
    * metadata, is no item, so it is neither counted nor output, whether the primitive is a dateTime,
    * a time or a code (FR-013, FR-017a).
