@@ -383,11 +383,12 @@ class AnnotatedTypesParityTest {
             "valueQuantity.where(code.empty()).toQuantity('mg').exists()",
             List.of("o3=false", "o4=false")),
         // The null item of a repeating decimal that does not decode, through deduplication,
-        // ordering, combining and its string form.
+        // ordering, combining and its string form. Combined with a computed value it is left out,
+        // as it is where it is singular (research R38).
         Arguments.of("component.valueQuantity.value.distinct().count()", List.of("o3=2", "o4=0")),
         Arguments.of("component.valueQuantity.value.isDistinct()", List.of("o3=true", "o4=true")),
-        Arguments.of("(component.valueQuantity.value | 2).count()", List.of("o3=2", "o4=1")),
-        Arguments.of("component.valueQuantity.value.combine(2).count()", List.of("o3=3", "o4=1")),
+        Arguments.of("(component.valueQuantity.value | 2).count()", List.of("o3=1", "o4=1")),
+        Arguments.of("component.valueQuantity.value.combine(2).count()", List.of("o3=2", "o4=1")),
         Arguments.of("component.valueQuantity.value[0] < 3", List.of("o3=null", "o4=null")),
         Arguments.of(
             "component.valueQuantity.value[0] < component.valueQuantity.value[1]",
@@ -396,11 +397,12 @@ class AnnotatedTypesParityTest {
         Arguments.of("component.valueQuantity.value[1].toString()", List.of("o3=2", "o4=null")),
         // A quantity whose value does not decode has no canonical form and no System form, so it
         // is neither compared nor merged as a quantity without a value: it is absent where it is
-        // singular, and a null item under a repeating parent, as its value is.
+        // singular, a null item under a repeating parent, as its value is, and left out when
+        // combined with a computed quantity.
         Arguments.of("valueQuantity > 1 'g'", List.of("o3=null", "o4=null")),
         Arguments.of("(valueQuantity | 1 'g').count()", List.of("o3=1", "o4=2")),
         Arguments.of("component.valueQuantity.distinct().count()", List.of("o3=2", "o4=0")),
-        Arguments.of("(component.valueQuantity | 2 'g').count()", List.of("o3=2", "o4=1")),
+        Arguments.of("(component.valueQuantity | 2 'g').count()", List.of("o3=1", "o4=1")),
         Arguments.of(
             "component.valueQuantity.where($this < 3 'g').count()", List.of("o3=1", "o4=0")));
   }
