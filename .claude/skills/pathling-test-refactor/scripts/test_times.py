@@ -31,6 +31,7 @@ from xml.etree import ElementTree
 
 TIMESTAMP = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?Z ")
 PLUGIN = re.compile(r"\[INFO\] --- ([^:\s]+):[^:\s]+:(\S+) \(([^)]*)\) @ (\S+) ---")
+BUILD_RESULT = re.compile(r"\[INFO\] BUILD (?:SUCCESS|FAILURE)")
 CLASS_RESULT = re.compile(
     r"Tests run: (\d+),.*Time elapsed: ([\d.]+) s(?: <<< \w+!)? -- in (\S+)"
 )
@@ -136,20 +137,30 @@ def read_report(path: Path, timings: Timings) -> None:
 
 
 def read_log(path: Path, timings: Timings) -> None:
-    """Add the per-class results and plugin executions found in a Maven log."""
+    """Add the per-class results and plugin executions found in a Maven log.
+
+    A plugin execution ends at the next execution in the same job, at the build
+    result, or at the end of its step, so that later steps such as uploads and
+    cache saves are not counted in its wall-clock time.
+    """
     current: dict[str, Phase] = {}
+    current_step: dict[str, str] = {}
     last_seen: dict[str, datetime] = {}
     with path.open(errors="replace") as lines:
         for line in lines:
             # The GitHub CLI prefixes each line with the job and step names.
             fields = line.split("\t", 2)
-            job = fields[0] if len(fields) == 3 else ""
+            job, step = (fields[0], fields[1]) if len(fields) == 3 else ("", "")
             stamp = TIMESTAMP.search(line)
             moment = (
                 datetime.strptime(stamp.group(1), "%Y-%m-%dT%H:%M:%S")
                 if stamp
                 else None
             )
+            # The last line of the previous step is the last line of the execution.
+            if job in current and step != current_step.get(job):
+                current.pop(job).end = last_seen.get(job)
+            current_step[job] = step
             if moment:
                 last_seen[job] = moment
             if plugin := PLUGIN.search(line):
@@ -159,6 +170,9 @@ def read_log(path: Path, timings: Timings) -> None:
                 phase = Phase(job, f"{name}:{goal} ({execution}) @ {module}", moment)
                 current[job] = phase
                 timings.phases.append(phase)
+            elif BUILD_RESULT.search(line):
+                if job in current:
+                    current.pop(job).end = moment
             elif result := CLASS_RESULT.search(line):
                 tests, seconds, name = result.groups()
                 timings.classes[outer_class(name)].add(name, float(seconds), int(tests))
@@ -169,6 +183,7 @@ def read_log(path: Path, timings: Timings) -> None:
                     )
                     if int(tests):
                         phase.runs[name].append(float(seconds))
+    # A log that stops mid-execution, such as one from a cancelled run.
     for job, phase in current.items():
         phase.end = last_seen.get(job)
 
