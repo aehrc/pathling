@@ -834,7 +834,11 @@
             <include>**/*IT.java</include>
           </includes>
           <!-- Each integration test class runs in its own JVM to prevent URLStreamHandlerFactory
-               conflicts between Spark/Hadoop and Tomcat. See SPARK-25694 and Spring Boot #10617. -->
+               conflicts between Spark/Hadoop and Tomcat. See SPARK-25694 and Spring Boot #10617.
+               Two of them run at a time: each class starts its own server on a random port, and
+               writes only to its own temporary directory or to a job directory with a unique
+               name. -->
+          <forkCount>2</forkCount>
           <reuseForks>false</reuseForks>
           <argLine>@{argLine} ${pathling.test.jvmModuleOpts}</argLine>
         </configuration>
