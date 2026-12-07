@@ -36,6 +36,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.spark.sql.AnalysisException;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
+import org.apache.spark.sql.SaveMode;
 import org.apache.spark.sql.SparkSession;
 
 /**
@@ -61,6 +62,12 @@ public class CatalogTableStore implements TableStore {
    * this class from request URLs, so anything else is refused rather than quoted.
    */
   private static final Pattern RESOURCE_CODE = Pattern.compile("[A-Za-z][A-Za-z0-9]*");
+
+  /**
+   * The suffix of the name of the table in which {@link #preserve} keeps a copy of a table. No
+   * resource type code contains an underscore, so the copy is never taken for a resource table.
+   */
+  private static final String COPY_SUFFIX = "_legacy_layout";
 
   @Nonnull private final SparkSession spark;
 
@@ -189,8 +196,8 @@ public class CatalogTableStore implements TableStore {
    * @param context the Pathling context
    * @return a data source over the Delta tables in the schema
    * @throws IllegalStateException if a table is in a layout the library does not read, such as the
-   *     layout written by earlier releases of Pathling. Tables in a catalog schema are not migrated
-   *     as tables under the warehouse path are, and the server cannot serve such a table.
+   *     layout written by earlier releases of Pathling, which {@link LayoutMigrator} converts when
+   *     the server starts
    */
   @Nonnull
   @Override
@@ -211,16 +218,49 @@ public class CatalogTableStore implements TableStore {
         LayoutDetector.check(resourceCode, table.schema());
       } catch (final UnsupportedLayoutException e) {
         throw new IllegalStateException(
-            "The table "
-                + describe(resourceCode)
-                + " cannot be served. Tables in a catalog schema are not migrated at startup. "
-                + "Write the table again with this release of Pathling, or remove it. "
-                + e.getMessage(),
-            e);
+            "The table " + describe(resourceCode) + " cannot be served. " + e.getMessage(), e);
       }
       source.dataset(resourceCode, table);
     }
     return source;
+  }
+
+  /**
+   * Keeps the table as a copy in a second table in the schema, named {@code [resource
+   * type]_legacy_layout}. The copy holds data files of its own, so it takes up as much storage as
+   * the table does, and it does not depend on the table. Catalogs do not all offer anything
+   * cheaper: the Unity Catalog client refuses a shallow clone, and cannot rename a table.
+   *
+   * <p>A table of that name left by an earlier call is dropped first.
+   */
+  @Nonnull
+  @Override
+  public String preserve(@Nonnull final String resourceCode, final long version) {
+    final Dataset<Row> table = readVersion(resourceCode, version);
+    final String copyName = resourceCode + COPY_SUFFIX;
+    final String quotedCopyName = quotedSchema + "." + quote(copyName);
+    spark.sql("DROP TABLE IF EXISTS " + quotedCopyName);
+    table.write().format("delta").saveAsTable(quotedCopyName);
+    return "a copy in the table "
+        + schema
+        + "."
+        + copyName
+        + ", which holds data files of its own and can be dropped once it is no longer needed";
+  }
+
+  @Override
+  public void replace(
+      @Nonnull final PathlingContext context,
+      @Nonnull final String resourceCode,
+      @Nonnull final Dataset<Row> data) {
+    // The library's catalog sink overwrites a table by dropping it and creating it again. That
+    // loses the history of the table and the privileges granted on it, and leaves no table at all
+    // if the server stops in between. An overwrite of the schema replaces the table in one commit.
+    data.write()
+        .format("delta")
+        .mode(SaveMode.Overwrite)
+        .option("overwriteSchema", "true")
+        .saveAsTable(tableName(resourceCode));
   }
 
   @Nonnull

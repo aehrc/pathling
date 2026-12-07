@@ -111,6 +111,34 @@ public interface TableStore {
   QueryableDataSource source(@Nonnull PathlingContext context);
 
   /**
+   * Keeps the table for a resource type as it is at a Delta version, somewhere that {@link
+   * #replace} does not reach, so that the table can be replaced without losing what it held.
+   * Whatever an earlier call kept for the resource type is replaced. The table must exist.
+   *
+   * <p>For example, {@code store.preserve("Patient", 3)} keeps version 3 of the Patient table at
+   * {@code [warehouseUrl]/[databaseName]/Patient.legacy-layout} in a path store, and in the table
+   * {@code [catalogSchema].Patient_legacy_layout} in a catalog store.
+   *
+   * @param resourceCode the resource type code
+   * @param version the Delta version of the table to keep
+   * @return what was kept and where, as a phrase for log messages that completes "The table as it
+   *     was is kept as ..."
+   */
+  @Nonnull
+  String preserve(@Nonnull String resourceCode, long version);
+
+  /**
+   * Replaces the contents and the schema of the table for a resource type in a single commit. The
+   * table itself is kept, along with its history. The table must exist.
+   *
+   * @param context the Pathling context
+   * @param resourceCode the resource type code
+   * @param data the new contents of the table
+   */
+  void replace(
+      @Nonnull PathlingContext context, @Nonnull String resourceCode, @Nonnull Dataset<Row> data);
+
+  /**
    * Names the table for a resource type, for use in log and error messages.
    *
    * @param resourceCode the resource type code

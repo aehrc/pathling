@@ -22,21 +22,34 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import au.csiro.pathling.config.ServerConfiguration;
 import au.csiro.pathling.config.StorageConfiguration;
+import au.csiro.pathling.encoders.FhirEncoders;
 import au.csiro.pathling.io.CatalogTableStore;
 import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.io.TableStore;
+import au.csiro.pathling.library.PathlingContext;
+import au.csiro.pathling.library.io.source.LayoutDetector;
+import au.csiro.pathling.library.io.source.QueryableDataSource;
+import au.csiro.pathling.library.io.source.StorageLayout;
 import au.csiro.pathling.test.SpringBootUnitTest;
 import au.csiro.pathling.util.FhirServerTestConfiguration;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.UUID;
+import org.apache.spark.sql.Dataset;
+import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
+import org.hl7.fhir.r4.model.Patient;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 
 /**
  * Tests for the choice that {@link Dependencies} makes between keeping the resource tables under
- * the warehouse path and keeping them in a Spark catalog schema.
+ * the warehouse path and keeping them in a Spark catalog schema, and for the migration that it runs
+ * over either before it builds the data source.
  *
  * @author John Grimes
  */
@@ -45,6 +58,11 @@ import org.springframework.context.annotation.Import;
 class DependenciesTableStoreTest {
 
   @Autowired private SparkSession sparkSession;
+
+  @Autowired private PathlingContext pathlingContext;
+
+  // The encoders for the layout written by earlier releases.
+  @Autowired private FhirEncoders fhirEncoders;
 
   // With no catalog schema configured, the tables are kept where they have always been: under the
   // database directory within the warehouse.
@@ -77,12 +95,73 @@ class DependenciesTableStoreTest {
         .hasMessageContaining("no_such_schema_3070");
   }
 
+  // ---- migration at startup ----
+
+  // A table under the warehouse path that is in the layout written by earlier releases is migrated
+  // before the data source is built, and is then served from it.
+  @Test
+  void migratesLegacyTableUnderTheWarehousePath(@TempDir final Path tempDir) {
+    final String warehouseUrl = "file://" + tempDir.toAbsolutePath();
+    legacyPatients().write().format("delta").save(warehouseUrl + "/db1/Patient.parquet");
+    final ServerConfiguration configuration = configuration(warehouseUrl, null);
+    final TableStore store = Dependencies.tableStore(sparkSession, configuration);
+
+    final QueryableDataSource source =
+        Dependencies.deltaLake(pathlingContext, configuration, store);
+
+    assertServedInParquetOnFhir(source);
+  }
+
+  // A table in a catalog schema that is in the layout written by earlier releases is migrated
+  // before the data source is built, and is then served from it.
+  @Test
+  void migratesLegacyTableInTheCatalogSchema(@TempDir final Path tempDir) {
+    final String schema = "dp_" + UUID.randomUUID().toString().replace("-", "");
+    sparkSession.sql("CREATE SCHEMA " + schema + " LOCATION '" + tempDir.toUri() + "'");
+    try {
+      legacyPatients().write().format("delta").saveAsTable(schema + ".patient");
+      final ServerConfiguration configuration = configuration(schema);
+      final TableStore store = Dependencies.tableStore(sparkSession, configuration);
+
+      final QueryableDataSource source =
+          Dependencies.deltaLake(pathlingContext, configuration, store);
+
+      assertServedInParquetOnFhir(source);
+    } finally {
+      sparkSession.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+    }
+  }
+
+  /** Builds a dataset holding one Patient resource, p1, in the layout of earlier releases. */
+  @Nonnull
+  private Dataset<Row> legacyPatients() {
+    final Patient patient = new Patient();
+    patient.setId("p1");
+    return sparkSession.createDataset(List.of(patient), fhirEncoders.of(Patient.class)).toDF();
+  }
+
+  /** Asserts that a data source serves the Patient resource p1 in the Parquet on FHIR layout. */
+  private static void assertServedInParquetOnFhir(@Nonnull final QueryableDataSource source) {
+    final Dataset<Row> patients = source.read("Patient");
+    assertThat(LayoutDetector.detect(patients.schema()).getLayout())
+        .isEqualTo(StorageLayout.PARQUET_ON_FHIR);
+    assertThat(patients.select("id").collectAsList())
+        .extracting(row -> row.getString(0))
+        .containsExactly("p1");
+  }
+
   @Nonnull
   private static ServerConfiguration configuration(@Nullable final String catalogSchema) {
+    return configuration("file:///some/warehouse", catalogSchema);
+  }
+
+  @Nonnull
+  private static ServerConfiguration configuration(
+      @Nonnull final String warehouseUrl, @Nullable final String catalogSchema) {
     final ServerConfiguration configuration = new ServerConfiguration();
     configuration.setStorage(
         StorageConfiguration.builder()
-            .warehouseUrl("file:///some/warehouse")
+            .warehouseUrl(warehouseUrl)
             .databaseName("db1")
             .catalogSchema(catalogSchema)
             .build());

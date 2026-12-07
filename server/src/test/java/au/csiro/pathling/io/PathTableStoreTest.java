@@ -27,6 +27,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import org.apache.spark.sql.Dataset;
+import org.apache.spark.sql.Row;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -60,6 +62,28 @@ class PathTableStoreTest extends TableStoreContractTest {
   @Override
   TableStore store() {
     return store;
+  }
+
+  @Nonnull
+  @Override
+  Dataset<Row> preservedPatientTable() {
+    return sparkSession.read().format("delta").load(databasePath + "/Patient.legacy-layout");
+  }
+
+  // A table is kept as a shallow clone in a directory beside it, which the description names. The
+  // clone refers to the data files of the table rather than holding copies of them.
+  @Test
+  void preservesTableAsAShallowCloneBesideIt() throws IOException {
+    create(store, "Patient", patients("p1"));
+
+    final String description = store.preserve("Patient", 0);
+
+    final Path clone = tempDir.resolve("default").resolve("Patient.legacy-layout");
+    assertThat(description).contains("shallow clone").contains(clone.toString());
+    assertThat(clone.resolve("_delta_log")).isDirectory();
+    try (final var files = Files.list(clone)) {
+      assertThat(files.filter(file -> file.toString().endsWith(".parquet"))).isEmpty();
+    }
   }
 
   // A table is described by the path of its directory, which is where existing warehouses keep it.

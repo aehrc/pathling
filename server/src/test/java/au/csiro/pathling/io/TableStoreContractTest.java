@@ -65,6 +65,15 @@ abstract class TableStoreContractTest {
   @Nonnull
   abstract TableStore store();
 
+  /**
+   * Reads what {@link TableStore#preserve} kept of the Patient table, without going through the
+   * store.
+   *
+   * @return the kept table
+   */
+  @Nonnull
+  abstract Dataset<Row> preservedPatientTable();
+
   // ---- listing and existence ----
 
   // An empty store has no entries, and no table exists for any resource type.
@@ -209,6 +218,66 @@ abstract class TableStoreContractTest {
   @Test
   void sourceOfEmptyStoreIsEmpty() {
     assertThat(store().source(pathlingContext).getResourceTypes()).isEmpty();
+  }
+
+  // ---- migration ----
+
+  // A table is replaced, contents and schema together, in one new version of the same table. Its
+  // history still reaches the version before, which it would not if the table had been removed and
+  // created again.
+  @Test
+  void replaceSwapsContentsAndSchemaInOneVersion() {
+    create(store(), "Patient", patients("p1", "p2"));
+    final Dataset<Row> replacement =
+        sparkSession.createDataFrame(
+            List.of(RowFactory.create("p9", true)),
+            new StructType()
+                .add("id", DataTypes.StringType, false)
+                .add("active", DataTypes.BooleanType, true));
+
+    store().replace(pathlingContext, "Patient", replacement);
+
+    final Dataset<Row> result = store().read("Patient");
+    assertThat(result.schema().fieldNames()).containsExactly("id", "active");
+    assertThat(ids(result)).containsExactly("p9");
+    assertThat(store().deltaTable("Patient").history().count()).isEqualTo(2);
+    assertThat(ids(store().readVersion("Patient", 0))).containsExactlyInAnyOrder("p1", "p2");
+  }
+
+  // A table is kept as it was at the given version, and what is kept does not follow the table
+  // when the table is replaced afterwards.
+  @Test
+  void preservedTableHoldsTheGivenVersion() {
+    create(store(), "Patient", patients("p1"));
+    append(store(), "Patient", patients("p2"));
+
+    store().preserve("Patient", 0);
+    store().replace(pathlingContext, "Patient", patients("p9"));
+
+    assertThat(ids(preservedPatientTable())).containsExactly("p1");
+  }
+
+  // Preserving a table again replaces what was kept the first time.
+  @Test
+  void preservingAgainReplacesWhatWasKept() {
+    create(store(), "Patient", patients("p1"));
+    store().preserve("Patient", 0);
+    append(store(), "Patient", patients("p2"));
+
+    store().preserve("Patient", 1);
+
+    assertThat(ids(preservedPatientTable())).containsExactlyInAnyOrder("p1", "p2");
+  }
+
+  // What is kept of a table is not itself one of the tables of the store.
+  @Test
+  void preservedTableIsNotATableOfTheStore() {
+    create(store(), "Patient", patients("p1"));
+
+    store().preserve("Patient", 0);
+
+    assertThat(store().list()).containsExactly("Patient");
+    assertThat(store().source(pathlingContext).getResourceTypes()).containsExactly("Patient");
   }
 
   // ---- helpers ----

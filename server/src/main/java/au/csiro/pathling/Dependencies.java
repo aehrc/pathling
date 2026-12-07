@@ -22,9 +22,9 @@ import au.csiro.pathling.config.StorageConfiguration;
 import au.csiro.pathling.encoders.FhirEncoders;
 import au.csiro.pathling.io.CatalogTableStore;
 import au.csiro.pathling.io.DynamicDeltaSource;
+import au.csiro.pathling.io.LayoutMigrator;
 import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.io.TableStore;
-import au.csiro.pathling.io.WarehouseMigrator;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import ca.uhn.fhir.context.FhirContext;
@@ -106,16 +106,14 @@ public class Dependencies {
       @Nonnull final PathlingContext pathlingContext,
       @Nonnull final ServerConfiguration serverConfiguration,
       @Nonnull final TableStore store) {
-    final StorageConfiguration storage = serverConfiguration.getStorage();
-    if (storage.getCatalogSchema() == null) {
-      // Migrate any tables in the layout written by earlier releases before the delegate scans the
-      // warehouse, because the library refuses that layout. A table that cannot be migrated fails
-      // this bean, and with it startup, rather than leaving the server unable to serve its data.
-      // Earlier releases of the server did not keep tables in a catalog schema, so there is
-      // nothing of theirs to migrate there.
-      new WarehouseMigrator(pathlingContext, databaseLocation(storage)).migrate();
-    }
-    return new DynamicDeltaSource(pathlingContext, store.source(pathlingContext), store, storage);
+    // Migrate any tables in the layout written by earlier releases before the delegate scans the
+    // store, because the library refuses that layout. A table that cannot be migrated fails this
+    // bean, and with it startup, rather than leaving the server unable to serve its data. Earlier
+    // releases of the server did not keep tables in a catalog schema, but earlier releases of the
+    // library wrote them there.
+    new LayoutMigrator(pathlingContext, store).migrate();
+    return new DynamicDeltaSource(
+        pathlingContext, store.source(pathlingContext), store, serverConfiguration.getStorage());
   }
 
   /** Builds the location of the database directory within the warehouse. */

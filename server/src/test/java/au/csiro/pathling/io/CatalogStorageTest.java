@@ -217,24 +217,33 @@ class CatalogStorageTest {
     }
   }
 
-  // A table in the layout written by earlier releases cannot be served, and tables in a catalog
-  // schema are not migrated at startup as tables under the warehouse path are. The server does not
-  // start over such a table, and the failure names the table and says what to do about it.
+  // A table in the layout written by earlier releases is migrated before the components are built,
+  // as it is when the server starts. It is then served, and written to, like any other table.
   @Test
-  void legacyLayoutTableStopsStartup() {
-    sparkSession
-        .createDataset(
-            List.of(patient("p1", AdministrativeGender.MALE)), fhirEncoders.of(Patient.class))
-        .toDF()
-        .write()
-        .format("delta")
-        .saveAsTable(schema + ".patient");
+  void legacyLayoutTableIsServedAndWrittenToOnceMigrated() {
+    writeLegacyPatientTable();
 
-    assertThatThrownBy(() -> wireComponents(false))
+    new LayoutMigrator(pathlingContext, store).migrate();
+    wireComponents(false);
+
+    assertThat(ids(dataSource.read("Patient"))).containsExactly("p1");
+    updateExecutor.merge("Patient", patient("p2", AdministrativeGender.FEMALE));
+    deleteExecutor.delete("Patient", "p1");
+    assertThat(ids(dataSource.read("Patient"))).containsExactly("p2");
+    assertThat(dataSource.getResourceTypes()).containsExactly("Patient");
+  }
+
+  // The data source of the store does not serve a table that is still in the layout written by
+  // earlier releases, as one would be if it had not been through the migration. The failure names
+  // the table.
+  @Test
+  void legacyLayoutTableIsNotServedUnmigrated() {
+    writeLegacyPatientTable();
+
+    assertThatThrownBy(() -> store.source(pathlingContext))
         .isInstanceOf(IllegalStateException.class)
         .hasCauseInstanceOf(UnsupportedLayoutException.class)
-        .hasMessageContaining(schema + ".Patient")
-        .hasMessageContaining("not migrated");
+        .hasMessageContaining(schema + ".Patient");
   }
 
   // A schema that is dropped while the server is running cannot be listed. Enumeration falls back
@@ -379,6 +388,17 @@ class CatalogStorageTest {
         Map.of("Patient", List.of(patientUrl)),
         saveMode,
         ImportFormat.NDJSON);
+  }
+
+  /** Writes a Patient table holding one resource, p1, in the layout written by earlier releases. */
+  private void writeLegacyPatientTable() {
+    sparkSession
+        .createDataset(
+            List.of(patient("p1", AdministrativeGender.MALE)), fhirEncoders.of(Patient.class))
+        .toDF()
+        .write()
+        .format("delta")
+        .saveAsTable(schema + ".patient");
   }
 
   /** Encodes a resource in the Parquet on FHIR layout, as the server and the library write it. */

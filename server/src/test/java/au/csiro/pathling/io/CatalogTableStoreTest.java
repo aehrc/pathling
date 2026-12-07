@@ -25,6 +25,8 @@ import au.csiro.pathling.util.FhirServerTestConfiguration;
 import jakarta.annotation.Nonnull;
 import java.nio.file.Path;
 import java.util.UUID;
+import org.apache.spark.sql.Dataset;
+import org.apache.spark.sql.Row;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -65,6 +67,25 @@ class CatalogTableStoreTest extends TableStoreContractTest {
   @Override
   TableStore store() {
     return store;
+  }
+
+  @Nonnull
+  @Override
+  Dataset<Row> preservedPatientTable() {
+    return sparkSession.read().table(schema + ".patient_legacy_layout");
+  }
+
+  // A table is kept as a copy in a second table in the schema, which the description names. The
+  // copy holds data files of its own, so it can still be read once the table has been dropped.
+  @Test
+  void preservesTableAsACopyInTheSchema() {
+    create(store, "Patient", patients("p1"));
+
+    final String description = store.preserve("Patient", 0);
+    sparkSession.sql("DROP TABLE " + schema + ".patient");
+
+    assertThat(description).contains("copy").contains(schema + ".Patient_legacy_layout");
+    assertThat(ids(preservedPatientTable())).containsExactly("p1");
   }
 
   // A table is described by its qualified name.
