@@ -1057,7 +1057,12 @@ public class Collection implements Equatable {
   @Nonnull
   public Collection toEngineForm() {
     if (QuantityCollection.holdsStoredQuantities(this)) {
-      return QuantityCollection.build(getColumn().transform(QuantityEncoding::fromStored));
+      // A quantity whose value is invalid has no System value, so it is left out, singular or
+      // repeating, as an invalid decimal is (see DecimalCollection#toEngineForm()).
+      return QuantityCollection.build(
+          getColumn()
+              .filter(QuantityEncoding::hasDecodableValue)
+              .transform(QuantityEncoding::fromStored));
     } else if (holdsPrimitiveMetadata()) {
       // A primitive held with its id and extensions converts to its System value, which has
       // neither, and keeps the annotations it has (decision 142, D8). An element without a value

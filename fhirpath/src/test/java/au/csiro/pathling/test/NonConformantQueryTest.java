@@ -179,6 +179,22 @@ class NonConformantQueryTest {
   }
 
   /**
+   * An invalid decimal, or a quantity whose value is invalid, combined with a computed one is
+   * converted to its System value, which it does not have, so it is left out of the result whether
+   * it is singular or repeats.
+   */
+  @Test
+  void anInvalidValueCombinedWithAComputedOneIsLeftOut() {
+    assertObservations("(value.ofType(Quantity).value | 2.0).count()", "o2=1");
+    assertObservations("value.ofType(Quantity).value.combine(2.0).count()", "o2=1");
+    assertObservations("(value.ofType(Quantity) | 1 'g').count()", "o2=1");
+    assertObservations("(component.value.ofType(Quantity).value | 2.0).count()", "o5=2");
+    assertObservations("(2.0 | component.value.ofType(Quantity).value).count()", "o5=2");
+    assertObservations("component.value.ofType(Quantity).value.combine(2.0).count()", "o5=2");
+    assertObservations("(component.value.ofType(Quantity) | 1 'g').count()", "o5=2");
+  }
+
+  /**
    * R29: a valid decimal beyond {@code DECIMAL(38,6)} exists and is counted, and is empty wherever
    * it is converted.
    */

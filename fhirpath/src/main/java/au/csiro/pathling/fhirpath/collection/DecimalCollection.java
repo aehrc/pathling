@@ -223,11 +223,11 @@ public class DecimalCollection extends Collection
       return this;
     }
     // A decimal held with its id and extensions that has no value has no number, and is left out.
-    // An invalid decimal, or one the System.Decimal cannot hold, is an element, so it is kept, as a
-    // null item where it repeats (FR-012, R29).
+    // So is an invalid decimal, or one the System.Decimal cannot hold: it is an element while it is
+    // stored (FR-012, R29), but it has no System value, so it is left out, singular or repeating.
     final ColumnRepresentation decimals =
         holdsPrimitiveMetadata() ? withoutValuelessItems().getColumn() : getColumn();
-    return DecimalCollection.build(decimals.transform(StoredDecimal::number));
+    return DecimalCollection.build(decimals.transform(StoredDecimal::number).removeNulls());
   }
 
   /**
@@ -340,8 +340,7 @@ public class DecimalCollection extends Collection
    *
    * <p>A stored decimal that the engine's System.Decimal holds is output as its stored text, and a
    * computed one as its number (R28). A stored decimal without a number, an invalid one or one the
-   * System.Decimal cannot hold, has no System value and is left out (FR-017, FR-017a, R29), and so
-   * is the null item such a decimal becomes where it is combined with a computed one.
+   * System.Decimal cannot hold, has no System value and is left out (FR-017, FR-017a, R29).
    */
   @Override
   @Nonnull
@@ -361,7 +360,6 @@ public class DecimalCollection extends Collection
     }
     return getColumn()
         .transformWithUdf(DecimalToLiteral.FUNCTION_NAME, DefaultRepresentation.empty())
-        .removeNulls()
         .getValue();
   }
 
