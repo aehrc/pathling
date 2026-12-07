@@ -8,8 +8,8 @@ Download a CI artifact with `gh run download <run-id> -n <artifact> -D $W/ci`.
   holds what the first covered and a comparison never shows a loss. Keep the `rm` below.
 - **Report directories keep the reports of earlier runs**, which is why whole suite runs `clean`.
 - `-Dtest` selects Surefire classes and `-Dit.test` Failsafe classes, comma-separated.
-- Random method order:
-  `'-Djunit.jupiter.testmethod.order.default=org.junit.jupiter.api.MethodOrderer$Random'`.
+- Random order, for methods and for classes including `@Nested` ones:
+  `'-Djunit.jupiter.testmethod.order.default=org.junit.jupiter.api.MethodOrderer$Random' '-Djunit.jupiter.testclass.order.default=org.junit.jupiter.api.ClassOrderer$Random' -Dsurefire.runOrder=random`.
 
 ## Core library modules
 

@@ -11,6 +11,10 @@ before the first edit and after the last.
 Edit test code and build configuration only. Coverage reports are compared line by line, which
 needs `src/main` unchanged. A saving that needs a production change is a finding to report.
 
+Treat the parallelism as fixed and already optimal: fork counts, `reuseForks`, JUnit parallel
+execution, Spark's master thread count and the CI job graph stay as they are. Every lever cuts the
+work the tests do.
+
 `$S` is this skill's `scripts` directory. `$W` is a scratch directory that git does not track.
 
 ## 1. Find the critical path
@@ -53,22 +57,27 @@ test report directory to `$W/baseline/`. Continue with step 3 meanwhile.
 uv run $S/test_times.py --forks <N> <reports directory>   # the CI artifact of the same run
 ```
 
-Read classes from the top until they account for half of the class time. Give each a lever, or
-the reason it is left alone:
+Read classes from the top until they account for half of the class time. Then run the searches in
+[`references/levers.md`](references/levers.md): a cost repeated in many classes, such as a Spark
+session built per class, can be large in total while no single class ranks. Give each candidate
+a lever, or the reason it is left alone:
 
-| Signal                                         | Lever                                                                                           |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Listed under "Classes that ran more than once" | Fix the build configuration that selects it twice                                               |
-| High `fixture s`                               | Build the fixture once and share it                                                             |
-| A method with many `runs` and a high total     | Remove subsumed runs, and evaluate the rest together                                            |
-| Few tests, each slow                           | Shrink the data, or assert at a cheaper level than a full query                                 |
-| The slowest class binds a forked regime        | Split it along its fixtures                                                                     |
-| A serial phase with many classes               | Merge classes that share a context configuration. More forks is a build change to measure first |
-| One behaviour asserted at two levels           | Keep the cheaper test, if it subsumes the other                                                 |
+| Signal                                                         | Lever                                                                                                              |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Listed under "Classes that ran more than once"                 | Fix the build configuration that selects it twice                                                                  |
+| High `fixture s`, or the same fixture built by many classes    | [Fixture scope](references/levers.md#fixture-scope)                                                                |
+| High `fixture s` in classes with a Spring context              | [Spring context cache](references/levers.md#spring-context-cache)                                                  |
+| Server integration classes with the same context configuration | [Merged integration classes](references/levers.md#merged-integration-classes)                                      |
+| A method with many `runs` and a high total                     | Remove subsumed runs, then [Spark jobs per test](references/levers.md#spark-jobs-per-test) for the rest            |
+| Several Spark actions in one test                              | [Spark jobs per test](references/levers.md#spark-jobs-per-test)                                                    |
+| Few tests, each slow                                           | [Data size](references/levers.md#data-size) or [Assertion level](references/levers.md#assertion-level)             |
+| A test time just above a round number of seconds               | [Timers](references/levers.md#timers)                                                                              |
+| One behaviour asserted at two levels                           | Keep the cheaper test, if it subsumes the other                                                                    |
+| Time spread evenly across a module's classes                   | [Logging](references/levers.md#logging), [Coverage instrumentation](references/levers.md#coverage-instrumentation) |
 
-The expected saving is the fall in the regime's time, not the seconds removed. A single slow
-test may only be paying warm-up that its removal moves to the next test, so its saving is
-unproven until the gate.
+The expected saving is the fall in the regime's time, not the seconds removed. In a forked regime
+bound by the slowest class, only that class's time counts. A single slow test may only be paying
+warm-up that its removal moves to the next test, so its saving is unproven until the gate.
 
 Done when every candidate has a lever and an expected saving in seconds.
 
@@ -77,7 +86,8 @@ Done when every candidate has a lever and an expected saving in seconds.
 For each candidate, largest saving first:
 
 1. Run only the classes the change touches. Keep the coverage report as `$W/<name>.before.xml`.
-2. Make the change. Remove a test only if it is [redundant](#redundancy).
+2. Make the change as its lever's section describes. Remove a test only if it is
+   [redundant](#redundancy).
 3. Run the same classes again and compare:
 
     ```bash
@@ -91,7 +101,8 @@ For each candidate, largest saving first:
 
 4. Add a row to the **ledger**, `$W/ledger.md`, for each test removed or moved: the test, its
    subsumer or new location, and how that was established.
-5. If fixtures were shared or classes merged, run once more with the methods in random order.
+5. If fixtures were shared or classes merged, run once more with methods and classes in random
+   order.
 6. Commit the change on its own, so that a gate failure can be bisected.
 
 ## 5. Gate
