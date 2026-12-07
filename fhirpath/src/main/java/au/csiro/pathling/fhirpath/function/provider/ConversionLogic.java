@@ -326,7 +326,7 @@ class ConversionLogic {
       case BOOLEAN, INTEGER ->
           // Boolean/Integer: cast to decimal.
           value.try_cast(DecimalCollection.getDecimalType());
-      case STRING -> DecimalNumericKind.annotateText(value);
+      case STRING -> DecimalNumericKind.annotate(value);
       default -> lit(null);
     };
   }

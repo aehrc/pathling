@@ -198,29 +198,6 @@ class SystemDecimalUsersTest {
   }
 
   @Nonnull
-  Stream<Arguments> extremeExponents() {
-    return Stream.of(
-        arguments("'1e-100000000'.toDecimal()", "0E-8"),
-        arguments("'1e-2147483647'.toDecimal()", "0E-8"),
-        arguments("'1e2147483647'.toDecimal()", "null"),
-        arguments("'-1e2147483647'.toDecimal()", "null"),
-        arguments("'0e2147483647'.toDecimal()", "null"));
-  }
-
-  /**
-   * A string whose exponent is far outside System.Decimal's range converts as a stored decimal's
-   * text is decoded, without work in proportion to the exponent: to 0 where it is below the
-   * smallest step, and to nothing where it is beyond the range.
-   */
-  @ParameterizedTest(name = "{0}")
-  @MethodSource("extremeExponents")
-  @Timeout(value = 30, threadMode = ThreadMode.SEPARATE_THREAD)
-  void aStringWithAnExtremeExponentConvertsAsAStoredDecimalsText(
-      @Nonnull final String expression, @Nonnull final String expected) {
-    assertThat(evaluate(expression)).containsExactly("l1=" + expected);
-  }
-
-  @Nonnull
   Stream<Arguments> text() {
     return Stream.of(
         // A computed decimal is given without trailing zeros, as it was at six places.

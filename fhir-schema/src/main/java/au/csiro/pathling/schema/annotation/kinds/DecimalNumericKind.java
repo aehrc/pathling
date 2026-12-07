@@ -18,13 +18,6 @@
 package au.csiro.pathling.schema.annotation.kinds;
 
 import static au.csiro.pathling.schema.LayoutFields.NUMERIC_ANNOTATION;
-import static org.apache.spark.sql.functions.concat;
-import static org.apache.spark.sql.functions.length;
-import static org.apache.spark.sql.functions.lit;
-import static org.apache.spark.sql.functions.negate;
-import static org.apache.spark.sql.functions.regexp_extract;
-import static org.apache.spark.sql.functions.regexp_replace;
-import static org.apache.spark.sql.functions.when;
 
 import au.csiro.pathling.schema.annotation.AnnotationKind;
 import au.csiro.pathling.schema.annotation.AnnotationSwitch;
@@ -35,7 +28,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 import org.apache.spark.sql.Column;
-import org.apache.spark.sql.types.DataTypes;
 import org.apache.spark.sql.types.DecimalType;
 
 /**
@@ -64,29 +56,6 @@ public final class DecimalNumericKind extends AnnotationKind {
   /** The type of the annotation, {@code DECIMAL(38,8)}. */
   @Nonnull public static final DecimalType TYPE = SystemDecimal.TYPE;
 
-  /**
-   * The exponent of a decimal's text: its digits with their sign, and whatever follows them, which
-   * for a decimal is only the whitespace the cast ignores.
-   */
-  @Nonnull private static final String EXPONENT = "[eE]([+-]?[0-9]+)([^0-9]*)$";
-
-  /** The fractional digits of a decimal's text that has an exponent. */
-  @Nonnull
-  private static final String FRACTION_BEFORE_EXPONENT = "\\.([0-9]*)[eE][+-]?[0-9]+[^0-9]*$";
-
-  /**
-   * How far beyond the length of a decimal's text its exponent may be, upwards, before the value
-   * has more integer digits than the annotation holds whatever its digits are. A non-zero value is
-   * then at least 10^40, and a zero is written with more than 40 integer digits.
-   */
-  private static final int EXPONENT_ABOVE_LENGTH = PRECISION + 2;
-
-  /**
-   * How far beyond the length of a decimal's text its exponent may be, downwards, before the value
-   * rounds to zero whatever its digits are, as it is then less than 10^-10.
-   */
-  private static final int EXPONENT_BELOW_LENGTH = SCALE + 2;
-
   /** The kind. The set of kinds is closed, so there is only the one. */
   @Nonnull public static final DecimalNumericKind INSTANCE = new DecimalNumericKind();
 
@@ -105,7 +74,7 @@ public final class DecimalNumericKind extends AnnotationKind {
   @Nonnull
   public Column compute(@Nonnull final String field, @Nonnull final Column value) {
     requireField(field);
-    return annotateText(value);
+    return annotate(value);
   }
 
   /**
@@ -126,8 +95,7 @@ public final class DecimalNumericKind extends AnnotationKind {
    * where it has more fractional digits, and null where it is not a decimal or does not fit the
    * annotation's type. The annotation's type is the engine's System.Decimal, so this is also how
    * text or a computed number becomes a System.Decimal. The cast is a safe one, so the result does
-   * not depend on the session's ANSI setting. Text whose exponent may be far outside the
-   * annotation's range is annotated with {@link #annotateText}, which gives the same annotation.
+   * not depend on the session's ANSI setting.
    *
    * @param value the stored text of a decimal, or a number
    * @return the annotation, typed as {@link #TYPE}
@@ -138,52 +106,6 @@ public final class DecimalNumericKind extends AnnotationKind {
   }
 
   /**
-   * Annotates the text of a decimal, as {@link #annotate} does, and as {@link #annotationValue}
-   * gives the annotation of its number, also where the text has an exponent far outside the
-   * annotation's range.
-   *
-   * <p>The cast takes time in proportion to such an exponent, and fails where it is close to the
-   * limit of an int, so the cast is given the text only where its exponent is within a margin of
-   * its length. Beyond the margin upwards, the value has more integer digits than the annotation
-   * holds, so it has none. Beyond it downwards, the value rounds to zero, so the exponent is
-   * replaced by the one at the margin, which gives the same annotation, zero, or none where the
-   * text is not a decimal. A text whose exponent or scale is beyond an int is not a decimal to the
-   * cast, so it has none.
-   *
-   * @param text the text of a decimal
-   * @return the annotation, typed as {@link #TYPE}
-   */
-  @Nonnull
-  public static Column annotateText(@Nonnull final Column text) {
-    return when(text.contains("e").or(text.contains("E")), annotateExponent(text))
-        .otherwise(annotate(text));
-  }
-
-  /** Annotates the text of a decimal that may have an exponent, as {@link #annotateText} does. */
-  @Nonnull
-  private static Column annotateExponent(@Nonnull final Column text) {
-    final Column exponent = regexp_extract(text, EXPONENT, 1).try_cast(DataTypes.LongType);
-    final Column length = length(text).cast(DataTypes.LongType);
-    final Column fractionDigits =
-        length(regexp_extract(text, FRACTION_BEFORE_EXPONENT, 1)).cast(DataTypes.LongType);
-    final Column lowest = negate(length.plus(EXPONENT_BELOW_LENGTH));
-    final Column none = lit(null).cast(TYPE);
-    // An exponent with more digits than a long has is beyond an int, which the cast rejects
-    // quickly.
-    return when(exponent.isNull(), annotate(text))
-        .when(exponent.gt(length.plus(EXPONENT_ABOVE_LENGTH)), none)
-        .when(exponent.geq(lowest), annotate(text))
-        .when(exponent.lt(Integer.MIN_VALUE), none)
-        .when(fractionDigits.minus(exponent).gt(Integer.MAX_VALUE), none)
-        .otherwise(
-            annotate(
-                regexp_replace(
-                    text,
-                    lit(EXPONENT),
-                    concat(lit("e"), lowest.cast(DataTypes.StringType), lit("$2")))));
-  }
-
-  /**
    * Annotates a number known outside the plan with the value {@link #annotate} gives in the plan,
    * which is also the value the engine's System.Decimal holds for it: rounded half up to the
    * annotation's scale where it has more fractional digits, and null where its integer digits are
@@ -191,6 +113,12 @@ public final class DecimalNumericKind extends AnnotationKind {
    *
    * <p>A value with no more fractional digits than the annotation holds keeps its own scale, so
    * that the value is unchanged where it does not need rounding.
+   *
+   * <p>For text with an exponent far outside the annotation's range, Spark 4.1's cast fails or is
+   * slow until SPARK-60118 and SPARK-60119 are picked up, and this gives the value the fixed cast
+   * gives, except that a zero written with more than 38 integer digits stays null here, as in Spark
+   * 4.1, to be revisited at that upgrade. Where such a zero's exponent is near the limit of an int,
+   * as in {@code 0e2147483647}, Spark 4.1's cast gives zero instead.
    *
    * @param number the number, or null
    * @return the annotation, or null where there is no number or it does not fit

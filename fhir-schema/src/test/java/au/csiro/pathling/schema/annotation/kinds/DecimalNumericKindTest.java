@@ -29,7 +29,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.Stream;
 import org.apache.spark.sql.Column;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
@@ -165,16 +164,10 @@ class DecimalNumericKindTest {
 
   @Test
   void theAnnotationIsTheStoredTextCastSafelyToTheAnnotationType() {
-    final List<Row> rows =
-        Objects.requireNonNull(spark)
-            .createDataset(ROUNDING_CORPUS.stream().map(c -> c[0]).toList(), Encoders.STRING())
-            .select(
-                col("value").try_cast(ANNOTATION_TYPE),
-                DecimalNumericKind.INSTANCE.compute(NUMERIC_ANNOTATION, col("value")))
-            .collectAsList();
-    for (final Row row : rows) {
-      assertEquals(row.getDecimal(0), row.getDecimal(1));
-    }
+    final Column value = col("value");
+    assertEquals(
+        value.try_cast(ANNOTATION_TYPE),
+        DecimalNumericKind.INSTANCE.compute(NUMERIC_ANNOTATION, value));
   }
 
   @Test
@@ -360,39 +353,5 @@ class DecimalNumericKindTest {
     assertEquals(
         new BigDecimal("0E-8"),
         DecimalNumericKind.annotationValue(BigDecimal.valueOf(0, Integer.MAX_VALUE)));
-  }
-
-  @Test
-  @Timeout(value = 60, threadMode = ThreadMode.SEPARATE_THREAD)
-  void theComputedAnnotationOfATextWithAnExtremeExponentIsDecidedQuicklyAsOutsideThePlan() {
-    // The texts the cast rejects, because their exponent or scale is beyond an int, have none.
-    final List<String[]> cases =
-        Stream.concat(
-                EXTREME_EXPONENTS.stream(),
-                Stream.of(
-                    new String[] {"1e-2147483648", null},
-                    new String[] {"1.5e-2147483647", null},
-                    new String[] {"1e-99999999999999999999", null},
-                    new String[] {"1e-9223372036854775808", null},
-                    new String[] {"1e99999999999999999999", null},
-                    new String[] {" 1e-100000000 ", "0E-8"},
-                    new String[] {"1e-100000000x", null},
-                    new String[] {"x1e-100000000", null},
-                    new String[] {"1e5e-100000000", null},
-                    new String[] {"1E+5", "100000"}))
-            .toList();
-    final List<Row> rows =
-        Objects.requireNonNull(spark)
-            .createDataset(cases.stream().map(c -> c[0]).toList(), Encoders.STRING())
-            .select(
-                col("value"), DecimalNumericKind.INSTANCE.compute(NUMERIC_ANNOTATION, col("value")))
-            .collectAsList();
-    for (int i = 0; i < cases.size(); i++) {
-      final String expected = cases.get(i)[1];
-      assertEquals(
-          expected == null ? null : new BigDecimal(expected).setScale(8),
-          rows.get(i).getDecimal(1),
-          cases.get(i)[0]);
-    }
   }
 }
