@@ -280,6 +280,45 @@ class NonConformantQueryTest {
   }
 
   /**
+   * FR-015.3: invalid timed dates with different texts are different values, in an array and where
+   * a singular one is combined with another, and neither shares the key of a valid timed date.
+   */
+  @Test
+  void deduplicationKeysAnInvalidTimedDateByItsText() {
+    final Dataset<Row> dates =
+        table(
+            "timedDateTexts",
+            "effectiveDateTime STRING, component ARRAY<STRUCT<valueDateTime: STRING>>",
+            "{\"resourceType\": \"Observation\", \"id\": \"x1\", \"effectiveDateTime\":"
+                + " \"2020-01-01T25:00\", \"component\": [{\"valueDateTime\":"
+                + " \"2020-01-01T25:00\"}, {\"valueDateTime\": \"2020-01-01T26:00\"},"
+                + " {\"valueDateTime\": \"2020-01-01T10:00:00Z\"}]}");
+    final String components = "component.value.ofType(dateTime)";
+    assertThat(rows(dates, ResourceType.OBSERVATION, components + ".distinct().count()"))
+        .isEqualTo("x1=3");
+    assertThat(rows(dates, ResourceType.OBSERVATION, components + ".isDistinct()"))
+        .isEqualTo("x1=true");
+    assertThat(
+            rows(
+                dates,
+                ResourceType.OBSERVATION,
+                "(" + components + " | " + components + ").count()"))
+        .isEqualTo("x1=3");
+    assertThat(
+            rows(
+                dates,
+                ResourceType.OBSERVATION,
+                "(effective.ofType(dateTime) | component[1].value.ofType(dateTime)).count()"))
+        .isEqualTo("x1=2");
+    assertThat(
+            rows(
+                dates,
+                ResourceType.OBSERVATION,
+                "(effective.ofType(dateTime) | component[0].value.ofType(dateTime)).count()"))
+        .isEqualTo("x1=1");
+  }
+
+  /**
    * FR-015.3: membership follows FHIRPath by side. An invalid value on the item side makes the
    * result empty; on the collection side it matches nothing, so the result is false.
    */
