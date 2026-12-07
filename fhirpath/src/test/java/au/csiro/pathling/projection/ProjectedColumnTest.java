@@ -313,6 +313,51 @@ class ProjectedColumnTest {
   }
 
   /**
+   * A null position of a repeating primitive under a repeating parent, read without primitive
+   * metadata, is no item, so it is neither counted nor output, whether the primitive is a dateTime,
+   * a time or a code (FR-013, FR-017a).
+   */
+  @Test
+  void aNullPositionUnderARepeatingParentIsNoItemForAnyPrimitive() {
+    final Dataset<Row> requests =
+        spark
+            .read()
+            .schema(
+                StructType.fromDDL(
+                    "resourceType STRING, id STRING, dosageInstruction ARRAY<STRUCT<timing:"
+                        + " STRUCT<event: ARRAY<STRING>, repeat: STRUCT<timeOfDay: ARRAY<STRING>,"
+                        + " when: ARRAY<STRING>>>>>"))
+            .json(
+                spark.createDataset(
+                    List.of(
+                        "{\"resourceType\": \"MedicationRequest\", \"id\": \"m1\","
+                            + " \"dosageInstruction\": [{\"timing\": {\"event\": [null,"
+                            + " \"2020-01-01\"], \"repeat\": {\"timeOfDay\": [null, \"10:00:00\"],"
+                            + " \"when\": [null, \"MORN\"]}}}]}"),
+                    Encoders.STRING()));
+    assertThat(
+            rows(
+                "MedicationRequest",
+                requests,
+                """
+                {"column": [
+                  {"name": "id", "path": "id"},
+                  {"name": "events", "path": "dosageInstruction.timing.event",
+                   "collection": true},
+                  {"name": "eventCount", "path": "dosageInstruction.timing.event.count()"},
+                  {"name": "times", "path": "dosageInstruction.timing.repeat.timeOfDay",
+                   "collection": true},
+                  {"name": "timeCount",
+                   "path": "dosageInstruction.timing.repeat.timeOfDay.count()"},
+                  {"name": "whens", "path": "dosageInstruction.timing.repeat.when",
+                   "collection": true},
+                  {"name": "whenCount", "path": "dosageInstruction.timing.repeat.when.count()"}
+                ]}
+                """))
+        .containsExactly("m1|[2020-01-01]|1|[10:00:00]|1|[MORN]|1");
+  }
+
+  /**
    * The rows of a view with one select over a stored table, each as its values joined with {@code
    * |}, an array as a list.
    */
