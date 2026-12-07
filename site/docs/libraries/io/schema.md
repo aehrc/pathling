@@ -58,10 +58,10 @@ representation of the resource:
 ### Integers
 
 `unsignedInt` and `positiveInt` are stored as signed `INT32`, as `integer` is,
-rather than as `INT32` with the unsigned logical type `INT(32, false)` that the
-specification gives them. Spark has no unsigned 32-bit type, so it cannot write
-that type, and the FHIR R4 range of both types, up to 2,147,483,647, fits a
-signed `INT32`, so no value is lost.
+which is the type the specification gives them. The FHIR R4 range of both
+types, up to 2,147,483,647, fits a signed `INT32`, so no value is lost. The
+specification also requires a reader to accept them with the unsigned logical
+type `INT(32, false)`.
 
 ### Decimals
 
@@ -181,7 +181,13 @@ The options are named in the Python and R form; in Java they are
   unscaled `DECIMAL(38,0)` and a scale, so that quantities that differ by orders
   of magnitude stay distinct. They are stored as the last fields of the
   quantity's own structure, where the specification places them, and are null
-  for a quantity whose unit UCUM cannot convert.
+  for a quantity whose unit UCUM cannot convert. The value is not always at the
+  smallest scale that represents it, which the specification requires: a
+  conversion with an offset keeps trailing zeros, so `37 Cel` is stored as a
+  `value` of `31015000000000000000000` at a `scale` of 20, where `310.15 K` is
+  `31015` at a scale of 2, and a conversion whose result does not terminate is
+  carried to 20 fractional digits rather than 38 significant digits. Compare
+  canonical values numerically rather than by their fields.
 
 ### Rounding of the numeric annotation
 
@@ -209,9 +215,8 @@ Encode the data again, or pass it through `annotate` with `recompute_annotations
 ### Timestamps
 
 The range annotations are stored as `INT64` with the logical type
-`TIMESTAMP(isAdjustedToUTC=true, MICROS)`, rather than as the specification's
-`INT96`, which cannot carry the millisecond logical type the specification
-gives them. Spark writes timestamps as the session's
+`TIMESTAMP(isAdjustedToUTC=true, MICROS)`, on the proleptic Gregorian calendar,
+as the specification gives them. Spark writes timestamps as the session's
 `spark.sql.parquet.outputTimestampType` setting says, and the Spark sessions
 that Pathling creates set it to `TIMESTAMP_MICROS`. If you supply your own
 session and range annotations are enabled, set
