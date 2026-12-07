@@ -254,6 +254,27 @@ class NonConformantQueryTest {
         "(1.5 'g' | 2 'g') contains value.ofType(Quantity)", "o2=null o3=false o4=null");
   }
 
+  /**
+   * A time with a leap second is valid, as FHIR's time grammar allows second 60: it exists, gives
+   * its text, converts to a time and is output.
+   */
+  @Test
+  void aLeapSecondTimeIsValid() {
+    final Dataset<Row> times =
+        table(
+            "leapSecond",
+            "valueTime STRING",
+            "{\"resourceType\": \"Observation\", \"id\": \"l1\", \"valueTime\": \"23:59:60\"}");
+    assertThat(rows(times, ResourceType.OBSERVATION, "value.ofType(time).exists()"))
+        .isEqualTo("l1=true");
+    assertThat(rows(times, ResourceType.OBSERVATION, "value.ofType(time).toString()"))
+        .isEqualTo("l1=23:59:60");
+    assertThat(rows(times, ResourceType.OBSERVATION, "value.ofType(time).convertsToTime()"))
+        .isEqualTo("l1=true");
+    assertThat(rows(times, ResourceType.OBSERVATION, "value.ofType(time)"))
+        .isEqualTo("l1=23:59:60");
+  }
+
   /** FR-015.2: type tests use the FHIR type, and treat an invalid value as a value of its type. */
   @Test
   void typeTestsTreatAnInvalidValueAsAValueOfItsType() {

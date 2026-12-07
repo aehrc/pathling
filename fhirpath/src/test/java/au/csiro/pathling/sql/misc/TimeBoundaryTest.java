@@ -16,6 +16,7 @@
  */
 package au.csiro.pathling.sql.misc;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.List;
@@ -35,5 +36,17 @@ class TimeBoundaryTest {
       assertNull(low.call(text), text);
       assertNull(high.call(text), text);
     }
+  }
+
+  /**
+   * A time with a leap second is valid, as FHIR's time grammar allows second 60, and is taken as
+   * the second before it, as a dateTime with one is.
+   */
+  @Test
+  void aLeapSecondIsTheSecondBeforeIt() throws Exception {
+    final LowBoundaryForTime low = new LowBoundaryForTime();
+    final HighBoundaryForTime high = new HighBoundaryForTime();
+    assertEquals(low.call("23:59:59"), low.call("23:59:60"));
+    assertEquals(high.call("23:59:59"), high.call("23:59:60"));
   }
 }
