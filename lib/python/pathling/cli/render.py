@@ -608,16 +608,20 @@ def _write_file(df: DataFrame, spec: OutputSpec) -> None:
         writer.save(path)
         return
 
-    # Replace any existing target up front when overwriting, so a directory
-    # write or a departition move into place finds a clear path (Delta handles
-    # its own overwrite above).
-    if spec.overwrite:
-        remove_path(spark, path)
-
+    # An existing target is replaced only under --overwrite, at the moment of
+    # the write or move, rather than removed up front: some object stores keep an
+    # empty directory after a recursive delete, which would still be in the way.
     if not spec.departition:
         # Leave Spark's native directory of part files at the target, written
         # with full parallelism (no repartition to a single partition).
-        _write_spark_directory(df, spec.format, path, spec.delimiter, spec.header)
+        _write_spark_directory(
+            df,
+            spec.format,
+            path,
+            spec.delimiter,
+            spec.header,
+            overwrite=spec.overwrite,
+        )
         return
 
     part_extension = _PART_EXTENSIONS[spec.format]
@@ -626,9 +630,14 @@ def _write_file(df: DataFrame, spec: OutputSpec) -> None:
     temp_dir = _sibling(path, f".departition-{uuid.uuid4().hex}")
     try:
         _write_spark_directory(
-            df.repartition(1), spec.format, temp_dir, spec.delimiter, spec.header
+            df.repartition(1),
+            spec.format,
+            temp_dir,
+            spec.delimiter,
+            spec.header,
+            overwrite=False,
         )
-        departition(spark, temp_dir, path, part_extension)
+        departition(spark, temp_dir, path, part_extension, overwrite=spec.overwrite)
     finally:
         # Always remove the temporary directory, including on a write failure.
         remove_path(spark, temp_dir)
@@ -638,8 +647,9 @@ def _sibling(location: str, suffix: str) -> str:
     """Builds the location of a hidden sibling of a path or URI.
 
     The sibling is named after the location's final component, with a leading
-    dot and the given suffix. A URI is split on its last ``/`` rather than parsed
-    with ``pathlib``, which would collapse the ``//`` after its scheme.
+    dot and the given suffix. A URI is split after its last ``/``, or after its
+    scheme when its path has none, rather than parsed with ``pathlib``, which
+    would collapse the ``//`` after its scheme.
 
     :param location: the path or URI.
     :param suffix: the text appended to the final component's name.
@@ -647,12 +657,15 @@ def _sibling(location: str, suffix: str) -> str:
     :example:
         >>> _sibling("s3a://bucket/results/out.csv", ".tmp")
         's3a://bucket/results/.out.csv.tmp'
+        >>> _sibling("file:out.csv", ".tmp")
+        'file:.out.csv.tmp'
         >>> _sibling("results/out.csv", ".tmp")
         'results/.out.csv.tmp'
     """
     if is_uri(location):
-        parent, _, name = location.rstrip("/").rpartition("/")
-        return f"{parent}/.{name}{suffix}"
+        location = location.rstrip("/")
+        cut = max(location.rfind("/"), location.find(":")) + 1
+        return f"{location[:cut]}.{location[cut:]}{suffix}"
     path = Path(location)
     return str(path.parent / f".{path.name}{suffix}")
 
@@ -663,12 +676,9 @@ def _write_spark_directory(
     target_dir: Union[str, Path],
     delimiter: str = ",",
     header: bool = True,
+    overwrite: bool = False,
 ) -> None:
     """Writes a frame to a Spark directory of part files in the given format.
-
-    Spark refuses to write over an existing directory. The caller removes an
-    existing target first when ``--overwrite`` is given, so the refusal only
-    applies to a target that could not be checked beforehand, such as a URI.
 
     :param frame: the Spark DataFrame to write (already repartitioned as
            required by the caller).
@@ -677,8 +687,10 @@ def _write_spark_directory(
     :param delimiter: the CSV field separator; ignored for non-CSV formats.
     :param header: whether a CSV header row is written; ignored for non-CSV
            formats.
+    :param overwrite: whether an existing target is replaced; when False, Spark
+           refuses to write over one.
     """
-    writer = frame.write.mode("errorifexists")
+    writer = frame.write.mode("overwrite" if overwrite else "errorifexists")
     if fmt == OutputFormat.CSV:
         writer.option("header", "true" if header else "false").option(
             "sep", delimiter

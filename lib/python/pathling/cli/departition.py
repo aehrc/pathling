@@ -93,6 +93,7 @@ def departition(
     source_dir: Union[str, Path],
     target_path: Union[str, Path],
     part_extension: str,
+    overwrite: bool = False,
 ) -> None:
     """Moves the single data part file from a Spark output directory to a path.
 
@@ -104,9 +105,9 @@ def departition(
     - with no data files (an empty result), creates an empty ``target_path``;
     - with more than one data file, raises an error rather than choosing one.
 
-    An existing ``target_path`` is never replaced: the caller removes it first
-    when overwriting, so one that remains could not be checked beforehand, as
-    with a URI. The source directory is always removed afterwards.
+    An existing ``target_path`` is replaced only when ``overwrite`` is True; a
+    Hadoop rename or create could otherwise silently replace a file, as on the
+    local filesystem. The source directory is always removed afterwards.
 
     :param spark: the Spark session, used to reach the JVM gateway and Hadoop
            configuration.
@@ -114,8 +115,9 @@ def departition(
     :param target_path: the destination path for the single data file.
     :param part_extension: the part-file extension to select, without a leading
            dot (e.g. ``"csv"``, ``"json"``, ``"parquet"``).
+    :param overwrite: whether an existing target is replaced.
     :raises CliError: when the source directory contains more than one data
-            file, or the target already exists.
+            file, or the target exists and ``overwrite`` is False.
     """
     fs, path_class = _filesystem(spark, target_path)
     source = path_class(str(source_dir))
@@ -138,10 +140,17 @@ def departition(
         )
 
     try:
-        # A Hadoop rename or create can silently replace an existing file, as
-        # on the local filesystem, so refuse rather than lose data.
         if fs.exists(target):
-            raise existing_output_error(str(target_path))
+            if not overwrite:
+                raise existing_output_error(str(target_path))
+            # Some object stores keep an empty directory after a recursive
+            # delete, and a rename onto a directory would move the file into it.
+            fs.delete(target, True)
+            if fs.exists(target):
+                raise CliError(
+                    f"Could not remove the existing output at {target_path} to "
+                    "replace it. Remove it, then run the command again."
+                )
 
         # Ensure the target's parent exists before the move, since a Hadoop
         # rename does not create intermediate directories.

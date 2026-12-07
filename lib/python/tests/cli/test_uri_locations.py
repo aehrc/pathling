@@ -473,11 +473,13 @@ def recorded_writes(monkeypatch):
     calls = {"write": [], "departition": [], "remove": []}
     monkeypatch.setattr(
         "pathling.cli.render._write_spark_directory",
-        lambda frame, fmt, target, delimiter, header: calls["write"].append(target),
+        lambda frame, fmt, target, delimiter, header, overwrite: calls["write"].append(
+            target
+        ),
     )
     monkeypatch.setattr(
         "pathling.cli.render.departition",
-        lambda spark, source, target, extension: calls["departition"].append(
+        lambda spark, source, target, extension, overwrite: calls["departition"].append(
             (source, target)
         ),
     )
@@ -510,6 +512,15 @@ def test_no_departition_writes_to_a_uri_target_verbatim(recorded_writes):
 
     assert recorded_writes["write"] == [target]
     assert recorded_writes["departition"] == []
+
+
+def test_departition_temp_directory_beside_a_uri_without_a_slash(recorded_writes):
+    """A URI whose path has no slash keeps its temporary directory beside it,
+    rather than at the filesystem root."""
+    _write_file(_FakeFrame(), resolve_output("file:out.csv", None))
+
+    [temp_dir] = recorded_writes["write"]
+    assert temp_dir.startswith("file:.out.csv.departition-")
 
 
 # ========== Terminology dataset ==========
@@ -795,3 +806,24 @@ def test_single_file_output_does_not_replace_an_existing_uri(pathling_ctx, tmp_p
     assert existing.read_text() == "existing data"
     # The temporary directory is removed.
     assert [entry.name for entry in tmp_path.iterdir()] == ["results.csv"]
+
+
+def test_overwrite_writes_a_directory_over_an_existing_uri(pathling_ctx, tmp_path):
+    """With --overwrite, a directory of part files replaces an existing target.
+
+    The target is replaced by the write itself rather than removed beforehand,
+    since some object stores keep an empty directory after a recursive delete.
+    """
+    df = pathling_ctx.spark.createDataFrame([("1",)], "id string")
+    existing = tmp_path / "results"
+    existing.mkdir()
+    (existing / "keep.txt").write_text("existing data")
+
+    _write_file(
+        df,
+        resolve_output(existing.as_uri(), "csv", overwrite=True, departition=False),
+    )
+
+    names = [entry.name for entry in existing.iterdir()]
+    assert "keep.txt" not in names
+    assert any(name.endswith(".csv") for name in names)
