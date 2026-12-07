@@ -27,7 +27,10 @@ import au.csiro.pathling.util.TestDataSetup;
 import io.delta.tables.DeltaTable;
 import java.nio.file.Path;
 import java.util.Optional;
+import org.apache.spark.sql.Dataset;
+import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
+import org.apache.spark.storage.StorageLevel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -159,5 +162,52 @@ class CacheableDatabaseTest {
     final String patientTablePath = databasePath + "/Patient.parquet";
     final DeltaTable patientTable = DeltaTable.forPath(sparkSession, patientTablePath);
     patientTable.toDF().limit(1).write().format("delta").mode("append").save(patientTablePath);
+  }
+
+  @Test
+  void invalidateNowReturnsRefreshedKey() {
+    // A write made directly to a table, as an external process would, is reflected in the key
+    // returned by invalidateNow.
+    TestDataSetup.copyTestDataToTempDir(tempDir);
+    final String databasePath = "file://" + tempDir.resolve("delta");
+    cacheableDatabase = new CacheableDatabase(sparkSession, databasePath);
+    final String originalCacheKey = cacheableDatabase.getCacheKey().orElseThrow();
+    appendToPatientTable(databasePath);
+
+    final Optional<String> refreshed = cacheableDatabase.invalidateNow();
+
+    assertThat(refreshed).isPresent().isEqualTo(cacheableDatabase.getCacheKey());
+    assertThat(refreshed.orElseThrow()).isNotEqualTo(originalCacheKey);
+  }
+
+  @Test
+  void invalidateNowReturnsSameKeyWhenNothingChanged() {
+    TestDataSetup.copyTestDataToTempDir(tempDir);
+    cacheableDatabase = new CacheableDatabase(sparkSession, "file://" + tempDir.resolve("delta"));
+    final Optional<String> originalCacheKey = cacheableDatabase.getCacheKey();
+
+    assertThat(cacheableDatabase.invalidateNow()).isPresent().isEqualTo(originalCacheKey);
+  }
+
+  @Test
+  void invalidateNowReturnsEmptyForEmptyWarehouse() {
+    cacheableDatabase = new CacheableDatabase(sparkSession, "file://" + tempDir.resolve("delta"));
+
+    assertThat(cacheableDatabase.invalidateNow()).isEmpty();
+    assertThat(cacheableDatabase.getCacheKey()).isEmpty();
+  }
+
+  @Test
+  void invalidateNowClearsTheSparkCache() {
+    TestDataSetup.copyTestDataToTempDir(tempDir);
+    final String databasePath = "file://" + tempDir.resolve("delta");
+    cacheableDatabase = new CacheableDatabase(sparkSession, databasePath);
+    final Dataset<Row> cached =
+        sparkSession.read().format("delta").load(databasePath + "/Patient.parquet").cache();
+    assertThat(cached.storageLevel()).isNotEqualTo(StorageLevel.NONE());
+
+    cacheableDatabase.invalidateNow();
+
+    assertThat(cached.storageLevel()).isEqualTo(StorageLevel.NONE());
   }
 }

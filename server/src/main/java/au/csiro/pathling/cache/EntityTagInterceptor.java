@@ -212,8 +212,14 @@ public class EntityTagInterceptor {
     return (request.getMethod().equals("GET") || request.getMethod().equals("HEAD"));
   }
 
+  /**
+   * Formats a cache key as a weak ETag header value.
+   *
+   * @param tag the cache key
+   * @return the ETag header value, e.g. {@code W/"abc123"}
+   */
   @Nonnull
-  private static String quoteEtagValue(@Nonnull final String tag) {
+  public static String quoteEtagValue(@Nonnull final String tag) {
     return "W/\"" + tag + "\"";
   }
 

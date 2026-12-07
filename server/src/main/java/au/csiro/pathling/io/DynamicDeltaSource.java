@@ -145,6 +145,14 @@ public class DynamicDeltaSource extends DelegatingSource {
   }
 
   /**
+   * {@link #refresh Refreshes} every resource type this source can serve, so that reads observe
+   * changes written to the warehouse by another process.
+   */
+  public void refreshAll() {
+    getResourceTypes().forEach(this::refresh);
+  }
+
+  /**
    * Returns every resource type this source can serve: those the delegate knew at startup, those
    * discovered on demand since, and those with a table in the table store.
    *

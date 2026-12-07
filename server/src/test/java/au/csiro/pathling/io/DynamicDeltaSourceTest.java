@@ -178,6 +178,35 @@ class DynamicDeltaSourceTest {
     assertThat(source.read("ImmunizationEvaluation").count()).isZero();
   }
 
+  // Verifies that refreshAll() replaces the dataset served for every type the source can serve,
+  // including one whose table appeared after construction, so that changes written to the
+  // warehouse by another process become visible.
+  @Test
+  void refreshAllServesTheCurrentStateOfEveryTable(@TempDir final Path tempDir) {
+    // Arrange: a cached source over a Patient table pinned at construction.
+    final String databasePath = tempDir.toAbsolutePath().toString();
+    writePatientTable(databasePath, "id");
+    final DynamicDeltaSource source = newTempDirSource(databasePath, true);
+    final Dataset<Row> stale = source.read("Patient");
+
+    // Act: evolve the Patient table and create a Condition table behind the source's back, then
+    // refresh everything.
+    evolvePatientTable(databasePath, "id", "newField");
+    writeTable(databasePath, "Condition", "id");
+    source.refreshAll();
+
+    // Assert: the stale cached dataset is released, and both tables are served as they now are.
+    assertThat(stale.storageLevel()).isEqualTo(StorageLevel.NONE());
+    final Dataset<Row> refreshed = source.read("Patient");
+    try {
+      assertThat(refreshed.schema().fieldNames()).contains("id", "newField");
+      assertThat(source.read("Condition").count()).isEqualTo(1);
+    } finally {
+      refreshed.unpersist();
+      source.read("Condition").unpersist();
+    }
+  }
+
   // Verifies that a table written into the warehouse after the source was built is enumerated even
   // though nothing has read it. Writing the table directly rather than through the source also
   // stands in for a table created by another process sharing the warehouse (FR-006).
@@ -311,11 +340,19 @@ class DynamicDeltaSourceTest {
   /** Writes a single-row Patient Delta table whose schema has only the given string columns. */
   private void writePatientTable(
       @Nonnull final String databasePath, @Nonnull final String... columns) {
+    writeTable(databasePath, "Patient", columns);
+  }
+
+  /** Writes a single-row Delta table for a type, whose schema has only the given string columns. */
+  private void writeTable(
+      @Nonnull final String databasePath,
+      @Nonnull final String resourceType,
+      @Nonnull final String... columns) {
     patientDataset(1, columns)
         .write()
         .format("delta")
         .mode(SaveMode.ErrorIfExists)
-        .save(databasePath + "/Patient.parquet");
+        .save(databasePath + "/" + resourceType + ".parquet");
   }
 
   /**

@@ -81,10 +81,13 @@ other, and only the root `pathling` authority implies both.
 | `pathling:sql-run`               | Provides access to the $sql-run operation.                                      |
 | `pathling:sql-export`            | Provides access to the $sql-export operation.                                   |
 | `pathling:jobs`                  | Provides access to the [jobs](operations/jobs) list operation.                  |
+| `pathling:invalidate-cache`      | Provides access to the $invalidate-cache operation.                             |
 
 In order to enable access to an operation, an operation authority (e.g.
 `pathling:search`) must be provided along with a `read` or `write` authority
-(e.g. `pathling:read:Patient`).
+(e.g. `pathling:read:Patient`). The exceptions are the jobs list and invalidate
+cache operations, which read and write no resources and require only their
+operation authority.
 
 Where expressions within a request reference multiple different resource types
 (e.g. through resource references), authority for read access to all those

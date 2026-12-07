@@ -33,7 +33,8 @@ import org.springframework.stereotype.Component;
  * implementations.
  *
  * <p>It works on the assumption that all changes happen through the official interactions so it's
- * always logged.
+ * always logged. Changes made to the warehouse by another process are picked up by {@link
+ * #invalidateNow()}, which backs the {@code $invalidate-cache} operation.
  *
  * <p>The cache key is refreshed synchronously by the operation that changes the data, so that it is
  * current by the time the response to that operation is sent. A client that revalidates a search
@@ -176,8 +177,7 @@ public class CacheableDatabase implements Cacheable {
    * #invalidate(String)} instead.
    */
   public void invalidate() {
-    cacheKey.set(buildCacheKeyFromStorage());
-    spark.sqlContext().clearCache();
+    invalidateNow();
   }
 
   /**
@@ -197,6 +197,21 @@ public class CacheableDatabase implements Cacheable {
           e);
     }
     spark.sqlContext().clearCache();
+  }
+
+  /**
+   * Invalidates the cache synchronously, by clearing the Spark cache and then refreshing the cache
+   * key from the current database state. The key is replaced last, so that a request is never given
+   * the new key while it can still be answered from data cached before the change.
+   *
+   * @return the refreshed cache key, or empty if no update time could be determined
+   */
+  @Nonnull
+  public Optional<String> invalidateNow() {
+    spark.sqlContext().clearCache();
+    final Optional<String> refreshed = buildCacheKeyFromStorage();
+    cacheKey.set(refreshed);
+    return refreshed;
   }
 
   /**

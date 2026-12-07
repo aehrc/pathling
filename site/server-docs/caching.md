@@ -60,6 +60,22 @@ receives the new data rather than `304 Not Modified`.
 Cache keys persist across restarts of the server, as they are derived from state
 that is persisted along with the data.
 
+## Changes made outside the server
+
+The cache key is recalculated after every write that goes through the server.
+If the Delta tables in the warehouse are changed by another process, such as a
+Spark job that uses the Pathling library to write to the same location, the
+server does not see the change. It continues to return `304 Not Modified` for
+the previous ETag and to query the datasets it has cached.
+
+The process that changed the data can call the
+[invalidate cache](operations/invalidate-cache) operation to bring the server up
+to date without a restart:
+
+```
+POST [FHIR endpoint]/$invalidate-cache
+```
+
 ## Intermediate caching
 
 For production deployments, an intermediate HTTP cache can significantly improve

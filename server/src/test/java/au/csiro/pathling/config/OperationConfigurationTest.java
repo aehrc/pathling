@@ -48,6 +48,7 @@ class OperationConfigurationTest {
     assertThat(config.isSqlRunEnabled()).isTrue();
     assertThat(config.isSqlExportEnabled()).isTrue();
     assertThat(config.isBulkSubmitEnabled()).isTrue();
+    assertThat(config.isInvalidateCacheEnabled()).isTrue();
   }
 
   // The two SQL on FHIR operations are gated independently, so one can be offered without the
