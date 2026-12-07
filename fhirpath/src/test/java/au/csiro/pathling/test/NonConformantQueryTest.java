@@ -195,6 +195,65 @@ class NonConformantQueryTest {
   }
 
   /**
+   * A quantity with a comparator records a bound, which has no System form, so where it is combined
+   * with a computed quantity it is left out, whether it is singular or repeats. It is still an
+   * element while it is stored.
+   */
+  @Test
+  void aQuantityWithAComparatorCombinedWithAComputedOneIsLeftOut() {
+    for (final boolean annotated : List.of(false, true)) {
+      final String quantity =
+          "STRUCT<value: STRING,"
+              + (annotated ? " _value: STRUCT<__numeric: DECIMAL(38,6)>," : "")
+              + " comparator: STRING, unit: STRING, system: STRING, code: STRING"
+              + (annotated
+                  ? ", __canonical_code: STRING, __canonical_value_exact: STRUCT<value:"
+                      + " DECIMAL(38,0), scale: INT>"
+                  : "")
+              + ">";
+      final String bound =
+          "{\"value\": \"5\", \"_value\": {\"__numeric\": 5}, \"comparator\": \"<\", \"unit\":"
+              + " \"mg\", \"system\": \"http://unitsofmeasure.org\", \"code\": \"mg\","
+              + " \"__canonical_code\": \"g\", \"__canonical_value_exact\": {\"value\": 5,"
+              + " \"scale\": 3}}";
+      final Dataset<Row> bounds =
+          table(
+              "bounds" + annotated,
+              "valueQuantity "
+                  + quantity
+                  + ", component ARRAY<STRUCT<valueQuantity: "
+                  + quantity
+                  + ">>",
+              "{\"resourceType\": \"Observation\", \"id\": \"b1\", \"valueQuantity\": "
+                  + bound
+                  + ", \"component\": [{\"valueQuantity\": {\"value\": \"1.5\", \"_value\":"
+                  + " {\"__numeric\": 1.5}, \"unit\": \"g\", \"system\":"
+                  + " \"http://unitsofmeasure.org\", \"code\": \"g\", \"__canonical_code\": \"g\","
+                  + " \"__canonical_value_exact\": {\"value\": 15, \"scale\": 1}}},"
+                  + " {\"valueQuantity\": "
+                  + bound
+                  + "}]}");
+      final String variant = "annotated=" + annotated;
+      assertThat(rows(bounds, ResourceType.OBSERVATION, "value.ofType(Quantity).count()"))
+          .as(variant)
+          .isEqualTo("b1=1");
+      assertThat(rows(bounds, ResourceType.OBSERVATION, "component.value.ofType(Quantity).count()"))
+          .as(variant)
+          .isEqualTo("b1=2");
+      assertThat(rows(bounds, ResourceType.OBSERVATION, "(value.ofType(Quantity) | 1 'g').count()"))
+          .as(variant)
+          .isEqualTo("b1=1");
+      assertThat(
+              rows(
+                  bounds,
+                  ResourceType.OBSERVATION,
+                  "(component.value.ofType(Quantity) | 1 'g').count()"))
+          .as(variant)
+          .isEqualTo("b1=2");
+    }
+  }
+
+  /**
    * R29: a valid decimal beyond {@code DECIMAL(38,6)} exists and is counted, and is empty wherever
    * it is converted.
    */
