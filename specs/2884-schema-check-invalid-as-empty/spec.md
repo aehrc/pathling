@@ -411,8 +411,10 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   beyond what these parses need.
 - **FR-012**: A value of a parsed-text type (`date`, `dateTime`, `instant`, `time`, `decimal`) that does
   not parse under FR-011 is an **invalid value**. It MUST be stored as received and MUST be an element: it
-  exists, is counted, and keeps its position in an array. Combined with a computed value, it is converted
-  to engine form and, having no System value, is left out, whether singular or repeating (R38). A native
+  exists, is counted, and keeps its position in an array. It counts towards the cardinality of its
+  collection before the collection is converted to System values, so an operation that needs one item
+  sees as many items as are stored. Combined with a computed value (`|`, `combine`), it is converted to
+  its System type and, having no System value, is left out, whether singular or repeating (R38). A native
   value that fits its Spark type, such as a `positiveInt` of `0`, is an ordinary value.
 - **FR-013**: A null position of an array, primitive or complex, MUST be dropped on traversal at every
   level, at the top level and under a singular or a repeating parent, so that it is no item and the items
