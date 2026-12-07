@@ -293,7 +293,9 @@ of its T024 and T025, and its moved lines of T049.
       `fhir-schema/src/main/java/au/csiro/pathling/schema/annotation/kinds/DateRangeKind.java` (FR-011).
 - [x] T027 [P] [US5] Return null on invalid input in
       `fhirpath/src/main/java/au/csiro/pathling/sql/misc/LowBoundaryForTime.java` and
-      `HighBoundaryForTime.java` (FR-011).
+      `HighBoundaryForTime.java` (FR-011). A leap second, such as `23:59:60`, is valid input, taken as the
+      second before it in `fhirpath/…/fhirpath/FhirPathTime.java` (R37; owner approval for the changed
+      `FhirPathTimeTest` expectation).
 - [x] T028 [US5] Stop removing decimals that do not decode: drop `StoredDecimal.decodable` and its uses in
       `DefaultRepresentation.storedValues` and `traverseStored`, in
       `fhirpath/src/main/java/au/csiro/pathling/fhirpath/column/DefaultRepresentation.java` and

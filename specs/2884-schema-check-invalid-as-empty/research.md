@@ -532,3 +532,17 @@ Regenerating the plan against the code raised these points.
   lists it in the same item (FR-022.3); this case was recorded on the owner's decision of 2026-12-04.
 - **Alternatives considered**: an inference pre-pass that keeps a `""` that is the only content. Rejected:
   it adds a pass over the data for content that is invalid for every parsed-text type.
+
+## R37. A leap second in a time is the second before it (owner, 2026-12-07)
+
+- **Finding**: FHIR's `time` grammar allows second `60`, which Java's time parser rejects, so once invalid
+  times are elements (R10), `23:59:60` would be one: empty on conversion, and left out of output. A
+  `dateTime` with a leap second is already taken as the second before it.
+- **Decision**: `FhirPathTime` takes a leap second as the second before it, as a `dateTime` does, so
+  `23:59:60` is a valid time. It compares equal to `23:59:59` and shares its deduplication key, so the
+  stored times `23:59:59` and `23:59:60` give `distinct().count()` 1, and `@T23:59:60` is accepted as a
+  literal. `toString()` and its output still give the stored text, `23:59:60`. This changes one
+  FHIRPath-layer expectation, approved by the owner: `FhirPathTimeTest` moves `12:30:60` from the invalid
+  times to the valid ones, read as `12:30:59`.
+- **Alternative**: keeping the leap second's text in the deduplication key, so that the two times stay
+  distinct while comparing equal.
