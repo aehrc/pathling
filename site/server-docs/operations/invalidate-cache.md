@@ -11,10 +11,11 @@ by something other than the server, such as a Spark job that uses the
 
 The server caches resource datasets within Spark, and derives the
 [ETag](../caching) it returns from the time of the latest update to the Delta
-tables in the warehouse. Both are refreshed after every write that goes through
-the server, but a write made by another process is not seen until the server
-is restarted. Until then the server keeps querying its cached datasets, and
-keeps answering conditional requests with `304 Not Modified`.
+tables in the warehouse and from which tables exist. Both are refreshed after
+every write that goes through the server, but a change made by another process
+is not seen until the server is restarted. Until then the server keeps querying
+its cached datasets, and keeps answering conditional requests with
+`304 Not Modified`.
 
 Calling this operation brings the server up to date with the warehouse without a
 restart.
@@ -31,11 +32,15 @@ The operation:
 
 1. Reloads the dataset served for each resource type from its Delta table, so
    that queries use the current schema of the table, including any elements
-   added by another process.
+   added by another process. A resource type whose table has been deleted is
+   served as empty from then on, in the same way as a resource type that has
+   never had a table.
 2. Clears the Spark cache, including cached resource datasets and search
    results.
 3. Recalculates the cache key from the latest update time across all Delta
-   tables in the warehouse.
+   tables in the warehouse, and from which tables exist. Creating or deleting a
+   table therefore changes the ETag, even if it was not the most recently
+   updated table.
 
 The response is returned once all of this is complete, so any request made
 after the response has been received sees the current contents of the
@@ -54,7 +59,7 @@ so it can be used directly in an `If-None-Match` header.
     "parameter": [
         {
             "name": "etag",
-            "valueString": "W/\"mi3k2x0g\""
+            "valueString": "W/\"mi3k2x0g-1k9xq2f\""
         }
     ]
 }
@@ -65,7 +70,7 @@ The `etag` parameter is omitted if the warehouse contains no Delta tables.
 With any other `Accept` header, or none, the response is plain JSON instead:
 
 ```json
-{ "etag": "W/\"mi3k2x0g\"" }
+{ "etag": "W/\"mi3k2x0g-1k9xq2f\"" }
 ```
 
 If the data in the warehouse has not changed since the last write or
@@ -80,12 +85,6 @@ whether a new request can reuse an existing job (see
 the cache key has changed, a new request starts a new job against the current
 data. Jobs that have already completed are not affected, and their results
 remain available for download.
-
-## Limitations
-
-The operation does not handle a table that has been deleted from the warehouse
-altogether. Requests for that resource type fail until the server is
-restarted.
 
 ## Authorisation
 

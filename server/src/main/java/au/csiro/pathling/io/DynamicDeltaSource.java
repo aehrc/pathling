@@ -44,8 +44,9 @@ import org.apache.spark.sql.Row;
  * enumeration therefore agree, and an unnarrowed export cannot silently omit a type merely because
  * nothing happened to read it first.
  *
- * <p>A type with no table is served as an empty dataset in the Parquet on FHIR layout. The
- * propagation of this source's read behaviour into derived sources is inherited from {@link
+ * <p>A type with no table is served as an empty dataset in the Parquet on FHIR layout. This
+ * includes a type whose table has been deleted, once {@link #refresh} has observed the deletion.
+ * The propagation of this source's read behaviour into derived sources is inherited from {@link
  * DelegatingSource}.
  *
  * @author John Grimes
@@ -58,6 +59,10 @@ public class DynamicDeltaSource extends DelegatingSource {
   private final boolean cacheDatasets;
 
   @Nonnull private final Set<String> dynamicallyDiscoveredTypes = ConcurrentHashMap.newKeySet();
+
+  // The types that the delegate holds a dataset for, but whose table has since been deleted. The
+  // delegate cannot be asked to drop a type, so these are kept from being read through it.
+  @Nonnull private final Set<String> deletedTypes = ConcurrentHashMap.newKeySet();
 
   /**
    * Constructs a new DynamicDeltaSource.
@@ -86,7 +91,7 @@ public class DynamicDeltaSource extends DelegatingSource {
     }
 
     // If delegate knows about this type, use it.
-    if (delegate.getResourceTypes().contains(resourceCode)) {
+    if (delegateServes(resourceCode)) {
       return cacheIfEnabled(delegate.read(resourceCode));
     }
 
@@ -114,20 +119,28 @@ public class DynamicDeltaSource extends DelegatingSource {
    * Re-loads the Delta table for the given resource type and replaces the dataset served for it, so
    * that all consumers observe the table's current schema. Intended to be called after a
    * schema-evolving write. When dataset caching is enabled, the stale cached dataset is
-   * unpersisted. If no Delta table exists for the type, the call is a no-op.
+   * unpersisted.
+   *
+   * <p>If the table no longer exists, the dataset that was loaded from it is no longer served, and
+   * the type is read as empty and left out of {@link #getResourceTypes} until a table is created
+   * for it again.
    *
    * @param resourceCode the resource type code to refresh
    */
   public void refresh(@Nonnull final String resourceCode) {
-    if (!store.exists(resourceCode)) {
-      log.debug("No Delta table found for resource type {}, nothing to refresh", resourceCode);
-      return;
+    // Unpersist the stale cached dataset before replacing or dropping it, so the cached plan for
+    // the old snapshot does not linger in the Spark cache.
+    if (cacheDatasets && delegateServes(resourceCode)) {
+      delegate.read(resourceCode).unpersist();
     }
 
-    // Unpersist the stale cached dataset before replacing it, so the cached plan for the old
-    // snapshot does not linger in the Spark cache.
-    if (cacheDatasets && delegate.getResourceTypes().contains(resourceCode)) {
-      delegate.read(resourceCode).unpersist();
+    if (!store.exists(resourceCode)) {
+      // A dataset loaded from a deleted table fails when it is queried, so stop serving it.
+      final boolean heldByDelegate = delegateServes(resourceCode) && deletedTypes.add(resourceCode);
+      if (dynamicallyDiscoveredTypes.remove(resourceCode) || heldByDelegate) {
+        log.info("The table for resource type {} no longer exists", resourceCode);
+      }
+      return;
     }
 
     final Dataset<Row> refreshed = readFromDelta(resourceCode);
@@ -135,6 +148,7 @@ public class DynamicDeltaSource extends DelegatingSource {
       // Replace the pinned entry in the delegate's resource map, so every consumer that resolves
       // datasets through the delegate observes the evolved schema.
       datasetSource.dataset(resourceCode, refreshed);
+      deletedTypes.remove(resourceCode);
       log.info("Refreshed dataset for resource type {}", resourceCode);
     } else {
       // The delegate cannot be mutated; serve the type through dynamic discovery, which re-loads
@@ -146,10 +160,16 @@ public class DynamicDeltaSource extends DelegatingSource {
 
   /**
    * {@link #refresh Refreshes} every resource type this source can serve, so that reads observe
-   * changes written to the warehouse by another process.
+   * changes made to the warehouse by another process, including the deletion of a table.
    */
   public void refreshAll() {
     getResourceTypes().forEach(this::refresh);
+  }
+
+  /** Checks whether a type is read through the delegate. */
+  private boolean delegateServes(@Nonnull final String resourceCode) {
+    return !deletedTypes.contains(resourceCode)
+        && delegate.getResourceTypes().contains(resourceCode);
   }
 
   /**
@@ -169,6 +189,7 @@ public class DynamicDeltaSource extends DelegatingSource {
   @Nonnull
   public Set<String> getResourceTypes() {
     final Set<String> types = new HashSet<>(delegate.getResourceTypes());
+    types.removeAll(deletedTypes);
     types.addAll(dynamicallyDiscoveredTypes);
     types.addAll(listStoredTypes());
     return types;

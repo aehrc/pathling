@@ -39,6 +39,7 @@ import org.apache.commons.io.FileUtils;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SaveMode;
+import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.r4.model.Patient;
 import org.junit.jupiter.api.BeforeEach;
@@ -217,6 +218,40 @@ class InvalidateCacheIT {
         .isEqualTo(currentEtag);
   }
 
+  // A table deleted from the warehouse by another process leaves the server holding a dataset that
+  // can no longer be queried. After invalidation the resource type is served as empty, as it would
+  // be following a restart, and responses cached while the table existed no longer validate. This
+  // runs after the other tests because it removes a table from the warehouse that they share.
+  @Test
+  @Order(6)
+  void externallyDeletedTableIsServedAsEmptyAfterInvalidation() throws IOException {
+    // Arrange: warm the cache for a resource type other than the one most recently written, so
+    // that its deletion leaves the latest update time across the warehouse unchanged.
+    final String originalEtag = invalidateCache();
+    assertThat(countResources("Condition")).isPositive();
+
+    // Act: delete the table without going through the server, then invalidate the cache.
+    FileUtils.deleteDirectory(warehouseDir.resolve("delta").resolve("Condition.parquet").toFile());
+    final String returnedEtag = invalidateCache();
+
+    // Assert: the resource type is served as empty rather than failing.
+    assertThat(countResources("Condition")).isZero();
+    webTestClient
+        .get()
+        .uri("http://localhost:" + port + "/fhir/Condition/any-id")
+        .header("Accept", "application/fhir+json")
+        .exchange()
+        .expectStatus()
+        .isNotFound();
+
+    // Assert: the ETag has changed, so a response cached before the deletion is not revalidated.
+    assertThat(returnedEtag).isNotEqualTo(originalEtag);
+    assertThat(searchPatients(originalEtag).getStatus()).isEqualTo(HttpStatus.OK);
+
+    // Assert: the other resource types are still served.
+    assertThat(countResources("Patient")).isPositive();
+  }
+
   // ---------------------------------------------------------------------------------------------
   // Helpers.
   // ---------------------------------------------------------------------------------------------
@@ -241,6 +276,26 @@ class InvalidateCacheIT {
             .parseResource(
                 Parameters.class, new String(Objects.requireNonNull(body), StandardCharsets.UTF_8));
     return parameters.getParameterValue("etag").primitiveValue();
+  }
+
+  /** Counts the resources of a type with a {@code _summary=count} search, which must succeed. */
+  private int countResources(@Nonnull final String resourceType) {
+    final byte[] body =
+        webTestClient
+            .get()
+            .uri("http://localhost:" + port + "/fhir/" + resourceType + "?_summary=count")
+            .header("Accept", "application/fhir+json")
+            .exchange()
+            .expectStatus()
+            .isOk()
+            .expectBody()
+            .returnResult()
+            .getResponseBody();
+    return fhirContext
+        .newJsonParser()
+        .parseResource(
+            Bundle.class, new String(Objects.requireNonNull(body), StandardCharsets.UTF_8))
+        .getTotal();
   }
 
   /** Searches for all Patients, optionally sending a conditional {@code If-None-Match} header. */
