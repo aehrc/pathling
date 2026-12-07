@@ -20,17 +20,52 @@
 The session-scoped Spark/``PathlingContext`` fixture (``pathling_ctx``), the
 mock server fixture (``mock_server``), and the test data directory fixture
 (``test_data_dir``) are inherited from the parent ``tests/conftest.py``. This
-module adds a Click ``CliRunner`` and a helper that makes commands use the
-shared mock-backed context instead of starting a fresh Spark session.
+module adds a Click ``CliRunner``, a helper that makes commands use the
+shared mock-backed context instead of starting a fresh Spark session, and a
+mock bulk data server.
 
 Author: John Grimes.
 """
 
 import csv
 import inspect
+import os
 
 from click.testing import CliRunner
+from flask import Response, request
 from pytest import fixture
+
+
+@fixture
+def bulk_server(mock_server, test_data_dir):
+    """A mock bulk data server serving Patient and Condition ndjson."""
+    ndjson_dir = os.path.join(test_data_dir, "ndjson")
+    captured = {}
+
+    @mock_server.route("/fhir/$export", methods=["GET"])
+    def export_route():
+        captured["args"] = dict(request.args)
+        resp = Response(status=202)
+        resp.headers["content-location"] = mock_server.url("/pool")
+        return resp
+
+    @mock_server.route("/pool", methods=["GET"])
+    def pool():
+        return dict(
+            transactionTime="1970-01-01T00:00:00.000Z",
+            output=[
+                dict(type=rt, url=mock_server.url(f"/download/{rt}"), count=1)
+                for rt in ("Patient", "Condition")
+            ],
+        )
+
+    @mock_server.route("/download/<resource>", methods=["GET"])
+    def download(resource):
+        with open(os.path.join(ndjson_dir, f"{resource}.ndjson")) as handle:
+            return handle.read()
+
+    mock_server.captured = captured
+    return mock_server
 
 
 def _write_delimited_csv(path, header, rows, delimiter):

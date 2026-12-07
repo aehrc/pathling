@@ -76,7 +76,7 @@ def _spec(
     :return: the output specification.
     """
     return OutputSpec(
-        path=path,
+        path=str(path),
         format=fmt,
         overwrite=overwrite,
         departition=departition,

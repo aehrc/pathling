@@ -64,20 +64,55 @@ and can be set explicitly with `--from ndjson|bundles|parquet|delta`. If the
 format cannot be determined, the error lists what was found and shows how to
 specify `--from`.
 
+## Object storage and other URIs
+
+Any location that Spark reads or writes can be given as a URI instead of a local
+path, for example `s3a://bucket/warehouse`, `hdfs://namenode/data`,
+`gs://bucket/data` or `file:///data/ndjson`. This applies to the `SOURCE` of
+`convert`, `view` and `fhirpath`, the dataset of the terminology commands, and
+the `-o` output of every command. A URI is passed to Spark as given. A location
+without a scheme, including a Windows path such as `C:\data`, is a local path.
+
+```bash
+pathling \
+  --spark-conf spark.jars.packages=org.apache.hadoop:hadoop-aws:<hadoop-version> \
+  --spark-conf spark.hadoop.fs.s3a.endpoint=http://localhost:9000 \
+  --spark-conf spark.hadoop.fs.s3a.path.style.access=true \
+  convert ./ndjson --to delta --mode merge -o s3a://fhir/warehouse
+```
+
+The filesystem for the scheme must be on Spark's classpath, which for `s3a://`
+means the `hadoop-aws` package at the same version as Spark's Hadoop libraries.
+
+The checks that the CLI makes on local paths before Spark starts are not made on
+URIs, which has these consequences:
+
+- The format of a URI source must be given with `--from`, as auto-detection only
+  inspects local files.
+- A Bundles source at a URI needs `--type` when given to `convert`, as resource
+  type discovery only reads local files.
+- A URI source is checked for existence once Spark has started, rather than
+  before.
+- An existing URI output is not replaced without `--overwrite`. `export` checks
+  for one once Spark has started, before downloading anything. The other
+  commands find it when they write, after the query has run: `convert` through
+  its default `error` save mode, and the tabular commands through Spark and
+  Hadoop.
+
 ## Output options
 
 Tabular results (from `view`, `fhirpath`, and the terminology commands) render
 as a human-readable table by default.
 
-| Option                           | Behaviour                                                                                                                                                    |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--format`                       | `table` (default), `csv`, `ndjson`; with `-o` also `parquet`, `delta`.                                                                                       |
-| `-o PATH`                        | Write to a file instead of stdout; the format, and for `.tsv` the delimiter, is inferred from the extension (`.csv`/`.tsv`, `.ndjson`/`.jsonl`, `.parquet`). |
-| `--limit N`                      | Row cap for stdout table output (default 50).                                                                                                                |
-| `--overwrite`                    | Allow replacing an existing output path.                                                                                                                     |
-| `--departition/--no-departition` | Write file output as a single file (default) or as a Spark directory of part files. No effect on Delta.                                                      |
-| `--delimiter CHAR`               | Field separator for CSV input and output (default: a tab for a `.tsv` path, otherwise `,`). Accepts an escape such as `\t`.                                  |
-| `--header/--no-header`           | Include a header row in CSV output (default enabled).                                                                                                        |
+| Option                           | Behaviour                                                                                                                                                                   |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--format`                       | `table` (default), `csv`, `ndjson`; with `-o` also `parquet`, `delta`.                                                                                                      |
+| `-o PATH`                        | Write to a file instead of stdout; the format, and for `.tsv` the delimiter, is inferred from the extension (`.csv`/`.tsv`, `.ndjson`/`.jsonl`, `.parquet`). Accepts a URI. |
+| `--limit N`                      | Row cap for stdout table output (default 50).                                                                                                                               |
+| `--overwrite`                    | Allow replacing an existing output path.                                                                                                                                    |
+| `--departition/--no-departition` | Write file output as a single file (default) or as a Spark directory of part files. No effect on Delta.                                                                     |
+| `--delimiter CHAR`               | Field separator for CSV input and output (default: a tab for a `.tsv` path, otherwise `,`). Accepts an escape such as `\t`.                                                 |
+| `--header/--no-header`           | Include a header row in CSV output (default enabled).                                                                                                                       |
 
 File output is produced by Spark's distributed writers, so results larger than
 driver memory can be written. By default the output is departitioned to a

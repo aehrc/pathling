@@ -31,6 +31,7 @@ from pathlib import Path
 import pytest
 from pytest import fixture
 
+import pathling.cli.departition as departition_module
 from pathling.cli.departition import departition
 from pathling.cli.errors import CliError
 
@@ -182,3 +183,52 @@ def test_nested_target_directory_is_created(spark, tmp_path):
 
     assert target.is_file()
     assert target.read_text() == "nested\n"
+
+
+# ========== Overwriting a target that survives deletion ==========
+
+
+class _TargetSurvivesDelete:
+    """Wraps a Hadoop ``FileSystem`` so that deleting one path does nothing.
+
+    Some object stores keep an empty directory after a recursive delete; this
+    reproduces that for the target alone.
+    """
+
+    def __init__(self, fs, target):
+        self._fs = fs
+        self._target = target
+
+    def __getattr__(self, name):
+        return getattr(self._fs, name)
+
+    def delete(self, path, recursive):
+        if path.toUri().getPath() == self._target:
+            return True
+        return self._fs.delete(path, recursive)
+
+
+def test_overwrite_fails_when_the_target_survives_deletion(
+    spark, tmp_path, monkeypatch
+):
+    """With overwrite, a target that is still there after deletion is an error,
+    rather than the file being moved inside it, as a rename onto a directory
+    would do."""
+    source = _make_output_dir(tmp_path / "_tmp", {"part-00000-abc-c000.csv": "new\n"})
+    target = tmp_path / "out.csv"
+    target.mkdir()
+    real_filesystem = departition_module._filesystem
+    monkeypatch.setattr(
+        departition_module,
+        "_filesystem",
+        lambda spark, path: (
+            _TargetSurvivesDelete(real_filesystem(spark, path)[0], str(target)),
+            real_filesystem(spark, path)[1],
+        ),
+    )
+
+    with pytest.raises(CliError, match="Could not remove the existing output"):
+        departition(spark, source, target, "csv", overwrite=True)
+
+    assert list(target.iterdir()) == []
+    assert not source.exists()
