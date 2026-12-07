@@ -238,6 +238,48 @@ class NonConformantQueryTest {
   }
 
   /**
+   * FR-015.3: invalid decimals with the same text are one value, and those with different texts are
+   * not, in an array and where a singular one is combined with another.
+   */
+  @Test
+  void deduplicationKeysAnInvalidDecimalByItsText() {
+    final Dataset<Row> decimals =
+        table(
+            "decimalTexts",
+            "valueQuantity STRUCT<value: STRING>, component ARRAY<STRUCT<valueQuantity:"
+                + " STRUCT<value: STRING>>>",
+            "{\"resourceType\": \"Observation\", \"id\": \"x1\", \"valueQuantity\": {\"value\":"
+                + " \"abc\"}, \"component\": [{\"valueQuantity\": {\"value\": \"abc\"}},"
+                + " {\"valueQuantity\": {\"value\": \"abc\"}}, {\"valueQuantity\": {\"value\":"
+                + " \"xyz\"}}, {\"valueQuantity\": {\"value\": \"1.5\"}}]}");
+    final String components = "component.value.ofType(Quantity).value";
+    assertThat(rows(decimals, ResourceType.OBSERVATION, components + ".distinct().count()"))
+        .isEqualTo("x1=3");
+    assertThat(rows(decimals, ResourceType.OBSERVATION, components + ".isDistinct()"))
+        .isEqualTo("x1=false");
+    assertThat(
+            rows(
+                decimals,
+                ResourceType.OBSERVATION,
+                "(" + components + " | " + components + ").count()"))
+        .isEqualTo("x1=3");
+    assertThat(
+            rows(
+                decimals,
+                ResourceType.OBSERVATION,
+                "(value.ofType(Quantity).value |"
+                    + " component[2].value.ofType(Quantity).value).count()"))
+        .isEqualTo("x1=2");
+    assertThat(
+            rows(
+                decimals,
+                ResourceType.OBSERVATION,
+                "(value.ofType(Quantity).value |"
+                    + " component[0].value.ofType(Quantity).value).count()"))
+        .isEqualTo("x1=1");
+  }
+
+  /**
    * FR-015.3: membership follows FHIRPath by side. An invalid value on the item side makes the
    * result empty; on the collection side it matches nothing, so the result is false.
    */
