@@ -25,16 +25,16 @@ import au.csiro.pathling.errors.InvalidUserInputError;
 import au.csiro.pathling.io.NonConformantParquetFixtures;
 import au.csiro.pathling.io.source.DataSource;
 import au.csiro.pathling.test.SpringBootUnitTest;
+import au.csiro.pathling.test.datasource.DatasetDataSource;
 import au.csiro.pathling.test.datasource.ObjectDataSource;
 import au.csiro.pathling.test.datasource.PrunedSchemaReader;
 import au.csiro.pathling.views.FhirView;
 import au.csiro.pathling.views.FhirViewExecutor;
 import com.google.gson.Gson;
 import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.stream.IntStream;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
@@ -369,20 +369,7 @@ class ProjectedColumnTest {
     final Dataset<Row> stored =
         PrunedSchemaReader.write(table, tempDir.resolve(resourceType + table.hashCode()).toString())
             .read();
-    final DataSource source =
-        new DataSource() {
-          @Nonnull
-          @Override
-          public Dataset<Row> read(@Nullable final String resourceCode) {
-            return stored;
-          }
-
-          @Nonnull
-          @Override
-          public Set<String> getResourceTypes() {
-            return Set.of(resourceType);
-          }
-        };
+    final DataSource source = new DatasetDataSource(Map.of(resourceType, stored));
     final FhirView view =
         gson.fromJson(
             "{\"resourceType\": \"ViewDefinition\", \"status\": \"active\", \"resource\": \""
