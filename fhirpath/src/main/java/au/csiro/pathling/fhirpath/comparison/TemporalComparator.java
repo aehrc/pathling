@@ -152,12 +152,14 @@ public class TemporalComparator implements ColumnComparator, ElementWiseEquality
    * time's key is its range, as for a timed date. A time whose range is null, an invalid value, is
    * keyed by its text instead, so that invalid values with the same text are one value and those
    * with different texts are not (R26). The text and the range are separate fields of the key,
-   * exactly one of them set, so the two kinds never collide.
+   * exactly one of them set, so the two kinds never collide. A time without a value, an element
+   * backed by its metadata, has a key with no field set, so all of them are kept once, as they are
+   * where times are compared.
    */
   @Nonnull
   private static Column timeKey(@Nonnull final Column time) {
-    // The time and its lower bound are bound once, as the guard and the key both read them, so that
-    // a traced time is evaluated, and its bound computed, once (#2594).
+    // The time and its lower bound are bound once, as the key reads each of them more than once, so
+    // that a traced time is evaluated, and its bound computed, once (#2594).
     return SqlFunctions.let(
         time,
         t ->
@@ -165,14 +167,12 @@ public class TemporalComparator implements ColumnComparator, ElementWiseEquality
                 functions.callUDF(LowBoundaryForTime.FUNCTION_NAME, t),
                 low -> {
                   final Column ranged = low.isNotNull();
-                  return functions.when(
-                      t.isNotNull(),
-                      functions.struct(
-                          functions.when(ranged, functions.lit(null)).otherwise(t).alias("text"),
-                          functions.when(ranged, low).alias("start"),
-                          functions
-                              .when(ranged, functions.callUDF(HighBoundaryForTime.FUNCTION_NAME, t))
-                              .alias("end")));
+                  return functions.struct(
+                      functions.when(ranged, functions.lit(null)).otherwise(t).alias("text"),
+                      functions.when(ranged, low).alias("start"),
+                      functions
+                          .when(ranged, functions.callUDF(HighBoundaryForTime.FUNCTION_NAME, t))
+                          .alias("end"));
                 }));
   }
 

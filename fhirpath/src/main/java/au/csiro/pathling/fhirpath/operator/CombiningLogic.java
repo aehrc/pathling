@@ -469,9 +469,10 @@ public class CombiningLogic {
    * Deduplicates the values in an array using the appropriate equality strategy, keeping the first
    * of each set of equal values. Types that use default SQL equality are compared by their value
    * without another producer's annotation fields, with Spark's {@code array_distinct} where there
-   * are none (decision 151). Types whose equality a key decides, such as dates, are deduplicated by
-   * that key, computed once for each element; the other types with custom equality (Quantity,
-   * Coding, times) use element-wise comparison via {@link SqlFunctions#arrayDistinctWithEquality}.
+   * are none (decision 151). Types whose equality a key decides, such as dates and times, are
+   * deduplicated by that key, computed once for each element; the other types with custom equality
+   * (Quantity, Coding) use element-wise comparison via {@link
+   * SqlFunctions#arrayDistinctWithEquality}.
    *
    * @param arrayColumn the array column to deduplicate
    * @param comparator the equality comparator that defines element equality
