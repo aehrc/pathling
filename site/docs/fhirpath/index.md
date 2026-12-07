@@ -302,7 +302,8 @@ whatever its operands. With `x` equal to `1.12345678`:
 | Integer `/` Integer | 8                      | `1 / 3` gives `0.33333333`     |
 
 As a result, `x + 0 = x` and `x * 1 = x` are `false` when `x` has a nonzero
-seventh or eighth fractional digit. Making decimal arithmetic exact at eight
+seventh or eighth fractional digit, and a literal's eighth digit can be lost:
+`0.00000001 + 0` gives `0`. Making decimal arithmetic exact at eight
 fractional digits is tracked by
 [#3050](https://github.com/aehrc/pathling/issues/3050). Unary minus on a value
 with more than 34 significant digits also loses digits, because Spark negates a

@@ -164,8 +164,8 @@ The options are named in the Python and R form; in Java they are
   or null where the text is not a decimal or the rounded value has more than 30
   integer digits. A defined schema that includes the annotation declares it at
   this type. It is stored as the last field of the decimal's `_`-prefixed
-  structure, for example `_factorOverride.__numeric`, rather than as the
-  specification's sibling field `__factorOverride_numeric`. See
+  structure, for example `_factorOverride.__numeric`, where the specification
+  places it. See
   [Rounding of the numeric annotation](#rounding-of-the-numeric-annotation).
 - **Range.** The earliest and the latest instant that the precision of the value
   allows, as timestamps adjusted to UTC. `1980` has the range
@@ -180,9 +180,8 @@ The options are named in the Python and R form; in Java they are
   and `__canonical_value_exact` is the value in that unit, as a structure of an
   unscaled `DECIMAL(38,0)` and a scale, so that quantities that differ by orders
   of magnitude stay distinct. They are stored as the last fields of the
-  quantity's own structure, and are null for a quantity whose unit UCUM cannot
-  convert. They replace the specification's fixed-scale `__canonical`, which is
-  not stored.
+  quantity's own structure, where the specification places them, and are null
+  for a quantity whose unit UCUM cannot convert.
 
 ### Rounding of the numeric annotation
 
