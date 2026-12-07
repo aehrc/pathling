@@ -411,11 +411,19 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   beyond what these parses need.
 - **FR-012**: A value of a parsed-text type (`date`, `dateTime`, `instant`, `time`, `decimal`) that does
   not parse under FR-011 is an **invalid value**. It MUST be stored as received and MUST be an element: it
-  exists, is counted, and keeps its position in an array. It counts towards the cardinality of its
-  collection before the collection is converted to System values, so an operation that needs one item
-  sees as many items as are stored. Combined with a computed value (`|`, `combine`), it is converted to
-  its System type and, having no System value, is left out, whether singular or repeating (R38). A native
-  value that fits its Spark type, such as a `positiveInt` of `0`, is an ordinary value.
+  exists, is counted, and keeps its position in an array. It counts towards the cardinality of a
+  collection of its FHIR type, so:
+    1. The implicit conversion of a single FHIR item to its System type (comparison, equality,
+       arithmetic, `toString()`, every `toX()`) checks that cardinality first: a collection holding an
+       invalid and a valid value is two items, and fails as any two items would. Only a single invalid
+       item converts, and it is empty (FR-015).
+    2. Where a collection of its FHIR type is converted to a collection of System values, the invalid
+       value has no System value and is left out, whether singular or repeating. This holds where it is
+       combined with a computed value (`|`, `combine`, R38) and where it is output in its external form
+       (FR-017a).
+
+    A native value that fits its Spark type, such as a `positiveInt` of `0`, is an ordinary value.
+
 - **FR-013**: A null position of an array, primitive or complex, MUST be dropped on traversal at every
   level, at the top level and under a singular or a repeating parent, so that it is no item and the items
   after it move up. The one exception is a primitive whose value is null but whose metadata group at that
