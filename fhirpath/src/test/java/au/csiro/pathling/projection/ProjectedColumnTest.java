@@ -269,6 +269,50 @@ class ProjectedColumnTest {
   }
 
   /**
+   * A stored decimal with more than six fractional digits is output as its stored text by a column,
+   * while {@code toString()} renders the engine's System.Decimal number, which holds six (FR-015.1,
+   * FR-017, R25, R28). This holds singular and in a {@code collection: true} column.
+   */
+  @Test
+  void toStringOfAStoredDecimalRendersTheSystemNumberWhileTheColumnKeepsItsText() {
+    final Dataset<Row> observations =
+        spark
+            .read()
+            .schema(
+                StructType.fromDDL(
+                    "resourceType STRING, id STRING, valueQuantity STRUCT<value: STRING>,"
+                        + " component ARRAY<STRUCT<valueQuantity: STRUCT<value: STRING>>>"))
+            .json(
+                spark.createDataset(
+                    List.of(
+                        "{\"resourceType\": \"Observation\", \"id\": \"o1\", \"valueQuantity\":"
+                            + " {\"value\": \"1.0000001\"}, \"component\": [{\"valueQuantity\":"
+                            + " {\"value\": \"1.0000001\"}}, {\"valueQuantity\": {\"value\":"
+                            + " \"0.1234567\"}}]}",
+                        "{\"resourceType\": \"Observation\", \"id\": \"o2\", \"valueQuantity\":"
+                            + " {\"value\": \"0.1234567\"}}"),
+                    Encoders.STRING()));
+    assertThat(
+            rows(
+                "Observation",
+                observations,
+                """
+                {"column": [
+                  {"name": "id", "path": "id"},
+                  {"name": "value", "path": "value.ofType(Quantity).value"},
+                  {"name": "valueText", "path": "value.ofType(Quantity).value.toString()"},
+                  {"name": "values", "path": "component.value.ofType(Quantity).value",
+                   "collection": true},
+                  {"name": "valuesText",
+                   "path": "component.value.ofType(Quantity).value.select($this.toString())",
+                   "collection": true}
+                ]}
+                """))
+        .containsExactly(
+            "o1|1.0000001|1|[1.0000001, 0.1234567]|[1, 0.123457]", "o2|0.1234567|0.123457|[]|[]");
+  }
+
+  /**
    * The rows of a view with one select over a stored table, each as its values joined with {@code
    * |}, an array as a list.
    */
