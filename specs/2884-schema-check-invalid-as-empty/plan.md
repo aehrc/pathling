@@ -82,16 +82,17 @@ Delta, catalog tables and datasets at read.
 Checked against the global and project `CLAUDE.md` files and `CONTRIBUTING.md`.
 
 - **Simplicity**: no modes, options or reporting. The layout rule grows out of
-  `SchemaCanonicalisation`'s existing walk, and the safe parses already exist (`startOrNull`,
-  `try_cast` in `DecimalNumericKind` and `PrimitiveConverter.casting`). Pass.
+  `SchemaCanonicalisation`'s existing walk, and the safe parses already existed (`startOrNull`,
+  `try_cast` in `DecimalNumericKind` and `PrimitiveConverter.casting`); `startOrNull` has since been
+  merged into `DateRangeKind.start`, which gives null where a text does not parse. Pass.
 - **Test-driven development**: each story starts with failing tests over the shared corpus. Pass.
 - **Java conventions**: Google style through spotless, `final`, Jakarta nullability annotations, one
   top-level class per file, `Optional` and `Stream` composition, logic outside function providers.
   Pass.
 - **Module boundaries**: the check lives in `io`, which `library-api` already depends on. The stored
   type of each annotation field is added to `fhir-schema`, where the annotation kinds live. Pass.
-- **Only strictly necessary code**: the throwing date bounds and `StoredDecimal.decodable` are removed,
-  not kept beside the new behaviour. Pass.
+- **Only strictly necessary code**: the throwing date bounds are merged into the non-throwing `start` and
+  `end`, and `StoredDecimal.decodable` is removed, neither kept beside the new behaviour. Pass.
 - **Test-expectation approval**: changing YAML, FHIRPath-layer and SQL on FHIR expectations needs owner
   approval. The tasks that do so are marked. Pass.
 
