@@ -55,6 +55,7 @@ jobs:
               - 'config/**'
               - 'sql-on-fhir'
               - '.github/workflows/test.yml'
+              - '.github/test-shards.json'
               - '.github/actions/**'
               - '.github/scripts/**'
             utilities: ['utilities/**']
