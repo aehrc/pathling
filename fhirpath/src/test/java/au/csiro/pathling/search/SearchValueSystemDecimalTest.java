@@ -43,6 +43,8 @@ import org.hl7.fhir.r4.model.SearchParameter;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestInstance.Lifecycle;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.Timeout.ThreadMode;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -279,6 +281,37 @@ class SearchValueSystemDecimalTest {
       @Nonnull final String searchValue, @Nonnull final List<String> expectedIds) {
     assertThat(search("value-quantity", searchValue))
         .containsExactlyInAnyOrderElementsOf(expectedIds);
+  }
+
+  @Nonnull
+  Stream<Arguments> extremeExponentCases() {
+    return Stream.of(
+        // A value below the System.Decimal's smallest step is 0, whatever its exponent.
+        arguments("value-number", "eq1e-100000000", List.of("d3")),
+        arguments("value-number", "eq-1e-2147483647", List.of("d3")),
+        arguments("value-quantity", "eq1e-100000000|" + UCUM + "|g", List.of("d3")),
+        arguments("value-quantity", "eq1e-100000000||g", List.of("d3")),
+        // A value beyond the System.Decimal's range is not available, so nothing matches, under ne
+        // too.
+        arguments("value-number", "eq1e2147483647", List.of()),
+        arguments("value-number", "ne1e2147483647", List.of()),
+        arguments("value-number", "gt-1e2147483647", List.of()),
+        arguments("value-quantity", "eq1e2147483647|" + UCUM + "|g", List.of()),
+        arguments("value-quantity", "ne1e2147483647||g", List.of()));
+  }
+
+  /**
+   * A search value whose exponent is far outside the System.Decimal's range is taken as the
+   * System.Decimal holds it, as any other is, without work in proportion to the exponent.
+   */
+  @ParameterizedTest(name = "{0}={1}")
+  @MethodSource("extremeExponentCases")
+  @Timeout(value = 30, threadMode = ThreadMode.SEPARATE_THREAD)
+  void searchTakesASearchValueWithAnExtremeExponentAsTheSystemDecimal(
+      @Nonnull final String code,
+      @Nonnull final String searchValue,
+      @Nonnull final List<String> expectedIds) {
+    assertThat(search(code, searchValue)).containsExactlyInAnyOrderElementsOf(expectedIds);
   }
 
   @Nonnull

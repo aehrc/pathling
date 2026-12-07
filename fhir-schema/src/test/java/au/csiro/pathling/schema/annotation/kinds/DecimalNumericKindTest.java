@@ -29,6 +29,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 import org.apache.spark.sql.Column;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
@@ -39,6 +40,8 @@ import org.apache.spark.sql.types.DecimalType;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.Timeout.ThreadMode;
 
 /**
  * Tests that the numeric annotation of a decimal is its text rounded half up to eight fractional
@@ -162,10 +165,16 @@ class DecimalNumericKindTest {
 
   @Test
   void theAnnotationIsTheStoredTextCastSafelyToTheAnnotationType() {
-    final Column value = col("value");
-    assertEquals(
-        value.try_cast(ANNOTATION_TYPE),
-        DecimalNumericKind.INSTANCE.compute(NUMERIC_ANNOTATION, value));
+    final List<Row> rows =
+        Objects.requireNonNull(spark)
+            .createDataset(ROUNDING_CORPUS.stream().map(c -> c[0]).toList(), Encoders.STRING())
+            .select(
+                col("value").try_cast(ANNOTATION_TYPE),
+                DecimalNumericKind.INSTANCE.compute(NUMERIC_ANNOTATION, col("value")))
+            .collectAsList();
+    for (final Row row : rows) {
+      assertEquals(row.getDecimal(0), row.getDecimal(1));
+    }
   }
 
   @Test
@@ -294,6 +303,96 @@ class DecimalNumericKindTest {
       } else {
         assertEquals(new BigDecimal(c[1]), value, c[0]);
       }
+    }
+  }
+
+  /**
+   * Decimals whose exponent is far outside the annotation's range, each with its annotation, or
+   * null where there is none. A value whose magnitude is below the annotation's smallest step
+   * rounds to zero, and a value with more integer digits than the annotation holds has none, as a
+   * zero written with more than 38 integer digits has none. The texts are valid decimal syntax, and
+   * none is the kind of text the cast rejects.
+   */
+  static final List<String[]> EXTREME_EXPONENTS =
+      List.of(
+          new String[] {"1e2147483647", null},
+          new String[] {"-1e2147483647", null},
+          new String[] {"1e+2147483647", null},
+          new String[] {"1E-100000000", "0E-8"},
+          new String[] {"1.5e2147483647", null},
+          new String[] {"1e-2147483647", "0E-8"},
+          new String[] {"-1e-2147483647", "0E-8"},
+          new String[] {"1.5e-2147483646", "0E-8"},
+          new String[] {"15e-2147483647", "0E-8"},
+          new String[] {"1e-10000000", "0E-8"},
+          new String[] {"1e-100000000", "0E-8"},
+          new String[] {"-1e-100000000", "0E-8"},
+          new String[] {"1e100000000", null},
+          new String[] {"0e2147483647", null},
+          new String[] {"-0e2147483647", null},
+          new String[] {"0e-2147483647", "0E-8"},
+          new String[] {"0e100000000", null},
+          new String[] {"0e-100000000", "0E-8"},
+          // Many digits, scaled back into the range by the exponent.
+          new String[] {"1" + "0".repeat(100) + "e-100", "1.00000000"},
+          new String[] {"0." + "0".repeat(100) + "1e101", "1"},
+          new String[] {"0." + "0".repeat(100) + "1e131", null},
+          new String[] {"5" + "0".repeat(100) + "e-109", "1E-8"});
+
+  @Test
+  @Timeout(value = 10, threadMode = ThreadMode.SEPARATE_THREAD)
+  void theAnnotationOfAKnownNumberWithAnExtremeExponentIsDecidedQuickly() {
+    for (final String[] c : EXTREME_EXPONENTS) {
+      assertEquals(
+          toBigDecimal(c[1]), DecimalNumericKind.annotationValue(new BigDecimal(c[0])), c[0]);
+    }
+  }
+
+  @Test
+  @Timeout(value = 10, threadMode = ThreadMode.SEPARATE_THREAD)
+  void theAnnotationOfAScaleAtTheEndsOfTheIntRangeIsDecidedQuickly() {
+    // The scales that no text gives, as a text's exponent is one more or one less than an int.
+    assertNull(DecimalNumericKind.annotationValue(BigDecimal.valueOf(1, Integer.MIN_VALUE)));
+    assertNull(DecimalNumericKind.annotationValue(BigDecimal.valueOf(0, Integer.MIN_VALUE)));
+    assertEquals(
+        new BigDecimal("0E-8"),
+        DecimalNumericKind.annotationValue(BigDecimal.valueOf(1, Integer.MAX_VALUE)));
+    assertEquals(
+        new BigDecimal("0E-8"),
+        DecimalNumericKind.annotationValue(BigDecimal.valueOf(0, Integer.MAX_VALUE)));
+  }
+
+  @Test
+  @Timeout(value = 60, threadMode = ThreadMode.SEPARATE_THREAD)
+  void theComputedAnnotationOfATextWithAnExtremeExponentIsDecidedQuicklyAsOutsideThePlan() {
+    // The texts the cast rejects, because their exponent or scale is beyond an int, have none.
+    final List<String[]> cases =
+        Stream.concat(
+                EXTREME_EXPONENTS.stream(),
+                Stream.of(
+                    new String[] {"1e-2147483648", null},
+                    new String[] {"1.5e-2147483647", null},
+                    new String[] {"1e-99999999999999999999", null},
+                    new String[] {"1e-9223372036854775808", null},
+                    new String[] {"1e99999999999999999999", null},
+                    new String[] {" 1e-100000000 ", "0E-8"},
+                    new String[] {"1e-100000000x", null},
+                    new String[] {"x1e-100000000", null},
+                    new String[] {"1e5e-100000000", null},
+                    new String[] {"1E+5", "100000"}))
+            .toList();
+    final List<Row> rows =
+        Objects.requireNonNull(spark)
+            .createDataset(cases.stream().map(c -> c[0]).toList(), Encoders.STRING())
+            .select(
+                col("value"), DecimalNumericKind.INSTANCE.compute(NUMERIC_ANNOTATION, col("value")))
+            .collectAsList();
+    for (int i = 0; i < cases.size(); i++) {
+      final String expected = cases.get(i)[1];
+      assertEquals(
+          expected == null ? null : new BigDecimal(expected).setScale(8),
+          rows.get(i).getDecimal(1),
+          cases.get(i)[0]);
     }
   }
 }
