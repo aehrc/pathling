@@ -23,7 +23,8 @@ line, this module moves the single data part file out of that directory to the
 exact path the user requested and removes the directory. The operation runs
 over the Hadoop ``FileSystem`` associated with the target path, so it works
 uniformly for local, S3, HDFS, and other Hadoop-compatible destinations,
-keeping the move on a single filesystem.
+keeping the move on a single filesystem. The same filesystem access serves the
+existence checks and listings that other commands need for URI locations.
 
 Author: John Grimes.
 """
@@ -31,11 +32,11 @@ Author: John Grimes.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Tuple, Union
+from typing import TYPE_CHECKING, List, Tuple, Union
 
 from py4j.java_gateway import is_instance_of
 
-from pathling.cli.errors import CliError
+from pathling.cli.errors import CliError, existing_output_error
 
 if TYPE_CHECKING:
     from pyspark.sql import SparkSession
@@ -103,7 +104,9 @@ def departition(
     - with no data files (an empty result), creates an empty ``target_path``;
     - with more than one data file, raises an error rather than choosing one.
 
-    The source directory is always removed afterwards.
+    An existing ``target_path`` is never replaced: the caller removes it first
+    when overwriting, so one that remains could not be checked beforehand, as
+    with a URI. The source directory is always removed afterwards.
 
     :param spark: the Spark session, used to reach the JVM gateway and Hadoop
            configuration.
@@ -112,7 +115,7 @@ def departition(
     :param part_extension: the part-file extension to select, without a leading
            dot (e.g. ``"csv"``, ``"json"``, ``"parquet"``).
     :raises CliError: when the source directory contains more than one data
-            file.
+            file, or the target already exists.
     """
     fs, path_class = _filesystem(spark, target_path)
     source = path_class(str(source_dir))
@@ -135,6 +138,11 @@ def departition(
         )
 
     try:
+        # A Hadoop rename or create can silently replace an existing file, as
+        # on the local filesystem, so refuse rather than lose data.
+        if fs.exists(target):
+            raise existing_output_error(str(target_path))
+
         # Ensure the target's parent exists before the move, since a Hadoop
         # rename does not create intermediate directories.
         parent = target.getParent()
@@ -150,3 +158,32 @@ def departition(
     finally:
         # Always remove the temporary Spark output directory and its markers.
         fs.delete(source, True)
+
+
+def path_exists(spark: SparkSession, location: Union[str, Path]) -> bool:
+    """Determines whether a file or directory exists over its Hadoop
+    ``FileSystem``.
+
+    :param spark: the Spark session, used to reach the JVM gateway and Hadoop
+           configuration.
+    :param location: the path or URI to check.
+    :return: True when the location exists.
+    """
+    fs, path_class = _filesystem(spark, location)
+    return fs.exists(path_class(str(location)))
+
+
+def list_file_names(spark: SparkSession, directory: Union[str, Path]) -> List[str]:
+    """Lists the names of the entries in a directory over its Hadoop
+    ``FileSystem``.
+
+    :param spark: the Spark session, used to reach the JVM gateway and Hadoop
+           configuration.
+    :param directory: the path or URI of the directory to list.
+    :return: the names of the directory's entries, without their parent path.
+    """
+    fs, path_class = _filesystem(spark, directory)
+    return [
+        status.getPath().getName()
+        for status in fs.listStatus(path_class(str(directory)))
+    ]

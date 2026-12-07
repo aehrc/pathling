@@ -22,6 +22,11 @@ Format is auto-detected from the contents of the input path, with an explicit
 started so that obvious mistakes (a missing or empty path, an ambiguous
 directory) fail quickly with an actionable message.
 
+A location with a URI scheme (``s3a://``, ``hdfs://``, ``file:`` and so on) is
+passed to Spark exactly as given. It is never inspected locally, so its format
+must be given with ``--from``, and its existence is checked through Hadoop once
+the Spark session has started.
+
 Author: John Grimes.
 """
 
@@ -32,7 +37,9 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional
+from urllib.parse import urlparse
 
+from pathling.cli.departition import path_exists
 from pathling.cli.errors import EXIT_USAGE, CliError
 
 if TYPE_CHECKING:
@@ -68,15 +75,57 @@ FROM_CHOICES = (
 )
 
 
+def is_uri(location: str) -> bool:
+    """Determines whether a location is a URI rather than a local path.
+
+    A location is a URI when it has a scheme of two or more characters. A
+    single-character scheme is a Windows drive letter, so ``C:\\data`` is a local
+    path. A URI must be passed to Spark unchanged: ``pathlib.Path`` collapses the
+    ``//`` after the scheme, turning ``s3a://bucket/data`` into
+    ``s3a:/bucket/data``, which has no bucket.
+
+    :param location: the location as given on the command line.
+    :return: True when the location is a URI.
+    :example:
+        >>> is_uri("s3a://fhir/warehouse")
+        True
+        >>> is_uri("file:///data/ndjson")
+        True
+        >>> is_uri("data/ndjson")
+        False
+        >>> is_uri("C:\\\\data\\\\ndjson")
+        False
+    """
+    return len(urlparse(location).scheme) > 1
+
+
+def uri_format_error(location: str, choices: str) -> CliError:
+    """Builds the usage error for a URI given without an explicit format.
+
+    Format detection lists and reads local files before Spark starts, so it
+    cannot inspect a URI.
+
+    :param location: the URI as given on the command line.
+    :param choices: the ``--from`` values to suggest, separated by ``|``.
+    :return: the error to raise.
+    """
+    return CliError(
+        f"Cannot detect the format of {location}, as detection only inspects "
+        f"local paths. Specify the format with --from {choices}.",
+        exit_code=EXIT_USAGE,
+    )
+
+
 @dataclass
 class SourceSpec:
     """A resolved data source input.
 
-    :param path: the input path; verified to exist.
+    :param path: the input location as given. A local path has been verified to
+           exist; a URI has not been checked.
     :param format: one of the :class:`SourceFormat` values.
     """
 
-    path: Path
+    path: str
     format: str
 
 
@@ -170,12 +219,20 @@ def resolve_source(
 ) -> SourceSpec:
     """Resolves a source path and format, validating before Spark startup.
 
-    :param path_str: the positional source path.
+    A URI is kept as given and not checked, as the local filesystem says nothing
+    about it; it requires an explicit format, since detection inspects local
+    files.
+
+    :param path_str: the positional source path or URI.
     :param from_format: an explicit ``--from`` override, or None to auto-detect.
     :param allow_resource: whether a single resource JSON file is permitted.
     :return: the resolved :class:`SourceSpec`.
     :raises CliError: when the path is invalid or the format cannot be resolved.
     """
+    if is_uri(path_str):
+        if from_format is None:
+            raise uri_format_error(path_str, "|".join(FROM_CHOICES))
+        return SourceSpec(path=path_str, format=from_format)
     path = Path(path_str)
     if from_format is not None:
         if not path.exists():
@@ -184,8 +241,8 @@ def resolve_source(
                 "Check the path relative to your working directory.",
                 exit_code=EXIT_USAGE,
             )
-        return SourceSpec(path=path, format=from_format)
-    return SourceSpec(path=path, format=detect_format(path, allow_resource))
+        return SourceSpec(path=path_str, format=from_format)
+    return SourceSpec(path=path_str, format=detect_format(path, allow_resource))
 
 
 def discover_bundle_resource_types(path: Path) -> List[str]:
@@ -250,22 +307,29 @@ def read_source(
     :param types: the resource types to read from a Bundles source. When
            provided (non-empty), these are used directly and the driver-side
            discovery pass is skipped; when None or empty, discovery enumerates
-           the types. Ignored for non-Bundles formats (FR-015).
+           the types from local files, so a URI source must supply them. Ignored
+           for non-Bundles formats (FR-015).
     :return: a Pathling ``DataSource`` for the input.
-    :raises CliError: when the format is not a data source format.
+    :raises CliError: when the format is not a data source format, or a URI
+            source does not exist.
     """
-    path = str(spec.path)
+    path = spec.path
+    if spec.format not in FROM_CHOICES:
+        raise CliError(
+            f"Cannot read '{spec.format}' as a data source.", exit_code=EXIT_USAGE
+        )
+    # The readers list the source directory, so a missing one would read as
+    # empty. A local path was checked before Spark started; a URI can only be
+    # checked through Hadoop, now that there is a session.
+    if is_uri(path) and not path_exists(pc.spark, path):
+        raise CliError(f"Input path does not exist: {path}.", exit_code=EXIT_USAGE)
     if spec.format == SourceFormat.NDJSON:
         return pc.read.ndjson(path)
     if spec.format == SourceFormat.BUNDLES:
         resource_types = (
-            list(types) if types else discover_bundle_resource_types(spec.path)
+            list(types) if types else discover_bundle_resource_types(Path(path))
         )
         return pc.read.bundles(path, resource_types)
     if spec.format == SourceFormat.PARQUET:
         return pc.read.parquet(path)
-    if spec.format == SourceFormat.DELTA:
-        return pc.read.delta(path)
-    raise CliError(
-        f"Cannot read '{spec.format}' as a data source.", exit_code=EXIT_USAGE
-    )
+    return pc.read.delta(path)

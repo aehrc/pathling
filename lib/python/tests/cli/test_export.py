@@ -24,10 +24,9 @@ Author: John Grimes.
 """
 
 import io as _io
-import os
 
 import pytest
-from flask import Response, request
+from flask import Response
 from rich.console import Console
 
 from pathling.cli.config import resolve_bulk_auth
@@ -67,10 +66,15 @@ class _FakePc:
 
     def __init__(self, on_bulk):
         self.read = _FakeReader(on_bulk)
+        # Only passed to the faked Hadoop helpers.
+        self.spark = None
 
 
 def _patch_bulk(monkeypatch, on_bulk):
     """Routes ``export`` at a fake context whose ``read.bulk`` runs ``on_bulk``.
+
+    The summary's listing of the output directory, which needs Spark, finds no
+    files.
 
     :param monkeypatch: the pytest monkeypatch fixture.
     :param on_bulk: a callback ``(kwargs) -> data_source`` (may raise).
@@ -79,6 +83,9 @@ def _patch_bulk(monkeypatch, on_bulk):
     pc = _FakePc(on_bulk)
     monkeypatch.setattr(
         "pathling.cli.session.create_context", lambda config, console=None: pc
+    )
+    monkeypatch.setattr(
+        "pathling.cli.export.list_file_names", lambda spark, location: []
     )
     return pc
 
@@ -210,58 +217,20 @@ class _SummaryFakeDataSource:
         raise AssertionError("the summary must not read per-type counts")
 
 
-def test_export_summary_reports_files_types_path_without_count(tmp_path):
+def test_export_summary_reports_files_types_path_without_count():
     """The export summary reports the file count, resource types, and output
     path without a per-type row count (FR-013)."""
     from pathling.cli.export import _print_summary
 
-    out = tmp_path / "export"
-    out.mkdir()
-    (out / "Patient.0000.ndjson").write_text("{}\n", encoding="utf-8")
-    (out / "Condition.0000.ndjson").write_text("{}\n", encoding="utf-8")
-
     buffer = _io.StringIO()
     console = Console(file=buffer, width=200, highlight=False)
 
-    _print_summary(console, _SummaryFakeDataSource(), out)
+    _print_summary(console, _SummaryFakeDataSource(), "s3a://bucket/export", 2)
 
     rendered = buffer.getvalue()
     assert "Patient" in rendered
     assert "Condition" in rendered
-    assert "2 files" in rendered
-    assert str(out) in rendered
-
-
-@pytest.fixture
-def bulk_server(mock_server, test_data_dir):
-    """A mock bulk data server serving Patient and Condition ndjson."""
-    ndjson_dir = os.path.join(test_data_dir, "ndjson")
-    captured = {}
-
-    @mock_server.route("/fhir/$export", methods=["GET"])
-    def export_route():
-        captured["args"] = dict(request.args)
-        resp = Response(status=202)
-        resp.headers["content-location"] = mock_server.url("/pool")
-        return resp
-
-    @mock_server.route("/pool", methods=["GET"])
-    def pool():
-        return dict(
-            transactionTime="1970-01-01T00:00:00.000Z",
-            output=[
-                dict(type=rt, url=mock_server.url(f"/download/{rt}"), count=1)
-                for rt in ("Patient", "Condition")
-            ],
-        )
-
-    @mock_server.route("/download/<resource>", methods=["GET"])
-    def download(resource):
-        with open(os.path.join(ndjson_dir, f"{resource}.ndjson")) as handle:
-            return handle.read()
-
-    mock_server.captured = captured
-    return mock_server
+    assert "2 files downloaded to s3a://bucket/export" in rendered
 
 
 # ========== System-level export ==========

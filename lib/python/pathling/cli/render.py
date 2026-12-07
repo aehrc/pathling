@@ -36,7 +36,7 @@ import json
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, Callable, Iterator, List, Optional, Sequence, Union
 
 import click
@@ -44,7 +44,8 @@ from rich.console import Console
 from rich.table import Table
 
 from pathling.cli.departition import departition, remove_path
-from pathling.cli.errors import EXIT_USAGE, CliError
+from pathling.cli.errors import EXIT_USAGE, CliError, existing_output_error
+from pathling.cli.io import is_uri
 
 if TYPE_CHECKING:
     from pyspark.sql import DataFrame
@@ -128,7 +129,7 @@ def decode_delimiter(value: str) -> str:
     return decoded
 
 
-def default_delimiter_for_path(path: Optional[Path]) -> str:
+def default_delimiter_for_path(path: Optional[Union[str, PurePath]]) -> str:
     """Resolves the default field separator implied by a path's extension.
 
     A ``.tsv`` path means tab-separated, matched case-insensitively as format
@@ -137,8 +138,8 @@ def default_delimiter_for_path(path: Optional[Path]) -> str:
     supplied, and independently for the input and the output side, so each side's
     default comes from its own path.
 
-    :param path: the path for the side being resolved, or None when there is no
-           path (CSV to stdout).
+    :param path: the path or URI for the side being resolved, or None when there
+           is no path (CSV to stdout).
     :return: the default single-character field separator for that side.
     :example:
         >>> default_delimiter_for_path(Path("codes.tsv"))
@@ -148,7 +149,7 @@ def default_delimiter_for_path(path: Optional[Path]) -> str:
         >>> default_delimiter_for_path(None)
         ','
     """
-    if path is not None and path.suffix.lower() == ".tsv":
+    if path is not None and PurePath(path).suffix.lower() == ".tsv":
         return "\t"
     return ","
 
@@ -214,7 +215,9 @@ def output_options(func: Callable) -> Callable:
             type=OUTPUT_FORMAT_CHOICE,
             help="Output format (default: table; inferred from -o extension).",
         ),
-        click.option("-o", "--output", "output", help="Write results to this path."),
+        click.option(
+            "-o", "--output", "output", help="Write results to this path or URI."
+        ),
         click.option(
             "--limit",
             default=DEFAULT_LIMIT,
@@ -284,7 +287,7 @@ class OutputSpec:
            only, a no-op for other formats.
     """
 
-    path: Optional[Path]
+    path: Optional[str]
     format: str
     limit: int = DEFAULT_LIMIT
     overwrite: bool = False
@@ -294,13 +297,14 @@ class OutputSpec:
     header: bool = True
 
 
-def infer_format_from_extension(path: Path) -> Optional[str]:
+def infer_format_from_extension(path: Union[str, PurePath]) -> Optional[str]:
     """Infers an output format from a file extension.
 
-    :param path: the output path.
+    :param path: the output path or URI. Only its final component is examined,
+           so a URI may be given as it is.
     :return: the inferred format, or None when the extension is unrecognised.
     """
-    return _EXTENSION_FORMATS.get(path.suffix.lower())
+    return _EXTENSION_FORMATS.get(PurePath(path).suffix.lower())
 
 
 def resolve_output(
@@ -327,12 +331,12 @@ def resolve_output(
     :return: the resolved :class:`OutputSpec`.
     :raises CliError: when the combination of options is invalid.
     """
-    path = Path(output_path) if output_path else None
+    path = output_path or None
 
     if format_flag is not None:
         fmt = format_flag
     elif path is not None:
-        if path.suffix.lower() == ".json":
+        if PurePath(path).suffix.lower() == ".json":
             # The JSON-array format has been removed; point the user at NDJSON
             # rather than silently treating a .json file as newline-delimited.
             raise CliError(
@@ -383,17 +387,19 @@ def resolve_output(
     )
 
 
-def check_overwrite(path: Path, overwrite: bool) -> None:
-    """Fails when an output path already exists and overwrite was not requested.
+def check_overwrite(path: str, overwrite: bool) -> None:
+    """Fails when a local output path already exists and overwrite was not
+    requested.
 
-    :param path: the output path to check.
+    A URI is not checked: the local filesystem says nothing about it, and
+    checking it would need a Spark session.
+
+    :param path: the output path or URI to check.
     :param overwrite: whether overwriting is permitted.
     :raises CliError: when the path exists and overwrite is False.
     """
-    if path.exists() and not overwrite:
-        raise CliError(
-            f"Output path already exists: {path}. Pass --overwrite to replace it."
-        )
+    if not overwrite and not is_uri(path) and Path(path).exists():
+        raise existing_output_error(path)
 
 
 def _cell(value: object) -> str:
@@ -599,7 +605,7 @@ def _write_file(df: DataFrame, spec: OutputSpec) -> None:
         writer = df.write.format("delta")
         if spec.overwrite:
             writer = writer.mode("overwrite")
-        writer.save(str(path))
+        writer.save(path)
         return
 
     # Replace any existing target up front when overwriting, so a directory
@@ -617,7 +623,7 @@ def _write_file(df: DataFrame, spec: OutputSpec) -> None:
     part_extension = _PART_EXTENSIONS[spec.format]
     # A uniquely named, hidden sibling of the target keeps the temporary output
     # on the same filesystem so departitioning moves rather than copies.
-    temp_dir = path.parent / f".{path.name}.departition-{uuid.uuid4().hex}"
+    temp_dir = _sibling(path, f".departition-{uuid.uuid4().hex}")
     try:
         _write_spark_directory(
             df.repartition(1), spec.format, temp_dir, spec.delimiter, spec.header
@@ -626,6 +632,29 @@ def _write_file(df: DataFrame, spec: OutputSpec) -> None:
     finally:
         # Always remove the temporary directory, including on a write failure.
         remove_path(spark, temp_dir)
+
+
+def _sibling(location: str, suffix: str) -> str:
+    """Builds the location of a hidden sibling of a path or URI.
+
+    The sibling is named after the location's final component, with a leading
+    dot and the given suffix. A URI is split on its last ``/`` rather than parsed
+    with ``pathlib``, which would collapse the ``//`` after its scheme.
+
+    :param location: the path or URI.
+    :param suffix: the text appended to the final component's name.
+    :return: the sibling's location, in the same form as ``location``.
+    :example:
+        >>> _sibling("s3a://bucket/results/out.csv", ".tmp")
+        's3a://bucket/results/.out.csv.tmp'
+        >>> _sibling("results/out.csv", ".tmp")
+        'results/.out.csv.tmp'
+    """
+    if is_uri(location):
+        parent, _, name = location.rstrip("/").rpartition("/")
+        return f"{parent}/.{name}{suffix}"
+    path = Path(location)
+    return str(path.parent / f".{path.name}{suffix}")
 
 
 def _write_spark_directory(
@@ -637,6 +666,10 @@ def _write_spark_directory(
 ) -> None:
     """Writes a frame to a Spark directory of part files in the given format.
 
+    Spark refuses to write over an existing directory. The caller removes an
+    existing target first when ``--overwrite`` is given, so the refusal only
+    applies to a target that could not be checked beforehand, such as a URI.
+
     :param frame: the Spark DataFrame to write (already repartitioned as
            required by the caller).
     :param fmt: the file format - CSV, NDJSON, or Parquet.
@@ -645,7 +678,7 @@ def _write_spark_directory(
     :param header: whether a CSV header row is written; ignored for non-CSV
            formats.
     """
-    writer = frame.write.mode("overwrite")
+    writer = frame.write.mode("errorifexists")
     if fmt == OutputFormat.CSV:
         writer.option("header", "true" if header else "false").option(
             "sep", delimiter

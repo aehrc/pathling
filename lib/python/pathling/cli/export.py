@@ -28,7 +28,6 @@ Author: John Grimes.
 from __future__ import annotations
 
 from datetime import datetime
-from pathlib import Path
 from typing import TYPE_CHECKING, Optional, Tuple
 
 import click
@@ -37,12 +36,15 @@ from rich.table import Table
 
 from pathling.cli import session
 from pathling.cli.config import resolve_bulk_auth
+from pathling.cli.departition import list_file_names, path_exists
 from pathling.cli.errors import (
     EXIT_USAGE,
     CliError,
+    existing_output_error,
     is_auth_error,
     unwrap_java_exception,
 )
+from pathling.cli.io import is_uri
 from pathling.cli.render import check_overwrite, progress_status
 
 if TYPE_CHECKING:
@@ -102,7 +104,9 @@ def _build_auth_config(bulk_auth: BulkAuth) -> dict:
 
 @click.command(name="export")
 @click.argument("endpoint")
-@click.option("-o", "--output", "output", required=True, help="Output directory.")
+@click.option(
+    "-o", "--output", "output", required=True, help="Output directory or URI."
+)
 @click.option("--group", "group", help="Group ID for a group-level export.")
 @click.option(
     "--patient",
@@ -190,8 +194,7 @@ def export(
             exit_code=EXIT_USAGE,
         )
 
-    output_path = Path(output)
-    check_overwrite(output_path, overwrite)
+    check_overwrite(output, overwrite)
     since_dt = _parse_since(since)
 
     bulk_auth = resolve_bulk_auth(
@@ -206,6 +209,12 @@ def export(
 
     pc = session.create_context(config, console)
 
+    # The bulk reader deletes an existing output directory before downloading,
+    # so a URI output is checked through Hadoop once the session exists, as
+    # check_overwrite could not check it locally.
+    if not overwrite and is_uri(output) and path_exists(pc.spark, output):
+        raise existing_output_error(output)
+
     with progress_status(
         console,
         f"Exporting from {endpoint} (kick-off, polling, download)...",
@@ -214,7 +223,7 @@ def export(
         try:
             data_source = pc.read.bulk(
                 fhir_endpoint_url=endpoint,
-                output_dir=str(output_path),
+                output_dir=output,
                 overwrite=True,
                 group_id=group or None,
                 patients=list(patients) or None,
@@ -240,11 +249,14 @@ def export(
                 ) from exc
             raise
 
-    _print_summary(console, data_source, output_path)
+    files = [
+        name for name in list_file_names(pc.spark, output) if name.endswith(".ndjson")
+    ]
+    _print_summary(console, data_source, output, len(files))
 
 
 def _print_summary(
-    console: Console, data_source: DataSource, output_path: Path
+    console: Console, data_source: DataSource, output: str, file_count: int
 ) -> None:
     """Prints a summary of the resource types, file count, and output path.
 
@@ -253,7 +265,8 @@ def _print_summary(
 
     :param console: the stderr console.
     :param data_source: the ndjson data source for the exported files.
-    :param output_path: the output directory the files were written to.
+    :param output: the output directory or URI the files were written to.
+    :param file_count: the number of ndjson files downloaded.
     """
     table = Table(title="Export summary")
     table.add_column("Resource type")
@@ -263,5 +276,4 @@ def _print_summary(
 
     # Report the file count and output location on their own line so a long path
     # is not wrapped awkwardly inside the table.
-    files = sorted(p.name for p in output_path.glob("*.ndjson"))
-    console.print(f"{len(files)} files downloaded to {output_path}")
+    console.print(f"{file_count} files downloaded to {output}")

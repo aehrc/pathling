@@ -469,7 +469,7 @@ def test_check_overwrite_existing_without_flag_errors(tmp_path):
     existing.write_text("data")
 
     with pytest.raises(CliError) as exc_info:
-        check_overwrite(existing, overwrite=False)
+        check_overwrite(str(existing), overwrite=False)
 
     assert "--overwrite" in exc_info.value.message
 
@@ -479,9 +479,9 @@ def test_check_overwrite_existing_with_flag_ok(tmp_path):
     existing = tmp_path / "out.csv"
     existing.write_text("data")
 
-    check_overwrite(existing, overwrite=True)
+    check_overwrite(str(existing), overwrite=True)
 
 
 def test_check_overwrite_missing_ok(tmp_path):
     """A non-existent output path passes the overwrite check."""
-    check_overwrite(tmp_path / "new.csv", overwrite=False)
+    check_overwrite(str(tmp_path / "new.csv"), overwrite=False)
