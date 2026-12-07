@@ -67,9 +67,11 @@ YAML conformance suites; the SQL on FHIR compliance suite. Every suite runs unde
 **Target Platform**: Spark on the JVM: local, cluster and Databricks.
 **Project Type**: library.
 **Performance Goals**: SC-006. The check reads schemas only. `dropFieldIfAllNull` changes inference,
-not the number of passes. The engine loses one decode in traversal (`StoredDecimal.decodable`). An
-invalid date is parsed again on every read, because a parse that fails is not cached
-(`DateRangeKind.java:67-69`); this is measured with the rest.
+not the number of passes. The engine loses one decode in traversal (`StoredDecimal.decodable`). A
+SQL on FHIR date column over data without range annotations now parses each date it outputs, to find
+the invalid ones (`SystemDateTime.valid` in `getOutputColumn`). A parse that fails is cached as one that
+succeeds is (`DateRangeKind`'s `PARSES`), so an invalid date is parsed no more often than a valid one.
+This is measured with the rest.
 **Constraints**: no internal Catalyst API in `fhir-schema` or `io`; no findings, warnings or logs about
 non-conformant content (FR-018); annotations stay a fast path decided from the schema.
 **Scale/Scope**: every resource type; JSON, XML and bundles at ingest, inferred and defined; Parquet,
