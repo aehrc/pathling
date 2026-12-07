@@ -170,7 +170,8 @@ class CacheableDatabaseTest {
     // returned by invalidateNow.
     TestDataSetup.copyTestDataToTempDir(tempDir);
     final String databasePath = "file://" + tempDir.resolve("delta");
-    cacheableDatabase = new CacheableDatabase(sparkSession, databasePath);
+    cacheableDatabase =
+        new CacheableDatabase(sparkSession, new PathTableStore(sparkSession, databasePath));
     final String originalCacheKey = cacheableDatabase.getCacheKey().orElseThrow();
     appendToPatientTable(databasePath);
 
@@ -183,7 +184,9 @@ class CacheableDatabaseTest {
   @Test
   void invalidateNowReturnsSameKeyWhenNothingChanged() {
     TestDataSetup.copyTestDataToTempDir(tempDir);
-    cacheableDatabase = new CacheableDatabase(sparkSession, "file://" + tempDir.resolve("delta"));
+    cacheableDatabase =
+        new CacheableDatabase(
+            sparkSession, new PathTableStore(sparkSession, "file://" + tempDir.resolve("delta")));
     final Optional<String> originalCacheKey = cacheableDatabase.getCacheKey();
 
     assertThat(cacheableDatabase.invalidateNow()).isPresent().isEqualTo(originalCacheKey);
@@ -191,7 +194,9 @@ class CacheableDatabaseTest {
 
   @Test
   void invalidateNowReturnsEmptyForEmptyWarehouse() {
-    cacheableDatabase = new CacheableDatabase(sparkSession, "file://" + tempDir.resolve("delta"));
+    cacheableDatabase =
+        new CacheableDatabase(
+            sparkSession, new PathTableStore(sparkSession, "file://" + tempDir.resolve("delta")));
 
     assertThat(cacheableDatabase.invalidateNow()).isEmpty();
     assertThat(cacheableDatabase.getCacheKey()).isEmpty();
@@ -201,7 +206,8 @@ class CacheableDatabaseTest {
   void invalidateNowClearsTheSparkCache() {
     TestDataSetup.copyTestDataToTempDir(tempDir);
     final String databasePath = "file://" + tempDir.resolve("delta");
-    cacheableDatabase = new CacheableDatabase(sparkSession, databasePath);
+    cacheableDatabase =
+        new CacheableDatabase(sparkSession, new PathTableStore(sparkSession, databasePath));
     final Dataset<Row> cached =
         sparkSession.read().format("delta").load(databasePath + "/Patient.parquet").cache();
     assertThat(cached.storageLevel()).isNotEqualTo(StorageLevel.NONE());
