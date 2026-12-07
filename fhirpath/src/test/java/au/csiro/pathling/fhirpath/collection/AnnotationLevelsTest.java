@@ -80,8 +80,7 @@ class AnnotationLevelsTest {
    * number decoded from its text.
    */
   private static final Pattern COMPUTATION =
-      Pattern.compile(
-          "date_(start|end)(_or_null)?\\(|quantity_canonical_(code|value_exact)\\(|try_cast\\(");
+      Pattern.compile("date_(start|end)\\(|quantity_canonical_(code|value_exact)\\(|try_cast\\(");
 
   private static final List<String> OBSERVATIONS =
       List.of(
