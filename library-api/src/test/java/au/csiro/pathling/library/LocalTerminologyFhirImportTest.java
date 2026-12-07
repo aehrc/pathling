@@ -80,7 +80,8 @@ class LocalTerminologyFhirImportTest {
   static void setUp(@TempDir final Path storeDir) {
     spark = TestHelpers.spark();
     store = storeDir.resolve("store").toString();
-    PathlingContext.builder(spark).build().importFhirTerminology(fixturePath(), store);
+    // The options are passed as null, which nullOptionsAreAccepted relies upon.
+    PathlingContext.builder(spark).build().importFhirTerminology(fixturePath(), store, null);
   }
 
   @AfterAll
@@ -157,15 +158,10 @@ class LocalTerminologyFhirImportTest {
   }
 
   @Test
-  void nullOptionsAreAccepted(@TempDir final Path dir) {
-    final String directoryStore = dir.resolve("directory-store").toString();
-
-    PathlingContext.builder(spark)
-        .build()
-        .importFhirTerminology(fixturePath(), directoryStore, null);
-
+  void nullOptionsAreAccepted() {
+    // The store that every test here reads was imported with null options.
     final List<ManifestEntry> manifest =
-        TerminologyStoreReader.open(directoryStore, Map.of()).readManifest();
+        TerminologyStoreReader.open(store, Map.of()).readManifest();
     assertFalse(manifest.isEmpty());
     // A directory source has no package identity and no verification outcome at all.
     assertNull(manifest.get(0).getPackageVerification());
