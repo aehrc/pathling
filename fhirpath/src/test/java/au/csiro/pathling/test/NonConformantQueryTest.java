@@ -55,6 +55,9 @@ class NonConformantQueryTest {
 
   private static final Parser PARSER = new Parser();
 
+  /** The times of each observation's components. */
+  private static final String REPEATING_TIMES = "component.value.ofType(time)";
+
   @Autowired SparkSession spark;
 
   @Autowired FhirEncoders fhirEncoders;
@@ -73,6 +76,12 @@ class NonConformantQueryTest {
   /** The repeating dates, without their metadata groups and with them. */
   private Map<Boolean, Dataset<Row>> dateArrays;
 
+  /**
+   * Observations with repeating times: {@code 23:59:59} and the leap second {@code 23:59:60}
+   * ({@code r1}), and {@code abc} and {@code 10:00:00} ({@code r2}).
+   */
+  private Dataset<Row> repeatingTimes;
+
   @BeforeAll
   void setUp() {
     patients = variants("patients", NonConformantParquetFixtures::invalidPatients);
@@ -82,6 +91,14 @@ class NonConformantQueryTest {
         Map.of(
             false, store("dates", NonConformantParquetFixtures.dateArrays(spark, false)),
             true, store("datesWithMetadata", NonConformantParquetFixtures.dateArrays(spark, true)));
+    repeatingTimes =
+        table(
+            "repeatingTimes",
+            "component ARRAY<STRUCT<valueTime: STRING>>",
+            "{\"resourceType\": \"Observation\", \"id\": \"r1\", \"component\":"
+                + " [{\"valueTime\": \"23:59:59\"}, {\"valueTime\": \"23:59:60\"}]}",
+            "{\"resourceType\": \"Observation\", \"id\": \"r2\", \"component\":"
+                + " [{\"valueTime\": \"abc\"}, {\"valueTime\": \"10:00:00\"}]}");
   }
 
   /** US5 scenario 1: an invalid date exists, is counted, and is a date. */
@@ -354,6 +371,66 @@ class NonConformantQueryTest {
         .isEqualTo("l1=true");
     assertThat(rows(times, ResourceType.OBSERVATION, "value.ofType(time)"))
         .isEqualTo("l1=23:59:60");
+  }
+
+  /**
+   * FR-015.3: membership over a repeating element follows its side as a singular one does. On the
+   * collection side an invalid item matches nothing, so the valid items still match.
+   */
+  @Test
+  void membershipOverARepeatingInvalidValueFollowsItsSide() {
+    assertThat(
+            rows(
+                dateArrays.get(false),
+                ResourceType.OBSERVATION,
+                "@2020-01-01 in effective.ofType(Timing).event"))
+        .contains("d2=true");
+    assertThat(
+            rows(
+                dateArrays.get(false),
+                ResourceType.OBSERVATION,
+                "@2020-02-01 in effective.ofType(Timing).event"))
+        .contains("d2=false");
+    assertThat(rows(repeatingTimes, ResourceType.OBSERVATION, "@T11:00:00 in " + REPEATING_TIMES))
+        .isEqualTo("r1=false r2=false");
+    assertThat(rows(repeatingTimes, ResourceType.OBSERVATION, "@T10:00:00 in " + REPEATING_TIMES))
+        .isEqualTo("r1=false r2=true");
+    assertObservations("2.5 in component.value.ofType(Quantity).value", "o5=false");
+    assertObservations("1.5 in component.value.ofType(Quantity).value", "o5=true");
+  }
+
+  /**
+   * An invalid item of a repeating element is empty on conversion, so only its valid items convert,
+   * and a repeating time with a leap second is valid.
+   */
+  @Test
+  void aRepeatingInvalidValueIsEmptyOnConversion() {
+    assertThat(
+            rows(
+                dateArrays.get(false),
+                ResourceType.OBSERVATION,
+                events("select($this.toString()).count()")))
+        .contains("d2=1");
+    assertThat(
+            rows(
+                repeatingTimes,
+                ResourceType.OBSERVATION,
+                REPEATING_TIMES + ".select($this.toString()).count()"))
+        .isEqualTo("r1=2 r2=1");
+    assertThat(
+            rows(
+                repeatingTimes,
+                ResourceType.OBSERVATION,
+                REPEATING_TIMES + ".select($this.toString()) contains '23:59:60'"))
+        .isEqualTo("r1=true r2=false");
+    assertThat(
+            rows(
+                repeatingTimes,
+                ResourceType.OBSERVATION,
+                REPEATING_TIMES + ".select($this.convertsToTime()).allTrue()"))
+        .isEqualTo("r1=true r2=false");
+    assertObservations(
+        "component.value.ofType(Quantity).value.select($this.toString()).count()", "o5=1");
   }
 
   /** FR-015.2: type tests use the FHIR type, and treat an invalid value as a value of its type. */
