@@ -46,12 +46,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Tests that a quantity search matches against the stored value as the engine's System.Decimal
- * holds it, rounded to six fractional digits, and takes the search value the same way (owner,
- * 2026-11-12, decision 153, which withdraws decision 77's keeping of every stored digit).
+ * Tests that a quantity search with a UCUM system matches against the canonical form of the stored
+ * value rounded to eight fractional digits, and takes the search value the same way (FR-008).
  *
- * <p>So a stored {@code 0.0000002 kg} is 0 kg: it is found by a search for {@code 0.0000002 kg},
- * which is 0 kg too, and by one for less than 0.3 mg, but not by one for 0.2 mg or 200 ug.
+ * <p>So a stored {@code 0.0000002 kg} is 0.0002 g: it is found by a search for {@code 0.0000002
+ * kg}, by one for 0.2 mg or 200 ug, and by one for more than 0.1 mg or less than 0.3 mg.
  *
  * @author Piotr Szul
  */
@@ -83,12 +82,12 @@ class QuantitySearchPrecisionTest {
   @Nonnull
   Stream<Arguments> cases() {
     return Stream.of(
-        // A value with more than six fractional digits is 0 kg, as is the search value written so.
+        // A value with more than six fractional digits keeps them, up to eight.
         arguments("eq0.0000002|" + UCUM + "|kg", List.of("q2")),
         arguments("eq2e-7|" + UCUM + "|kg", List.of("q2")),
-        arguments("eq0.2|" + UCUM + "|mg", List.of()),
-        arguments("eq200|" + UCUM + "|ug", List.of()),
-        arguments("gt0.1|" + UCUM + "|mg", List.of("q1")),
+        arguments("eq0.2|" + UCUM + "|mg", List.of("q2")),
+        arguments("eq200|" + UCUM + "|ug", List.of("q2")),
+        arguments("gt0.1|" + UCUM + "|mg", List.of("q1", "q2")),
         arguments("lt0.3|" + UCUM + "|mg", List.of("q2")),
         // A value with six digits or fewer.
         arguments("eq1500|" + UCUM + "|mg", List.of("q1")),
@@ -97,7 +96,7 @@ class QuantitySearchPrecisionTest {
 
   @ParameterizedTest(name = "value-quantity={0}")
   @MethodSource("cases")
-  void searchMatchesTheSystemDecimalValue(
+  void searchMatchesTheValueRoundedToEightPlaces(
       @Nonnull final String searchValue, @Nonnull final List<String> expectedIds) {
     final FhirSearchExecutor executor =
         FhirSearchExecutor.withRegistry(

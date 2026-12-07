@@ -58,9 +58,10 @@ import org.springframework.beans.factory.annotation.Autowired;
  * value}, the engine's System.Decimal, then {@code unit}, {@code code} and {@code system}. Beside
  * them, flat, it carries its canonical annotations, {@code __canonical_code} and {@code
  * __canonical_value_exact}, only where they are available without computing (decision 152): a
- * literal has them as constants, and a function result, or a merge with an operand that lacks them,
- * has none. It has no {@code id}, {@code comparator} or {@code _value}, and none of the previous
- * layout's companions. Returned to a caller, it has its content only.
+ * literal has them as constants, a quantity parsed from text has them as a literal of the same text
+ * does (FR-008 of #2893, owner, 2026-12-02), and any other function result, or a merge with an
+ * operand that lacks them, has none. It has no {@code id}, {@code comparator} or {@code _value},
+ * and none of the previous layout's companions. Returned to a caller, it has its content only.
  *
  * @author Piotr Szul
  */
@@ -74,7 +75,7 @@ class SystemQuantityShapeTest {
   private static final StructType CONTENT =
       new StructType(
           new StructField[] {
-            DataTypes.createStructField("value", DataTypes.createDecimalType(38, 6), true),
+            DataTypes.createStructField("value", DataTypes.createDecimalType(38, 8), true),
             DataTypes.createStructField("unit", DataTypes.StringType, true),
             DataTypes.createStructField("code", DataTypes.StringType, true),
             DataTypes.createStructField("system", DataTypes.StringType, true)
@@ -121,8 +122,10 @@ class SystemQuantityShapeTest {
   /**
    * Each producer, and whether its quantity carries the canonical annotations: a literal with a
    * canonical form carries them as constants; a calendar duration longer than a second has no
-   * canonical form; a function result carries none (rule A); and a merge keeps them only where
-   * every operand has them, which the unannotated stored quantity here does not (decision 142, D9).
+   * canonical form; a quantity parsed from text by {@code toQuantity()} carries them as a literal
+   * of the same text does (owner, 2026-12-02); any other function result carries none (rule A); and
+   * a merge keeps them only where every operand has them, which the unannotated stored quantity
+   * here does not (decision 142, D9).
    */
   @Nonnull
   Stream<Arguments> producers() {
@@ -132,7 +135,7 @@ class SystemQuantityShapeTest {
         arguments("an arithmetic result promoted to a quantity", "(1 + 2).toQuantity()", false),
         arguments(
             "a decimal arithmetic result promoted to a quantity", "(1.5 * 2).toQuantity()", false),
-        arguments("a string converted to a quantity", "'5.5 \\'mg\\''.toQuantity()", false),
+        arguments("a string converted to a quantity", "'5.5 \\'mg\\''.toQuantity()", true),
         arguments("a unit conversion", "(1 'g').toQuantity('mg')", false),
         arguments(
             "a stored quantity converted to a unit",
@@ -184,22 +187,22 @@ class SystemQuantityShapeTest {
   @Nonnull
   Stream<Arguments> values() {
     return Stream.of(
-        // .value is the engine's decimal, at six places.
-        arguments("(1.50 'mg').value", "1.500000"),
-        // The value is the engine's System.Decimal, at six places.
-        arguments("1.50 'mg'", "[1.500000,mg,mg,http://unitsofmeasure.org]"),
-        arguments("(1 + 2).toQuantity()", "[3.000000,1,1,http://unitsofmeasure.org]"),
-        arguments("(1.5 * 2).toQuantity()", "[3.000000,1,1,http://unitsofmeasure.org]"),
-        arguments("1.25.toQuantity()", "[1.250000,1,1,http://unitsofmeasure.org]"),
-        arguments("100.toQuantity()", "[100.000000,1,1,http://unitsofmeasure.org]"),
-        arguments("0.toQuantity()", "[0.000000,1,1,http://unitsofmeasure.org]"),
-        arguments("true.toQuantity()", "[1.000000,1,1,http://unitsofmeasure.org]"),
-        arguments("(1 'g').toQuantity('mg')", "[1000.000000,mg,mg,http://unitsofmeasure.org]"),
+        // .value is the engine's decimal, at eight places.
+        arguments("(1.50 'mg').value", "1.50000000"),
+        // The value is the engine's System.Decimal, at eight places.
+        arguments("1.50 'mg'", "[1.50000000,mg,mg,http://unitsofmeasure.org]"),
+        arguments("(1 + 2).toQuantity()", "[3.00000000,1,1,http://unitsofmeasure.org]"),
+        arguments("(1.5 * 2).toQuantity()", "[3.00000000,1,1,http://unitsofmeasure.org]"),
+        arguments("1.25.toQuantity()", "[1.25000000,1,1,http://unitsofmeasure.org]"),
+        arguments("100.toQuantity()", "[100.00000000,1,1,http://unitsofmeasure.org]"),
+        arguments("0.toQuantity()", "[0E-8,1,1,http://unitsofmeasure.org]"),
+        arguments("true.toQuantity()", "[1.00000000,1,1,http://unitsofmeasure.org]"),
+        arguments("(1 'g').toQuantity('mg')", "[1000.00000000,mg,mg,http://unitsofmeasure.org]"),
         // A stored quantity with a comparator has no System form, so it drops out of a merge with
         // a System quantity, and the literal is first.
         arguments(
             "(value.ofType(Quantity) | 1 'g').first()",
-            "[1.000000,g,g,http://unitsofmeasure.org]"));
+            "[1.00000000,g,g,http://unitsofmeasure.org]"));
   }
 
   @ParameterizedTest(name = "{0}")

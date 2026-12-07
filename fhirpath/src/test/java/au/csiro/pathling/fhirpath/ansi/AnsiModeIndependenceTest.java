@@ -122,7 +122,7 @@ class AnsiModeIndependenceTest {
 
   @Test
   void decimalMultiplicationOverflowIsIdenticalUnderBothSettings() {
-    // 1e17 * 1e17 = 1e34, which exceeds the 32 integer digits of DECIMAL(38,6); the result must be
+    // 1e17 * 1e17 = 1e34, which exceeds the 30 integer digits of DECIMAL(38,8); the result must be
     // empty under both settings rather than aborting under ANSI-on.
     final List<IBaseResource> resources = List.of(observationWithQuantity(new BigDecimal("1E17")));
     assertParity(
@@ -141,7 +141,7 @@ class AnsiModeIndependenceTest {
 
   @Test
   void decimalCombineNormalisationIsIdenticalUnderBothSettings() {
-    // combine() routes decimals through withSharedSqlType (a DECIMAL(38,6) cast).
+    // combine() routes decimals through withSharedSqlType (a DECIMAL(38,8) cast).
     final List<IBaseResource> resources = List.of(observationWithQuantity(new BigDecimal("23.40")));
     assertParity(
         resources,
@@ -174,7 +174,7 @@ class AnsiModeIndependenceTest {
 
   @Test
   void outOfRangeQuantityValueIsIdenticalUnderBothSettings() {
-    // A Quantity value outside the representable DECIMAL(38,6) range must be empty under both
+    // A Quantity value outside the representable DECIMAL(38,8) range must be empty under both
     // settings rather than aborting under ANSI-on.
     final List<IBaseResource> resources = List.of(observationWithQuantity(new BigDecimal("1E33")));
     assertParity(

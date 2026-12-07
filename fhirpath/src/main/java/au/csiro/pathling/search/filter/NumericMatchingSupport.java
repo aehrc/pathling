@@ -73,16 +73,16 @@ public final class NumericMatchingSupport {
    */
   @Nullable
   public static BigDecimal systemValue(@Nonnull final String numericValue) {
-    final BigDecimal value = DecimalNumericKind.decodeValue(parseNumber(numericValue));
+    final BigDecimal value = DecimalNumericKind.annotationValue(parseNumber(numericValue));
     return value == null ? null : nonNegativeScale(value);
   }
 
   /**
    * Returns the implicit range of a search value, which is the range of the number as the engine's
    * System.Decimal holds it ({@link #systemValue}). A value that is rounded has the range of its
-   * rounded value, so that {@code 0.0000002} has the range of {@code 0.000000}. A value that is not
-   * rounded keeps its own text, whose form gives its significant figures, so that {@code 5.40} has
-   * the range [5.395, 5.405) rather than the range of {@code 5.4}.
+   * rounded value, so that {@code 0.000000002} has the range of {@code 0.00000000}. A value that is
+   * not rounded keeps its own text, whose form gives its significant figures, so that {@code 5.40}
+   * has the range [5.395, 5.405) rather than the range of {@code 5.4}.
    *
    * @param numericValue the numeric search value (without prefix)
    * @return the number with its range, or null where it is outside the range the System.Decimal
@@ -173,7 +173,7 @@ public final class NumericMatchingSupport {
 
   /** Whether a boundary is a value the System.Decimal holds. */
   private static boolean withinRange(@Nonnull final BigDecimal boundary) {
-    return DecimalNumericKind.decodeValue(boundary) != null;
+    return DecimalNumericKind.annotationValue(boundary) != null;
   }
 
   /**

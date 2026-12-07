@@ -28,19 +28,33 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 import org.apache.spark.sql.Column;
+import org.apache.spark.sql.types.DecimalType;
 
 /**
  * The numeric annotation of a decimal, {@code __numeric}: the value of the decimal's stored text,
- * at the engine's System.Decimal type (FR-002, decision 135).
+ * rounded half up to eight fractional digits, at {@code DECIMAL(38,8)} (FR-002, decision 135).
  *
- * <p>It is the engine's own decoding of a stored decimal, so that reading the annotation gives
- * exactly what decoding the text gives (owner, 2026-10-26). The text stays the stored value, which
- * egress writes. The annotation is only the engine's fast path to the number.
+ * <p>The specification rounds half to even. Pathling rounds half up, as a cast from text to a
+ * decimal does, which differs only where the text is exactly halfway at the ninth fractional digit
+ * (aehrc/parquet-on-fhir#17). The text stays the stored value, which egress writes. The annotation
+ * is only the engine's fast path to the number.
  *
  * <p>The annotation is a field of the decimal's metadata group, {@code _<element>}, after its
  * {@code id} and {@code extension}.
  */
 public final class DecimalNumericKind extends AnnotationKind {
+
+  /** The total number of digits the annotation holds. */
+  public static final int PRECISION = SystemDecimal.PRECISION;
+
+  /** The number of fractional digits the annotation holds. */
+  public static final int SCALE = SystemDecimal.SCALE;
+
+  /** The number of integer digits a non-zero annotation holds. */
+  public static final int INTEGER_DIGITS = SystemDecimal.INTEGER_DIGITS;
+
+  /** The type of the annotation, {@code DECIMAL(38,8)}. */
+  @Nonnull public static final DecimalType TYPE = SystemDecimal.TYPE;
 
   /** The kind. The set of kinds is closed, so there is only the one. */
   @Nonnull public static final DecimalNumericKind INSTANCE = new DecimalNumericKind();
@@ -54,18 +68,18 @@ public final class DecimalNumericKind extends AnnotationKind {
    *
    * @param field the annotation, {@code __numeric}
    * @param value the stored text of the decimal
-   * @return the annotation, typed as {@link SystemDecimal#TYPE}
+   * @return the annotation, typed as {@link #TYPE}
    */
   @Override
   @Nonnull
   public Column compute(@Nonnull final String field, @Nonnull final Column value) {
     requireField(field);
-    return decode(value);
+    return annotate(value);
   }
 
   /**
-   * Takes a numeric annotation as the engine reads it: at the engine's System.Decimal type, decoded
-   * from whatever type it was stored at, as {@link #decode} decodes any number.
+   * Takes a numeric annotation as the engine reads it: at the engine's System.Decimal type, which
+   * is the annotation's type, cast safely from whatever type it was stored at.
    *
    * @param resolved the resolved annotation
    * @return the annotation, typed as {@link SystemDecimal#TYPE}
@@ -73,52 +87,65 @@ public final class DecimalNumericKind extends AnnotationKind {
   @Override
   @Nonnull
   public Column read(@Nonnull final Column resolved) {
-    return decode(resolved);
+    return annotate(resolved);
   }
 
   /**
-   * Decodes a number to the engine's System.Decimal type: the stored text of a decimal, a stored
-   * numeric annotation of whatever type it was written at, or another number.
+   * Annotates a decimal, given as text or as a number: rounded half up to the annotation's scale
+   * where it has more fractional digits, and null where it is not a decimal or does not fit the
+   * annotation's type. The annotation's type is the engine's System.Decimal, so this is also how
+   * text or a computed number becomes a System.Decimal. The cast is a safe one, so the result does
+   * not depend on the session's ANSI setting.
    *
-   * <p>A value with more fractional digits than the type holds is rounded, and one beyond its range
-   * is null. The cast is a safe one, so the result does not depend on the session's ANSI setting.
-   *
-   * @param number the stored text of a decimal, or a number
-   * @return the value, typed as {@link SystemDecimal#TYPE}
+   * @param value the stored text of a decimal, or a number
+   * @return the annotation, typed as {@link #TYPE}
    */
   @Nonnull
-  public static Column decode(@Nonnull final Column number) {
-    return number.try_cast(SystemDecimal.TYPE);
+  public static Column annotate(@Nonnull final Column value) {
+    return value.try_cast(TYPE);
   }
 
   /**
-   * Decodes a number known outside the plan to the value the engine's System.Decimal holds for it,
-   * as {@link #decode} decodes it in the plan: rounded half up to the type's scale where it has
-   * more fractional digits, and null where its integer digits are more than the type holds, or for
-   * a zero, more than the type's precision.
+   * Annotates a number known outside the plan with the value {@link #annotate} gives in the plan,
+   * which is also the value the engine's System.Decimal holds for it: rounded half up to the
+   * annotation's scale where it has more fractional digits, and null where its integer digits are
+   * more than a non-zero annotation holds, or for a zero, more than the annotation's precision.
    *
-   * <p>A value with no more fractional digits than the type holds keeps its own scale, so that the
-   * value is unchanged where it does not need rounding.
+   * <p>A value with no more fractional digits than the annotation holds keeps its own scale, so
+   * that the value is unchanged where it does not need rounding.
+   *
+   * <p>For text with an exponent far outside the annotation's range, Spark 4.1's cast fails or is
+   * slow until SPARK-60118 and SPARK-60119 are picked up, and this gives the value the fixed cast
+   * gives, except that a zero written with more than 38 integer digits stays null here, as in Spark
+   * 4.1, to be revisited at that upgrade. Where such a zero's exponent is near the limit of an int,
+   * as in {@code 0e2147483647}, Spark 4.1's cast gives zero instead.
    *
    * @param number the number, or null
-   * @return the value the engine's System.Decimal holds for it, or null where there is no number or
-   *     it does not fit
+   * @return the annotation, or null where there is no number or it does not fit
    */
   @Nullable
-  public static BigDecimal decodeValue(@Nullable final BigDecimal number) {
+  public static BigDecimal annotationValue(@Nullable final BigDecimal number) {
     if (number == null) {
       return null;
     }
+    // The range is decided from the integer digits before the number is rounded, as rounding takes
+    // time in proportion to its scale. They are counted in long arithmetic, as the difference of
+    // the precision and the scale can be beyond an int.
+    final long writtenIntegerDigits = (long) number.precision() - number.scale();
+    if (writtenIntegerDigits > PRECISION) {
+      // Rounding does not take integer digits away, so the number has more than the type holds.
+      return null;
+    }
+    if (writtenIntegerDigits < -SCALE) {
+      // The number is less than 10^-9 in magnitude, so it rounds to zero.
+      return BigDecimal.valueOf(0, SCALE);
+    }
     final BigDecimal rounded =
-        number.scale() > SystemDecimal.SCALE
-            ? number.setScale(SystemDecimal.SCALE, RoundingMode.HALF_UP)
-            : number;
-    // Rounding may carry into a further integer digit, so the range is tested after it. A zero fits
-    // whatever its exponent, except that the plan's decoding of text holds nothing for a number
-    // with more integer digits than the type's precision, zero included, so neither does this.
-    final int integerDigits = rounded.precision() - rounded.scale();
-    return integerDigits > SystemDecimal.PRECISION
-            || rounded.signum() != 0 && integerDigits > SystemDecimal.INTEGER_DIGITS
+        number.scale() > SCALE ? number.setScale(SCALE, RoundingMode.HALF_UP) : number;
+    // Rounding may carry into a further integer digit, so the range is tested after it. The cast
+    // holds a zero with up to the type's precision in integer digits, whatever its exponent.
+    final long integerDigits = (long) rounded.precision() - rounded.scale();
+    return integerDigits > PRECISION || rounded.signum() != 0 && integerDigits > INTEGER_DIGITS
         ? null
         : rounded;
   }

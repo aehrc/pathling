@@ -240,7 +240,7 @@ class ExtensionTraversalTest {
             List.of("o1=false", "o2=false")),
         arguments(
             "component.value.ofType(Quantity).where(extension.exists()).value",
-            List.of("o1=ArraySeq(2.000000)", "o2=null")),
+            List.of("o1=ArraySeq(2.00000000)", "o2=null")),
         // After taking the first.
         arguments(
             "component.value.ofType(Quantity).first().extension.url",

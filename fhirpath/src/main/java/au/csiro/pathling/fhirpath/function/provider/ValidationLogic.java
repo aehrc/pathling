@@ -210,7 +210,7 @@ class ValidationLogic {
    *
    * <ul>
    *   <li>BOOLEAN/INTEGER: Always {@code true}
-   *   <li>STRING: Check if cast succeeds
+   *   <li>STRING: Check that it has the decimal format and its value fits System.Decimal
    * </ul>
    *
    * @param sourceType The source FHIRPath type
@@ -224,8 +224,11 @@ class ValidationLogic {
           // Boolean and integer can always be converted.
           lit(true);
       case STRING ->
-          // String must match decimal format: (\+|-)?\d+(\.\d+)?
-          value.rlike(DECIMAL_REGEX);
+          // String must match decimal format: (\+|-)?\d+(\.\d+)?, and its value must fit
+          // System.Decimal, so that a string that converts gives a value.
+          value
+              .rlike(DECIMAL_REGEX)
+              .and(ConversionLogic.convertToDecimal(sourceType, value).isNotNull());
       default ->
           // Other types cannot be converted.
           lit(false);
@@ -343,7 +346,7 @@ class ValidationLogic {
    *
    * <ul>
    *   <li>BOOLEAN/INTEGER/DECIMAL: Always {@code true}
-   *   <li>STRING: Check if matches quantity pattern (value + unit)
+   *   <li>STRING: Check that it has the quantity format and its value fits System.Decimal
    *   <li>QUANTITY: Check if representable as a System.Quantity
    * </ul>
    *
@@ -359,8 +362,11 @@ class ValidationLogic {
           lit(true);
       case STRING ->
           // String can be converted only if it matches the quantity format:
-          // value (optional +/-) + optional whitespace + unit (quoted UCUM or bareword calendar)
-          value.rlike(QUANTITY_REGEX);
+          // value (optional +/-) + optional whitespace + unit (quoted UCUM or bareword calendar),
+          // and its value must fit System.Decimal, so that a string that converts gives a value.
+          value
+              .rlike(QUANTITY_REGEX)
+              .and(ConversionLogic.convertToQuantity(sourceType, value).isNotNull());
       case QUANTITY ->
           // A FHIR Quantity without a value, without a UCUM or calendar duration system and
           // code, or with a comparator has no System.Quantity equivalent.

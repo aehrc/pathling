@@ -19,12 +19,19 @@ package au.csiro.pathling.fhirpath.collection;
 
 import static au.csiro.pathling.views.FhirView.columns;
 import static org.apache.spark.sql.functions.col;
+import static org.apache.spark.sql.functions.expr;
+import static org.apache.spark.sql.functions.lit;
+import static org.apache.spark.sql.functions.negate;
+import static org.apache.spark.sql.functions.struct;
+import static org.apache.spark.sql.functions.transform;
+import static org.apache.spark.sql.functions.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import au.csiro.pathling.encoders.FhirEncoders;
 import au.csiro.pathling.io.source.DataSource;
 import au.csiro.pathling.schema.SchemaConfiguration;
+import au.csiro.pathling.schema.annotation.kinds.QuantityCanonicalKind;
 import au.csiro.pathling.search.SearchColumnBuilder;
 import au.csiro.pathling.test.SpringBootUnitTest;
 import au.csiro.pathling.test.layout.AnnotatedDatasets;
@@ -39,11 +46,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
+import org.apache.spark.sql.types.ArrayType;
+import org.apache.spark.sql.types.DataType;
+import org.apache.spark.sql.types.StructField;
+import org.apache.spark.sql.types.StructType;
 import org.hl7.fhir.r4.model.Enumerations.ResourceType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -61,10 +71,10 @@ import org.springframework.beans.factory.annotation.Autowired;
  * inside an extension, a decimal at the root and under a repeating parent, and a repeating
  * primitive under a repeating parent.
  *
- * <p>At each level an operation that reads an annotation gives the same results either way, reads
- * the stored annotation where it is present, so that the plan over annotated data computes none,
- * and computes it over unannotated data. Where only the value is output, nothing is computed over
- * either.
+ * <p>The annotated data is made to disagree with its text (see {@link #disagreeing}), so that each
+ * operation that reads an annotation gives one result over unannotated data, where the annotation
+ * is computed from the text, and another over annotated data, where the stored one is read. Where
+ * only the value is output, the output is the stored value on both, and no annotation is computed.
  */
 @SpringBootUnitTest
 @TestInstance(Lifecycle.PER_CLASS)
@@ -74,13 +84,9 @@ class AnnotationLevelsTest {
 
   private static final String QUANTITY_URL = "http://example.org/quantity";
 
-  /**
-   * Any computation of an annotation: a date's bounds, a quantity's canonical form, or a decimal's
-   * number decoded from its text.
-   */
-  private static final Pattern COMPUTATION =
-      Pattern.compile(
-          "date_(start|end)(_or_null)?\\(|quantity_canonical_(code|value_exact)\\(|try_cast\\(");
+  /** The functions that compute a date's bounds or a quantity's canonical form. */
+  private static final List<String> COMPUTATIONS =
+      List.of("date_start", "date_end", "quantity_canonical_");
 
   private static final List<String> OBSERVATIONS =
       List.of(
@@ -141,7 +147,12 @@ class AnnotationLevelsTest {
   @BeforeAll
   void setUp() {
     read = stored("read", null);
-    annotated = stored("annotated", SchemaConfiguration.builder().build());
+    final Map<String, Dataset<Row>> stored =
+        stored("annotated", SchemaConfiguration.builder().build());
+    annotated =
+        Map.of(
+            "Observation", disagreeing("Observation", stored.get("Observation")),
+            "MedicationRequest", disagreeing("MedicationRequest", stored.get("MedicationRequest")));
   }
 
   @Test
@@ -159,60 +170,87 @@ class AnnotationLevelsTest {
     assertThat(read.get("MedicationRequest").schema().simpleString()).doesNotContain("__");
   }
 
+  /**
+   * Each expression with its results over unannotated data, which follow the text, and over the
+   * annotated data, which follow the disagreeing annotations: dates ten years later, decimals
+   * negated, and quantities ten times their value and in metres.
+   */
   @Nonnull
   Stream<Arguments> comparisons() {
     return Stream.of(
-        // A date and a quantity at the root.
-        arguments("Observation", "effectiveDateTime > @2019", List.of("o1=true", "o2=false")),
-        arguments("Observation", "valueQuantity > 5000 'mg'", List.of("o1=true", "o2=false")),
+        // A date and a quantity at the root. A quantity in grams cannot be compared with one in
+        // metres, so the comparisons in metres are empty over the text, and over the annotations
+        // give the results that the comparisons with a tenth of the value in grams give over the
+        // text.
+        arguments(
+            "Observation",
+            "effectiveDateTime > @2019",
+            List.of("o1=true", "o2=false"),
+            List.of("o1=true", "o2=true")),
+        arguments(
+            "Observation",
+            "valueQuantity > 50 'm'",
+            List.of("o1=null", "o2=null"),
+            List.of("o1=true", "o2=false")),
         // A decimal at the root.
-        arguments("Observation", "valueQuantity.value > 5", List.of("o1=true", "o2=false")),
+        arguments(
+            "Observation",
+            "valueQuantity.value > 5",
+            List.of("o1=true", "o2=false"),
+            List.of("o1=false", "o2=false")),
         // A date and a quantity under a repeating parent.
         arguments(
             "Observation",
             "component.value.ofType(dateTime).where($this > @2020).count()",
-            List.of("o1=0", "o2=1")),
+            List.of("o1=0", "o2=1"),
+            List.of("o1=1", "o2=1")),
         arguments(
             "Observation",
-            "component.value.ofType(Quantity).where($this > 5 'g').count()",
+            "component.value.ofType(Quantity).where($this > 50 'm').count()",
+            List.of("o1=0", "o2=0"),
             List.of("o1=1", "o2=0")),
         // A decimal under a repeating parent.
         arguments(
             "Observation",
             "component.value.ofType(Quantity).value.where($this > 1000).count()",
-            List.of("o1=1", "o2=0")),
+            List.of("o1=1", "o2=0"),
+            List.of("o1=0", "o2=0")),
         // A date and a quantity inside an extension.
         arguments(
             "Observation",
             "extension('" + DATE_URL + "').value.ofType(date).where($this > @2020-01-01).exists()",
-            List.of("o1=true", "o2=false")),
+            List.of("o1=true", "o2=false"),
+            List.of("o1=true", "o2=true")),
         arguments(
             "Observation",
             "extension('"
                 + QUANTITY_URL
-                + "').value.ofType(Quantity).where($this > 1 'kg').exists()",
+                + "').value.ofType(Quantity).where($this > 10000 'm').exists()",
+            List.of("o1=false", "o2=false"),
             List.of("o1=true", "o2=false")),
         // A repeating primitive under a repeating parent.
         arguments(
             "MedicationRequest",
             "dosageInstruction.timing.event.where($this > @2018).count()",
-            List.of("m1=2", "m2=0")));
+            List.of("m1=2", "m2=0"),
+            List.of("m1=3", "m2=1")));
   }
 
+  /**
+   * An operation that reads an annotation computes it from the text over unannotated data and reads
+   * the stored one over annotated data, so the results differ as the annotations do.
+   */
   @ParameterizedTest(name = "{1}")
   @MethodSource("comparisons")
-  void aComparisonReadsTheStoredAnnotationAndGivesTheSameResultsEitherWay(
+  void aComparisonReadsTheStoredAnnotation(
       @Nonnull final String resourceType,
       @Nonnull final String expression,
-      @Nonnull final List<String> expected) {
-    final Dataset<Row> overRead = evaluate(read, resourceType, expression);
-    final Dataset<Row> overAnnotated = evaluate(annotated, resourceType, expression);
-    assertThat(rows(overRead)).containsExactlyInAnyOrderElementsOf(expected);
-    assertThat(rows(overAnnotated)).containsExactlyInAnyOrderElementsOf(expected);
-    // Over unannotated data the annotation is computed where it is read, and over annotated data
-    // the stored one is read, so nothing is computed.
-    assertThat(computes(overRead)).isTrue();
-    assertThat(computes(overAnnotated)).isFalse();
+      @Nonnull final List<String> overText,
+      @Nonnull final List<String> overAnnotations) {
+    assertThat(rows(evaluate(read, resourceType, expression)))
+        .containsExactlyInAnyOrderElementsOf(overText);
+    assertThat(rows(evaluate(annotated, resourceType, expression)))
+        .containsExactlyInAnyOrderElementsOf(overAnnotations);
   }
 
   @Nonnull
@@ -248,81 +286,165 @@ class AnnotationLevelsTest {
       @Nonnull final List<String> expected) {
     final Dataset<Row> overRead = view(read, resourceType, expression);
     final Dataset<Row> overAnnotated = view(annotated, resourceType, expression);
+    // The output is the stored text on both, which the disagreeing bounds do not change.
     assertThat(viewRows(overRead)).containsExactlyInAnyOrderElementsOf(expected);
     assertThat(viewRows(overAnnotated)).containsExactlyInAnyOrderElementsOf(expected);
-    assertThat(computes(overRead)).isFalse();
-    assertThat(computes(overAnnotated)).isFalse();
+    assertThat(plan(overRead)).doesNotContain(COMPUTATIONS);
+    assertThat(plan(overAnnotated)).doesNotContain(COMPUTATIONS);
   }
 
   @Nonnull
   Stream<Arguments> decimalOutputs() {
     return Stream.of(
-        arguments("Observation", "valueQuantity.value", List.of("o1=[10]", "o2=[1]")),
+        arguments(
+            "Observation",
+            "valueQuantity.value",
+            List.of("o1=[10]", "o2=[1]"),
+            List.of("o1=[-10]", "o2=[-1]")),
         arguments(
             "Observation",
             "component.value.ofType(Quantity).value",
-            List.of("o1=[9, 2000]", "o2=[]")));
+            List.of("o1=[9, 2000]", "o2=[]"),
+            List.of("o1=[-9, -2000]", "o2=[]")));
   }
 
   /**
    * A decimal is the one exception: traversal tests whether its number decodes, because a decimal
    * the engine's System.Decimal cannot hold is absent (design §3.1 of `annotations-by-example.md`,
    * ticket 50), and a view outputs its number until ticket 16. Over annotated data the stored
-   * number is read, and nothing is computed; over unannotated data the text is decoded.
+   * number is output, and over unannotated data the text is decoded.
    */
   @ParameterizedTest(name = "{1}")
   @MethodSource("decimalOutputs")
   void aDecimalThatIsOnlyOutputIsDecodedOnlyOverUnannotatedData(
       @Nonnull final String resourceType,
       @Nonnull final String expression,
-      @Nonnull final List<String> expected) {
-    final Dataset<Row> overRead = view(read, resourceType, expression);
-    final Dataset<Row> overAnnotated = view(annotated, resourceType, expression);
-    assertThat(viewRows(overRead)).containsExactlyInAnyOrderElementsOf(expected);
-    assertThat(viewRows(overAnnotated)).containsExactlyInAnyOrderElementsOf(expected);
-    assertThat(computes(overRead)).isTrue();
-    assertThat(computes(overAnnotated)).isFalse();
+      @Nonnull final List<String> overText,
+      @Nonnull final List<String> overAnnotations) {
+    assertThat(viewRows(view(read, resourceType, expression)))
+        .containsExactlyInAnyOrderElementsOf(overText);
+    assertThat(viewRows(view(annotated, resourceType, expression)))
+        .containsExactlyInAnyOrderElementsOf(overAnnotations);
   }
 
   @Nonnull
   Stream<Arguments> quantityOutputs() {
     return Stream.of(
-        arguments("valueQuantity", "[10.000000,g,g,http://unitsofmeasure.org]"),
+        arguments(
+            "valueQuantity",
+            "[10.00000000,g,g,http://unitsofmeasure.org]",
+            "[-10.00000000,g,g,http://unitsofmeasure.org]"),
         arguments(
             "component.value.ofType(Quantity)",
-            "ArraySeq([9.000000,g,g,http://unitsofmeasure.org], [2000.000000,mg,mg,"
+            "ArraySeq([9.00000000,g,g,http://unitsofmeasure.org], [2000.00000000,mg,mg,"
+                + "http://unitsofmeasure.org])",
+            "ArraySeq([-9.00000000,g,g,http://unitsofmeasure.org], [-2000.00000000,mg,mg,"
                 + "http://unitsofmeasure.org])"),
         arguments(
             "extension('" + QUANTITY_URL + "').value.ofType(Quantity)",
-            "ArraySeq([3.000000,kg,kg,http://unitsofmeasure.org])"));
+            "ArraySeq([3.00000000,kg,kg,http://unitsofmeasure.org])",
+            "ArraySeq([-3.00000000,kg,kg,http://unitsofmeasure.org])"));
   }
 
   /**
    * A quantity that is only output, as a caller is given it, computes no canonical form at the
    * root, under a repeating parent or in an extension. Its value is the System.Decimal, so it is
-   * decoded from the text over unannotated data, as an output decimal is.
+   * decoded from the text over unannotated data, and is the stored number over annotated data, as
+   * an output decimal is. Over annotated data, the plan holds a canonicalisation for a stored
+   * number that loses digits when narrowed to the System.Decimal (owner, 2026-12-01), so it is the
+   * run that shows none is made for these numbers, which lose none.
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("quantityOutputs")
   void aQuantityThatIsOnlyOutputComputesNoCanonicalForm(
-      @Nonnull final String expression, @Nonnull final String expected) {
-    for (final Map<String, Dataset<Row>> data : List.of(read, annotated)) {
-      final Dataset<Row> output =
-          data.get("Observation")
-              .filter(col("id").equalTo("o1"))
-              .select(
-                  SearchColumnBuilder.withDefaultRegistry(fhirEncoders.getContext())
-                      .fromExpression(ResourceType.OBSERVATION, expression)
-                      .alias("x"));
-      assertThat(String.valueOf(output.collectAsList().get(0).get(0))).isEqualTo(expected);
-      assertThat(output.queryExecution().optimizedPlan().toString())
-          .doesNotContain("quantity_canonical_");
-    }
+      @Nonnull final String expression,
+      @Nonnull final String overText,
+      @Nonnull final String overAnnotations) {
+    final Dataset<Row> overRead = quantityOf(read, expression);
+    final Dataset<Row> overAnnotated = quantityOf(annotated, expression);
+    assertThat(String.valueOf(overRead.first().get(0))).isEqualTo(overText);
+    final long canonicalisations = QuantityCanonicalKind.getCanonicalisationCount();
+    assertThat(String.valueOf(overAnnotated.first().get(0))).isEqualTo(overAnnotations);
+    assertThat(QuantityCanonicalKind.getCanonicalisationCount()).isEqualTo(canonicalisations);
+    assertThat(plan(overRead)).doesNotContain(COMPUTATIONS);
+    assertThat(plan(overAnnotated)).doesNotContain("date_start", "date_end");
   }
 
-  /** Whether the optimised plan of a query computes an annotation. */
-  private static boolean computes(@Nonnull final Dataset<Row> query) {
-    return COMPUTATION.matcher(query.queryExecution().optimizedPlan().toString()).find();
+  /** The quantity an expression gives for the first observation, as a caller is given it. */
+  @Nonnull
+  private Dataset<Row> quantityOf(
+      @Nonnull final Map<String, Dataset<Row>> data, @Nonnull final String expression) {
+    return data.get("Observation")
+        .filter(col("id").equalTo("o1"))
+        .select(
+            SearchColumnBuilder.withDefaultRegistry(fhirEncoders.getContext())
+                .fromExpression(ResourceType.OBSERVATION, expression)
+                .alias("x"));
+  }
+
+  @Nonnull
+  private static String plan(@Nonnull final Dataset<Row> query) {
+    return query.queryExecution().optimizedPlan().toString();
+  }
+
+  /**
+   * Stores the annotated data with every annotation overwritten by a value its text would not give:
+   * a date's bounds ten years later, a decimal's number negated, and a quantity's canonical form
+   * ten times its value and in metres. A result over this data that differs from the one over the
+   * text shows that the stored annotation was read, and that the text was not decoded or the
+   * annotation computed from it.
+   */
+  @Nonnull
+  private Dataset<Row> disagreeing(
+      @Nonnull final String resourceType, @Nonnull final Dataset<Row> data) {
+    final String directory = tempDir.resolve("disagreeing-" + resourceType).toString();
+    data.select(
+            Stream.of(data.schema().fields())
+                .map(field -> disagreeing(col(field.name()), field).alias(field.name()))
+                .toArray(org.apache.spark.sql.Column[]::new))
+        .write()
+        .parquet(directory);
+    return spark.read().parquet(directory);
+  }
+
+  /** Overwrites the annotations within a value, keeping everything else as it is. */
+  @Nonnull
+  private static org.apache.spark.sql.Column disagreeing(
+      @Nonnull final org.apache.spark.sql.Column value, @Nonnull final StructField field) {
+    return switch (field.name()) {
+      case "__start", "__end" -> value.plus(expr("INTERVAL 10 YEARS"));
+      case "__numeric" -> negate(value);
+      case "__canonical_code" -> when(value.isNotNull(), lit("m"));
+      case "__canonical_value_exact" ->
+          when(
+              value.isNotNull(),
+              struct(
+                  value.getField("value").multiply(10).cast("decimal(38,0)").alias("value"),
+                  value.getField("scale").alias("scale")));
+      default -> disagreeingWithin(value, field.dataType());
+    };
+  }
+
+  @Nonnull
+  private static org.apache.spark.sql.Column disagreeingWithin(
+      @Nonnull final org.apache.spark.sql.Column value, @Nonnull final DataType type) {
+    // A value whose type holds no annotation is kept whole.
+    if (!type.catalogString().contains("__")) {
+      return value;
+    }
+    if (type instanceof final StructType struct) {
+      return when(
+          value.isNotNull(),
+          struct(
+              Stream.of(struct.fields())
+                  .map(
+                      field -> disagreeing(value.getField(field.name()), field).alias(field.name()))
+                  .toArray(org.apache.spark.sql.Column[]::new)));
+    }
+    if (type instanceof final ArrayType array) {
+      return transform(value, element -> disagreeingWithin(element, array.elementType()));
+    }
+    return value;
   }
 
   @Nonnull

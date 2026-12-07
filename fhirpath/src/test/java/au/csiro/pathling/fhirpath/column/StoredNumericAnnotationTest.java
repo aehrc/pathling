@@ -59,9 +59,9 @@ class StoredNumericAnnotationTest {
   @Nonnull
   static Stream<Arguments> cases() {
     return Stream.of(
-        // Rounded to the six fractional digits System.Decimal holds.
-        arguments("decimal(38,8)", "0.12345678", "0.123457"),
-        // Beyond the 32 integer digits System.Decimal holds.
+        // The eight fractional digits System.Decimal holds, kept.
+        arguments("decimal(38,8)", "0.12345678", "0.12345678"),
+        // Beyond the 30 integer digits System.Decimal holds.
         arguments("decimal(38,0)", "1e33", null));
   }
 
@@ -190,6 +190,39 @@ class StoredNumericAnnotationTest {
     assertThat(data.select(decimals.getValue()).first().getList(0)).isEmpty();
   }
 
+  /**
+   * The number of a decimal decoded from its text is the one read from the annotation computed from
+   * the same text: rounded half up once, to eight fractional digits (FR-004).
+   */
+  @ParameterizedTest
+  @MethodSource("decodingCases")
+  void aDecimalDecodedFromItsTextIsTheOneReadFromItsAnnotation(
+      @Nonnull final String text, @Nonnull final String expected) {
+    final Dataset<Row> data =
+        spark.sql(
+            "SELECT named_struct('x', '"
+                + text
+                + "') AS unannotated, named_struct('x', '"
+                + text
+                + "', '_x', named_struct('__numeric', try_cast('"
+                + text
+                + "' as decimal(38,8)))) AS annotated");
+    for (final String column : new String[] {"unannotated", "annotated"}) {
+      final ColumnRepresentation decimal =
+          new DefaultRepresentation(data.col(column))
+              .traverse("x", Optional.of(FHIRDefinedType.DECIMAL), DataTypes.StringType);
+      assertDecimals(data, decimal, false, expected, "decimal(38,8)");
+    }
+  }
+
+  @Nonnull
+  static Stream<Arguments> decodingCases() {
+    return Stream.of(
+        arguments("0.1234565", "0.12345650"),
+        // Rounded once, to eight places.
+        arguments("0.123456495", "0.12345650"));
+  }
+
   /** Returns the SQL of a value stored as an annotation at a type. */
   @Nonnull
   private static String stored(@Nonnull final String value, @Nonnull final String type) {
@@ -216,7 +249,7 @@ class StoredNumericAnnotationTest {
       assertThat(result.first().<BigDecimal>getList(0))
           .containsExactlyElementsOf(
               Arrays.asList(
-                  new BigDecimal(storedType.endsWith(",0)") ? "3.000000" : "2.500000"), value));
+                  new BigDecimal(storedType.endsWith(",0)") ? "3.00000000" : "2.50000000"), value));
     } else {
       assertThat(type).isEqualTo(SystemDecimal.TYPE);
       assertThat(result.first().<BigDecimal>getAs(0)).isEqualTo(value);

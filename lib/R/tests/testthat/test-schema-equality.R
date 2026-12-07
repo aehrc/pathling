@@ -70,7 +70,7 @@ test_that("nullability and metadata are ignored at every depth", {
 test_that("annotation fields are ignored", {
   annotated <- st(
     sf("id", '"string"'),
-    sf("__first", '"decimal(38,6)"'),
+    sf("__first", '"decimal(38,8)"'),
     sf("name", arr(st(
       sf("family", '"string"'), sf("given", arr('"string"')), sf("__flag", '"boolean"')
     ))),
