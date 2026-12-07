@@ -91,3 +91,8 @@ CVE-2022-41404
 # vulnerable code path is reachable. Remove once the server moves to Spring Boot 4.x.
 CVE-2026-47884
 CVE-2026-47890
+
+# Spring Framework reflected XSS via Errors.getFieldErrors() with HTML escaping enabled. The
+# server is a FHIR REST API that does not use Spring data binding or render field errors into
+# HTML. The fix is only available in Spring Framework 7.0.9, which requires Spring Boot 4.
+CVE-2026-59281
