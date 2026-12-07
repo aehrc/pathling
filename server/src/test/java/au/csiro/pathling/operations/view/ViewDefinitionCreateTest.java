@@ -24,6 +24,7 @@ import au.csiro.pathling.cache.CacheableDatabase;
 import au.csiro.pathling.encoders.ViewDefinitionResource;
 import au.csiro.pathling.encoders.ViewDefinitionResource.ColumnComponent;
 import au.csiro.pathling.encoders.ViewDefinitionResource.SelectComponent;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import au.csiro.pathling.operations.create.CreateProvider;
@@ -82,7 +83,8 @@ class ViewDefinitionCreateTest {
     final UpdateExecutor updateExecutor =
         new UpdateExecutor(
             pathlingContext,
-            tempDatabasePath.toAbsolutePath().toString(),
+            new PathTableStore(
+                pathlingContext.getSpark(), tempDatabasePath.toAbsolutePath().toString()),
             cacheableDatabase,
             mock(QueryableDataSource.class));
 

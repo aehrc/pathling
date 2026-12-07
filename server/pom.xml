@@ -42,7 +42,15 @@
     <pathling.sparkVersion>4.1.0</pathling.sparkVersion>
     <pathling.hadoopVersion>3.4.2</pathling.hadoopVersion>
     <pathling.scalaVersion>2.13</pathling.scalaVersion>
-    <pathling.deltaVersion>4.2.0</pathling.deltaVersion>
+    <!-- The Spark minor version that the Delta and Unity Catalog artifacts are built against.
+         The unsuffixed delta-spark artifact tracks the newest Spark release, and builds for
+         earlier Spark versions carry the Spark version in the artifact name. Must match the major
+         and minor version of pathling.sparkVersion. -->
+    <pathling.sparkCompatVersion>4.1</pathling.sparkCompatVersion>
+    <pathling.deltaVersion>4.4.1</pathling.deltaVersion>
+    <!-- Each Delta release is built against one Unity Catalog release, which delta-storage
+         declares as a dependency. Keep this in step with it when changing the Delta version. -->
+    <pathling.unityCatalogVersion>0.6.0</pathling.unityCatalogVersion>
     <pathling.nettyVersion>4.2.20.Final</pathling.nettyVersion>
     <pathling.httpClient5Version>5.6.4</pathling.httpClient5Version>
     <pathling.httpCore5Version>5.4.3</pathling.httpCore5Version>
@@ -89,6 +97,71 @@
   </repositories>
 
   <dependencies>
+    <!-- Delta Lake and the Unity Catalog client. These artifacts are declared ahead of
+         library-runtime on purpose.
+
+         library-runtime is a shaded JAR that carries its own copy of io.delta.storage,
+         io.delta.kernel and io.unitycatalog.client, from the earlier Delta release that the
+         Pathling library is built against. The class path follows the order of declaration
+         (including in the Docker image, which is started from the class path file written by
+         Jib), so where a class is in two places, the first declaration wins. Declared here, the
+         copies from the server's Delta release win, which is what delta-spark needs. With the
+         copies in library-runtime, a Databricks managed table cannot be read: that Delta release
+         asks Unity Catalog for the commits of the table through an interface that Databricks
+         refuses to clients outside of Databricks.
+
+         DeltaClassPathTest guards this. It can all be removed once library-runtime no longer
+         bundles these classes, or is built against the same Delta release.
+
+         The declarations also fix the version of the kernel artifacts, which would otherwise be
+         the version that the Pathling library depends on. Every dependency of these artifacts is
+         excluded, so that the declarations bring in nothing else. What they depend on is supplied
+         by Spark and by delta-spark and unitycatalog-spark below. -->
+    <dependency>
+      <groupId>io.delta</groupId>
+      <artifactId>delta-storage</artifactId>
+      <version>${pathling.deltaVersion}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>io.unitycatalog</groupId>
+      <artifactId>unitycatalog-client</artifactId>
+      <version>${pathling.unityCatalogVersion}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>io.delta</groupId>
+      <artifactId>delta-kernel-api</artifactId>
+      <version>${pathling.deltaVersion}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>io.delta</groupId>
+      <artifactId>delta-kernel-defaults</artifactId>
+      <version>${pathling.deltaVersion}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+
     <!-- Pathling -->
     <dependency>
       <groupId>au.csiro.pathling</groupId>
@@ -233,14 +306,44 @@
     </dependency>
     <dependency>
       <groupId>io.delta</groupId>
-      <artifactId>delta-spark_${pathling.scalaVersion}</artifactId>
+      <artifactId>delta-spark_${pathling.sparkCompatVersion}_${pathling.scalaVersion}</artifactId>
       <version>${pathling.deltaVersion}</version>
-      <!-- Unity Catalog's client, which Delta 4.2 brings in, binds SLF4J to Log4j; the server logs
+      <!-- Unity Catalog's client, which Delta brings in, binds SLF4J to Log4j; the server logs
            through Logback. -->
       <exclusions>
         <exclusion>
           <groupId>org.apache.logging.log4j</groupId>
           <artifactId>log4j-slf4j2-impl</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <!-- The Unity Catalog Spark client, which lets pathling.storage.catalogSchema name a schema
+         in a Unity Catalog metastore (including Databricks) through a spark.sql.catalog.*
+         setting. -->
+    <dependency>
+      <groupId>io.unitycatalog</groupId>
+      <artifactId>unitycatalog-spark_${pathling.sparkCompatVersion}_${pathling.scalaVersion}</artifactId>
+      <version>${pathling.unityCatalogVersion}</version>
+      <exclusions>
+        <!-- The ANTLR tool is only needed to generate parsers; Spark supplies the runtime. -->
+        <exclusion>
+          <groupId>org.antlr</groupId>
+          <artifactId>antlr4</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.slf4j</groupId>
+          <artifactId>slf4j-api</artifactId>
+        </exclusion>
+        <!-- The server logs through Logback; a second SLF4J binding would compete with it. -->
+        <exclusion>
+          <groupId>org.apache.logging.log4j</groupId>
+          <artifactId>log4j-slf4j2-impl</artifactId>
+        </exclusion>
+        <!-- Not referenced by the client. On the class path it would make Spring offer XML
+             representations of the server's own JSON endpoints. -->
+        <exclusion>
+          <groupId>com.fasterxml.jackson.dataformat</groupId>
+          <artifactId>jackson-dataformat-xml</artifactId>
         </exclusion>
       </exclusions>
     </dependency>
@@ -756,7 +859,10 @@
               junit.jupiter.execution.parallel.enabled=true
             </configurationParameters>
           </properties>
-          <argLine>@{argLine} ${pathling.test.jvmModuleOpts}</argLine>
+          <!-- The unit test Spark session uses a Hive catalog backed by an embedded Derby
+               metastore, which only one JVM can open at a time. Each fork gets its own, so that
+               tests which create catalog tables can run in both forks. -->
+          <argLine>@{argLine} ${pathling.test.jvmModuleOpts} -Dderby.system.home=${project.build.directory}/derby/${surefire.forkNumber}</argLine>
         </configuration>
       </plugin>
       <plugin>

@@ -20,8 +20,11 @@ package au.csiro.pathling;
 import au.csiro.pathling.config.ServerConfiguration;
 import au.csiro.pathling.config.StorageConfiguration;
 import au.csiro.pathling.encoders.FhirEncoders;
+import au.csiro.pathling.io.CatalogTableStore;
 import au.csiro.pathling.io.DynamicDeltaSource;
-import au.csiro.pathling.io.WarehouseMigrator;
+import au.csiro.pathling.io.LayoutMigrator;
+import au.csiro.pathling.io.PathTableStore;
+import au.csiro.pathling.io.TableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import ca.uhn.fhir.context.FhirContext;
@@ -76,27 +79,47 @@ public class Dependencies {
     return fhirContext.newJsonParser();
   }
 
+  /**
+   * Selects where the resource tables are kept: a schema in a Spark catalog when {@code
+   * pathling.storage.catalogSchema} is set, and otherwise the warehouse path.
+   */
+  @Bean
+  @ConditionalOnMissingBean
+  @Nonnull
+  static TableStore tableStore(
+      @Nonnull final SparkSession spark, @Nonnull final ServerConfiguration serverConfiguration) {
+    final StorageConfiguration storage = serverConfiguration.getStorage();
+    final String catalogSchema = storage.getCatalogSchema();
+    if (catalogSchema != null) {
+      log.info("Resource tables are kept in the catalog schema {}", catalogSchema);
+      return new CatalogTableStore(spark, catalogSchema);
+    }
+    final String databaseLocation = databaseLocation(storage);
+    log.info("Resource tables are kept in the warehouse at {}", databaseLocation);
+    return new PathTableStore(spark, databaseLocation);
+  }
+
   @Bean
   @ConditionalOnMissingBean
   @Nonnull
   static QueryableDataSource deltaLake(
       @Nonnull final PathlingContext pathlingContext,
-      @Nonnull final ServerConfiguration serverConfiguration) {
-    final String databaseLocation =
-        serverConfiguration.getStorage().getWarehouseUrl()
-            + "/"
-            + serverConfiguration.getStorage().getDatabaseName();
+      @Nonnull final ServerConfiguration serverConfiguration,
+      @Nonnull final TableStore store) {
     // Migrate any tables in the layout written by earlier releases before the delegate scans the
-    // warehouse, because the library refuses that layout. A table that cannot be migrated fails
-    // this bean, and with it startup, rather than leaving the server unable to serve its data.
-    new WarehouseMigrator(pathlingContext, databaseLocation).migrate();
-    final QueryableDataSource baseSource = pathlingContext.read().delta(databaseLocation);
+    // store, because the library refuses that layout. A table that cannot be migrated fails this
+    // bean, and with it startup, rather than leaving the server unable to serve its data. Earlier
+    // releases of the server did not keep tables in a catalog schema, but earlier releases of the
+    // library wrote them there.
+    new LayoutMigrator(pathlingContext, store).migrate();
     return new DynamicDeltaSource(
-        pathlingContext,
-        baseSource,
-        pathlingContext.getSpark(),
-        databaseLocation,
-        serverConfiguration.getStorage());
+        pathlingContext, store.source(pathlingContext), store, serverConfiguration.getStorage());
+  }
+
+  /** Builds the location of the database directory within the warehouse. */
+  @Nonnull
+  private static String databaseLocation(@Nonnull final StorageConfiguration storage) {
+    return storage.getWarehouseUrl() + "/" + storage.getDatabaseName();
   }
 
   @Bean

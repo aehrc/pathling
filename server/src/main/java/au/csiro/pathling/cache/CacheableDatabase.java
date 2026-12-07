@@ -17,27 +17,15 @@
 
 package au.csiro.pathling.cache;
 
-import static java.util.Objects.requireNonNull;
-
+import au.csiro.pathling.io.TableStore;
 import io.delta.tables.DeltaTable;
 import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
-import java.io.IOException;
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.hadoop.fs.FileStatus;
-import org.apache.hadoop.fs.FileSystem;
-import org.apache.hadoop.fs.Path;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -60,7 +48,7 @@ public class CacheableDatabase implements Cacheable {
 
   private final SparkSession spark;
 
-  private final String databasePath;
+  @Nonnull private final TableStore store;
 
   // The key is replaced by the thread that performed a write, and read by the threads serving
   // other requests.
@@ -70,15 +58,12 @@ public class CacheableDatabase implements Cacheable {
    * Creates a new cacheable database instance.
    *
    * @param spark the Spark session
-   * @param databasePath the path to the database
+   * @param store the store holding the Delta table for each resource type
    */
   @Autowired
-  public CacheableDatabase(
-      final SparkSession spark,
-      @Value("${pathling.storage.warehouseUrl}/${pathling.storage.databaseName}")
-          final String databasePath) {
+  public CacheableDatabase(final SparkSession spark, @Nonnull final TableStore store) {
     this.spark = spark;
-    this.databasePath = convertS3ToS3aUrl(databasePath);
+    this.store = store;
     this.cacheKey = new AtomicReference<>(buildCacheKeyFromStorage());
   }
 
@@ -100,80 +85,37 @@ public class CacheableDatabase implements Cacheable {
    */
   @Nonnull
   private Optional<Long> latestUpdate() {
-    log.info("Querying latest snapshot from database: {}", databasePath);
-
-    @Nullable
-    final org.apache.hadoop.conf.Configuration hadoopConfiguration =
-        spark.sparkContext().hadoopConfiguration();
-    requireNonNull(hadoopConfiguration);
-    @Nullable final FileSystem warehouse;
+    log.info("Querying latest snapshot from database: {}", store);
     try {
-      warehouse = FileSystem.get(new URI(databasePath), hadoopConfiguration);
-    } catch (final IOException | URISyntaxException e) {
-      log.debug(
-          "Unable to access warehouse location, returning empty snapshot time: {}", databasePath);
+      return store.list().stream()
+          .map(this::latestUpdateToTable)
+          .flatMap(Optional::stream)
+          .max(Long::compare);
+    } catch (final RuntimeException e) {
+      log.debug("Unable to list the database, returning empty snapshot time: {}", store, e);
       return Optional.empty();
     }
-    requireNonNull(warehouse);
+  }
 
-    // Check that the database path exists.
+  /**
+   * Queries the Delta table for a resource type for its latest update time.
+   *
+   * @param resourceCode the resource type code of the table to query
+   * @return the latest update time, or empty if there is no Delta table for the resource type, or
+   *     no update time could be determined
+   */
+  @Nonnull
+  private Optional<Long> latestUpdateToTable(@Nonnull final String resourceCode) {
     try {
-      warehouse.exists(new Path(databasePath));
-    } catch (final IOException e) {
-      log.debug(
-          "Unable to access database location, returning empty snapshot time: {}", databasePath);
+      if (!store.exists(resourceCode)) {
+        return Optional.empty();
+      }
+      return latestUpdateToTable(store.deltaTable(resourceCode));
+    } catch (final Exception e) {
+      // The table may become inaccessible between the listing and the history query.
+      log.debug("Table became inaccessible during scan: {}", store.describe(resourceCode), e);
       return Optional.empty();
     }
-
-    // Find all the Parquet files within the warehouse and use them to create a set of resource
-    // types.
-    @Nullable final FileStatus[] fileStatuses;
-    try {
-      fileStatuses = warehouse.listStatus(new Path(databasePath));
-    } catch (final IOException e) {
-      log.debug(
-          "Unable to access database location, returning empty snapshot time: {}", databasePath);
-      return Optional.empty();
-    }
-    requireNonNull(fileStatuses);
-
-    final List<Long> timestamps =
-        Arrays.stream(fileStatuses)
-            // Get the filename of each item in the directory listing.
-            .map(
-                fileStatus -> {
-                  @Nullable final Path path = fileStatus.getPath();
-                  requireNonNull(path);
-                  return path.toString();
-                })
-            // Filter out any file names that don't match the pattern.
-            .filter(path -> path.matches("^[^.]+\\.parquet$"))
-            // Filter out anything that is not a Delta table.
-            .filter(path -> DeltaTable.isDeltaTable(spark, path))
-            // Safely attempt to open the table, handling race conditions where the table may
-            // become inaccessible between the isDeltaTable check and forPath call.
-            .map(
-                path -> {
-                  try {
-                    return Optional.of(DeltaTable.forPath(spark, path));
-                  } catch (final Exception e) {
-                    log.debug("Table became inaccessible during scan: {}", path);
-                    return Optional.<DeltaTable>empty();
-                  }
-                })
-            .filter(Optional::isPresent)
-            .map(Optional::get)
-            // Get the latest history entry for each Delta table.
-            .map(CacheableDatabase::latestUpdateToTable)
-            // Filter out any tables which don't have history rows.
-            .filter(Optional::isPresent)
-            // Get the timestamp from the history row.
-            .map(Optional::get)
-            .toList();
-
-    return timestamps.isEmpty()
-        ? Optional.empty()
-        : Optional.ofNullable(Collections.max(timestamps));
   }
 
   /**
@@ -243,14 +185,16 @@ public class CacheableDatabase implements Cacheable {
    * happen at the current time, the modified table's timestamp will always be greater than or equal
    * to any other table's timestamp, making this an O(1) operation instead of O(n).
    *
-   * @param tablePath the path to the Delta table that was modified
+   * @param resourceCode the resource type code of the table that was modified
    */
-  public void invalidate(@Nonnull final String tablePath) {
+  public void invalidate(@Nonnull final String resourceCode) {
     try {
-      final DeltaTable table = DeltaTable.forPath(spark, tablePath);
-      cacheKey.set(buildCacheKeyFromTable(table));
+      cacheKey.set(buildCacheKeyFromTable(store.deltaTable(resourceCode)));
     } catch (final Exception e) {
-      log.debug("Unable to access table for cache invalidation, clearing cache: {}", tablePath, e);
+      log.debug(
+          "Unable to access table for cache invalidation, clearing cache: {}",
+          store.describe(resourceCode),
+          e);
     }
     spark.sqlContext().clearCache();
   }

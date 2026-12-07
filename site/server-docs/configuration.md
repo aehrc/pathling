@@ -374,6 +374,14 @@ is converted without the terminology layer.
   filesystem (`file://`) URL.
 - `pathling.storage.databaseName` - (default: `default`) The subdirectory within
   the warehouse path used to read and write data.
+- `pathling.storage.catalogSchema` - The name of a schema in a Spark catalog
+  that holds the resource tables, optionally qualified with the name of its
+  catalog (e.g. `synthea.au_core_1k`). When this is set, each resource type is
+  read from and written to a Delta table named after it within the schema (e.g.
+  `synthea.au_core_1k.patient`), and the warehouse path is used only for the
+  output of asynchronous jobs and for import staging. Each part of the name can
+  contain letters, digits and underscores. The schema must already exist. See
+  [Catalog tables](./deployment/catalog) for how to configure the catalog.
 - `pathling.storage.cacheDatasets` - (default: `true`) This controls whether the
   built-in caching within Spark is used for resource datasets. It may be useful
   to turn this off for large datasets in memory-constrained environments.
@@ -466,6 +474,11 @@ warehouse holds large tables.
 
 In multi-replica deployments, start a single replica against an earlier
 warehouse and let it complete the conversion before starting the others.
+
+Tables that are kept in a catalog schema are converted in the same way, except
+that the table as it was is kept as a copy in a second table rather than as a
+shallow clone. See
+[Tables written by an earlier version](./deployment/catalog#tables-written-by-an-earlier-version).
 
 Pathling will automatically detect AWS authentication details within the
 environment and use them to access S3 buckets. It uses a chain of authentication
@@ -562,6 +575,10 @@ Here are a few that you might be particularly interested in:
   number of data partitions used to distribute data between child tasks. This
   can be tuned to higher numbers for larger data sets. It also controls the
   granularity of requests made to the configured terminology service.
+- `spark.databricks.delta.snapshotPartitions` - (default: `2`) The number of
+  partitions that Delta uses to work out the state of a table from its
+  transaction log, which it does on every write. A small number makes writes
+  faster. A larger number may suit tables with a very large number of files.
 - `spark.sql.optimizer.excludedRules` - (default:
   `org.apache.spark.sql.catalyst.optimizer.PushProjectionThroughUnion`) A
   comma-separated list of Spark optimiser rules to disable. The default works
@@ -594,6 +611,7 @@ spark:
             schema:
                 autoMerge:
                     enabled: false
+            snapshotPartitions: 2
     scheduler:
         mode: FAIR
 ```

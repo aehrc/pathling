@@ -25,6 +25,7 @@ import static org.mockito.Mockito.verify;
 
 import au.csiro.pathling.cache.CacheableDatabase;
 import au.csiro.pathling.io.DynamicDeltaSource;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.io.source.DataSource;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.read.ReadExecutor;
@@ -88,7 +89,8 @@ class UpdateExecutorWideningTest {
     executor =
         new UpdateExecutor(
             pathlingContext,
-            tempDatabasePath.toAbsolutePath().toString(),
+            new PathTableStore(
+                pathlingContext.getSpark(), tempDatabasePath.toAbsolutePath().toString()),
             cacheableDatabase,
             servedSource);
   }

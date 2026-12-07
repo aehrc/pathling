@@ -207,7 +207,7 @@ class DynamicDeltaSourceTest {
     assertThat(source.getResourceTypes()).containsExactly("Patient");
   }
 
-  // Verifies that a failure to list the database directory falls back to the types already known,
+  // Verifies that a failure to list the table store falls back to the types already known,
   // logs a warning and does not fail the caller (FR-008).
   @Test
   void enumerationFallsBackWhenListingFails() {
@@ -220,8 +220,7 @@ class DynamicDeltaSourceTest {
         new DynamicDeltaSource(
             pathlingContext,
             delegate,
-            sparkSession,
-            "nosuchscheme://host/database",
+            new PathTableStore(sparkSession, "nosuchscheme://host/database"),
             storageConfiguration);
 
     try (final LogCapture logCapture = LogCapture.forClass(DynamicDeltaSource.class)) {
@@ -233,8 +232,7 @@ class DynamicDeltaSourceTest {
           .anySatisfy(
               event -> {
                 assertThat(event.getLevel()).isEqualTo(Level.WARN);
-                assertThat(event.getFormattedMessage())
-                    .contains("Failed to list the database directory");
+                assertThat(event.getFormattedMessage()).contains("Failed to list the tables");
               });
     }
   }
@@ -304,7 +302,10 @@ class DynamicDeltaSourceTest {
     storageConfiguration.setCacheDatasets(cacheDatasets);
     final QueryableDataSource baseSource = pathlingContext.read().delta(databasePath);
     return new DynamicDeltaSource(
-        pathlingContext, baseSource, sparkSession, databasePath, storageConfiguration);
+        pathlingContext,
+        baseSource,
+        new PathTableStore(sparkSession, databasePath),
+        storageConfiguration);
   }
 
   /** Writes a single-row Patient Delta table whose schema has only the given string columns. */

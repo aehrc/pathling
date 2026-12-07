@@ -25,6 +25,7 @@ import au.csiro.pathling.cache.CacheableDatabase;
 import au.csiro.pathling.encoders.ViewDefinitionResource;
 import au.csiro.pathling.encoders.ViewDefinitionResource.ColumnComponent;
 import au.csiro.pathling.encoders.ViewDefinitionResource.SelectComponent;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import au.csiro.pathling.test.SpringBootUnitTest;
@@ -203,7 +204,10 @@ class UpdateExecutorConcurrentCreateTest {
   @Nonnull
   private UpdateExecutor newExecutor(@Nonnull final String databasePath) {
     return new UpdateExecutor(
-        pathlingContext, databasePath, cacheableDatabase, mock(QueryableDataSource.class));
+        pathlingContext,
+        new PathTableStore(pathlingContext.getSpark(), databasePath),
+        cacheableDatabase,
+        mock(QueryableDataSource.class));
   }
 
   @Nonnull

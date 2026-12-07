@@ -44,6 +44,13 @@ pathling:
     # The subdirectory within the warehouse path used to read and write data.
     databaseName: default
 
+    # The name of a schema in a Spark catalog that holds the resource tables, optionally qualified
+    # with the name of its catalog. When this is set, each resource type is read from and written
+    # to a Delta table named after it within the schema (e.g. synthea.au_core_1k.patient), and the
+    # warehouse path is used only for the output of asynchronous jobs and for import staging. The
+    # catalog itself is configured in the `spark` section below.
+    # catalogSchema: synthea.au_core_1k
+
     # This controls whether the built-in caching within Spark is used for resource datasets
     # It may be useful to turn this off for large datasets in memory-constrained environments.
     cacheDatasets: true
@@ -238,6 +245,11 @@ spark:
       schema:
         autoMerge:
           enabled: false
+      # The number of partitions used to work out the state of a Delta table from its transaction
+      # log, which happens on every write. The Delta default of 50 suits tables with a very large
+      # number of files. Each partition is a task with a fixed cost, which is far larger than the
+      # work it has to do on the transaction logs of the size the server produces.
+      snapshotPartitions: 2
   scheduler:
     mode: FAIR
 
