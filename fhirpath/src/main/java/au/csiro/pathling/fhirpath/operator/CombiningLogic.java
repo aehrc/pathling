@@ -231,13 +231,18 @@ public class CombiningLogic {
 
   /**
    * Takes the operands in the form the engine computes with, unless every one of them holds stored
-   * structures, which are reconciled by name and keep what they stored.
+   * structures, which are reconciled by name and keep what they stored. A stored value with no
+   * System value, such as an invalid decimal, converts to a null item, and is left out of the
+   * combination, singular or repeating (R38).
    */
   @Nonnull
   private static List<Collection> alignForm(@Nonnull final List<Collection> operands) {
     return operands.stream().allMatch(Collection::holdsStoredStructures)
         ? operands
-        : operands.stream().map(Collection::toEngineForm).toList();
+        : operands.stream()
+            .map(Collection::toEngineForm)
+            .map(operand -> operand.copyWith(operand.getColumn().removeNulls()))
+            .toList();
   }
 
   /** Projects every operand by name into the merged structure of all of them. */

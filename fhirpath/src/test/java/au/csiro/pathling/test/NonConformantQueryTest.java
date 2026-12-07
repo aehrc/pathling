@@ -18,6 +18,7 @@
 package au.csiro.pathling.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import au.csiro.pathling.encoders.FhirEncoders;
 import au.csiro.pathling.fhirpath.evaluation.DatasetEvaluatorBuilder;
@@ -192,6 +193,27 @@ class NonConformantQueryTest {
     assertObservations("(2.0 | component.value.ofType(Quantity).value).count()", "o5=2");
     assertObservations("component.value.ofType(Quantity).value.combine(2.0).count()", "o5=2");
     assertObservations("(component.value.ofType(Quantity) | 1 'g').count()", "o5=2");
+  }
+
+  /**
+   * An invalid decimal is an element, so it counts towards the cardinality of its collection before
+   * the collection is converted to System values: a repeating decimal of {@code abc} and {@code
+   * 1.5} is two items to every operation that needs one, and is not equal to {@code 1.5}.
+   */
+  @Test
+  void anInvalidValueCountsTowardsTheCardinalityBeforeConversion() {
+    final String values = "component.value.ofType(Quantity).value";
+    assertObservations(values + " = 1.5", "o5=false");
+    for (final String operation :
+        List.of(".toString()", ".toDecimal()", ".toInteger()", " + 1", " > 1")) {
+      for (final Dataset<Row> data : observations) {
+        assertThatThrownBy(() -> rows(data, ResourceType.OBSERVATION, values + operation))
+            .as(values + operation)
+            .satisfies(
+                error ->
+                    assertThat(error.getMessage()).containsAnyOf("single element", "singular"));
+      }
+    }
   }
 
   /**

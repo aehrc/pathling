@@ -223,11 +223,12 @@ public class DecimalCollection extends Collection
       return this;
     }
     // A decimal held with its id and extensions that has no value has no number, and is left out.
-    // So is an invalid decimal, or one the System.Decimal cannot hold: it is an element while it is
-    // stored (FR-012, R29), but it has no System value, so it is left out, singular or repeating.
+    // An invalid decimal, or one the System.Decimal cannot hold, is an element, so it is kept, as a
+    // null item where it repeats, and counts towards the cardinality of the collection (FR-012,
+    // R29). It is left out only where it is combined with a computed value (R38).
     final ColumnRepresentation decimals =
         holdsPrimitiveMetadata() ? withoutValuelessItems().getColumn() : getColumn();
-    return DecimalCollection.build(decimals.transform(StoredDecimal::number).removeNulls());
+    return DecimalCollection.build(decimals.transform(StoredDecimal::number));
   }
 
   /**
