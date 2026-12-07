@@ -19,7 +19,7 @@
       "min": 0,
       "max": "1",
       "type": "string",
-      "documentation": "The ETag that responses will carry following invalidation, e.g. W/\"mi3k2x0g\". Absent when the warehouse contains no tables."
+      "documentation": "The ETag that responses will carry following invalidation, e.g. W/\"mi3k2x0g-1k9xq2f\". Absent when the warehouse contains no tables."
     }
   ]
 }

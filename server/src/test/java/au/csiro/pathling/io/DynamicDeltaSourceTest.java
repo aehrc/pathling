@@ -35,6 +35,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import org.apache.commons.io.FileUtils;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.RowFactory;
@@ -176,6 +177,90 @@ class DynamicDeltaSourceTest {
     source.refresh("ImmunizationEvaluation");
 
     assertThat(source.read("ImmunizationEvaluation").count()).isZero();
+  }
+
+  // Verifies that refreshing a type whose table has been deleted since the source was built stops
+  // the source serving the dataset it loaded from that table. The type is then served as empty and
+  // is no longer enumerated, as for a type that has never had a table.
+  @Test
+  void refreshForgetsTypeWhoseTableWasDeleted(@TempDir final Path tempDir) throws IOException {
+    // Arrange: a cached source over a Patient table pinned at construction.
+    final String databasePath = tempDir.toAbsolutePath().toString();
+    writePatientTable(databasePath, "id");
+    final DynamicDeltaSource source = newTempDirSource(databasePath, true);
+    final Dataset<Row> stale = source.read("Patient");
+    assertThat(stale.storageLevel()).isEqualTo(StorageLevel.MEMORY_AND_DISK());
+
+    // Act: delete the table behind the source's back, then refresh.
+    deleteTable(databasePath, "Patient");
+    source.refresh("Patient");
+
+    // Assert: the stale cached dataset is released, and the type is served as empty.
+    assertThat(stale.storageLevel()).isEqualTo(StorageLevel.NONE());
+    assertThat(source.read("Patient").count()).isZero();
+    assertThat(source.getResourceTypes()).isEmpty();
+  }
+
+  // Verifies the same for a type that was discovered on read after the source was built, which is
+  // served through dynamic discovery rather than through the delegate.
+  @Test
+  void refreshAllForgetsDiscoveredTypeWhoseTableWasDeleted(@TempDir final Path tempDir)
+      throws IOException {
+    // Arrange: a Condition table created after construction and discovered by a read.
+    final String databasePath = tempDir.toAbsolutePath().toString();
+    final DynamicDeltaSource source = newTempDirSource(databasePath, false);
+    writeTable(databasePath, "Condition", "id");
+    assertThat(source.read("Condition").count()).isEqualTo(1);
+
+    // Act: delete the table, then refresh everything.
+    deleteTable(databasePath, "Condition");
+    source.refreshAll();
+
+    // Assert: the type is served as empty and is no longer enumerated.
+    assertThat(source.read("Condition").count()).isZero();
+    assertThat(source.getResourceTypes()).isEmpty();
+  }
+
+  // Verifies that refreshAll() leaves the other types as they are when one table has been deleted.
+  @Test
+  void refreshAllKeepsServingTheTablesThatRemain(@TempDir final Path tempDir) throws IOException {
+    final String databasePath = tempDir.toAbsolutePath().toString();
+    writePatientTable(databasePath, "id");
+    writeTable(databasePath, "Condition", "id");
+    final DynamicDeltaSource source = newTempDirSource(databasePath, false);
+
+    deleteTable(databasePath, "Condition");
+    source.refreshAll();
+
+    assertThat(source.getResourceTypes()).containsExactly("Patient");
+    assertThat(source.read("Patient").count()).isEqualTo(1);
+    assertThat(source.read("Condition").count()).isZero();
+  }
+
+  // Verifies that a table created again after its deletion was observed is served as it now is,
+  // both when it is discovered by a read and once it has been refreshed.
+  @Test
+  void tableRecreatedAfterDeletionIsServed(@TempDir final Path tempDir) throws IOException {
+    // Arrange: a source that has observed the deletion of its Patient table.
+    final String databasePath = tempDir.toAbsolutePath().toString();
+    writePatientTable(databasePath, "id");
+    final DynamicDeltaSource source = newTempDirSource(databasePath, false);
+    deleteTable(databasePath, "Patient");
+    source.refreshAll();
+    assertThat(source.read("Patient").count()).isZero();
+
+    // Act: create the table again with a different schema.
+    writePatientTable(databasePath, "id", "newField");
+
+    // Assert: a read discovers the new table rather than the dataset loaded from the old one.
+    assertThat(source.read("Patient").schema().fieldNames()).contains("id", "newField");
+    assertThat(source.read("Patient").count()).isEqualTo(1);
+    assertThat(source.getResourceTypes()).containsExactly("Patient");
+
+    // Assert: the same holds after a refresh, which loads the table into the delegate again.
+    source.refreshAll();
+    assertThat(source.read("Patient").schema().fieldNames()).contains("id", "newField");
+    assertThat(source.read("Patient").count()).isEqualTo(1);
   }
 
   // Verifies that refreshAll() replaces the dataset served for every type the source can serve,
@@ -353,6 +438,12 @@ class DynamicDeltaSourceTest {
         .format("delta")
         .mode(SaveMode.ErrorIfExists)
         .save(databasePath + "/" + resourceType + ".parquet");
+  }
+
+  /** Deletes the table for a type from the file system, as a process outside the server would. */
+  private void deleteTable(@Nonnull final String databasePath, @Nonnull final String resourceType)
+      throws IOException {
+    FileUtils.deleteDirectory(Path.of(databasePath, resourceType + ".parquet").toFile());
   }
 
   /**

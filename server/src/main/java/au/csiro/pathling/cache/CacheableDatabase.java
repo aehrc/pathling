@@ -20,8 +20,13 @@ package au.csiro.pathling.cache;
 import au.csiro.pathling.io.TableStore;
 import io.delta.tables.DeltaTable;
 import jakarta.annotation.Nonnull;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
@@ -40,6 +45,12 @@ import org.springframework.stereotype.Component;
  * current by the time the response to that operation is sent. A client that revalidates a search
  * straight after a write then receives the new data rather than 304 Not Modified.
  *
+ * <p>The key is derived from the latest update time across the tables and from which tables exist.
+ * The latest update time alone does not change when a table other than the last one written is
+ * deleted. For example, a database holding Patient and Condition tables last written at time {@code
+ * t} has a key such as {@code mi3k2x0g-1x2y3z}, and the same database without the Condition table
+ * has the key {@code mi3k2x0g-9a8b7c}.
+ *
  * @author Felix Naumann
  * @author John Grimes
  */
@@ -51,9 +62,17 @@ public class CacheableDatabase implements Cacheable {
 
   @Nonnull private final TableStore store;
 
-  // The key is replaced by the thread that performed a write, and read by the threads serving
+  // The state is replaced by the thread that performed a write, and read by the threads serving
   // other requests.
-  @Nonnull private final AtomicReference<Optional<String>> cacheKey;
+  @Nonnull private final AtomicReference<State> state;
+
+  /**
+   * The cache key, along with the tables it was derived from.
+   *
+   * @param cacheKey the cache key, or empty if no update time could be determined
+   * @param tables the resource type codes of the tables that existed when the key was derived
+   */
+  private record State(@Nonnull Optional<String> cacheKey, @Nonnull Set<String> tables) {}
 
   /**
    * Creates a new cacheable database instance.
@@ -65,36 +84,44 @@ public class CacheableDatabase implements Cacheable {
   public CacheableDatabase(final SparkSession spark, @Nonnull final TableStore store) {
     this.spark = spark;
     this.store = store;
-    this.cacheKey = new AtomicReference<>(buildCacheKeyFromStorage());
+    this.state = new AtomicReference<>(scan());
   }
 
   /**
-   * Generates a new cache key based upon the latest update time across all resource types within
-   * the database.
+   * Derives the cache key from the latest update time across all resource tables within the
+   * database, and from which tables there are.
    *
-   * @return the cache key, or empty if no update time could be determined
+   * @return the cache key and the tables it was derived from
    */
   @Nonnull
-  private Optional<String> buildCacheKeyFromStorage() {
-    return latestUpdate().map(this::cacheKeyFromTimestamp);
+  private State scan() {
+    final Map<String, Long> updates = latestUpdates();
+    final Set<String> tables = Set.copyOf(updates.keySet());
+    final Optional<String> cacheKey =
+        updates.values().stream().max(Long::compare).map(latest -> cacheKey(latest, tables));
+    return new State(cacheKey, tables);
   }
 
   /**
-   * Determines the latest snapshot time from all resource tables within the database.
+   * Determines the latest update time of each resource table within the database.
    *
-   * @return the latest snapshot time, or empty if no snapshot time could be determined
+   * @return the latest update time of each table that has one, by resource type code, which is
+   *     empty if the database could not be listed
    */
   @Nonnull
-  private Optional<Long> latestUpdate() {
+  private Map<String, Long> latestUpdates() {
     log.info("Querying latest snapshot from database: {}", store);
     try {
       return store.list().stream()
-          .map(this::latestUpdateToTable)
-          .flatMap(Optional::stream)
-          .max(Long::compare);
+          .flatMap(
+              resourceCode ->
+                  latestUpdateToTable(resourceCode)
+                      .map(updated -> Map.entry(resourceCode, updated))
+                      .stream())
+          .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     } catch (final RuntimeException e) {
       log.debug("Unable to list the database, returning empty snapshot time: {}", store, e);
-      return Optional.empty();
+      return Map.of();
     }
   }
 
@@ -149,25 +176,30 @@ public class CacheableDatabase implements Cacheable {
   }
 
   /**
-   * Converts a timestamp to a string cache key.
+   * Builds a cache key from the latest update time and the tables that exist. The tables contribute
+   * a hash of their sorted names, so that the key changes when a table is created or deleted.
    *
-   * @param timestamp the timestamp to convert
+   * @param latestUpdate the latest update time across the tables
+   * @param tables the resource type codes of the tables
    * @return the cache key
    */
   @Nonnull
-  private String cacheKeyFromTimestamp(@Nonnull final Long timestamp) {
-    return Long.toString(timestamp, Character.MAX_RADIX);
+  private static String cacheKey(final long latestUpdate, @Nonnull final Set<String> tables) {
+    final int tablesHash = String.join(",", new TreeSet<>(tables)).hashCode();
+    return Long.toString(latestUpdate, Character.MAX_RADIX)
+        + "-"
+        + Integer.toUnsignedString(tablesHash, Character.MAX_RADIX);
   }
 
   @Override
   @Nonnull
   public Optional<String> getCacheKey() {
-    return cacheKey.get();
+    return state.get().cacheKey();
   }
 
   @Override
   public boolean cacheKeyMatches(@Nonnull final String otherKey) {
-    return cacheKey.get().map(key -> key.equals(otherKey)).orElse(false);
+    return getCacheKey().map(key -> key.equals(otherKey)).orElse(false);
   }
 
   /**
@@ -185,14 +217,26 @@ public class CacheableDatabase implements Cacheable {
    * happen at the current time, the modified table's timestamp will always be greater than or equal
    * to any other table's timestamp, making this an O(1) operation instead of O(n).
    *
+   * <p>A table that was not there when the key was last derived is added to the set of tables that
+   * the key depends on, so that the key agrees with the one a scan of every table would arrive at.
+   *
    * @param resourceCode the resource type code of the table that was modified
    */
   public void invalidate(@Nonnull final String resourceCode) {
     try {
-      cacheKey.set(buildCacheKeyFromTable(store.deltaTable(resourceCode)));
+      final Optional<Long> updated = latestUpdateToTable(store.deltaTable(resourceCode));
+      // The table is merged into the current state atomically, so that a concurrent write to
+      // another resource type cannot drop it from the set of tables.
+      state.updateAndGet(
+          current -> {
+            final Set<String> tables =
+                Stream.concat(current.tables().stream(), Stream.of(resourceCode))
+                    .collect(Collectors.toUnmodifiableSet());
+            return new State(updated.map(latest -> cacheKey(latest, tables)), tables);
+          });
     } catch (final Exception e) {
       log.debug(
-          "Unable to access table for cache invalidation, clearing cache: {}",
+          "Unable to access table for cache invalidation, keeping the cache key: {}",
           store.describe(resourceCode),
           e);
     }
@@ -209,19 +253,8 @@ public class CacheableDatabase implements Cacheable {
   @Nonnull
   public Optional<String> invalidateNow() {
     spark.sqlContext().clearCache();
-    final Optional<String> refreshed = buildCacheKeyFromStorage();
-    cacheKey.set(refreshed);
-    return refreshed;
-  }
-
-  /**
-   * Generates a new cache key based upon the latest update time of the specified table.
-   *
-   * @param table the table to generate the cache key for
-   * @return the cache key, or empty if no update time could be determined
-   */
-  @Nonnull
-  private Optional<String> buildCacheKeyFromTable(@Nonnull final DeltaTable table) {
-    return latestUpdateToTable(table).map(this::cacheKeyFromTimestamp);
+    final State refreshed = scan();
+    state.set(refreshed);
+    return refreshed.cacheKey();
   }
 }

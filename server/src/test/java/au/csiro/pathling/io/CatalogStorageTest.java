@@ -347,6 +347,32 @@ class CatalogStorageTest {
         .isEqualTo(cacheableDatabase.getCacheKey());
   }
 
+  // ---- tables dropped by another process ----
+
+  // A table dropped from the schema by another process is served as empty once the data source has
+  // been refreshed, as $invalidate-cache does, and the cache key no longer reflects it.
+  @Test
+  void droppedTableIsServedAsEmptyAfterRefresh() {
+    // Arrange: a table that the data source loaded at startup.
+    encode(patient("p1", AdministrativeGender.MALE))
+        .write()
+        .format("delta")
+        .saveAsTable(schema + ".patient");
+    wireComponents(true);
+    assertThat(ids(dataSource.read("Patient"))).containsExactly("p1");
+    assertThat(cacheableDatabase.getCacheKey()).isPresent();
+
+    // Act: drop the table, then do what the operation does.
+    sparkSession.sql("DROP TABLE " + schema + ".patient");
+    dataSource.refreshAll();
+    final Optional<String> cacheKey = cacheableDatabase.invalidateNow();
+
+    // Assert: the type is served as empty, is not enumerated, and there is no table to key on.
+    assertThat(dataSource.read("Patient").count()).isZero();
+    assertThat(dataSource.getResourceTypes()).isEmpty();
+    assertThat(cacheKey).isEmpty();
+  }
+
   // ---- snapshot ----
 
   // A snapshot pins each table at its current version, so that an export reading through it does

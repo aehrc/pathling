@@ -25,8 +25,10 @@ import au.csiro.pathling.test.SpringBootUnitTest;
 import au.csiro.pathling.util.FhirServerTestConfiguration;
 import au.csiro.pathling.util.TestDataSetup;
 import io.delta.tables.DeltaTable;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Optional;
+import org.apache.commons.io.FileUtils;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
@@ -215,5 +217,68 @@ class CacheableDatabaseTest {
     cacheableDatabase.invalidateNow();
 
     assertThat(cached.storageLevel()).isEqualTo(StorageLevel.NONE());
+  }
+
+  // The key depends on which tables exist as well as on the latest update to them. Deleting a
+  // table that was not the last one written leaves the latest update time as it was, and the key
+  // must still change, so that a response cached while the table existed is not revalidated.
+  @Test
+  void invalidateNowChangesKeyWhenATableOtherThanTheLatestIsDeleted() throws IOException {
+    // Arrange: make Patient the most recently written table.
+    TestDataSetup.copyTestDataToTempDir(tempDir);
+    final String databasePath = "file://" + tempDir.resolve("delta");
+    appendToPatientTable(databasePath);
+    cacheableDatabase =
+        new CacheableDatabase(sparkSession, new PathTableStore(sparkSession, databasePath));
+    final String originalCacheKey = cacheableDatabase.getCacheKey().orElseThrow();
+
+    // Act: delete another table, as an external process would.
+    FileUtils.deleteDirectory(tempDir.resolve("delta").resolve("Condition.parquet").toFile());
+    final Optional<String> refreshed = cacheableDatabase.invalidateNow();
+
+    // Assert: the key has changed.
+    assertThat(refreshed).isPresent();
+    assertThat(refreshed.orElseThrow()).isNotEqualTo(originalCacheKey);
+    assertThat(cacheableDatabase.cacheKeyMatches(originalCacheKey)).isFalse();
+  }
+
+  // The key set after a write to one table is the key that a scan of every table arrives at, so
+  // that $invalidate-cache does not change the ETag when nothing has changed since the write.
+  @Test
+  void invalidateWithResourceCodeAgreesWithFullScan() {
+    TestDataSetup.copyTestDataToTempDir(tempDir);
+    final String databasePath = "file://" + tempDir.resolve("delta");
+    cacheableDatabase =
+        new CacheableDatabase(sparkSession, new PathTableStore(sparkSession, databasePath));
+
+    appendToPatientTable(databasePath);
+    cacheableDatabase.invalidate("Patient");
+    final Optional<String> afterWrite = cacheableDatabase.getCacheKey();
+
+    assertThat(cacheableDatabase.invalidateNow()).isPresent().isEqualTo(afterWrite);
+  }
+
+  // The same holds when the write created the table, which changes the set of tables that the key
+  // depends on.
+  @Test
+  void invalidateWithResourceCodeOfNewTableAgreesWithFullScan() {
+    TestDataSetup.copyTestDataToTempDir(tempDir);
+    final String databasePath = "file://" + tempDir.resolve("delta");
+    cacheableDatabase =
+        new CacheableDatabase(sparkSession, new PathTableStore(sparkSession, databasePath));
+    final Optional<String> originalCacheKey = cacheableDatabase.getCacheKey();
+
+    // Create a table for a type that the test data does not hold.
+    DeltaTable.forPath(sparkSession, databasePath + "/Patient.parquet")
+        .toDF()
+        .limit(1)
+        .write()
+        .format("delta")
+        .save(databasePath + "/ImmunizationEvaluation.parquet");
+    cacheableDatabase.invalidate("ImmunizationEvaluation");
+    final Optional<String> afterWrite = cacheableDatabase.getCacheKey();
+
+    assertThat(afterWrite).isPresent().isNotEqualTo(originalCacheKey);
+    assertThat(cacheableDatabase.invalidateNow()).isEqualTo(afterWrite);
   }
 }
