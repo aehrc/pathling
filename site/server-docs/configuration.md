@@ -475,6 +475,11 @@ warehouse holds large tables.
 In multi-replica deployments, start a single replica against an earlier
 warehouse and let it complete the conversion before starting the others.
 
+Tables that are kept in a catalog schema are converted in the same way, except
+that the table as it was is kept as a copy in a second table rather than as a
+shallow clone. See
+[Tables written by an earlier version](./deployment/catalog#tables-written-by-an-earlier-version).
+
 Pathling will automatically detect AWS authentication details within the
 environment and use them to access S3 buckets. It uses a chain of authentication
 methods,

@@ -50,10 +50,9 @@ The following rules apply:
   and is named in a warning in the log at startup. An
   [import](../operations/import) with the `overwrite` save mode replaces such a
   table, and other writes to its resource type fail.
-- Tables in the layout written by earlier releases of Pathling are not migrated
-  at startup, as tables in a warehouse directory are. The server will not start
-  while the schema holds such a table. Write the table again with this release
-  of the library, or remove it.
+- Tables in the layout written by earlier versions of the library are converted
+  to the Parquet on FHIR layout when the server starts. See
+  [Tables written by an earlier version](#tables-written-by-an-earlier-version).
 - A resource type that has no table is served as empty. Its table is created
   the first time a resource of that type is written.
 - `pathling.storage.warehouseUrl` and `pathling.storage.databaseName` are still
@@ -71,6 +70,51 @@ The following rules apply:
 All of the operations of the server are available, and the
 `pathling.storage.cacheDatasets` setting behaves in the same way as it does
 with a warehouse directory.
+
+## Tables written by an earlier version
+
+Earlier versions of the library wrote tables in a layout that the current
+version does not read. When the server starts, it converts each table in the
+schema that is in the earlier layout to the Parquet on FHIR layout, before it
+serves any request. This is the same conversion that is applied to a warehouse
+directory, and
+[Upgrading a warehouse written by an earlier version](../configuration#upgrading-a-warehouse-written-by-an-earlier-version)
+describes what it keeps, how long it takes and the memory that it needs.
+
+Each table is replaced in place, as a new version of the same table. Its
+history and the privileges that were granted on it within the catalog are kept.
+
+Before it replaces a table, the server copies the table as it was to a second
+table in the same schema, named `[resource type]_legacy_layout`, and logs a
+warning naming the copy. For example, `synthea.au_core_1k.patient` is copied to
+`synthea.au_core_1k.patient_legacy_layout`. The following rules apply to the
+copy:
+
+- It is a full copy, with data files of its own. It takes up as much storage as
+  the table did, and it can be dropped once the conversion has been checked.
+- It is not served, and it is not converted when the server next starts.
+- A table of the same name that is already in the schema is dropped and
+  replaced.
+- The server needs to be able to create a table in the schema to write it.
+
+To recover a table for use with an earlier version of the library, stop the
+server and overwrite the table from its copy with Spark and Delta Lake, for
+example:
+
+```python
+spark.read.table("synthea.au_core_1k.patient_legacy_layout") \
+    .write.format("delta").mode("overwrite") \
+    .option("overwriteSchema", "true") \
+    .saveAsTable("synthea.au_core_1k.patient")
+```
+
+A table recovered in this way is converted again the next time the server
+starts.
+
+If a table cannot be converted, the server stops with an error naming the table
+and the cause. Tables converted before the failure stay converted, and the next
+start continues with the rest. A copy that was written before the failure is
+left in the schema, and is replaced at the next start.
 
 ## Unity Catalog and Databricks
 
@@ -138,3 +182,19 @@ In summary:
 The same page describes how to authenticate with an OAuth service principal
 instead of a personal access token, which is the better option for a server
 that runs for longer than the lifetime of a token.
+
+The conversion of
+[tables written by an earlier version](#tables-written-by-an-earlier-version)
+replaces the schema of each table. Databricks accepts this from outside of
+Databricks only for a table that meets both of these conditions:
+
+- The table has catalog commits enabled. Databricks Runtime 18.0 and above can
+  [enable catalog commits on an existing table](https://docs.databricks.com/aws/en/tables/features/catalog-commits#enable-existing).
+- The table does not use
+  [automatic liquid clustering](https://docs.databricks.com/aws/en/tables/automatic-liquid-clustering).
+  A table that was created within Databricks can have this turned on. It can be
+  turned off with `ALTER TABLE [table] CLUSTER BY NONE`.
+
+The server stops with the error from Databricks if a table does not meet them.
+The alternative is to write the table again from within Databricks, using the
+current version of the library.
