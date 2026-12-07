@@ -217,21 +217,12 @@ class NonConformantQueryTest {
         "(component.value.ofType(Quantity).value | component.value.ofType(Quantity).value).count()",
         "o5=2");
     final Dataset<Row> times =
-        store(
+        table(
             "times",
-            spark
-                .read()
-                .schema(
-                    StructType.fromDDL(
-                        "resourceType STRING, id STRING,"
-                            + " component ARRAY<STRUCT<valueTime: STRING>>"))
-                .json(
-                    spark.createDataset(
-                        List.of(
-                            "{\"resourceType\": \"Observation\", \"id\": \"t1\", \"component\":"
-                                + " [{\"valueTime\": \"25:61:00\"}, {\"valueTime\": \"abc\"},"
-                                + " {\"valueTime\": \"abc\"}, {\"valueTime\": \"10:00:00\"}]}"),
-                        Encoders.STRING())));
+            "component ARRAY<STRUCT<valueTime: STRING>>",
+            "{\"resourceType\": \"Observation\", \"id\": \"t1\", \"component\":"
+                + " [{\"valueTime\": \"25:61:00\"}, {\"valueTime\": \"abc\"},"
+                + " {\"valueTime\": \"abc\"}, {\"valueTime\": \"10:00:00\"}]}");
     assertThat(
             rows(
                 times, ResourceType.OBSERVATION, "component.value.ofType(time).distinct().count()"))
@@ -258,6 +249,9 @@ class NonConformantQueryTest {
     assertPatients("birthDate.toString() contains '2020-02-30'", "p1=false p2=false");
     assertPatients("birthDate in (@2020-01-01 | @2000-01-01)", "p1=null p2=true");
     assertPatients("@2000-01-01 in birthDate", "p1=false p2=true");
+    assertObservations("value.ofType(Quantity) in (1.5 'g' | 2 'g')", "o2=null o3=false o4=null");
+    assertObservations(
+        "(1.5 'g' | 2 'g') contains value.ofType(Quantity)", "o2=null o3=false o4=null");
   }
 
   /** FR-015.2: type tests use the FHIR type, and treat an invalid value as a value of its type. */
@@ -330,6 +324,18 @@ class NonConformantQueryTest {
     return List.of(
         store(name, table.apply(spark, false)),
         store(name + "Annotated", table.apply(spark, true)));
+  }
+
+  /** An Observation table with the given columns besides its type and id, stored and read back. */
+  @Nonnull
+  private Dataset<Row> table(
+      @Nonnull final String name, @Nonnull final String columns, @Nonnull final String... rows) {
+    return store(
+        name,
+        spark
+            .read()
+            .schema(StructType.fromDDL("resourceType STRING, id STRING, " + columns))
+            .json(spark.createDataset(List.of(rows), Encoders.STRING())));
   }
 
   @Nonnull
