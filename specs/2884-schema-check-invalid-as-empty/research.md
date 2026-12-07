@@ -546,3 +546,22 @@ Regenerating the plan against the code raised these points.
   times to the valid ones, read as `12:30:59`.
 - **Alternative**: keeping the leap second's text in the deduplication key, so that the two times stay
   distinct while comparing equal.
+
+## R38. A value with no System form is dropped where it is combined with a computed one (owner, 2026-12-07)
+
+- **Finding**: combining a stored value with a computed one converts the stored one to engine form, as a
+  union is stored only if every operand is (spec 001, decision 147). An invalid stored decimal, or a
+  stored quantity whose value is invalid or which has no System form, such as one with a comparator,
+  converts to null. A singular one was then dropped, while a repeating one stayed as a counted null item,
+  so `(value.ofType(Quantity).value | 2.0).count()` left it out and
+  `(component.value.ofType(Quantity).value | 2.0).count()` counted it.
+- **Decision**: such a value is dropped when it is converted to engine form, whatever its cardinality. The
+  stored decimals `1.5` and `abc` combined with `2.0` give 2 items, as `abc` alone combined with `2.0`
+  gives 1, and a repeating quantity with a comparator is left out of `| 1 'g'` as a singular one is.
+- **Rationale**: a conversion that gives empty yields no item (FR-015), and the singular and repeating
+  forms of one expression must agree. FR-012's "is counted" holds for the value on its own and where
+  stored values are combined only with stored values, which keeps them stored and keys an invalid one by
+  its text (FR-015.3); it does not survive a conversion that leaves the value with no System value.
+- **Alternatives considered**: keeping the converted value as a counted element in both forms, which needs
+  a singular collection to carry a null item; and keeping a combination with a computed value stored,
+  which amends decision 147.
