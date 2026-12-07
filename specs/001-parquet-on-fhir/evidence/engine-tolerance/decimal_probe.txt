@@ -1,3 +1,4 @@
+# Superseded: recorded on 2026-10-21; spec 2884 changed this behaviour (see README.md).
 valueQuantity type: struct<value:string,unit:string,system:string,code:string>
 stored: Row(value='1.5', unit='mg', system='http://unitsofmeasure.org', code='mg')
 === stored value text '1.50'
