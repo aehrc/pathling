@@ -225,10 +225,15 @@ public class CacheableDatabase implements Cacheable {
   public void invalidate(@Nonnull final String resourceCode) {
     try {
       final Optional<Long> updated = latestUpdateToTable(store.deltaTable(resourceCode));
-      final Set<String> tables =
-          Stream.concat(state.get().tables().stream(), Stream.of(resourceCode))
-              .collect(Collectors.toUnmodifiableSet());
-      state.set(new State(updated.map(latest -> cacheKey(latest, tables)), tables));
+      // The table is merged into the current state atomically, so that a concurrent write to
+      // another resource type cannot drop it from the set of tables.
+      state.updateAndGet(
+          current -> {
+            final Set<String> tables =
+                Stream.concat(current.tables().stream(), Stream.of(resourceCode))
+                    .collect(Collectors.toUnmodifiableSet());
+            return new State(updated.map(latest -> cacheKey(latest, tables)), tables);
+          });
     } catch (final Exception e) {
       log.debug(
           "Unable to access table for cache invalidation, keeping the cache key: {}",
