@@ -133,6 +133,9 @@ the same review. The owner's decisions on the second review of 2026-12-03 amend 
   stored text today, and changes to empty for an invalid value.
 - **Alternatives considered**: (a) empty only for operations that parse it, with `toString()` returning the
   text; (b) absent everywhere.
+- **Status**: the finding records the code before this change. T026 to T029 changed it: the date and time
+  bounds give null rather than throw, and `StoredDecimal.decodable` is removed. R25 supersedes the
+  `toString()` clause for valid values, which render the System value, so a stored `1.50` gives `1.5`.
 
 ## R11. Dates parse with Pathling's grammar, null on failure (2026-12-02)
 
