@@ -266,8 +266,12 @@ of its T024 and T025, and its moved lines of T049.
       equivalent to `{}`), over invalid dates, timed
       and untimed, and invalid decimals, and `is`, `as` and `ofType`, in
       `fhirpath/…/test/NonConformantQueryTest.java` (FR-015.2, FR-015.3; owner approval).
+      Done without `intersect`, `exclude` and `~`, which Pathling does not implement; their rule applies
+      when they are implemented, and is not pinned until then.
 - [x] T023 [P] [US5] Test that a `birthdate` search over an invalid value does not match and succeeds, in
-      `fhirpath/…/search/NonConformantSearchTest.java` (US5 scenario 7).
+      `fhirpath/…/search/NonConformantSearchTest.java` (US5 scenario 7). The test searches a valid value,
+      `birthdate=2020`, over stored invalid ones, because an invalid search value is rejected when the
+      query is built.
 - [x] T024 [P] [US5] Test US5 scenario 6 for dates, times and decimals, with no `sqlType`, with a `DATE`
       or numeric `sqlType`, and selecting `toString()`, in `fhirpath/…/projection/ProjectedColumnTest.java`.
       An invalid value gives NULL in a singular column and is left out of a `collection: true` one, so the
