@@ -28,6 +28,7 @@ import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
+import java.util.Optional;
 import java.util.function.Function;
 import org.apache.spark.sql.Column;
 import org.apache.spark.sql.api.java.UDF1;
@@ -65,10 +66,13 @@ public final class DateRangeKind extends AnnotationKind {
    */
   public static final int CACHE_CAPACITY = 64;
 
-  /** The parses of dates, memoised per thread. A parse that fails is not cached. */
+  /**
+   * The parses of dates, memoised per thread. A text that is not a date is cached as having none,
+   * so that an invalid date is parsed no more often than a valid one.
+   */
   @Nonnull
-  private static final PerThreadLruCache<String, FhirDateTime> PARSES =
-      new PerThreadLruCache<>(CACHE_CAPACITY, FhirDateTime::parse);
+  private static final PerThreadLruCache<String, Optional<FhirDateTime>> PARSES =
+      new PerThreadLruCache<>(CACHE_CAPACITY, DateRangeKind::parse);
 
   @Nonnull
   private static final UserDefinedFunction START =
@@ -161,10 +165,16 @@ public final class DateRangeKind extends AnnotationKind {
     if (text == null) {
       return null;
     }
+    return PARSES.get(text).map(bound).orElse(null);
+  }
+
+  /** The parse of a text that may not be a date, empty where it is not one. */
+  @Nonnull
+  private static Optional<FhirDateTime> parse(@Nonnull final String text) {
     try {
-      return bound.apply(PARSES.get(text));
+      return Optional.of(FhirDateTime.parse(text));
     } catch (final DateTimeParseException e) {
-      return null;
+      return Optional.empty();
     }
   }
 }

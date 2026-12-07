@@ -57,6 +57,21 @@ class DateRangeKindTest {
     }
   }
 
+  /**
+   * A text that does not parse as a date is memoised as having no date, so that reading its bounds
+   * again parses it no more than a valid date is parsed.
+   */
+  @Test
+  void aTextThatIsNotADateIsParsedOnce() {
+    final String text = "1999-02-29";
+    final long before = DateRangeKind.getParseCount();
+    assertNull(DateRangeKind.startOf(text));
+    assertNull(DateRangeKind.endOf(text));
+    assertNull(DateRangeKind.startOf(text));
+    assertNull(DateRangeKind.endOf(text));
+    assertEquals(1, DateRangeKind.getParseCount() - before);
+  }
+
   @Test
   void buildingTheColumnsParsesNoDate() {
     final long before = DateRangeKind.getParseCount();
