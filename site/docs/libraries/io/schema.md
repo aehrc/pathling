@@ -208,9 +208,12 @@ A proposal to change the specification is
 [aehrc/parquet-on-fhir#17](https://github.com/aehrc/parquet-on-fhir/issues/17).
 
 Pre-release builds of Pathling stored the numeric annotation as a
-`DECIMAL(38,6)`. Such data is still read, but query results over it, and over a
-table that mixes it with data stored as a `DECIMAL(38,8)`, are not supported.
-Encode the data again, or pass it through `annotate` with `recompute_annotations`.
+`DECIMAL(38,6)`. Such data is still read: its annotation is widened to a
+`DECIMAL(38,8)` where it is read, so values are computed with the six fractional
+digits it holds, and a value with more than 30 integer digits has no number.
+Query results over a table that mixes it with data stored as a `DECIMAL(38,8)`
+are not supported. To compute with eight digits, encode the data again, or pass
+it through `annotate` with `recompute_annotations`.
 
 ### Timestamps
 
