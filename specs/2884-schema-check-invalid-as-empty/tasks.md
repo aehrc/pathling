@@ -488,8 +488,8 @@ by metadata is an item exactly where the metadata is stored.
       other valid stored decimal as its stored text, including the text JSON ingest stores through a
       double on every route `library-api` uses (`1.50` as `1.5`, `1e-7` as `1.0E-7`, R28); how a stored
       decimal is written to JSON, `abc` as a JSON string and `+1` as `1` (FR-010a, R34);
-      stored annotations trusted; partial output from sinks, when a later type fails the check or a
-      defined read fails fast; legacy-layout data with detection off; the divergences of FR-022; level 1
+      stored annotations trusted; partial output from sinks, when a defined read fails fast, a failure
+      of the check writing nothing (R23); legacy-layout data with detection off; the divergences of FR-022; level 1
       failing the read; no validation (FR-021, FR-022). Update with it the pages and docstrings that
       describe the same behaviour: `site/docs/libraries/running-queries.md`, the FHIRPath documentation
       under `site/docs/fhirpath/`, the Python and R docstrings for decimal columns and `toString()`, and
