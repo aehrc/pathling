@@ -1,3 +1,4 @@
+# Superseded: recorded on 2026-10-21; spec 2884 changed this behaviour (see README.md).
 === Patient.birthDate = '2020-13-45'
   ingest: stored '2020-13-45'
   select value               -> [('2020-13-45',)]

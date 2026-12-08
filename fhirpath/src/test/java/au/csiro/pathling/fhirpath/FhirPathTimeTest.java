@@ -43,6 +43,8 @@ class FhirPathTimeTest {
         Arguments.of("12", "12:00:00", TemporalPrecision.HOUR, "Hour only"),
         Arguments.of("14:30", "14:30:00", TemporalPrecision.MINUTE, "Hour and minute"),
         Arguments.of("14:30:14", "14:30:14", TemporalPrecision.SECOND, "Up to second"),
+        Arguments.of(
+            "12:30:60", "12:30:59", TemporalPrecision.SECOND, "Leap second as the one before it"),
         Arguments.of("14:30:14.559", "14:30:14.559", TemporalPrecision.FRACS, "With milliseconds"),
         Arguments.of(
             "00:00:00.000000001",
@@ -108,7 +110,6 @@ class FhirPathTimeTest {
         "not-a-time",
         "12:60", // Invalid minute
         "24:00", // Invalid hour
-        "12:30:60", // Invalid second
         "12:30:45.", // Dot with no fraction
         "12:30:45.abc" // Non-numeric fraction
       })

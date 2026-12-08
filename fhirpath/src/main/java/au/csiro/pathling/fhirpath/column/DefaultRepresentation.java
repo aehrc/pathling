@@ -135,8 +135,7 @@ public class DefaultRepresentation extends ColumnRepresentation {
    * present or absent, the traversal then yields one type (decision 88).
    *
    * <p>A decimal and a date are read as a structure of their stored text and the annotations the
-   * schema carries, with no annotation computed (design §4.1). A decimal whose number the engine's
-   * System.Decimal cannot hold is null: only whether its number decodes is tested.
+   * schema carries, with no annotation computed (design §4.1).
    *
    * @param fieldName the name of the field to traverse to
    * @param fhirType the FHIR type of the field
@@ -211,23 +210,6 @@ public class DefaultRepresentation extends ColumnRepresentation {
     // nothing that is read without the metadata).
     final UnaryOperator<Column> underRepeating = stored.apply(!withMetadata);
     final UnaryOperator<Column> underSingular = stored.apply(false);
-    if (isDecimal(fhirType) && !repeating) {
-      // Only the parents without an element are left out, so that a decimal whose number does not
-      // decode stays as a null item, as decoding its text alone gave.
-      return vectorize(
-              array ->
-                  functions.transform(
-                      functions.filter(
-                          array,
-                          parent ->
-                              isElement(
-                                  ColumnFunctions.resolveOrNull(parent, fieldName, fallback),
-                                  groupOf(parent, fieldName),
-                                  withMetadata)),
-                      underRepeating::apply),
-              underSingular)
-          .flatten();
-    }
     // Only the parents without an element are left out.
     return vectorize(
             array ->
@@ -280,8 +262,7 @@ public class DefaultRepresentation extends ColumnRepresentation {
   /**
    * Returns the values of a primitive as the engine holds them, read from the stored values and the
    * metadata groups beside them (FR-004, FR-022, FR-023): a structure of the stored value and the
-   * annotations the schema carries, with no annotation computed (design §4.1, decision 152). A
-   * decimal whose number does not decode is null.
+   * annotations the schema carries, with no annotation computed (design §4.1, decision 152).
    *
    * <p>Without its id and extensions, only a decimal or a date is read in this way, and a value
    * that is absent is no element. With them, any primitive is, its {@code id} and {@code extension}
@@ -323,20 +304,16 @@ public class DefaultRepresentation extends ColumnRepresentation {
             ? base64Text(values, repeating)
             : values;
     final Column paired = StoredPrimitive.paired(decoded, groups, fields, repeating);
-    final UnaryOperator<Column> decode =
-        isDecimal(fhirType) ? StoredDecimal::decodable : UnaryOperator.identity();
     if (!repeating) {
-      return when(isElement(values, groups, withMetadata), decode.apply(paired));
+      return when(isElement(values, groups, withMetadata), paired);
     }
     // An absent array of values keeps no null items, though the pairing pads it beside its groups.
-    final Column elements =
-        keepAbsent
-            ? when(
-                values.isNotNull(),
-                functions.transform(
-                    paired, primitive -> when(isElement(primitive, withMetadata), primitive)))
-            : functions.filter(paired, primitive -> isElement(primitive, withMetadata));
-    return isDecimal(fhirType) ? functions.transform(elements, decode::apply) : elements;
+    return keepAbsent
+        ? when(
+            values.isNotNull(),
+            functions.transform(
+                paired, primitive -> when(isElement(primitive, withMetadata), primitive)))
+        : functions.filter(paired, primitive -> isElement(primitive, withMetadata));
   }
 
   /**

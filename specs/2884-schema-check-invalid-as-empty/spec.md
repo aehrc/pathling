@@ -411,8 +411,19 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   beyond what these parses need.
 - **FR-012**: A value of a parsed-text type (`date`, `dateTime`, `instant`, `time`, `decimal`) that does
   not parse under FR-011 is an **invalid value**. It MUST be stored as received and MUST be an element: it
-  exists, is counted, and keeps its position in an array. A native value that fits its Spark type, such as
-  a `positiveInt` of `0`, is an ordinary value.
+  exists, is counted, and keeps its position in an array. It counts towards the cardinality of a
+  collection of its FHIR type, so:
+    1. The implicit conversion of a single FHIR item to its System type (comparison, equality,
+       arithmetic, `toString()`, every `toX()`) checks that cardinality first: a collection holding an
+       invalid and a valid value is two items, and fails as any two items would. Only a single invalid
+       item converts, and it is empty (FR-015).
+    2. Where a collection of its FHIR type is converted to a collection of System values, the invalid
+       value has no System value and is left out, whether singular or repeating. This holds where it is
+       combined with a computed value (`|`, `combine`, R38) and where it is output in its external form
+       (FR-017a).
+
+    A native value that fits its Spark type, such as a `positiveInt` of `0`, is an ordinary value.
+
 - **FR-013**: A null position of an array, primitive or complex, MUST be dropped on traversal at every
   level, at the top level and under a singular or a repeating parent, so that it is no item and the items
   after it move up. The one exception is a primitive whose value is null but whose metadata group at that
@@ -436,29 +447,38 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
 
 ### Conversion to System types
 
-- **FR-015**: An invalid value MUST be empty wherever the engine converts it to its FHIRPath System type,
-  and the query MUST NOT fail. This covers comparison, equality and equivalence, arithmetic, date and time
-  functions, `toString()`, every `toX()` (where `convertsToX()` is false), search, and any other operation
-  that parses the stored text.
+- **FR-015**: An invalid value has no System value. Wherever the engine converts it to its FHIRPath System
+  type it is empty, and the query MUST NOT fail. This covers comparison, equality and equivalence,
+  arithmetic, date and time functions, `toString()`, every `toX()` (where `convertsToX()` is false),
+  search, and any other operation that parses the stored text. A single item is converted only after the
+  cardinality of its collection is checked (FR-012). The rules below follow from this and from FHIRPath's
+  own definitions.
     1. `toString()` converts to a System type before it applies (FHIRPath §`toString`, and the FHIR
        binding's conversion of primitives). For a valid value it MUST give the representation of the
        engine's System value, not the stored text: a stored decimal `1.50` gives `1.5`, as a computed one
        does (R25). For an invalid value it is empty.
     2. Type tests (`is`, `as`, `ofType`) use the FHIR type, need no conversion, and treat an invalid value
        as a value of its type.
-    3. Operations that compare items by equality (`intersect`, `exclude`, `in`, `contains`) convert first,
-       so an invalid value, like a null value backed by metadata (FR-013), matches nothing. Membership
-       follows FHIRPath by side: an invalid value on the item side (left of `in`, right of `contains`) makes
-       that operand empty, so the result is empty; on the collection side (right of `in`, left of
-       `contains`) it matches nothing, so a collection of only invalid values is empty and the result is
-       false. `'2020-02-30' in birthDate.toString()` is false and `birthDate.toString() in ('a' | 'b')` is
-       empty for an invalid `birthDate`. Equivalence also converts first, so an invalid value is equivalent to `{}` and to another invalid value, as `{} ~ {}` is
-       true. Deduplication (`distinct()`, `isDistinct()`, `union`) keys an invalid value by its stored
-       text, kept apart from the key of a valid value. Primitive metadata stays out of the key, as it does
-       for valid values, so every null value backed by metadata has one shared key. For the stored values
-       `2020-13-45`, `2020-13-45`, `abc`, null, null and `2020-01-01`, where both nulls carry extensions
-       and primitive metadata is stored, `distinct().count()` is 4; without the metadata the nulls are
-       dropped (FR-013) and it is 3.
+    3. Operations that compare items compare their System values (R26):
+        - **Equality** (`=`, `!=`): a pair holding an invalid value compares as empty. A single pair gives
+          empty; between collections of several items an empty pair counts as not equal, so the
+          collections are not equal (FHIRPath §Equals). `birthDate = birthDate` is empty for an invalid
+          `birthDate`.
+        - **Equivalence** (`~`): an invalid value is equivalent to `{}` and to another invalid value, as
+          `{} ~ {}` is true.
+        - **Membership** (`in`, `contains`, `intersect`, `exclude`): an invalid value matches nothing. By
+          side, as FHIRPath has it: on the item side (left of `in`, right of `contains`) it makes that
+          operand empty, so the result is empty; on the collection side it matches nothing, so a
+          collection of only invalid values gives false. `'2020-02-30' in birthDate.toString()` is false
+          and `birthDate.toString() in ('a' | 'b')` is empty for an invalid `birthDate`.
+        - **Deduplication** follows FHIRPath, by equality: `isDistinct()` is true where no two items are
+          equal (`=` gives true), and `distinct()` and `union` remove an item only where it is equal to an
+          item that is kept, so their result is distinct. An item that compares as empty is therefore
+          never a duplicate, not even of an identical one: an invalid value, a null value backed by
+          metadata (FR-013), and a quantity with a comparator alike. For the stored values `2020-13-45`,
+          `2020-13-45`, `abc`, null, null and `2020-01-01`, where both nulls carry extensions and primitive
+          metadata is stored, `distinct().count()` is 6; without the metadata the nulls are dropped
+          (FR-013) and it is 4.
     4. Quantity canonicalisation of a unit UCUM does not know MUST give null annotations and MUST NOT
        throw.
 

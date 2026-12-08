@@ -9,10 +9,7 @@
         {
           "use": "official",
           "family": "f1",
-          "given": [
-            "g1.1",
-            "g1.2"
-          ]
+          "given": ["g1.1", "g1.2"]
         }
       ]
     },
@@ -24,10 +21,7 @@
         {
           "use": "nickname",
           "family": "f2",
-          "given": [
-            "g2.1",
-            "g2.2"
-          ]
+          "given": ["g2.1", "g2.2"]
         }
       ]
     },
@@ -155,7 +149,7 @@
       "expect": [
         {
           "id": "o1",
-          "component_value": ["98.6", "37" ]
+          "component_value": ["98.6", "37.0"]
         },
         {
           "id": "o2",

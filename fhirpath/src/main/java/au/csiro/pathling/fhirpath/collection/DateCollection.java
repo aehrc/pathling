@@ -131,16 +131,25 @@ public class DateCollection extends Collection
   }
 
   /**
-   * Returns the text of each value, which is what a System date is given to a caller as.
+   * Returns the text of each valid value, which is what a System date is given to a caller as.
    *
-   * @return the text of each value
+   * @return the text of each valid value
    */
   @Nonnull
   @Override
   public ColumnRepresentation getOutputColumn() {
     // A date held with its id and extensions is given as its System value, without the elements
-    // that have no value.
-    return withoutPrimitiveMetadata().getColumn().transform(SystemDateTime::text);
+    // that have no value. An invalid date has no System value, so it gives nothing (FR-017a).
+    return withoutPrimitiveMetadata()
+        .getColumn()
+        .transform(date -> SystemDateTime.text(validOrNull(date)))
+        .removeNulls();
+  }
+
+  @Override
+  @Nonnull
+  public Column validOrNull(@Nonnull final Column value) {
+    return SystemDateTime.valid(value);
   }
 
   @Nonnull

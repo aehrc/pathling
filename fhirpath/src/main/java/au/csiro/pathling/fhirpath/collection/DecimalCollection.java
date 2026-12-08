@@ -17,7 +17,9 @@
 
 package au.csiro.pathling.fhirpath.collection;
 
+import static au.csiro.pathling.sql.SqlFunctions.let;
 import static au.csiro.pathling.utilities.Preconditions.checkPresent;
+import static org.apache.spark.sql.functions.when;
 
 import au.csiro.pathling.definition.NodeDefinition;
 import au.csiro.pathling.errors.InvalidUserInputError;
@@ -38,9 +40,7 @@ import jakarta.annotation.Nonnull;
 import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.function.Function;
-import java.util.function.UnaryOperator;
 import org.apache.spark.sql.Column;
-import org.apache.spark.sql.functions;
 import org.hl7.fhir.r4.model.DecimalType;
 import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
 
@@ -223,21 +223,57 @@ public class DecimalCollection extends Collection
       return this;
     }
     // A decimal held with its id and extensions that has no value has no number, and is left out.
-    // A null item, as distinct from a structure without a value, is kept as a null item: a decimal
-    // whose number does not decode (ticket 50), and equally an element absent at a position of a
-    // repeating parent, wherever one reaches the conversion.
+    // An invalid decimal, or one the System.Decimal cannot hold, is an element, so it is kept, as a
+    // null item where it repeats, and counts towards the cardinality of the collection (FR-012,
+    // R29). It is left out only where it is combined with a computed value (R38).
     final ColumnRepresentation decimals =
-        holdsPrimitiveMetadata()
-            ? getColumn()
-                .vectorize(
-                    array ->
-                        functions.filter(
-                            array,
-                            decimal ->
-                                decimal.isNull().or(StoredDecimal.text(decimal).isNotNull())),
-                    UnaryOperator.identity())
-            : getColumn();
+        holdsPrimitiveMetadata() ? withoutValuelessItems().getColumn() : getColumn();
     return DecimalCollection.build(decimals.transform(StoredDecimal::number));
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>A stored decimal is invalid where it has no number: where its text does not decode, or the
+   * System.Decimal cannot hold it (R29).
+   */
+  @Override
+  @Nonnull
+  public Column validOrNull(@Nonnull final Column value) {
+    return isStored() ? let(value, d -> when(StoredDecimal.number(d).isNotNull(), d)) : value;
+  }
+
+  /**
+   * Returns this collection without the stored decimals that have no text, which only a decimal
+   * held with its id and extensions without a value can be. A decimal whose text does not decode is
+   * an element, and is kept (FR-012).
+   *
+   * @return this collection, without the decimals that have no text
+   */
+  @Nonnull
+  public DecimalCollection withoutValuelessItems() {
+    return isStored()
+        ? copyWith(
+            getColumn()
+                .transform(stored -> let(stored, d -> when(StoredDecimal.text(d).isNotNull(), d)))
+                .removeNulls())
+        : this;
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>A stored decimal is an item wherever it has a text, whether or not it has a number, so a
+   * decimal whose text does not decode is a value of its type (FR-015.2).
+   */
+  @Override
+  @Nonnull
+  public BooleanCollection asBooleanSingleton() {
+    return isStored()
+        ? withoutValuelessItems()
+            .asSingular()
+            .map(ColumnRepresentation::toBoolean, BooleanCollection::build)
+        : super.asBooleanSingleton();
   }
 
   @Override
@@ -273,17 +309,16 @@ public class DecimalCollection extends Collection
   /**
    * {@inheritDoc}
    *
-   * <p>A stored decimal is given as its stored text (decision 147), and a computed one as its
-   * number, without trailing fractional zeros.
+   * <p>A decimal is given as its number, without trailing fractional zeros, a stored one as well as
+   * a computed one, so a stored {@code 1.50} gives {@code 1.5} (R25). A stored decimal without a
+   * number gives nothing (FR-015.1).
    */
   @Override
   @Nonnull
   public StringCollection asStringPath() {
-    if (isStored()) {
-      return asSingular().map(cr -> cr.transform(StoredDecimal::text), StringCollection::build);
-    }
     // Convert the decimal to a singular string using a UDF to ensure correct formatting.
-    return asSingular()
+    return toEngineForm()
+        .asSingular()
         .map(
             cr -> cr.callUdf(DecimalToLiteral.FUNCTION_NAME, DefaultRepresentation.empty()),
             StringCollection::build);
@@ -304,14 +339,27 @@ public class DecimalCollection extends Collection
   /**
    * {@inheritDoc}
    *
-   * <p>A decimal is output as its number, a stored one as well as a computed one, until a stored
-   * decimal's text reaches views (ticket 16).
+   * <p>A stored decimal that the engine's System.Decimal holds is output as its stored text, and a
+   * computed one as its number (R28). A stored decimal without a number, an invalid one or one the
+   * System.Decimal cannot hold, has no System value and is left out (FR-017, FR-017a, R29).
    */
   @Override
   @Nonnull
   public Column toExternalValue() {
-    return toEngineForm()
-        .getColumn()
+    if (isStored()) {
+      return getColumn()
+          .transform(
+              stored ->
+                  let(
+                      stored,
+                      decimal ->
+                          when(
+                              StoredDecimal.number(decimal).isNotNull(),
+                              StoredDecimal.text(decimal))))
+          .removeNulls()
+          .getValue();
+    }
+    return getColumn()
         .transformWithUdf(DecimalToLiteral.FUNCTION_NAME, DefaultRepresentation.empty())
         .getValue();
   }
@@ -325,7 +373,8 @@ public class DecimalCollection extends Collection
   @Override
   @Nonnull
   public ColumnRepresentation getOutputColumn() {
-    return toEngineForm().getColumn();
+    // A decimal without a number has no System value, so it is left out (FR-017a).
+    return toEngineForm().getColumn().removeNulls();
   }
 
   @Override

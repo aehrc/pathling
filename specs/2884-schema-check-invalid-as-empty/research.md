@@ -133,6 +133,9 @@ the same review. The owner's decisions on the second review of 2026-12-03 amend 
   stored text today, and changes to empty for an invalid value.
 - **Alternatives considered**: (a) empty only for operations that parse it, with `toString()` returning the
   text; (b) absent everywhere.
+- **Status**: the finding records the code before this change. T026 to T029 changed it: the date and time
+  bounds give null rather than throw, and `StoredDecimal.decodable` is removed. R25 supersedes the
+  `toString()` clause for valid values, which render the System value, so a stored `1.50` gives `1.5`.
 
 ## R11. Dates parse with Pathling's grammar, null on failure (2026-12-02)
 
@@ -279,18 +282,27 @@ led to these decisions.
   its type. Equality and membership (`=`, `intersect`, `exclude`, `in`,
   `contains`) and equivalence convert to the System type first, as every primitive comparison does, so an
   invalid value is empty there: it matches nothing, and `~` finds it equivalent to `{}` and to another
-  invalid value. Deduplication (`distinct()`, `isDistinct()`, `union`) keys an invalid value by its stored
-  text, apart from valid keys. Under R31 the only items without a value are null values backed by
-  metadata; their metadata stays out of the key, so they share one key, and they compare as empty. Quantity canonicalisation of a unit
-  UCUM does not know gives null annotations and does not throw.
+  invalid value. Deduplication (`distinct()`, `isDistinct()`, `union`) is defined by equality, as FHIRPath
+  defines it: an item is removed only where it is equal (`=` gives true) to an item kept, so an invalid
+  value, and a null value backed by metadata (R31), which compare as empty, are never duplicates (owner,
+  2026-12-08, below). Quantity canonicalisation of a unit UCUM does not know gives null annotations and
+  does not throw.
 - **Rationale** (owner, 2026-12-03): the rules for non-conformant data are Pathling's own. Equality excludes
   primitive metadata today (decisions 142 and 151: `CombiningLogic` strips ids and extensions, and the date
   key reads text or range only), so items without a value, which differ only in their metadata, are equal for
-  deduplication. Two invalid values with the same text are the same value, so keying by text is the natural
-  choice; fhirpath.js 5.1.0 also deduplicates them by text. The keys almost do this already: an untimed
-  date is keyed by text, and only a timed invalid date and an invalid decimal need a text fallback.
-- **Alternatives considered**: every invalid value distinct (needs a key unique to each element);
-  every invalid value one key (loses distinct texts); `~` by stored text, or false.
+  deduplication.
+- **Deduplication by equality** (owner, 2026-12-08): replaces keying an invalid value by its stored text,
+  and null values backed by metadata by one shared key, decided on 2026-12-03. Keys are an
+  implementation device, and FHIRPath defines `distinct()` and `isDistinct()` by `=`; stated that way,
+  with an empty comparison counting as not equal, as it does between collections, one rule covers every
+  value with no System value. Keyed by text, invalid decimals, dates and times deduplicated while
+  invalid quantities and quantities with a comparator did not. The objection recorded below, that every
+  invalid value distinct needs a key unique to each element, does not hold: pairwise comparison gives it
+  without a key. A key remains a valid optimisation only where it agrees with `=`. fhirpath.js 5.1.0
+  differs: it deduplicates identical invalid values by their text, and quantities with no System form by
+  their structure.
+- **Alternatives considered**: keying an invalid value by its stored text (the 2026-12-03 decision,
+  replaced above); every invalid value one key (loses distinct texts); `~` by stored text, or false.
 - **Membership by side** (owner, 2026-12-03): `in` and `contains` follow FHIRPath for each operand. An
   invalid value on the item side (left of `in`, right of `contains`) converts to empty, so the result is
   empty. On the collection side (right of `in`, left of `contains`) it matches nothing, so a collection of
@@ -529,3 +541,40 @@ Regenerating the plan against the code raised these points.
   lists it in the same item (FR-022.3); this case was recorded on the owner's decision of 2026-12-04.
 - **Alternatives considered**: an inference pre-pass that keeps a `""` that is the only content. Rejected:
   it adds a pass over the data for content that is invalid for every parsed-text type.
+
+## R37. A leap second in a time is the second before it (owner, 2026-12-07)
+
+- **Finding**: FHIR's `time` grammar allows second `60`, which Java's time parser rejects, so once invalid
+  times are elements (R10), `23:59:60` would be one: empty on conversion, and left out of output. A
+  `dateTime` with a leap second is already taken as the second before it.
+- **Decision**: `FhirPathTime` takes a leap second as the second before it, as a `dateTime` does, so
+  `23:59:60` is a valid time. It compares equal to `23:59:59`, and so is its duplicate, so the
+  stored times `23:59:59` and `23:59:60` give `distinct().count()` 1, and `@T23:59:60` is accepted as a
+  literal. `toString()` and its output still give the stored text, `23:59:60`. This changes one
+  FHIRPath-layer expectation, approved by the owner: `FhirPathTimeTest` moves `12:30:60` from the invalid
+  times to the valid ones, read as `12:30:59`.
+- **Alternative**: keeping the two times distinct while they compare equal, which deduplication by
+  equality (R26) rules out.
+
+## R38. A value with no System form is dropped where it is combined with a computed one (owner, 2026-12-07)
+
+- **Finding**: combining a stored value with a computed one converts the stored one to engine form, as a
+  union is stored only if every operand is (spec 001, decision 147). An invalid stored decimal, or a
+  stored quantity whose value is invalid or which has no System form, such as one with a comparator,
+  converts to null. A singular one was then dropped, while a repeating one stayed as a counted null item,
+  so `(value.ofType(Quantity).value | 2.0).count()` left it out and
+  `(component.value.ofType(Quantity).value | 2.0).count()` counted it.
+- **Decision**: such a value is dropped where it is combined with a computed value (`|`, `combine`),
+  whatever its cardinality. The stored decimals `1.5` and `abc` combined with `2.0` give 2 items, as `abc`
+  alone combined with `2.0` gives 1, and a repeating quantity with a comparator is left out of `| 1 'g'`
+  as a singular one is, as it is left out of output (FR-017a). Where a single item is converted to its
+  System type, it stays an item, so cardinality is checked on what is stored (owner, 2026-12-08): `[abc, 1.5]` is two items to
+  `toString()`, `+` and `>`, which fail as they would for any two items, and is not equal to `1.5`.
+- **Rationale**: converting a collection to System values yields no item for a value that converts to
+  empty (FR-015), and the singular and repeating forms of one expression must agree. FR-012's "is counted" holds for the value on its own and where
+  stored values are combined only with stored values, which keeps them stored (FR-015.3); it does not survive a combination that leaves the value with no System value.
+  Dropping it at every conversion was tried and rejected: whether `toString()` or `+` failed for want of
+  a single item then depended on how many of the stored items were valid.
+- **Alternatives considered**: keeping the converted value as a counted element in both forms, which needs
+  a singular collection to carry a null item; and keeping a combination with a computed value stored,
+  which amends decision 147.

@@ -231,13 +231,18 @@ public class CombiningLogic {
 
   /**
    * Takes the operands in the form the engine computes with, unless every one of them holds stored
-   * structures, which are reconciled by name and keep what they stored.
+   * structures, which are reconciled by name and keep what they stored. A stored value with no
+   * System value, such as an invalid decimal, converts to a null item, and is left out of the
+   * combination, singular or repeating (R38).
    */
   @Nonnull
   private static List<Collection> alignForm(@Nonnull final List<Collection> operands) {
     return operands.stream().allMatch(Collection::holdsStoredStructures)
         ? operands
-        : operands.stream().map(Collection::toEngineForm).toList();
+        : operands.stream()
+            .map(Collection::toEngineForm)
+            .map(operand -> operand.copyWith(operand.getColumn().removeNulls()))
+            .toList();
   }
 
   /** Projects every operand by name into the merged structure of all of them. */
@@ -469,9 +474,10 @@ public class CombiningLogic {
    * Deduplicates the values in an array using the appropriate equality strategy, keeping the first
    * of each set of equal values. Types that use default SQL equality are compared by their value
    * without another producer's annotation fields, with Spark's {@code array_distinct} where there
-   * are none (decision 151). Types whose equality a key decides, such as dates, are deduplicated by
-   * that key, computed once for each element; the other types with custom equality (Quantity,
-   * Coding, times) use element-wise comparison via {@link SqlFunctions#arrayDistinctWithEquality}.
+   * are none (decision 151). Types whose equality a key decides, such as dates and times, are
+   * deduplicated by that key, computed once for each element; the other types with custom equality
+   * (Quantity, Coding) use element-wise comparison via {@link
+   * SqlFunctions#arrayDistinctWithEquality}.
    *
    * @param arrayColumn the array column to deduplicate
    * @param comparator the equality comparator that defines element equality

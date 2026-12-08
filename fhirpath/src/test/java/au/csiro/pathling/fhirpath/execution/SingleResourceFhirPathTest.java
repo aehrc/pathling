@@ -315,8 +315,8 @@ class SingleResourceFhirPathTest {
         .toExternalResult()
         .debugSchema()
         .hasRowsUnordered(
-            RowFactory.create("1", sql_array("10.1", "20")),
-            RowFactory.create("2", sql_array("10")),
+            RowFactory.create("1", sql_array("10.1", "20.0")),
+            RowFactory.create("2", sql_array("10.0")),
             RowFactory.create("3", null));
   }
 

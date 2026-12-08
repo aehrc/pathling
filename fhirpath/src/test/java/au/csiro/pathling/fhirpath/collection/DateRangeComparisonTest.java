@@ -481,15 +481,13 @@ class DateRangeComparisonTest {
   }
 
   /**
-   * A root date that is only output, not compared, neither parses its text nor reads its range
-   * annotations, because the optimiser drops the unused range of the System date. A date under a
-   * repeating parent, or a repeating one, is converted inside a lambda, where the range is not
-   * dropped.
+   * A root date that is only output parses its text once, or reads its stored range, because its
+   * lower bound decides whether it is valid, and an invalid date is left out (FR-017a).
    */
   @Test
-  void anOutputRootDateNeitherParsesNorReadsItsRange() {
-    assertThat(parses(select(disabled.get("Patient"), "Patient", "birthDate"))).isZero();
+  void anOutputRootDateParsesOrReadsItsRangeToDecideWhetherItIsValid() {
+    assertThat(parses(select(disabled.get("Patient"), "Patient", "birthDate"))).isOne();
     assertThat(readSchema(select(annotated.get("Patient"), "Patient", "birthDate")))
-        .doesNotContain("_birthDate");
+        .contains("__start");
   }
 }

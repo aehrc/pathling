@@ -67,9 +67,11 @@ YAML conformance suites; the SQL on FHIR compliance suite. Every suite runs unde
 **Target Platform**: Spark on the JVM: local, cluster and Databricks.
 **Project Type**: library.
 **Performance Goals**: SC-006. The check reads schemas only. `dropFieldIfAllNull` changes inference,
-not the number of passes. The engine loses one decode in traversal (`StoredDecimal.decodable`). An
-invalid date is parsed again on every read, because a parse that fails is not cached
-(`DateRangeKind.java:67-69`); this is measured with the rest.
+not the number of passes. The engine loses one decode in traversal (`StoredDecimal.decodable`). A
+SQL on FHIR date column over data without range annotations now parses each date it outputs, to find
+the invalid ones (`SystemDateTime.valid` in `getOutputColumn`). A parse that fails is cached as one that
+succeeds is (`DateRangeKind`'s `PARSES`), so an invalid date is parsed no more often than a valid one.
+This is measured with the rest.
 **Constraints**: no internal Catalyst API in `fhir-schema` or `io`; no findings, warnings or logs about
 non-conformant content (FR-018); annotations stay a fast path decided from the schema.
 **Scale/Scope**: every resource type; JSON, XML and bundles at ingest, inferred and defined; Parquet,
@@ -80,16 +82,17 @@ Delta, catalog tables and datasets at read.
 Checked against the global and project `CLAUDE.md` files and `CONTRIBUTING.md`.
 
 - **Simplicity**: no modes, options or reporting. The layout rule grows out of
-  `SchemaCanonicalisation`'s existing walk, and the safe parses already exist (`startOrNull`,
-  `try_cast` in `DecimalNumericKind` and `PrimitiveConverter.casting`). Pass.
+  `SchemaCanonicalisation`'s existing walk, and the safe parses already existed (`startOrNull`,
+  `try_cast` in `DecimalNumericKind` and `PrimitiveConverter.casting`); `startOrNull` has since been
+  merged into `DateRangeKind.start`, which gives null where a text does not parse. Pass.
 - **Test-driven development**: each story starts with failing tests over the shared corpus. Pass.
 - **Java conventions**: Google style through spotless, `final`, Jakarta nullability annotations, one
   top-level class per file, `Optional` and `Stream` composition, logic outside function providers.
   Pass.
 - **Module boundaries**: the check lives in `io`, which `library-api` already depends on. The stored
   type of each annotation field is added to `fhir-schema`, where the annotation kinds live. Pass.
-- **Only strictly necessary code**: the throwing date bounds and `StoredDecimal.decodable` are removed,
-  not kept beside the new behaviour. Pass.
+- **Only strictly necessary code**: the throwing date bounds are merged into the non-throwing `start` and
+  `end`, and `StoredDecimal.decodable` is removed, neither kept beside the new behaviour. Pass.
 - **Test-expectation approval**: changing YAML, FHIRPath-layer and SQL on FHIR expectations needs owner
   approval. The tasks that do so are marked. Pass.
 
@@ -137,7 +140,7 @@ fhirpath/src/main/java/au/csiro/pathling/
 ├── fhirpath/column/ResourceRepresentation.java  # traverseStored drops the nulls isElement filtered.
 ├── fhirpath/column/ColumnRepresentation.java  # traverseExtension and traverseChoice drop their nulls.
 ├── fhirpath/column/SystemDateTime.java  # tryFromText moves to the merged bounds (T026).
-├── fhirpath/comparison/TemporalComparator.java, StoredDecimalComparator.java  # Invalid values keyed by text.
+├── fhirpath/comparison/TemporalComparator.java, StoredDecimalComparator.java  # Deduplication by equality (R26).
 ├── fhirpath/function/provider/ConversionLogic.java, ValidationLogic.java
 ├── fhirpath/collection/DecimalCollection.java    # toString and SQL on FHIR output.
 ├── fhirpath/collection/DateCollection.java, DateTimeCollection.java, TimeCollection.java  # toString of an invalid value.

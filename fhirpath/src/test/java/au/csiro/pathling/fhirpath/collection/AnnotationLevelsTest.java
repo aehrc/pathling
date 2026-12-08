@@ -63,8 +63,9 @@ import org.springframework.beans.factory.annotation.Autowired;
  *
  * <p>At each level an operation that reads an annotation gives the same results either way, reads
  * the stored annotation where it is present, so that the plan over annotated data computes none,
- * and computes it over unannotated data. Where only the value is output, nothing is computed over
- * either.
+ * and computes it over unannotated data. A date that is only output computes its range in the same
+ * way, to leave out an invalid value (FR-017a). Where only a quantity's code is output, nothing is
+ * computed over either.
  */
 @SpringBootUnitTest
 @TestInstance(Lifecycle.PER_CLASS)
@@ -79,8 +80,7 @@ class AnnotationLevelsTest {
    * number decoded from its text.
    */
   private static final Pattern COMPUTATION =
-      Pattern.compile(
-          "date_(start|end)(_or_null)?\\(|quantity_canonical_(code|value_exact)\\(|try_cast\\(");
+      Pattern.compile("date_(start|end)\\(|quantity_canonical_(code|value_exact)\\(|try_cast\\(");
 
   private static final List<String> OBSERVATIONS =
       List.of(
@@ -216,7 +216,7 @@ class AnnotationLevelsTest {
   }
 
   @Nonnull
-  Stream<Arguments> outputs() {
+  Stream<Arguments> dateOutputs() {
     return Stream.of(
         arguments("Observation", "effectiveDateTime", List.of("o1=[2020-03]", "o2=[2018-01-01]")),
         arguments(
@@ -230,7 +230,27 @@ class AnnotationLevelsTest {
         arguments(
             "MedicationRequest",
             "dosageInstruction.timing.event",
-            List.of("m1=[2020-01-01, 2020-02, 2017]", "m2=[2016-05-05T10:00:00Z]")),
+            List.of("m1=[2020-01-01, 2020-02, 2017]", "m2=[2016-05-05T10:00:00Z]")));
+  }
+
+  @ParameterizedTest(name = "{1}")
+  @MethodSource("dateOutputs")
+  void anOutputDateComputesItsRangeOnlyOverUnannotatedData(
+      @Nonnull final String resourceType,
+      @Nonnull final String expression,
+      @Nonnull final List<String> expected) {
+    final Dataset<Row> overRead = view(read, resourceType, expression);
+    final Dataset<Row> overAnnotated = view(annotated, resourceType, expression);
+    assertThat(viewRows(overRead)).containsExactlyInAnyOrderElementsOf(expected);
+    assertThat(viewRows(overAnnotated)).containsExactlyInAnyOrderElementsOf(expected);
+    // The range decides whether the date is valid, so it is computed where it is not stored.
+    assertThat(computes(overRead)).isTrue();
+    assertThat(computes(overAnnotated)).isFalse();
+  }
+
+  @Nonnull
+  Stream<Arguments> quantityCodeOutputs() {
+    return Stream.of(
         arguments("Observation", "valueQuantity.code", List.of("o1=[g]", "o2=[g]")),
         arguments(
             "Observation", "component.value.ofType(Quantity).code", List.of("o1=[g, mg]", "o2=[]")),
@@ -241,7 +261,7 @@ class AnnotationLevelsTest {
   }
 
   @ParameterizedTest(name = "{1}")
-  @MethodSource("outputs")
+  @MethodSource("quantityCodeOutputs")
   void aValueThatIsOnlyOutputComputesNothing(
       @Nonnull final String resourceType,
       @Nonnull final String expression,

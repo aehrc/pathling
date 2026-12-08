@@ -318,12 +318,12 @@ class AnnotatedTypesParityTest {
         Arguments.of("(1.5 | valueQuantity.value).count()", List.of("o1=2", "o2=2")),
         Arguments.of("(valueQuantity.value | 10).count()", List.of("o1=1", "o2=2")),
         Arguments.of("(10 | valueQuantity.value).count()", List.of("o1=1", "o2=2")),
-        // A stored decimal's string is its stored text; a computed one's is its number.
-        Arguments.of("valueQuantity.value.toString()", List.of("o1=10", "o2=1.0000001")),
-        Arguments.of("component.valueQuantity.value[2].toString()", List.of("o1=1.00", "o2=null")),
+        // A decimal's string renders its System.Decimal number, whether it is stored or computed.
+        Arguments.of("valueQuantity.value.toString()", List.of("o1=10", "o2=1")),
+        Arguments.of("component.valueQuantity.value[2].toString()", List.of("o1=1", "o2=null")),
         Arguments.of(
             "(component.valueQuantity.value[1] | component.valueQuantity.value[2]).toString()",
-            List.of("o1=1.0", "o2=null")),
+            List.of("o1=1", "o2=null")),
         Arguments.of("(valueQuantity.value | 1.5).first().toString()", List.of("o1=10", "o2=1")),
         Arguments.of("(1.5 | valueQuantity.value)[1].toString()", List.of("o1=10", "o2=1")),
         Arguments.of("(1.0 | 1.00).count()", List.of("o1=1", "o2=1")),
@@ -356,10 +356,9 @@ class AnnotatedTypesParityTest {
   }
 
   /**
-   * A stored decimal whose number the engine's System.Decimal cannot hold is absent where it is
-   * singular, and a null item under a repeating parent, as decoding its text alone gave before the
-   * element held its text; and a stored quantity without a code has no System form, so it does not
-   * convert to a unit (FHIR R4 FHIRPath binding, §2.9.1.3).
+   * A stored decimal whose number the engine's System.Decimal cannot hold is an element that
+   * converts to empty, singular or under a repeating parent; and a stored quantity without a code
+   * has no System form, so it does not convert to a unit (FHIR R4 FHIRPath binding, §2.9.1.3).
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("edgeCases")
@@ -372,11 +371,11 @@ class AnnotatedTypesParityTest {
   @Nonnull
   Stream<Arguments> edgeCases() {
     return Stream.of(
-        Arguments.of("valueQuantity.value.exists()", List.of("o3=false", "o4=true")),
-        Arguments.of("valueQuantity.value.count()", List.of("o3=0", "o4=1")),
+        Arguments.of("valueQuantity.value.exists()", List.of("o3=true", "o4=true")),
+        Arguments.of("valueQuantity.value.count()", List.of("o3=1", "o4=1")),
         Arguments.of("valueQuantity.value = 1", List.of("o3=null", "o4=false")),
         Arguments.of("component.valueQuantity.value.count()", List.of("o3=2", "o4=0")),
-        Arguments.of("component.valueQuantity.value[0].exists()", List.of("o3=false", "o4=false")),
+        Arguments.of("component.valueQuantity.value[0].exists()", List.of("o3=true", "o4=false")),
         Arguments.of(
             "component.valueQuantity.value.where($this > 1).count()", List.of("o3=1", "o4=0")),
         Arguments.of("valueQuantity.where(code.empty()).exists()", List.of("o3=false", "o4=true")),
@@ -384,11 +383,12 @@ class AnnotatedTypesParityTest {
             "valueQuantity.where(code.empty()).toQuantity('mg').exists()",
             List.of("o3=false", "o4=false")),
         // The null item of a repeating decimal that does not decode, through deduplication,
-        // ordering, combining and its string form.
+        // ordering, combining and its string form. Combined with a computed value it is left out,
+        // as it is where it is singular (research R38).
         Arguments.of("component.valueQuantity.value.distinct().count()", List.of("o3=2", "o4=0")),
         Arguments.of("component.valueQuantity.value.isDistinct()", List.of("o3=true", "o4=true")),
-        Arguments.of("(component.valueQuantity.value | 2).count()", List.of("o3=2", "o4=1")),
-        Arguments.of("component.valueQuantity.value.combine(2).count()", List.of("o3=3", "o4=1")),
+        Arguments.of("(component.valueQuantity.value | 2).count()", List.of("o3=1", "o4=1")),
+        Arguments.of("component.valueQuantity.value.combine(2).count()", List.of("o3=2", "o4=1")),
         Arguments.of("component.valueQuantity.value[0] < 3", List.of("o3=null", "o4=null")),
         Arguments.of(
             "component.valueQuantity.value[0] < component.valueQuantity.value[1]",
@@ -397,11 +397,12 @@ class AnnotatedTypesParityTest {
         Arguments.of("component.valueQuantity.value[1].toString()", List.of("o3=2", "o4=null")),
         // A quantity whose value does not decode has no canonical form and no System form, so it
         // is neither compared nor merged as a quantity without a value: it is absent where it is
-        // singular, and a null item under a repeating parent, as its value is.
+        // singular, a null item under a repeating parent, as its value is, and left out when
+        // combined with a computed quantity.
         Arguments.of("valueQuantity > 1 'g'", List.of("o3=null", "o4=null")),
         Arguments.of("(valueQuantity | 1 'g').count()", List.of("o3=1", "o4=2")),
         Arguments.of("component.valueQuantity.distinct().count()", List.of("o3=2", "o4=0")),
-        Arguments.of("(component.valueQuantity | 2 'g').count()", List.of("o3=2", "o4=1")),
+        Arguments.of("(component.valueQuantity | 2 'g').count()", List.of("o3=1", "o4=1")),
         Arguments.of(
             "component.valueQuantity.where($this < 3 'g').count()", List.of("o3=1", "o4=0")));
   }

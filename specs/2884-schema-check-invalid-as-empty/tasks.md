@@ -18,7 +18,7 @@ expectations need owner approval before they are committed; those tasks say "own
 | 1a  | Setup, foundation, and US1's `SchemaCheck` from schemas | T002–T006, T010, T011, T051     | —          |
 | 1b  | US1: the check in every reader and source               | T007–T009, T012–T016, T052–T055 | PR 1a      |
 | 2   | US5 (invalid values are elements)                       | T017–T024, T026–T031, T033      | PR 1b      |
-| 3   | US3 and US4 (values and null positions)                 | T034–T038, T040–T043            | PR 2       |
+| 3   | US3 and US4 (values and null positions)                 | T034–T038, T040–T043, T056      | PR 2       |
 | 4   | US2 (documentation) and the final phase                 | T044–T050                       | PR 3       |
 
 Each PR targets `release/11.0.0` from a branch off `issue/2884`. A PR is split if it would change more
@@ -236,27 +236,27 @@ of its T024 and T025, and its moved lines of T049.
 
 ### Tests ⚠️ write first, confirm failing
 
-- [ ] T017 [P] [US5] Test that `compute`, `start` and `end` give null for `2020-02-30`, `garbage`, `""`
+- [x] T017 [P] [US5] Test that `compute`, `start` and `end` give null for `2020-02-30`, `garbage`, `""`
       and `2020-01-01T25:00`, and never throw, in
       `fhir-schema/src/test/java/au/csiro/pathling/schema/annotation/kinds/DateRangeKindTest.java`
       (FR-011).
-- [ ] T018 [P] [US5] Test that both time boundary functions give null for `25:61:00` and `abc` in
+- [x] T018 [P] [US5] Test that both time boundary functions give null for `25:61:00` and `abc` in
       `fhirpath/…/sql/misc/TimeBoundaryTest.java` (FR-011).
-- [ ] T019 [P] [US5] Test that a quantity with an invalid value, or a unit UCUM does not know, gets null
+- [x] T019 [P] [US5] Test that a quantity with an invalid value, or a unit UCUM does not know, gets null
       annotations and does not throw, in
       `fhir-schema/src/test/java/au/csiro/pathling/schema/annotation/kinds/QuantityCanonicalKindTest.java`
       (FR-015.4). This is a pinning test, expected to pass when first run: `UcumUnits.canonicalize`
       already catches `RuntimeException` (`UcumUnits.java:83`), so no implementation task follows it.
-- [ ] T020 [P] [US5] Test that ingest stores an invalid date or decimal as received with null annotations,
+- [x] T020 [P] [US5] Test that ingest stores an invalid date or decimal as received with null annotations,
       in `io/…/io/NonConformantIngestTest.java` (US3 scenario 3, FR-016).
-- [ ] T021 [P] [US5] Test US5 scenarios 1 to 5 and 8, and a valid decimal beyond `DECIMAL(38,6)` that
+- [x] T021 [P] [US5] Test US5 scenarios 1 to 5 and 8, and a valid decimal beyond `DECIMAL(38,6)` that
       exists and is empty on conversion (R29), over T004's tables, each with and without
       annotations giving identical answers, in `fhirpath/…/test/NonConformantQueryTest.java`. Cover every
       conversion over an invalid value, not only the identity one: `toDateTime()` and
       `convertsToDateTime()` of an invalid date, `toInteger()` and `toQuantity()` of an invalid decimal,
       and the rest of the `toX()` family. Assert also the answer a stored annotation that is null beside a
       valid date, or that disagrees with it, implies (FR-012, FR-015, FR-016, SC-004; owner approval).
-- [ ] T022 [US5] Test `distinct()`, `isDistinct()` and `union` (invalid values keyed by stored text, and
+- [x] T022 [US5] _(Its deduplication expectations change in T056.)_ Test `distinct()`, `isDistinct()` and `union` (invalid values keyed by stored text, and
       null values backed by metadata by one key: `distinct().count()` of the stored values
       `2020-13-45`, `2020-13-45`, `abc`, null, null and `2020-01-01` is 4 where both nulls carry
       extensions and metadata is stored, and 3 without the metadata), `intersect` and `exclude` (an
@@ -266,9 +266,13 @@ of its T024 and T025, and its moved lines of T049.
       equivalent to `{}`), over invalid dates, timed
       and untimed, and invalid decimals, and `is`, `as` and `ofType`, in
       `fhirpath/…/test/NonConformantQueryTest.java` (FR-015.2, FR-015.3; owner approval).
-- [ ] T023 [P] [US5] Test that a `birthdate` search over an invalid value does not match and succeeds, in
-      `fhirpath/…/search/NonConformantSearchTest.java` (US5 scenario 7).
-- [ ] T024 [P] [US5] Test US5 scenario 6 for dates, times and decimals, with no `sqlType`, with a `DATE`
+      Done without `intersect`, `exclude` and `~`, which Pathling does not implement; their rule applies
+      when they are implemented, and is not pinned until then.
+- [x] T023 [P] [US5] Test that a `birthdate` search over an invalid value does not match and succeeds, in
+      `fhirpath/…/search/NonConformantSearchTest.java` (US5 scenario 7). The test searches a valid value,
+      `birthdate=2020`, over stored invalid ones, because an invalid search value is rejected when the
+      query is built.
+- [x] T024 [P] [US5] Test US5 scenario 6 for dates, times and decimals, with no `sqlType`, with a `DATE`
       or numeric `sqlType`, and selecting `toString()`, in `fhirpath/…/projection/ProjectedColumnTest.java`.
       An invalid value gives NULL in a singular column and is left out of a `collection: true` one, so the
       decimals `1.5` and `abc` give `["1.5"]`, and the dates `["2020-01-01", "2020-02-30"]` give
@@ -283,21 +287,23 @@ of its T024 and T025, and its moved lines of T049.
 
 ### Implementation
 
-- [ ] T026 [US5] Make `compute`, `start` and `end` give null on text that does not parse, and remove the
+- [x] T026 [US5] Make `compute`, `start` and `end` give null on text that does not parse, and remove the
       `…OrNull` variants, moving their callers (`SystemDateTime.tryFromText`, `ValidationLogic`) to the
       merged methods, in
       `fhir-schema/src/main/java/au/csiro/pathling/schema/annotation/kinds/DateRangeKind.java` (FR-011).
-- [ ] T027 [P] [US5] Return null on invalid input in
+- [x] T027 [P] [US5] Return null on invalid input in
       `fhirpath/src/main/java/au/csiro/pathling/sql/misc/LowBoundaryForTime.java` and
-      `HighBoundaryForTime.java` (FR-011).
-- [ ] T028 [US5] Stop removing decimals that do not decode: drop `StoredDecimal.decodable` and its uses in
+      `HighBoundaryForTime.java` (FR-011). A leap second, such as `23:59:60`, is valid input, taken as the
+      second before it in `fhirpath/…/fhirpath/FhirPathTime.java` (R37; owner approval for the changed
+      `FhirPathTimeTest` expectation).
+- [x] T028 [US5] Stop removing decimals that do not decode: drop `StoredDecimal.decodable` and its uses in
       `DefaultRepresentation.storedValues` and `traverseStored`, in
       `fhirpath/src/main/java/au/csiro/pathling/fhirpath/column/DefaultRepresentation.java` and
       `StoredDecimal.java`. Remove with it the code that only served the removal: the decimal-only branch
       of `traverseStored` (`DefaultRepresentation.java:214-230`), the null-item filter in
       `DecimalCollection.toEngineForm` (`:221-240`), and the passage of `StoredDecimal`'s class comment
       that describes it. A decimal beyond `DECIMAL(38,6)` becomes an element too (FR-012, R29).
-- [ ] T029 [US5] Give empty for `toString()` of an invalid date, dateTime, time or decimal, the rendered
+- [x] T029 [US5] Give empty for `toString()` of an invalid date, dateTime, time or decimal, the rendered
       number for a valid stored decimal, `1.50` giving `1.5` (`DecimalCollection.asStringPath`, R25), and
       empty for every `toX()` of an invalid value, with `convertsToX()` false. This covers the
       conversions to other types as well as the identity one: `ConversionLogic.isStoredNumber`
@@ -316,13 +322,13 @@ of its T024 and T025, and its moved lines of T049.
       `ValidationLogic.java`, and `DecimalCollection.java`, `DateCollection.java`,
       `DateTimeCollection.java` and `TimeCollection.java` in `fhirpath/…/fhirpath/collection/`
       (FR-015.1).
-- [ ] T030 [US5] Key an invalid value by its stored text in deduplication (R26): a timed date whose bounds
+- [x] T030 [US5] _(Superseded by T056.)_ Key an invalid value by its stored text in deduplication (R26): a timed date whose bounds
       are null falls back to its text in `TemporalComparator.dateKey` (an untimed date is keyed by text
       already), and a decimal whose number is null falls back to its text in
       `StoredDecimalComparator.deduplicationKey`, each kept apart from a valid value's key, in
       `fhirpath/…/fhirpath/comparison/TemporalComparator.java` and
       `fhirpath/…/fhirpath/comparison/StoredDecimalComparator.java` (FR-015.3).
-- [ ] T031 [US5] Output the stored text of every valid stored decimal the System decimal holds, and
+- [x] T031 [US5] Output the stored text of every valid stored decimal the System decimal holds, and
       leave out an invalid one or one beyond `DECIMAL(38,6)`, which has no System value, singular and in
       array output, in `DecimalCollection.toExternalValue` (`DecimalCollection.java:312`), the SQL on FHIR
       output (FR-017, FR-017a, R28, R29). Only `toExternalValue` changes. `getOutputColumn`
@@ -332,7 +338,7 @@ of its T024 and T025, and its moved lines of T049.
       so every DSL test over a stored decimal. List the expectations this changes for the owner before
       changing them.
 - T032 (removed). FR-016a is dropped (R21, owner, 2026-12-03), so there is no guard on choice elements.
-- [ ] T033 [US5] Run every suite and update the expectations that pinned the stored text of `toString()`
+- [x] T033 [US5] Run every suite and update the expectations that pinned the stored text of `toString()`
       or the removal of invalid and out-of-range decimals, or SQL on FHIR decimal output. List the
       expected changes for the owner first, starting with
       `PrimitiveMetadataTest.aRepeatingDateTimeOrDecimalWithoutAValue`
@@ -445,6 +451,15 @@ primitive metadata stored and not stored (R31).
       extension-backed null gives 2 (FR-013, R31). `UnnestingSelection` and `RepeatSelection` need no
       change.
 
+- [ ] T056 [US5] Deduplicate by equality (R26, FR-015.3; owner, 2026-12-08): remove the stored-text
+      fallback from `TemporalComparator.dateKey` and `StoredDecimalComparator.deduplicationKey`, and the
+      shared key of null values backed by metadata, so that a deduplication key is used only where it
+      agrees with `=`, and an item that compares as empty is never a duplicate. Change the expectations
+      T022 set: `distinct().count()` of the stored values `2020-13-45`, `2020-13-45`, `abc`, null, null and
+      `2020-01-01` is 6 with metadata stored and 4 without, and `[abc, abc]` gives `distinct().count()` 2
+      and `isDistinct()` true, over unannotated and annotated data (owner approval given). Supersedes T030.
+      Closes #3087 as intended behaviour.
+
 **Checkpoint**: US3 and US4 complete. Null positions are dropped at every level, and a null value backed
 by metadata is an item exactly where the metadata is stored.
 
@@ -463,7 +478,9 @@ by metadata is an item exactly where the metadata is stored.
       tool (FR-006); a defined schema that is not a PoF schema refused, contrasted with the silent drop of
       content a defined schema has no field for (#2881's moved T049 lines); canonicalising to remove
       undescribed fields; decimals under a defined schema; invalid values and decimals beyond
-      `DECIMAL(38,6)`; null positions, by the three rules of FR-013 with the worked examples FR-021
+      `DECIMAL(38,6)`, including that they count towards cardinality before a single item converts
+      (FR-012), are left out where combined with a computed value (R38), and are never duplicates
+      (FR-015.3); null positions, by the three rules of FR-013 with the worked examples FR-021
       lists, including that positions depend on whether the stored data carries the metadata; SQL on
       FHIR columns, which leave out invalid values and decimals beyond `DECIMAL(38,6)` (R29) and give any
       other valid stored decimal as its stored text, including the text JSON ingest stores through a
@@ -475,6 +492,8 @@ by metadata is an item exactly where the metadata is stored.
       describe the same behaviour: `site/docs/libraries/running-queries.md`, the FHIRPath documentation
       under `site/docs/fhirpath/`, the Python and R docstrings for decimal columns and `toString()`, and
       the canonicalisation entry of `CONTEXT.md` (`:118-121`), beside which the schema check is defined.
+      Correct the docstring at `lib/python/pathling/context.py:897` too: a refused read raises
+      `pyspark.errors.IllegalArgumentException`, not a `Py4JJavaError` wrapping one (#3075 review).
 - [ ] T046 [US2] Rewrite FR-063 in `specs/001-parquet-on-fhir/spec.md`, keeping FR-016's exception 3 and
       noting that the option decides whether a null value backed by metadata is an item (FR-020);
       mark `specs/001-parquet-on-fhir/issues/31-engine-trust-mode.md` as superseded by this

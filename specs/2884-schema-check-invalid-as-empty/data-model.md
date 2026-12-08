@@ -69,10 +69,10 @@ A value of a parsed-text type that does not parse (FR-012). Dates, dateTimes and
 | `is`, `as`, `ofType`                                     | A value of its FHIR type                                                                                     |
 | Comparison, equality, arithmetic, date functions, search | Empty; a search does not match                                                                               |
 | `toString()`, `toX()`                                    | Empty; `convertsToX()` is false                                                                              |
-| `intersect`, `exclude`                                   | Matches nothing                                                                                              |
+| `intersect`, `exclude`                                   | Matches nothing (not yet implemented in Pathling)                                                            |
 | `in`, `contains`                                         | Item side: empty. Collection side: matches nothing, so `'2020-02-30' in birthDate.toString()` is false (R26) |
-| `~`                                                      | Empty, so equivalent to `{}` (R26)                                                                           |
-| `distinct()`, `isDistinct()`, `union`                    | Keyed by stored text (R26)                                                                                   |
+| `~`                                                      | Empty, so equivalent to `{}` (R26; not yet implemented in Pathling)                                          |
+| `distinct()`, `isDistinct()`, `union`                    | Never a duplicate: compares as empty, and items are deduplicated by `=` (R26)                                |
 | SQL on FHIR column, no `sqlType`                         | NULL where singular; left out of a `collection: true` column (FR-017a)                                       |
 | SQL on FHIR column with an `sqlType`                     | NULL (`try_cast`)                                                                                            |
 | Written to JSON                                          | A decimal: a JSON string holding its text, such as `"abc"` (FR-010a)                                         |
