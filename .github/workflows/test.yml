@@ -18,6 +18,7 @@ jobs:
     outputs:
       core: ${{ steps.filter.outputs.core }}
       modules: ${{ steps.affected.outputs.modules }}
+      suites: ${{ steps.affected.outputs.suites }}
       python: ${{ steps.affected.outputs.python }}
       r: ${{ steps.affected.outputs.r }}
       affected: ${{ steps.affected.outputs.affected }}
@@ -54,6 +55,7 @@ jobs:
               - 'config/**'
               - 'sql-on-fhir'
               - '.github/workflows/test.yml'
+              - '.github/test-shards.json'
               - '.github/actions/**'
               - '.github/scripts/**'
             utilities: ['utilities/**']
@@ -115,6 +117,13 @@ jobs:
             fi
           done <<<"${graph}"
           echo "modules=[$(IFS=,; echo "${modules[*]}")]" >> "${GITHUB_OUTPUT}"
+          # A module listed in the shard table runs as one job per shard, and any other module as a
+          # single job. The shards of a module together run every one of its test classes, as each
+          # shard either includes a set of classes or excludes the sets that the others include.
+          echo "suites=$(IFS=,; echo "[${modules[*]}]" | jq --compact-output \
+            --slurpfile shards .github/test-shards.json \
+            '[.[] as $m | ($shards[0][$m] // [{}])[] |
+              {module: $m, shard: "", include: "", exclude: ""} + .]')" >> "${GITHUB_OUTPUT}"
           echo "python=${python}" >> "${GITHUB_OUTPUT}"
           echo "r=${r}" >> "${GITHUB_OUTPUT}"
           echo "affected=${affected[*]}" >> "${GITHUB_OUTPUT}"
@@ -220,7 +229,7 @@ jobs:
           if-no-files-found: error
 
   test-core:
-    name: Test ${{ matrix.module }}
+    name: Test ${{ matrix.module }}${{ matrix.shard != '' && format(' ({0})', matrix.shard) || '' }}
     runs-on: ubuntu-latest
     needs: detect-changes
     if: needs.detect-changes.outputs.modules != '[]'
@@ -230,7 +239,9 @@ jobs:
       # Report every module's result, rather than cancelling the siblings on the first failure.
       fail-fast: false
       matrix:
-        module: ${{ fromJSON(needs.detect-changes.outputs.modules) }}
+        include: ${{ fromJSON(needs.detect-changes.outputs.suites) }}
+    env:
+      REPORTS: reports-${{ matrix.module }}${{ matrix.shard != '' && format('-{0}', matrix.shard) || '' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -251,11 +262,52 @@ jobs:
           -pl ${{ matrix.module }} -am
         timeout-minutes: 20
 
+      # A shard selects its classes through Surefire's include and exclude files, which add to the
+      # patterns configured in the module's POM rather than replacing them, as -Dtest would. An
+      # include entry that ends in a slash stands for every test class in that package and below,
+      # by Surefire's default test class name patterns.
+      - name: Select the shard's test classes
+        if: matrix.shard != ''
+        env:
+          INCLUDE: ${{ matrix.include }}
+          EXCLUDE: ${{ matrix.exclude }}
+        run: |
+          : > "${RUNNER_TEMP}/includes.txt"
+          for entry in ${INCLUDE}; do
+            case "${entry}" in
+              */) printf '%s\n' "${entry}**/Test*.java" "${entry}**/*Test.java" \
+                    "${entry}**/*Tests.java" "${entry}**/*TestCase.java" ;;
+              *) printf '%s\n' "${entry}" ;;
+            esac >> "${RUNNER_TEMP}/includes.txt"
+          done
+          printf '%s\n' ${EXCLUDE} > "${RUNNER_TEMP}/excludes.txt"
+          args=()
+          if [ -s "${RUNNER_TEMP}/includes.txt" ]; then
+            args+=("-Dsurefire.includesFile=${RUNNER_TEMP}/includes.txt")
+          fi
+          if [ -s "${RUNNER_TEMP}/excludes.txt" ]; then
+            args+=("-Dsurefire.excludesFile=${RUNNER_TEMP}/excludes.txt")
+          fi
+          echo "SHARD_ARGS=${args[*]}" >> "${GITHUB_ENV}"
+          tail -n +1 "${RUNNER_TEMP}"/includes.txt "${RUNNER_TEMP}"/excludes.txt
+
       - name: Run tests
         run: |
           mvn --batch-mode verify \
-          -pl ${{ matrix.module }}
+          -pl ${{ matrix.module }} ${SHARD_ARGS:-}
         timeout-minutes: 40
+
+      # A shard's coverage is partial, so only its execution data is kept, under the shard's name.
+      # The SonarCloud job merges the shards' data and generates the module's reports from it.
+      - name: Keep the shard's coverage data
+        if: always() && matrix.shard != ''
+        run: |
+          target="${{ matrix.module }}/target"
+          if [ -e "${target}/jacoco.exec" ]; then
+            mkdir -p "${target}/jacoco-shards"
+            mv "${target}/jacoco.exec" "${target}/jacoco-shards/${{ matrix.shard }}.exec"
+          fi
+          rm -rf "${target}/site/jacoco" "${target}/site/jacoco-aggregate"
 
       # The coverage and report files are collected into a single archive so that the SonarCloud job
       # can restore them at their original paths. Uploading them directly would strip the leading
@@ -267,6 +319,7 @@ jobs:
         run: |
           paths=()
           for path in "${{ matrix.module }}/target/jacoco.exec" \
+                      "${{ matrix.module }}/target/jacoco-shards" \
                       "${{ matrix.module }}/target/site/jacoco" \
                       "${{ matrix.module }}/target/site/jacoco-aggregate" \
                       "${{ matrix.module }}/target/surefire-reports"; do
@@ -278,14 +331,14 @@ jobs:
             echo "::warning::No test reports or coverage were produced."
             exit 0
           fi
-          tar --create --file "reports-${{ matrix.module }}.tar" "${paths[@]}"
+          tar --create --file "${REPORTS}.tar" "${paths[@]}"
 
       - name: Save test reports and coverage
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: reports-${{ matrix.module }}
-          path: reports-${{ matrix.module }}.tar
+          name: ${{ env.REPORTS }}
+          path: ${{ env.REPORTS }}.tar
           if-no-files-found: warn
 
   test-python:
@@ -428,6 +481,31 @@ jobs:
           tar --extract --file build-output.tar
           mkdir -p ~/.m2/repository
           tar --extract --file pathling-repository.tar --directory ~/.m2/repository
+
+      # A module whose tests ran in shards has one execution data file per shard. They are merged,
+      # and the module's own report generated from the result. Its aggregate report is not, because
+      # in a reactor of several modules it covers sources that SonarCloud cannot match to the
+      # module; it is regenerated with every other module's after the analysis.
+      - name: Merge sharded coverage
+        run: |
+          modules=()
+          for shards in */target/jacoco-shards; do
+            [ -d "${shards}" ] || continue
+            modules+=("${shards%%/*}")
+          done
+          if [ ${#modules[@]} -eq 0 ]; then
+            exit 0
+          fi
+          # The command-line interface must match the version of the agent set in the root POM.
+          mvn --batch-mode dependency:copy \
+            -Dartifact=org.jacoco:org.jacoco.cli:0.8.12:jar:nodeps \
+            -DoutputDirectory="${RUNNER_TEMP}" -Dmdep.stripVersion=true
+          for module in "${modules[@]}"; do
+            java -jar "${RUNNER_TEMP}/org.jacoco.cli-nodeps.jar" merge \
+              "${module}"/target/jacoco-shards/*.exec \
+              --destfile "${module}/target/jacoco.exec"
+          done
+          mvn --batch-mode jacoco:report@report -pl "$(IFS=,; echo "${modules[*]}")"
 
       # The Scala source roots are registered by the build, which does not run in this job, so they
       # are registered first without compiling anything. The scanner skips the roots that this adds

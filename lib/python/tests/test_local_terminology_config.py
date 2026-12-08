@@ -29,7 +29,7 @@ import pytest
 from pyspark.sql import SparkSession
 
 from pathling import PathlingContext
-from pathling._version import __delta_version__, __java_version__, __scala_version__
+from tests.conftest import get_or_create_session
 
 PROJECT_ROOT = os.path.abspath(
     os.path.join(os.path.dirname(__file__), os.pardir, os.pardir, os.pardir)
@@ -43,14 +43,9 @@ FHIR_FIXTURES = os.path.join(
 def spark_session(request):
     """Creates a Spark session backed by the built library-runtime JAR."""
     logging.getLogger("java_gateway").setLevel(logging.ERROR)
-    spark = (
+    spark = get_or_create_session(
         SparkSession.builder.appName("pathling-local-terminology-config-test")
         .master("local[2]")
-        .config(
-            "spark.jars.packages",
-            f"au.csiro.pathling:library-runtime:{__java_version__},"
-            f"io.delta:delta-spark_{__scala_version__}:{__delta_version__}",
-        )
         .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
         .config(
             "spark.sql.catalog.spark_catalog",
@@ -58,7 +53,6 @@ def spark_session(request):
         )
         .config("spark.sql.warehouse.dir", mkdtemp())
         .config("spark.driver.memory", "4g")
-        .getOrCreate()
     )
     request.addfinalizer(lambda: spark.stop())
     return spark

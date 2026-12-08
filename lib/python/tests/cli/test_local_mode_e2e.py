@@ -39,10 +39,10 @@ from pyspark.sql import SparkSession
 from pytest import fixture
 
 from pathling import PathlingContext
-from pathling._version import __delta_version__, __java_version__, __scala_version__
 from pathling.cli import session as session_module
 from pathling.cli.main import cli
 from tests.cli.conftest import make_cli_runner
+from tests.conftest import get_or_create_session
 from tests.test_terminology_import import (
     PACKAGE_NAME,
     PACKAGE_VERSION,
@@ -74,14 +74,9 @@ HYPERTENSION = "1007001"
 def spark_session(request):
     """Creates a Spark session backed by the built library-runtime JAR."""
     logging.getLogger("java_gateway").setLevel(logging.ERROR)
-    spark = (
+    spark = get_or_create_session(
         SparkSession.builder.appName("pathling-cli-local-mode-e2e")
         .master("local[2]")
-        .config(
-            "spark.jars.packages",
-            f"au.csiro.pathling:library-runtime:{__java_version__},"
-            f"io.delta:delta-spark_{__scala_version__}:{__delta_version__}",
-        )
         .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
         .config(
             "spark.sql.catalog.spark_catalog",
@@ -89,7 +84,6 @@ def spark_session(request):
         )
         .config("spark.sql.warehouse.dir", mkdtemp())
         .config("spark.driver.memory", "4g")
-        .getOrCreate()
     )
     request.addfinalizer(lambda: spark.stop())
     return spark

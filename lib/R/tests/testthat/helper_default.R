@@ -13,6 +13,11 @@ def_spark <- function() {
         "spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension",
         "spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog",
         "spark.sql.catalogImplementation=hive",
+        # Skip Delta work that the tiny test tables do not need: snapshots over
+        # 50 partitions, checksum files and file statistics.
+        "spark.databricks.delta.snapshotPartitions=1",
+        "spark.databricks.delta.writeChecksumFile.enabled=false",
+        "spark.databricks.delta.stats.collect=false",
         sprintf("spark.sql.warehouse.dir=\'%s\'", temp_warehouse_dir)
       )
     )
