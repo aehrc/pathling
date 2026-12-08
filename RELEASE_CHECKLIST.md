@@ -5,7 +5,7 @@
 - [ ] Update SQL on FHIR repository pointer
 - [ ] Check that all changes have been adequately reflected in the
       documentation (`site/docs`)
-- [ ] Run Trivy and address any reported vulnerabilities (see `./.claude/commands/trivy-scan.md`)
+- [ ] Run Trivy and address any reported vulnerabilities (see `./.claude/skills/trivy-scan/SKILL.md`)
 - [ ] Get all tests and checks passing on CI ("Pre-release" workflow)
 - [ ] Check the status of the Quality Gate on
       [SonarCloud](https://sonarcloud.io/project/branches_list?id=aehrc_pathling)
@@ -83,7 +83,7 @@ Versioning. Its Docker image is published to GitHub Container Registry
 - [ ] Check that all changes have been adequately reflected in the documentation
       (`site/server-docs`)
 - [ ] Run Trivy against both the server and UI and address any reported
-      vulnerabilities (see `./.claude/commands/trivy-scan.md`)
+      vulnerabilities (see `./.claude/skills/trivy-scan/SKILL.md`)
 - [ ] Get all tests and checks passing on CI ("Server pre-release" workflow,
       triggered by pushing to the `release/server/*` branch). A successful build
       publishes a SNAPSHOT Docker image tagged with the project version.
