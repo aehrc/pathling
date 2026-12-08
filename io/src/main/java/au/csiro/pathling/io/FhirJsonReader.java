@@ -40,16 +40,18 @@ import org.apache.spark.sql.types.StructType;
  *
  * <p>Types, cardinality and field order come from the definitions, and what the text carries
  * decides only which elements are present (FR-008, FR-012). Text that is not JSON at all fails the
- * read. A read without a schema checks the schema Spark infers against the definitions before any
- * row is stored, and fails where it does not comply (FR-004); a field that holds only {@code null},
- * {@code []}, {@code {}} or {@code ""} in every row is left out of it, and so is absent (R18, R36).
- * A read with a defined schema checks that schema instead. Every read parses in Spark's fail-fast
- * mode. Under a defined schema, a value of the wrong JSON type or shape for a field that is not
- * stored as text fails the read while it runs, while a field stored as text keeps any JSON value as
- * its JSON text (FR-008). Without one, {@code ""} beside numeric or boolean content fails it while
- * it runs (R36). Beyond that, no value fails the read: each is converted with a safe cast, a value
- * its stored type cannot hold is absent, and an invalid value of a parsed-text type is stored as
- * received (FR-009, FR-010, FR-012). Nothing is reported about the content (FR-018).
+ * read, as does text that Spark's JSON reader accepts only leniently by default: a single-quoted
+ * name or string, and a {@code NaN} or {@code Infinity} number. A read without a schema checks the
+ * schema Spark infers against the definitions before any row is stored, and fails where it does not
+ * comply (FR-004); a field that holds only {@code null}, {@code []}, {@code {}} or {@code ""} in
+ * every row is left out of it, and so is absent (R18, R36). A read with a defined schema checks
+ * that schema instead. Every read parses in Spark's fail-fast mode. Under a defined schema, a value
+ * of the wrong JSON type or shape for a field that is not stored as text fails the read while it
+ * runs, while a field stored as text keeps any JSON value as its JSON text (FR-008). Without one,
+ * {@code ""} beside numeric or boolean content fails it while it runs (R36). Beyond that, no value
+ * fails the read: each is converted with a safe cast, a value its stored type cannot hold is
+ * absent, and an invalid value of a parsed-text type is stored as received (FR-009, FR-010,
+ * FR-012). Nothing is reported about the content (FR-018).
  *
  * <p>Every resource read in one call is of that one type. This is not checked: a document of
  * another type is read as though it were of the named type, so its schema is checked, and its
@@ -72,11 +74,20 @@ public final class FhirJsonReader implements FhirFormatReader {
   @Nonnull private static final String READ_MODE = "mode";
 
   /**
-   * Content that is not JSON at all fails the read, unlike content the definitions do not describe,
-   * which is ignored. Reading it leniently would yield a row of nulls in place of a resource, which
-   * is a silent truncation rather than an ignored field.
+   * Content that is not JSON at all fails the read. Reading it leniently would yield a row of nulls
+   * in place of a resource, which is a silent truncation.
    */
   @Nonnull private static final String FAIL_FAST = "FAILFAST";
+
+  /**
+   * The options every parse of JSON is made with: fail-fast, and strict where Spark's JSON reader
+   * is lenient by default, so that single quotes and the non-numeric numbers {@code NaN} and {@code
+   * Infinity}, which JSON does not allow, fail the read. Spark's other lenient options, such as
+   * comments, unquoted field names, leading zeros and backslash escapes, are off by default.
+   */
+  @Nonnull
+  private static final Map<String, String> PARSE_OPTIONS =
+      Map.of(READ_MODE, FAIL_FAST, "allowSingleQuotes", "false", "allowNonNumericNumbers", "false");
 
   /**
    * The reader option that leaves out of an inferred schema a field holding only {@code null},
@@ -295,7 +306,7 @@ public final class FhirJsonReader implements FhirFormatReader {
     if (observed.fields().length > 0) {
       return documents;
     }
-    final Column parsed = functions.from_json(text, CHECKED, Map.of(READ_MODE, FAIL_FAST));
+    final Column parsed = functions.from_json(text, CHECKED, PARSE_OPTIONS);
     return documents.filter(parsed.isNull().or(parsed.isNotNull()));
   }
 
@@ -304,7 +315,7 @@ public final class FhirJsonReader implements FhirFormatReader {
   private static Column parse(@Nonnull final Column text, @Nonnull final StructType observed) {
     return observed.fields().length == 0
         ? functions.struct()
-        : functions.from_json(text, observed, Map.of(READ_MODE, FAIL_FAST));
+        : functions.from_json(text, observed, PARSE_OPTIONS);
   }
 
   /**
@@ -320,6 +331,6 @@ public final class FhirJsonReader implements FhirFormatReader {
 
   @Nonnull
   private static DataFrameReader json(@Nonnull final SparkSession session) {
-    return session.read().option(READ_MODE, FAIL_FAST).option(DROP_FIELD_IF_ALL_NULL, true);
+    return session.read().options(PARSE_OPTIONS).option(DROP_FIELD_IF_ALL_NULL, true);
   }
 }

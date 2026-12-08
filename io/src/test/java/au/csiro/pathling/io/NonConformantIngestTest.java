@@ -166,6 +166,45 @@ class NonConformantIngestTest {
   }
 
   /**
+   * JSON that Spark's reader accepts only leniently, a single-quoted name or string and a {@code
+   * NaN} number, is not well-formed JSON, and fails the read as malformed, with and without a
+   * defined schema.
+   */
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("leniencies")
+  void jsonAcceptedOnlyLenientlyFailsTheRead(
+      @Nonnull final String file, @Nonnull final String resourceType, @Nonnull final String ddl) {
+    final Exception inferred =
+        assertThrows(Exception.class, () -> ingest(file, resourceType).collectAsList());
+    final Exception defined =
+        assertThrows(
+            Exception.class,
+            () ->
+                TransformFixtures.fhirReader()
+                    .json()
+                    .read(resourceType, corpus(file), StructType.fromDDL(ddl))
+                    .collectAsList());
+
+    for (final Exception error : List.of(inferred, defined)) {
+      assertTrue(
+          Stream.iterate((Throwable) error, Objects::nonNull, Throwable::getCause)
+              .anyMatch(
+                  cause -> String.valueOf(cause.getMessage()).toLowerCase().contains("malformed")),
+          error::toString);
+    }
+  }
+
+  @Nonnull
+  static Stream<Arguments> leniencies() {
+    return Stream.of(
+        Arguments.of("values/single-quoted.ndjson", "Patient", "resourceType STRING, id STRING"),
+        Arguments.of(
+            "values/decimal-nan.ndjson",
+            "Observation",
+            "resourceType STRING, id STRING, valueQuantity STRUCT<value: STRING>"));
+  }
+
+  /**
    * US3 scenario 6: under a defined schema, an integer given as a string, as a decimal or beyond
    * its field fails the read, as Spark's fail-fast parse does.
    */
