@@ -18,6 +18,9 @@ def_spark <- function() {
         "spark.databricks.delta.snapshotPartitions=1",
         "spark.databricks.delta.writeChecksumFile.enabled=false",
         "spark.databricks.delta.stats.collect=false",
+        # The test data is a few rows, which 200 shuffle partitions, the default,
+        # would spread over as many tasks, run one at a time on the single core.
+        "spark.sql.shuffle.partitions=1",
         sprintf("spark.sql.warehouse.dir=\'%s\'", temp_warehouse_dir)
       )
     )
