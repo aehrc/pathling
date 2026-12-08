@@ -76,7 +76,7 @@ this list:
 ### The schema check
 
 The schema that a resource type is read with is compared with the schema the
-FHIR definitions give it, by one of three rules:
+FHIR definitions give it, by the rule for its kind:
 
 | Schema                                                                 | Rule                                                                    | A field the definitions do not describe | Annotation fields                                           |
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------- |
