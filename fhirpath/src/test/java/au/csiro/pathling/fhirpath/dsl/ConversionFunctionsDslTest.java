@@ -23,6 +23,8 @@ import static org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType.CODEABLECONCEPT
 import au.csiro.pathling.test.dsl.FhirPathDslTestBase;
 import au.csiro.pathling.test.dsl.FhirPathTest;
 import java.util.stream.Stream;
+import org.hl7.fhir.r4.model.InstantType;
+import org.hl7.fhir.r4.model.Observation;
 import org.junit.jupiter.api.DynamicTest;
 
 /**
@@ -251,6 +253,19 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testEquals(3.14, "3.14.toDecimal()", "toDecimal() returns decimal as-is")
         .testEquals(3.14159, "'3.14159'.toDecimal()", "toDecimal() converts valid string")
         .testEmpty("'notNumber'.toDecimal()", "toDecimal() returns empty for invalid string")
+        .group("toDecimal() of a string, through the numeric annotation's eight places")
+        .testFalse(
+            "'0.1234565'.toDecimal() = 0.123457",
+            "toDecimal() does not round a tie at the seventh digit")
+        .testTrue(
+            "'0.1234565'.toDecimal() = 0.1234565", "toDecimal() keeps a seventh fractional digit")
+        .testFalse("'0.123456495'.toDecimal() = 0.123457", "toDecimal() does not round twice")
+        .testTrue(
+            "'0.123456495'.toDecimal() = 0.12345650",
+            "toDecimal() rounds once, to eight places, as a stored decimal's text is")
+        .testEmpty(
+            "'1234567890123456789012345678901'.toDecimal()",
+            "toDecimal() returns empty for a string with more than 30 integer digits")
         .group("toDecimal() with non-convertible types")
         .testEmpty("@2023-01-15.toDecimal()", "toDecimal() returns empty for Date")
         .group("toDecimal() with empty values")
@@ -428,6 +443,8 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testEquals("2023-01-15", "'2023-01-15'.toDate()", "toDate() converts valid date string")
         .testEquals("2023-12-25", "@2023-12-25.toDate()", "toDate() returns date as-is")
         .testEmpty("'notADate'.toDate()", "toDate() returns empty for invalid date string")
+        .testEmpty("'2023-02-30'.toDate()", "toDate() returns empty for a day that does not exist")
+        .testEmpty("'2023-13'.toDate()", "toDate() returns empty for a month that does not exist")
         .group("toDate() with invalid types")
         .testEmpty("42.toDate()", "toDate() returns empty for non-string")
         .group("toDate() with empty values")
@@ -460,6 +477,9 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .group("convertsToDate() with non-convertible types")
         .testFalse(
             "'notADate'.convertsToDate()", "convertsToDate() returns false for invalid date string")
+        .testFalse(
+            "'2023-02-30'.convertsToDate()",
+            "convertsToDate() returns false for a day that does not exist")
         .testFalse("42.convertsToDate()", "convertsToDate() returns false for integer")
         .group("convertsToDate() with empty values")
         .testEmpty("emptyDate.convertsToDate()", "convertsToDate() returns empty for empty Date")
@@ -501,6 +521,19 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testEmpty(
             "'not-a-datetime'.toDateTime()",
             "toDateTime() returns empty for invalid datetime string")
+        .testEmpty(
+            "'2023-06-15T25'.toDateTime()",
+            "toDateTime() returns empty for an hour that does not exist")
+        .testEmpty(
+            "'2023-02-30T10:00:00'.toDateTime()",
+            "toDateTime() returns empty for a day that does not exist")
+        .testEquals(
+            "2016-12-31T23:59:60Z",
+            "'2016-12-31T23:59:60Z'.toDateTime()",
+            "toDateTime() converts a leap second")
+        .testTrue(
+            "'2016-12-31T23:59:60Z'.toDateTime() > @2016-12-31T23:59:58Z",
+            "a leap second compares as the second before it")
         .group("toDateTime() with invalid types")
         .testEmpty("42.toDateTime()", "toDateTime() returns empty for non-string")
         .group("toDateTime() with empty values")
@@ -541,6 +574,9 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testFalse(
             "'not-a-datetime'.convertsToDateTime()",
             "convertsToDateTime() returns false for invalid datetime string")
+        .testFalse(
+            "'2023-06-15T25'.convertsToDateTime()",
+            "convertsToDateTime() returns false for an hour that does not exist")
         .testFalse("42.convertsToDateTime()", "convertsToDateTime() returns false for integer")
         .group("convertsToDateTime() with empty values")
         .testEmpty(
@@ -562,6 +598,67 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testError(
             "intArray.convertsToDateTime()",
             "convertsToDateTime() errors on array of non-convertible type (Integer)")
+        .build();
+  }
+
+  @FhirPathTest
+  public Stream<DynamicTest> testDateAndDateTimeInterconversion() {
+    return builder()
+        .withSubject(
+            sb ->
+                sb.dateTime("dateTime", "2023-01-15T23:30:00-05:00")
+                    .dateTime("partialDateTime", "2023-01")
+                    .date("date", "2023-01-15")
+                    .dateTimeArray("dateTimeArray", "2023-01-15T10:30:00Z", "2023-12-25T12:00:00Z")
+                    .dateArray("dateArray", "2023-01-15", "2023-12-25")
+                    .dateTimeEmpty("emptyDateTime")
+                    .dateEmpty("emptyDate"))
+        .group("toDate() on a DateTime takes its date part")
+        .testEquals("2020-01-01", "@2020-01-01T10:00.toDate()", "toDate() on a DateTime literal")
+        .testEquals(
+            "2020-01-01",
+            "@2020-01-01T23:00:00-05:00.toDate()",
+            "toDate() does not normalise the timezone of a DateTime")
+        .testTrue("@2020-01-01T10:00.toDate() is Date", "toDate() on a DateTime gives a Date")
+        .testFalse(
+            "@2020-01-01T10:00.toDate() is DateTime", "toDate() on a DateTime is not a DateTime")
+        .testEquals("2023-01-15", "dateTime.toDate()", "toDate() on a stored dateTime")
+        .testEquals("2023-01", "partialDateTime.toDate()", "toDate() on a partial stored dateTime")
+        .group("toDateTime() on a Date keeps its year, month and day")
+        .testEquals("2020-01-01", "@2020-01-01.toDateTime()", "toDateTime() on a Date literal")
+        .testEquals(
+            "2020-01", "@2020-01.toDateTime()", "toDateTime() keeps the precision of a Date")
+        .testTrue("@2020-01-01.toDateTime() is DateTime", "toDateTime() on a Date gives a DateTime")
+        .testFalse("@2020-01-01.toDateTime() is Date", "toDateTime() on a Date is not a Date")
+        .testEquals("2023-01-15", "date.toDateTime()", "toDateTime() on a stored date")
+        .group("convertsToDate() and convertsToDateTime() between Date and DateTime")
+        .testTrue("@2020-01-01T10:00.convertsToDate()", "a DateTime converts to a Date")
+        .testTrue("dateTime.convertsToDate()", "a stored dateTime converts to a Date")
+        .testTrue("@2020-01-01.convertsToDateTime()", "a Date converts to a DateTime")
+        .testTrue("date.convertsToDateTime()", "a stored date converts to a DateTime")
+        .group("Conversion between Date and DateTime with empty and array values")
+        .testEmpty("emptyDateTime.toDate()", "toDate() returns empty for empty DateTime")
+        .testEmpty("emptyDate.toDateTime()", "toDateTime() returns empty for empty Date")
+        .testEmpty(
+            "emptyDateTime.convertsToDate()", "convertsToDate() returns empty for empty DateTime")
+        .testEmpty(
+            "emptyDate.convertsToDateTime()", "convertsToDateTime() returns empty for empty Date")
+        .testError("dateTimeArray.toDate()", "toDate() errors on array of DateTime")
+        .testError("dateArray.toDateTime()", "toDateTime() errors on array of Date")
+        .testError("dateTimeArray.convertsToDate()", "convertsToDate() errors on array of DateTime")
+        .testError("dateArray.convertsToDateTime()", "convertsToDateTime() errors on array of Date")
+        .build();
+  }
+
+  @FhirPathTest
+  public Stream<DynamicTest> testInstantToDate() {
+    return builder()
+        .withResource(
+            // The instant falls on the previous day in UTC, so a normalised date would differ.
+            new Observation().setIssuedElement(new InstantType("2023-01-15T01:30:00.000+10:00")))
+        .group("toDate() on an instant takes its date part")
+        .testEquals("2023-01-15", "issued.toDate()", "toDate() on a stored instant")
+        .testTrue("issued.convertsToDate()", "a stored instant converts to a Date")
         .build();
   }
 
@@ -651,6 +748,10 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testFalse(
             "'notNumber'.convertsToDecimal()",
             "convertsToDecimal() returns false for invalid string")
+        .testFalse(
+            "'1234567890123456789012345678901'.convertsToDecimal()",
+            "convertsToDecimal() returns false for a string with more than 30 integer digits, as"
+                + " toDecimal() gives no value for it")
         .group("convertsToDecimal() with empty values")
         .testEmpty(
             "emptyDec.convertsToDecimal()", "convertsToDecimal() returns empty for empty Decimal")
@@ -727,6 +828,9 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
             toQuantity("3 months"),
             "'3 months'.toQuantity()",
             "toQuantity() parses calendar duration (months)")
+        .testEmpty(
+            "'1 Year'.toQuantity()",
+            "toQuantity() returns empty for a capitalised calendar duration")
         .group("toQuantity() - String sources (numeric literals)")
         .testEquals(
             toQuantity("42 '1'"),
@@ -825,6 +929,19 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
             toQuantity("273.15 'K'"),
             "'0 \\'Cel\\''.toQuantity('K')",
             "toQuantity() converts Celsius to Kelvin (temperature, additive)")
+        .group("toQuantity() and unit conversion - how the value reaches eight places")
+        .testFalse(
+            "'0.123456495 \\'g\\''.toQuantity().value = 0.123457",
+            "toQuantity() of a string does not round its value twice")
+        .testTrue(
+            "'0.123456495 \\'g\\''.toQuantity().value = 0.12345650",
+            "toQuantity() of a string rounds its value once, to eight places")
+        .testFalse(
+            "(123.456495 'mg').toQuantity('g').value = 0.123456",
+            "a unit conversion does not round its exact result to six places")
+        .testTrue(
+            "(123.456495 'mg').toQuantity('g').value = 0.12345650",
+            "a unit conversion rounds its exact result, 0.123456495 g, once to eight places")
         .group("toQuantity(unitCode) - UCUM string sources → incompatible units")
         .testEmpty(
             "'1 \\'kg\\''.toQuantity('m')",
@@ -911,6 +1028,10 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testTrue(
             "'4 days'.convertsToQuantity()",
             "convertsToQuantity() returns true for calendar duration string")
+        .testFalse(
+            "'1 Year'.convertsToQuantity()",
+            "convertsToQuantity() returns false for a capitalised calendar duration, as"
+                + " toQuantity() is empty for it")
         .group("convertsToQuantity() - String sources (numeric literals)")
         .testTrue(
             "'42'.convertsToQuantity()",

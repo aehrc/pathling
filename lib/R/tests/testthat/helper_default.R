@@ -9,9 +9,15 @@ def_spark <- function() {
       "sparklyr.shell.driver-memory" = "4G",
       "sparklyr.shell.conf" = c(
         "spark.sql.mapKeyDedupPolicy=LAST_WIN",
+        "spark.sql.parquet.outputTimestampType=TIMESTAMP_MICROS",
         "spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension",
         "spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog",
         "spark.sql.catalogImplementation=hive",
+        # Skip Delta work that the tiny test tables do not need: snapshots over
+        # 50 partitions, checksum files and file statistics.
+        "spark.databricks.delta.snapshotPartitions=1",
+        "spark.databricks.delta.writeChecksumFile.enabled=false",
+        "spark.databricks.delta.stats.collect=false",
         sprintf("spark.sql.warehouse.dir=\'%s\'", temp_warehouse_dir)
       )
     )
@@ -42,13 +48,12 @@ def_pathling_context <- function(spark) {
 
 coding_row <- function(system, code) {
   coding <- list(
-    x0_id = NA,
-    x1_system = system,
-    x2_version = NA,
-    x3_code = code,
-    x4_display = NA,
-    x5_userSelected = NA,
-    x6__fid = NA
+    id = NA,
+    system = system,
+    version = NA,
+    code = code,
+    display = NA,
+    userSelected = NA
   )
   jsonlite::toJSON(
     as.list(coding),

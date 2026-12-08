@@ -74,6 +74,17 @@ class CliError(Exception):
         self.exit_code = exit_code
 
 
+def existing_output_error(path: str) -> CliError:
+    """Builds the error for an output path that exists without ``--overwrite``.
+
+    :param path: the output path or URI, as given.
+    :return: the error to raise.
+    """
+    return CliError(
+        f"Output path already exists: {path}. Pass --overwrite to replace it."
+    )
+
+
 def unwrap_java_exception(exc: BaseException) -> str:
     """Extracts the most useful message from an exception.
 

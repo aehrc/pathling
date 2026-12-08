@@ -17,6 +17,7 @@
 
 package au.csiro.pathling.library.io.source;
 
+import au.csiro.pathling.io.SchemaSet;
 import au.csiro.pathling.library.PathlingContext;
 import jakarta.annotation.Nonnull;
 import java.util.Collection;
@@ -40,19 +41,60 @@ public class DeltaSource extends FileSource {
    * @param path the path to the Delta table directory
    */
   public DeltaSource(@Nonnull final PathlingContext context, @Nonnull final String path) {
+    this(context, path, true);
+  }
+
+  /**
+   * Constructs a DeltaSource with the specified PathlingContext and path, saying whether the layout
+   * of the stored data is classified as it is read.
+   *
+   * <p>Layout detection is enabled by the other constructors. It classifies each table from the
+   * schema the read already resolves, and refuses a table in a layout this release does not read,
+   * such as the layout written by earlier releases, with an {@link UnsupportedLayoutException}.
+   * Disabling it is an opt-out for conforming data the detector misclassifies, and applies to this
+   * source alone (FR-040). Data in the earlier layout read with it disabled is not supported, and
+   * the results of a query over it are undefined.
+   *
+   * @param context the PathlingContext to use
+   * @param path the path to the Delta table directory
+   * @param layoutDetection whether the layout of each table is classified as it is read
+   */
+  public DeltaSource(
+      @Nonnull final PathlingContext context,
+      @Nonnull final String path,
+      final boolean layoutDetection) {
+    this(context, path, DefinedSchemaReads.noSchemas(), layoutDetection);
+  }
+
+  /**
+   * Constructs a DeltaSource with the specified PathlingContext and path, projecting each table of
+   * a resource type a schema set names onto its schema as it is read. See {@link
+   * #DeltaSource(PathlingContext, String, boolean)} for what layout detection does.
+   *
+   * @param context the PathlingContext to use
+   * @param path the path to the Delta table directory
+   * @param schemaSet the schema set, which may be empty
+   * @param layoutDetection whether the layout of each table is classified as it is read
+   */
+  DeltaSource(
+      @Nonnull final PathlingContext context,
+      @Nonnull final String path,
+      @Nonnull final SchemaSet schemaSet,
+      final boolean layoutDetection) {
     super(
         context,
-        path,
         // Use the "resource name with qualifier" mapper by default, which takes the resource name
         // from the file name and is tolerant of an optional qualifier string.
-        FileSource::resourceNameWithQualifierMapper,
+        retrieveFilesFromPath(path, context, FileSource::resourceNameWithQualifierMapper),
         // Delta tables store data in parquet format internally, so we use the parquet extension.
         "parquet",
         context.getSpark().read().format("delta"),
-        // Apply no transformations on the data - we assume it has already been processed using the
-        // Pathling FHIR encoders.
-        (sourceData, resourceType) -> sourceData,
-        resourceType -> true);
+        // The data is assumed to be in this layout already, so only a type the schema set names is
+        // transformed, by projecting it onto the set's schema.
+        DefinedSchemaReads.of(context, schemaSet)::project,
+        resourceType -> true,
+        layoutDetection,
+        schemaSet);
   }
 
   /**
@@ -66,6 +108,23 @@ public class DeltaSource extends FileSource {
   public DeltaSource(
       @Nonnull final PathlingContext context,
       @Nonnull final Map<String, Collection<String>> files) {
+    this(context, files, true);
+  }
+
+  /**
+   * Constructs a DeltaSource with the specified PathlingContext and map of resource types to Delta
+   * table paths, saying whether the layout of each table is classified as it is read. See {@link
+   * #DeltaSource(PathlingContext, String, boolean)} for what layout detection does.
+   *
+   * @param context the PathlingContext to use
+   * @param files a map where keys are resource type names and values are collections of Delta table
+   *     paths
+   * @param layoutDetection whether the layout of each table is classified as it is read
+   */
+  public DeltaSource(
+      @Nonnull final PathlingContext context,
+      @Nonnull final Map<String, Collection<String>> files,
+      final boolean layoutDetection) {
     super(
         context,
         files,
@@ -75,6 +134,7 @@ public class DeltaSource extends FileSource {
         // Apply no transformations on the data - we assume it has already been processed using the
         // Pathling FHIR encoders.
         (sourceData, resourceType) -> sourceData,
-        resourceType -> true);
+        resourceType -> true,
+        layoutDetection);
   }
 }

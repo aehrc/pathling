@@ -40,6 +40,7 @@ from pathling.cli.errors import (
     is_connection_error,
     unwrap_java_exception,
 )
+from pathling.cli.io import is_uri, uri_format_error
 from pathling.cli.render import (
     default_delimiter_for_path,
     output_options,
@@ -279,13 +280,16 @@ def _validate_coding_source(
 ) -> None:
     """Validates the dataset path and code system options before Spark starts.
 
-    :param dataset: the dataset path.
+    A URI dataset is not checked for existence, as the local filesystem says
+    nothing about it; Spark reports a missing one when it reads it.
+
+    :param dataset: the dataset path or URI.
     :param system: a fixed system URI, or None.
     :param system_column: a per-row system column name, or None.
     :raises CliError: when the dataset is missing or the system options are
             absent or mutually exclusive.
     """
-    if not Path(dataset).exists():
+    if not is_uri(dataset) and not Path(dataset).exists():
         raise CliError(
             f"Dataset does not exist: {dataset}. Check the path.",
             exit_code=EXIT_USAGE,
@@ -343,12 +347,17 @@ def _execute(
     # before the multi-second Spark cold start (FR-005). An explicit --from
     # wins; otherwise the format is detected from the path (FR-002/FR-003).
     _validate_coding_source(dataset, system, system_column)
-    resolved_format = from_format or _detect_tabular_format(Path(dataset))
+    if from_format is not None:
+        resolved_format = from_format
+    elif is_uri(dataset):
+        raise uri_format_error(dataset, "csv|parquet|delta")
+    else:
+        resolved_format = _detect_tabular_format(Path(dataset))
     # An omitted --delimiter takes its input-side default from the dataset path,
     # independently of the output side, so a .tsv input is read as tab-separated
     # without the user naming the separator.
     input_delimiter = (
-        default_delimiter_for_path(Path(dataset)) if delimiter is None else delimiter
+        default_delimiter_for_path(dataset) if delimiter is None else delimiter
     )
     output_spec = resolve_output(
         output, output_format, limit, overwrite, departition, delimiter, header

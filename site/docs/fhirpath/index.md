@@ -107,6 +107,13 @@ Unary `+` and `-` are also supported for numeric values.
 | `in`       | Test if element is in collection                                |
 | `contains` | Test if collection contains element                             |
 
+:::note
+The `|` operator must have whitespace on both sides. Without it, the operands
+are read as a [Coding literal](./extension-functions.md#coding), so
+`'a'|'b'` is a Coding with a system of `a` and a code of `b`, not a union of two
+strings.
+:::
+
 #### Type operators
 
 | Operator | Description   |
@@ -268,16 +275,59 @@ The following FHIRPath features are **not currently supported**:
 - **Full resource resolution**: The `resolve()` function extracts type
   information only and does not support field traversal
 
+#### Decimal precision
+
+Pathling holds a Decimal with eight fractional digits and up to 30 integer
+digits. Decimal text, whether stored or converted with `toDecimal()`, is
+rounded half away from zero to eight fractional digits, so `'0.123456495'.toDecimal()`
+is `0.12345650`. A decimal or quantity literal may have up to eight fractional
+digits and 30 integer digits, and a literal beyond either limit is an error.
+Any other value whose magnitude, once rounded, is 10^30 or more, including the
+result of arithmetic, is empty,
+and `convertsToDecimal()` and `convertsToQuantity()` return `false` for text
+whose value is out of range.
+
+Arithmetic on decimals keeps fewer than the eight fractional digits that
+FHIRPath requires. Pathling uses Spark's decimal arithmetic, which rounds a
+result half away from zero to the number of fractional digits below, and then
+holds it as a Decimal again. An Integer operand of a decimal operation is
+converted to a Decimal first, so each operator keeps the same number of digits
+whatever its operands. With `x` equal to `1.12345678`:
+
+| Operator            | Fractional digits kept | Example                        |
+| ------------------- | ---------------------- | ------------------------------ |
+| `+`, `-`            | 7                      | `x + 0.7` gives `1.82345680`   |
+| `*`, `/`            | 6                      | `x / 2` gives `0.56172800`     |
+| `mod`               | 8                      | `x mod 0.7` gives `0.42345678` |
+| Integer `/` Integer | 8                      | `1 / 3` gives `0.33333333`     |
+
+As a result, `x + 0 = x` and `x * 1 = x` are `false` when `x` has a nonzero
+seventh or eighth fractional digit, and a literal's eighth digit can be lost:
+`0.00000001 + 0` gives `0`. Making decimal arithmetic exact at eight
+fractional digits is tracked by
+[#3050](https://github.com/aehrc/pathling/issues/3050). Unary minus on a value
+with more than 34 significant digits also loses digits, because Spark negates a
+decimal with 34 digits of precision.
+
+The result of a unit conversion with `toQuantity(unit)` is rounded once, to
+eight fractional digits.
+
 #### Recursive traversal depth
 
-Both `repeat` and `repeatAll` use static type analysis to determine how to
-handle the recursion. When the projection expression produces the same FHIR
-type at each level (e.g. navigating `item` within a Questionnaire), the
-traversal is bounded by a configurable maximum depth. The default maximum depth
-is 10.
+Both `repeat` and `repeatAll` stop when a level of the traversal produces no
+new items. The maximum depth guards against recursion that would never end on
+its own: a projection that yields a value of the same SQL type as the level it
+was applied to, such as `name.repeatAll(first())`. Each such same-type level
+counts towards a configurable maximum depth, which defaults to 10. When the
+maximum is reached, `repeatAll` and `repeat` raise an error, except when
+traversing extensions, where they stop and return the results collected up to
+that point.
 
-For Extension traversal, depth exhaustion silently stops and returns results
-collected up to that point. For other types, depth exhaustion raises an error.
+Nested structures in the data, such as the `item` elements of a Questionnaire
+or extensions nested within extensions, are stored with a different type at
+each level, because each level contains the type of the level beneath it. Their
+traversal therefore does not count towards the maximum depth, and stops where
+the data does: every level the data carries is returned.
 
 The maximum depth can be configured:
 

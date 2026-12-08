@@ -96,6 +96,16 @@ public class MathOperatorsDslTest extends FhirPathDslTestBase {
         // Integer and decimal operations
         .testEquals(7.5, "int1 + dec2", "Integer + Decimal")
         .testEquals(10.5, "5 + 5.5", "Integer literal + Decimal literal")
+        .testError(
+            "Decimal literal exceeded maximum integer digits supported (30):"
+                + " 12345678901234567890123456789012.5",
+            "12345678901234567890123456789012.5 + 0 = 12345678901234567890123456789012.5",
+            "Decimal literal with 32 integer digits is beyond the supported range")
+        .testError(
+            "Decimal literal exceeded maximum integer digits supported (30):"
+                + " 123456789012345678901234567890123.5",
+            "123456789012345678901234567890123.5 + 0",
+            "Decimal literal with more integer digits than supported")
         .testEquals(2.5, "int1 - dec2", "Integer - Decimal")
         .testEquals(12.5, "int1 * dec2", "Integer * Decimal")
         .testEquals(2.0, "int1 / dec2", "Integer / Decimal")

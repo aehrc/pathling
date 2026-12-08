@@ -51,7 +51,10 @@ jobs:
       matrix:
         module:
           - utilities
+          - fhir-schema
           - encoders
+          - io
+          - legacy-export
           - terminology
           - fhirpath
           - library-api
@@ -152,7 +155,9 @@ jobs:
 
   test-r:
     name: Test R API
-    runs-on: ubuntu-latest
+    # Pinned because the R package cache holds native libraries linked against Ubuntu 24.04, and
+    # ubuntu-latest now resolves to Ubuntu 26.04, which no longer provides libxml2.so.2.
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
@@ -184,7 +189,9 @@ jobs:
   pre-release:
     name: Pre-release to Maven Central
     environment: maven-central
-    runs-on: ubuntu-latest
+    # Pinned because the R package cache holds native libraries linked against Ubuntu 24.04, and
+    # ubuntu-latest now resolves to Ubuntu 26.04, which no longer provides libxml2.so.2.
+    runs-on: ubuntu-24.04
     # The artefacts are only published once every suite has passed, which is the same guarantee the
     # single job gave when it ran the tests itself.
     needs: [detect-changes, test-core, test-python, test-r]
@@ -212,7 +219,7 @@ jobs:
       # A pre-release must be cut from a SNAPSHOT version, never a release version.
       - name: Validate core version is a snapshot version
         run: |
-          VERSION=$(mvn --batch-mode --quiet help:evaluate -Dexpression=project.version -DforceStdout)
+          VERSION=$(.github/scripts/mvn_evaluate.sh project.version)
           echo "Core version: ${VERSION}"
           if [[ "$VERSION" != *-SNAPSHOT ]]; then
             echo "::error::Core version ${VERSION} is not a SNAPSHOT version, but a SNAPSHOT version is required."
@@ -253,7 +260,7 @@ jobs:
         with:
           skip-files: "examples/**/*,**/target/**/*,sql-on-fhir/**/*,licenses/**/*"
           skip-db-update: "true"
-          skip-dirs: "server,ui,site,fhirpath-lab-api,benchmark,test-data,deployment"
+          skip-dirs: "server,ui,site,fhirpath-lab-api,benchmark,test-data,deployment,specs"
 
       - name: Run site security scan
         uses: ./.github/actions/trivy-scan

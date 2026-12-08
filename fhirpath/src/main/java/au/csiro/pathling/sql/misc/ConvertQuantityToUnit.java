@@ -22,6 +22,7 @@ import static java.util.Objects.requireNonNull;
 import au.csiro.pathling.fhirpath.FhirPathQuantity;
 import au.csiro.pathling.fhirpath.encoding.QuantityEncoding;
 import au.csiro.pathling.sql.udf.SqlFunction2;
+import au.csiro.pathling.utilities.SystemDecimal;
 import jakarta.annotation.Nullable;
 import java.io.Serial;
 import java.util.Optional;
@@ -32,12 +33,16 @@ import org.apache.spark.sql.types.DataType;
  * Spark UDF to convert a Quantity from its current unitCode to a target unitCode using UCUM
  * conversions.
  *
- * <p>This UDF wraps {@link FhirPathQuantity#convertToUnit(String)} for use in Spark SQL. It decodes
- * the quantity Row, delegates to the conversion logic, and encodes the result back to a Row.
+ * <p>This UDF wraps {@link FhirPathQuantity#convertToUnit(String, int)} for use in Spark SQL. It
+ * decodes the quantity Row, given as {@link QuantityEncoding#asSystemText} so that a stored
+ * quantity is converted from its System.Decimal value, delegates to the conversion logic, and
+ * encodes the result as the content of a System quantity, {@link QuantityEncoding#dataType()}. The
+ * converted value is rounded once, to the scale of System.Decimal, so that it is not rounded again
+ * when it is encoded.
  *
  * <p>Returns null if either input is null or if the conversion fails.
  *
- * @see FhirPathQuantity#convertToUnit(String)
+ * @see FhirPathQuantity#convertToUnit(String, int)
  * @see QuantityEncoding
  */
 public class ConvertQuantityToUnit implements SqlFunction2<Row, String, Row> {
@@ -65,7 +70,8 @@ public class ConvertQuantityToUnit implements SqlFunction2<Row, String, Row> {
     }
     // Decode the quantity from Row to FhirPathQuantity
     return Optional.ofNullable(QuantityEncoding.decode(quantityRow))
-        .flatMap(q -> q.convertToUnit(requireNonNull(targetUnit)))
+        .flatMap(q -> q.convertToUnit(requireNonNull(targetUnit), SystemDecimal.SCALE))
+        // A result of 1e30 or more has no System.Decimal value, so the conversion is empty.
         .map(QuantityEncoding::encode)
         .orElse(null);
   }

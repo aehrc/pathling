@@ -21,6 +21,13 @@ import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
 import static java.util.Objects.requireNonNull;
 
+import au.csiro.pathling.definition.ChildDefinition;
+import au.csiro.pathling.definition.ResourceDefinition;
+import au.csiro.pathling.definition.defaults.DefaultChoiceDefinition;
+import au.csiro.pathling.definition.defaults.DefaultCompositeDefinition;
+import au.csiro.pathling.definition.defaults.DefaultPrimitiveDefinition;
+import au.csiro.pathling.definition.defaults.DefaultResourceDefinition;
+import au.csiro.pathling.definition.defaults.DefaultResourceTag;
 import au.csiro.pathling.fhirpath.FhirPathQuantity;
 import au.csiro.pathling.fhirpath.collection.BooleanCollection;
 import au.csiro.pathling.fhirpath.collection.CodingCollection;
@@ -28,13 +35,6 @@ import au.csiro.pathling.fhirpath.collection.DecimalCollection;
 import au.csiro.pathling.fhirpath.collection.IntegerCollection;
 import au.csiro.pathling.fhirpath.collection.QuantityCollection;
 import au.csiro.pathling.fhirpath.collection.StringCollection;
-import au.csiro.pathling.fhirpath.definition.ChildDefinition;
-import au.csiro.pathling.fhirpath.definition.ResourceDefinition;
-import au.csiro.pathling.fhirpath.definition.defaults.DefaultChoiceDefinition;
-import au.csiro.pathling.fhirpath.definition.defaults.DefaultCompositeDefinition;
-import au.csiro.pathling.fhirpath.definition.defaults.DefaultPrimitiveDefinition;
-import au.csiro.pathling.fhirpath.definition.defaults.DefaultResourceDefinition;
-import au.csiro.pathling.fhirpath.definition.defaults.DefaultResourceTag;
 import au.csiro.pathling.fhirpath.encoding.CodingSchema;
 import au.csiro.pathling.fhirpath.encoding.QuantityEncoding;
 import au.csiro.pathling.fhirpath.literal.CodingLiteral;
@@ -49,6 +49,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -84,6 +85,7 @@ public class YamlSupport {
 
   public static final String FHIR_TYPE_ANNOTATION = "__FHIR_TYPE__";
   public static final String CHOICE_ANNOTATION = "__CHOICE__";
+  private static final String RESOURCE_TYPE = "resourceType";
 
   private static boolean isAnnotation(@Nonnull final Object key) {
     return key.toString().startsWith("__");
@@ -131,37 +133,15 @@ public class YamlSupport {
         @Nonnull final CharSequence quantityLiteral, @Nonnull final JsonGenerator gen)
         throws IOException {
       final FhirPathQuantity quantity = FhirPathQuantity.parse(quantityLiteral.toString());
-      final Optional<FhirPathQuantity> canonical = quantity.asCanonical();
 
+      // The quantity is written as the content of a System quantity (decision 150): its value is
+      // the literal's value, which reading it at System.Decimal's type rounds as the engine does,
+      // and no canonical form is written, because the engine computes it from the value and code.
       gen.writeStartObject();
-      // id field - always null for literals
-      gen.writeNullField("id");
-      // value and value_scale
       gen.writeNumberField("value", quantity.getValue());
-      gen.writeNumberField("value_scale", quantity.getValue().scale());
-      // comparator - not used in FhirPathQuantity
-      gen.writeNullField("comparator");
-      // unit, system, code
       gen.writeStringField("unit", quantity.getUnitName());
-      gen.writeStringField("system", quantity.getSystem());
       gen.writeStringField("code", quantity.getCode());
-      // canonicalizedValue as array [value, scale] or null
-      if (canonical.isPresent()) {
-        gen.writeArrayFieldStart("canonicalizedValue");
-        gen.writeNumber(canonical.get().getValue());
-        gen.writeNumber(canonical.get().getValue().scale());
-        gen.writeEndArray();
-      } else {
-        gen.writeNullField("canonicalizedValue");
-      }
-      // canonicalizedCode
-      if (canonical.isPresent()) {
-        gen.writeStringField("canonicalizedCode", canonical.get().getCode());
-      } else {
-        gen.writeNullField("canonicalizedCode");
-      }
-      // _fid field - always null for literals
-      gen.writeNullField("_fid");
+      gen.writeStringField("system", quantity.getSystem());
       gen.writeEndObject();
     }
   }
@@ -216,7 +196,7 @@ public class YamlSupport {
           Map.entry(FHIRDefinedType.CODE, DataTypes.StringType),
           Map.entry(FHIRDefinedType.INTEGER, DataTypes.IntegerType),
           Map.entry(FHIRDefinedType.BOOLEAN, DataTypes.BooleanType),
-          Map.entry(FHIRDefinedType.DECIMAL, DecimalCollection.DECIMAL_TYPE),
+          Map.entry(FHIRDefinedType.DECIMAL, DecimalCollection.getDecimalType()),
           Map.entry(FHIRDefinedType.CODING, CodingSchema.codingStructType()),
           Map.entry(FHIRDefinedType.QUANTITY, QuantityEncoding.dataType()),
           Map.entry(FHIRDefinedType.TIME, DataTypes.StringType),
@@ -356,7 +336,11 @@ public class YamlSupport {
   @Nonnull
   public static ResourceDefinition yamlToDefinition(
       @Nonnull final String resourceCode, @Nonnull final Map<Object, Object> data) {
-    final List<ChildDefinition> definedFields = elementsFromYaml(data);
+    // The resource type of a subject names its type, as it does in a FHIR resource, rather than
+    // being an element of it.
+    final Map<Object, Object> elements = new LinkedHashMap<>(data);
+    elements.remove(RESOURCE_TYPE);
+    final List<ChildDefinition> definedFields = elementsFromYaml(elements);
     final Set<String> definedFieldNames =
         definedFields.stream()
             .map(ChildDefinition::getName)
@@ -379,12 +363,27 @@ public class YamlSupport {
     final List<ChildDefinition> children =
         data.entrySet().stream()
             .filter(entry -> !isAnnotation(entry.getKey()))
+            .filter(entry -> !isPrimitiveMetadata(entry.getKey(), data))
             .map(entry -> elementFromYaml(entry.getKey().toString(), entry.getValue()))
             .toList();
     return Optional.ofNullable(data.get(CHOICE_ANNOTATION))
         .map(
             name -> List.<ChildDefinition>of(DefaultChoiceDefinition.of(name.toString(), children)))
         .orElse(children);
+  }
+
+  /**
+   * Tells whether a key holds the id and extensions of the items of a sibling element, as an
+   * underscore-prefixed key does in FHIR JSON, rather than being an element of its own.
+   *
+   * @param key the key
+   * @param data the map that holds the key and its siblings
+   * @return whether the key holds the metadata of a sibling
+   */
+  private static boolean isPrimitiveMetadata(
+      @Nonnull final Object key, @Nonnull final Map<Object, Object> data) {
+    final String name = key.toString();
+    return name.startsWith("_") && data.containsKey(name.substring(1));
   }
 
   public static ChildDefinition elementFromYaml(final String key, final Object value) {
@@ -510,9 +509,7 @@ public class YamlSupport {
         return Stream.of(
             new StructField(
                 primitiveDefinition.getName(),
-                primitiveDefinition.getCardinality() < 0
-                    ? new ArrayType(elementType, true)
-                    : elementType,
+                primitiveDefinition.isRepeating() ? new ArrayType(elementType, true) : elementType,
                 true,
                 Metadata.empty()));
       }
@@ -526,9 +523,7 @@ public class YamlSupport {
         return Stream.of(
             new StructField(
                 compositeDefinition.getName(),
-                compositeDefinition.getCardinality() < 0
-                    ? new ArrayType(elementType, true)
-                    : elementType,
+                compositeDefinition.isRepeating() ? new ArrayType(elementType, true) : elementType,
                 true,
                 Metadata.empty()));
       }
@@ -543,6 +538,54 @@ public class YamlSupport {
       case null, default ->
           throw new IllegalArgumentException("Unsupported child definition: " + childDefinition);
     }
+  }
+
+  /**
+   * Returns the JSON of a subject that is not a FHIR resource, with each decimal literal and each
+   * Quantity value written as a JSON string. Spark's JSON reader reads a number token through a
+   * double, so a value with more digits than a double holds would come back rounded, while a string
+   * keeps its text.
+   *
+   * @param subject the subject
+   * @return the JSON of the subject
+   */
+  @Nonnull
+  @SuppressWarnings("unchecked")
+  public static String subjectToJson(@Nonnull final Map<Object, Object> subject) {
+    return omToJson((Map<Object, Object>) withDecimalsAsText(subject));
+  }
+
+  @Nullable
+  private static Object withDecimalsAsText(@Nullable final Object value) {
+    return switch (value) {
+      case final FhirTypedLiteral literal
+          when literal.getType() == FHIRDefinedType.DECIMAL && nonNull(literal.getLiteral()) ->
+          literal.getLiteral();
+      case final FhirTypedLiteral literal
+          when literal.getType() == FHIRDefinedType.QUANTITY && nonNull(literal.getLiteral()) ->
+          quantityWithValueAsText(FhirPathQuantity.parse(requireNonNull(literal.getLiteral())));
+      case final Map<?, ?> map -> {
+        // A map is copied entry by entry, because a subject can hold nulls, which the stream
+        // collectors reject.
+        final Map<Object, Object> copy = new LinkedHashMap<>();
+        map.forEach((key, entry) -> copy.put(key, withDecimalsAsText(entry)));
+        yield copy;
+      }
+      case final List<?> list -> list.stream().map(YamlSupport::withDecimalsAsText).toList();
+      case null, default -> value;
+    };
+  }
+
+  @Nonnull
+  private static Map<Object, Object> quantityWithValueAsText(
+      @Nonnull final FhirPathQuantity quantity) {
+    // The fields are those the serializer of a Quantity literal writes, with the value as text.
+    final Map<Object, Object> fields = new LinkedHashMap<>();
+    fields.put("value", quantity.getValue().toPlainString());
+    fields.put("unit", quantity.getUnitName());
+    fields.put("code", quantity.getCode());
+    fields.put("system", quantity.getSystem());
+    return fields;
   }
 
   @Nonnull

@@ -26,7 +26,7 @@
   <parent>
     <groupId>au.csiro.pathling</groupId>
     <artifactId>pathling</artifactId>
-    <version>10.0.0</version>
+    <version>11.0.0-SNAPSHOT</version>
     <relativePath>../../pom.xml</relativePath>
   </parent>
   <artifactId>python</artifactId>
@@ -40,6 +40,8 @@
     <pathling.pyapi.version>${parsedVersion.majorVersion}.${parsedVersion.minorVersion}.${parsedVersion.incrementalVersion}${pathling.pyapi.version.qualifier}</pathling.pyapi.version>
     <pathling.pyapi.version.qualifier>.dev</pathling.pyapi.version.qualifier>
     <pathling.pypi.repository>pypi</pathling.pypi.repository>
+    <!-- Each worker holds a Spark session with a 4 GB driver heap, which bounds the count by memory. -->
+    <pathling.pytestWorkers>3</pathling.pytestWorkers>
   </properties>
 
   <dependencies>
@@ -92,7 +94,7 @@
               <arguments>
                 <argument>venv</argument>
                 <argument>--allow-existing</argument>
-                <argument>-p 3.9</argument>
+                <argument>-p 3.10</argument>
                 <argument>.venv</argument>
               </arguments>
             </configuration>
@@ -259,6 +261,10 @@
                     <argument>run</argument>
                     <argument>pytest</argument>
                     <argument>-x</argument>
+                    <!-- The test modules are spread across worker processes, each with its own Spark
+                         session. A module stays on one worker, so that its session is created once. -->
+                    <argument>--numprocesses=${pathling.pytestWorkers}</argument>
+                    <argument>--dist=loadfile</argument>
                     <argument>tests</argument>
                     <argument>--cov=pathling</argument>
                     <argument>--cov-report=html:target/coverage/html</argument>
