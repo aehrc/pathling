@@ -450,6 +450,9 @@ class AuthorisedServerIT {
     /** A caller that can read Observation but not Patient. */
     private static final String OBSERVATION_READER_TOKEN = "observation-reader-token";
 
+    /** Whether the fixture data has been written, which no test changes. */
+    private static boolean fixtureWritten;
+
     @LocalServerPort int port;
 
     @Autowired WebTestClient webTestClient;
@@ -474,6 +477,14 @@ class AuthorisedServerIT {
           "pathling:read:Group");
       stubToken(OBSERVATION_READER_TOKEN, "pathling:sql-run", "pathling:read:Observation");
 
+      // No test writes, so the fixture is written before the first test of the class only.
+      if (!fixtureWritten) {
+        writeFixture();
+        fixtureWritten = true;
+      }
+    }
+
+    private void writeFixture() {
       put(
           "Patient",
           PATIENT_ID,
