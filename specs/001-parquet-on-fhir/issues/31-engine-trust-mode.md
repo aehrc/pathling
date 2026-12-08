@@ -1,5 +1,10 @@
 # 31 — The engine runs in `trust`, and conformant data gives correct answers
 
+> **Superseded (2026-12-08)** by [spec 2884](../../2884-schema-check-invalid-as-empty/spec.md) ("Check schemas
+> early, and read invalid values as empty"), which replaces `trust` with one behaviour and no modes, pins the
+> behaviour on non-conformant data with tests over a shared corpus, and folds in what remained of this ticket
+> (#2921). The text below is kept as the record.
+
 > **Raised as #2885 (2026-11-09):** the defect the legacy line also has, `toDate()` and `toDateTime()` accepting impossible calendar dates.
 
 **Spec:** `specs/001-parquet-on-fhir/spec.md` — FR-016, FR-035, FR-063. Decision 133 and its addendum of 2026-10-22; principles 2, 5 and 7, the modes and the exceptions in `evidence/ingress-strictness/README.md`. Evidence: `evidence/engine-tolerance/README.md`.
@@ -16,7 +21,7 @@ What the engine does today on non-conformant data is in the evidence: an invalid
 
 **Blocked by:** None. The decimal criterion that waited on ticket 13 is removed: a decimal beyond `DECIMAL(38,6)` is null on every path, a quantity's value included, so the two paths agree (`QuantityNumericAnnotationTest`).
 
-**Status:** needs-triage
+**Status:** superseded by spec 2884
 
 - [ ] The documentation states that the engine assumes conformant data, that its behaviour on non-conformant data is undefined and may be an error or a wrong answer, and what the exceptions accept. It names the `validate` operation, over a source or stored data, as the follow-up that will find such data.
 - [ ] The full test suite passes over conformant data.

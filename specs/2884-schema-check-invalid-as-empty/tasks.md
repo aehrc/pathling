@@ -471,10 +471,10 @@ by metadata is an item exactly where the metadata is stored.
 
 **Goal**: FR-001, FR-002, FR-020 to FR-022. **PR 4.**
 
-- [ ] T044 [US2] Test that a `dateTime` and an `instant` with a time but no timezone are stored
+- [x] T044 [US2] Test that a `dateTime` and an `instant` with a time but no timezone are stored
       unchanged and compared as today, in `fhirpath/…/test/NonConformantQueryTest.java` (US2 scenario 1,
       FR-001).
-- [ ] T045 [US2] Rewrite the "Conformance" section of `site/docs/libraries/io/schema.md`: the rule; the
+- [x] T045 [US2] Rewrite the "Conformance" section of `site/docs/libraries/io/schema.md`: the rule; the
       closed exceptions, with primitive metadata when it is not stored (FR-002); the schema check, with
       one example per case of data-model.md; selecting the FHIR columns of a table written by another
       tool (FR-006); a defined schema that is not a PoF schema refused, contrasted with the silent drop of
@@ -487,21 +487,22 @@ by metadata is an item exactly where the metadata is stored.
       FHIR columns, which leave out invalid values and decimals beyond `DECIMAL(38,8)` (R29) and give any
       other valid stored decimal as its stored text, including the text JSON ingest stores through a
       double on every route `library-api` uses (`1.50` as `1.5`, `1e-7` as `1.0E-7`, R28); how a stored
-      decimal is written to JSON, `abc` as a JSON string and `+1` as `1` (FR-010a, R34);
-      stored annotations trusted; partial output from sinks, when a later type fails the check or a
-      defined read fails fast; legacy-layout data with detection off; the divergences of FR-022; level 1
+      decimal is written to JSON, `abc` left out with its id and extensions and `+1` as `1` (FR-010a,
+      R39);
+      stored annotations trusted; partial output from sinks, when a read fails while it runs, a failure
+      of the check writing nothing (R23); legacy-layout data with detection off; the divergences of FR-022; level 1
       failing the read; no validation (FR-021, FR-022). Update with it the pages and docstrings that
       describe the same behaviour: `site/docs/libraries/running-queries.md`, the FHIRPath documentation
       under `site/docs/fhirpath/`, the Python and R docstrings for decimal columns and `toString()`, and
       the canonicalisation entry of `CONTEXT.md` (`:118-121`), beside which the schema check is defined.
       Correct the docstring at `lib/python/pathling/context.py:897` too: a refused read raises
       `pyspark.errors.IllegalArgumentException`, not a `Py4JJavaError` wrapping one (#3075 review).
-- [ ] T046 [US2] Rewrite FR-063 in `specs/001-parquet-on-fhir/spec.md`, keeping FR-016's exception 3 and
+- [x] T046 [US2] Rewrite FR-063 in `specs/001-parquet-on-fhir/spec.md`, keeping FR-016's exception 3 and
       noting that the option decides whether a null value backed by metadata is an item (FR-020);
       mark `specs/001-parquet-on-fhir/issues/31-engine-trust-mode.md` as superseded by this
       specification; note the supersession of modes in
       `specs/001-parquet-on-fhir/evidence/ingress-strictness/README.md` (FR-020).
-- [ ] T047 [US2] Rewrite the class comments that describe ingest in `trust` or FR-063, in
+- [x] T047 [US2] Rewrite the class comments that describe ingest in `trust` or FR-063, in
       `ResourceTransformer`, `PrimitiveConverter`, `XmlIngestShape`, `FhirJsonReader`, `FhirXmlReader`,
       `ResourceScan` and `XmlDocuments` (`io/…/io/`), and in `PrimitiveMetadataTransformTest`.
 
@@ -509,14 +510,14 @@ by metadata is an item exactly where the metadata is stored.
 
 ## Phase 7: Final
 
-- [ ] T048 Run every core suite, the YAML conformance suites and the SQL on FHIR compliance suite under
+- [x] T048 Run every core suite, the YAML conformance suites and the SQL on FHIR compliance suite under
       both ANSI settings (`-Dpathling.test.ansiEnabled=false` for the second), with primitive metadata
       stored and not stored where a suite takes the option, and the Python and R suites through
       `scripts/mvn-isolated.sh` (SC-001, R1). The server is not built against this change: it depends on
       library 10.0.0, so its uses of `DatasetSource.dataset` are checked when it moves to this release.
-- [ ] T049 Run the Benchmark workflow on this build and on the build before it, and record the comparison
+- [x] T049 Run the Benchmark workflow on this build and on the build before it, and record the comparison
       against SC-006 in `specs/2884-schema-check-invalid-as-empty/evidence/benchmark.md`.
-- [ ] T050 Run the scenarios of `specs/2884-schema-check-invalid-as-empty/quickstart.md`.
+- [x] T050 Run the scenarios of `specs/2884-schema-check-invalid-as-empty/quickstart.md`.
 
 ---
 

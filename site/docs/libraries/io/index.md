@@ -344,9 +344,12 @@ using the `datasets` method. This method returns an object that can be populated
 with pairs of resource type and dataset, using the `dataset` method.
 
 The datasets are expected in the layout described in
-[Storage layout](./schema.md). Their layout is not checked. Datasets in the
-[layout of earlier releases](./schema.md#data-written-by-earlier-releases) are
-not supported, and the results of a query over them are undefined.
+[Storage layout](./schema.md). Their layout is not classified, but the schema
+of each dataset is checked against the FHIR definitions as it is added, as
+described under [The schema check](./schema.md#the-schema-check). A dataset in
+the [layout of earlier releases](./schema.md#data-written-by-earlier-releases)
+is refused by that check, with an error that names a field the definitions do
+not describe.
 
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>
@@ -569,8 +572,9 @@ If data that was written by this release is misclassified by the check, the
 check can be disabled for a single data source. Every other data source,
 including others created from the same context, keeps checking. The option is
 intended only for conforming data that is misclassified. Data in the earlier
-layout read with the check disabled is not supported, and the results of a
-query over it are undefined.
+layout read with the check disabled is refused by the
+[schema check](./schema.md#the-schema-check) instead, with an error that names a
+field the definitions do not describe rather than the earlier layout.
 
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>
@@ -617,8 +621,10 @@ QueryableDataSource data = pc.read().withLayoutDetection(false)
 Every data source can be given a schema set, which maps resource type codes to
 the schemas to read them with. A resource type that the set names is read with
 its schema, whatever its data populates, and every other resource type is read
-with a schema [fitted to its data](./schema.md#inferred-schemas). Content that a
-schema has no field for is dropped with no error, so a schema set is best taken
+with a schema [fitted to its data](./schema.md#inferred-schemas). A schema in
+the set must comply with the FHIR definitions, or the read of its resource type
+fails, as described under [The schema check](./schema.md#the-schema-check).
+Content that a schema has no field for is dropped with no error, so a schema set is best taken
 from data that Pathling has read, as in the examples below. What a read with a
 schema set gives, and how to choose the schemas, is described under
 [Defined schemas](./schema.md#defined-schemas).

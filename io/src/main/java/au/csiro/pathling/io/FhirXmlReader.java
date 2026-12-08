@@ -50,15 +50,16 @@ import org.apache.spark.sql.types.StructType;
  *
  * <p>The schema Spark's XML inference gives is checked for structure before any row is stored, and
  * the read fails where a singular element occurs more than once or where text stands at a path the
- * definitions give a complex type (FR-005, R33). Beyond that, ingest is in {@code trust} (owner,
- * 2026-10-22): what does not conform is not checked, and what is not stored is left out without a
- * finding. A narrative is held to L2: written back out, it parses to the same XHTML as the source.
- * It is taken from the document by a streaming parse rather than by Spark, which cannot tell markup
- * from escaped text. The read fails, naming the document, only where carrying on would be unsafe or
- * would leave what the data is ambiguous: text after the root or a second root, a document type
- * declaration, and a root outside the FHIR namespace. A document in the FHIR namespace under a
- * prefix is read, and an element in another namespace, outside a narrative, is left out rather than
- * read as FHIR.
+ * definitions give a complex type (FR-005, R33). Beyond that, no value fails the read: every value
+ * is text, converted with a safe cast, so a value its stored type cannot read is absent and an
+ * invalid value of a parsed-text type is stored as received (FR-010, FR-012), and what is not
+ * stored is left out without a finding (FR-018). A narrative is held to L2: written back out, it
+ * parses to the same XHTML as the source. It is taken from the document by a streaming parse rather
+ * than by Spark, which cannot tell markup from escaped text. The read fails, naming the document,
+ * only where carrying on would be unsafe or would leave what the data is ambiguous: text after the
+ * root or a second root, a document type declaration, and a root outside the FHIR namespace. A
+ * document in the FHIR namespace under a prefix is read, and an element in another namespace,
+ * outside a narrative, is left out rather than read as FHIR.
  */
 public final class FhirXmlReader implements FhirFormatReader {
 

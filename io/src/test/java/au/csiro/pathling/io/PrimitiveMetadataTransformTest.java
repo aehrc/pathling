@@ -176,7 +176,7 @@ class PrimitiveMetadataTransformTest {
   }
 
   /**
-   * A group's content is checked against its own shape, without a finding (FR-063): what is not an
+   * A group's content is checked against its own shape, without a finding (FR-018): what is not an
    * id or an extension is not stored. An id the source typed as a number fails the schema check
    * before anything is stored (FR-004).
    */

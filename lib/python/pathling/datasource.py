@@ -96,6 +96,13 @@ class DataSource(SparkConversionsMixin):
         """
         Executes a SQL on FHIR view definition and returns the result as a Spark DataFrame.
 
+        A column with no SQL type gives a stored decimal as its stored text, so a decimal stored as
+        ``1.50`` gives ``1.50``, while ``toString()`` gives the string of its number, ``1.5``. A
+        decimal read from JSON is stored as the text of the number Spark parses, so ``1.50`` in
+        NDJSON or a bundle is stored as ``1.5``; XML and other producers keep ``1.50``.
+        A value with no FHIRPath value, such as a date or decimal whose text is not valid for its
+        type, is null in a singular column and left out of a collection column.
+
         :param resource: The FHIR resource that the view is based upon, e.g. 'Patient' or
                'Observation'.
         :param select: A list of columns and nested selects to include in the view.

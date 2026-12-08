@@ -236,6 +236,12 @@ carrier conforms, but the XML route drops comments today (owner, 2026-10-22).
 
 ## Modes (owner, 2026-10-21)
 
+_Superseded by [spec 2884](../../../2884-schema-check-invalid-as-empty/spec.md) (FR-020)_: there are no modes.
+Ingest and the engine have one behaviour, which replaces `trust` as well as the ladder below: a schema that does
+not comply fails early, a read with a defined schema fails fast, and otherwise no value fails ingest or the
+engine, an invalid value being an element that is empty on conversion. Reporting and `validate` are out of
+scope. The section is kept as the record of the design.
+
 Ingest and the engine each take one of four modes. They share the names, and are set separately, because they
 answer different questions: ingest decides what is stored, and the engine decides how stored data is read.
 
