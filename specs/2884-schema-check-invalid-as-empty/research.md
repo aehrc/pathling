@@ -637,13 +637,17 @@ Superseded by R39 for text the cast does not read, and for text that is a JSON n
 - **Decision**: a schema inferred from JSON or XML drops a field the definitions do not describe, and one
   warning is logged (WARN) for each resource type in each read, naming the paths dropped:
   `Patient: dropped fields not defined by FHIR R4: favouriteColour, name.nickname`. An unknown XML
-  element, including one in another namespace, and an unknown attribute are dropped with the warning. A
-  field whose name equals, ignoring case but not exactly, a name the definitions give at its level
-  collides with it, at any depth, and fails the check, naming it:
+  element, including one in another namespace, and an unknown attribute are dropped with the warning; an
+  element in another namespace is named with its prefix, or with `ns` where it has none, and its content is
+  never read. A field whose name equals, ignoring case but not exactly, a name the definitions give at its
+  level, including one the layout leaves out such as `contained`, collides with it, at any depth, and
+  fails the check, naming it:
   `Patient: Gender: expected no field (differs only in case from gender), found bigint`. Spark infers the
-  schema with `spark.sql.caseSensitive` set to true for the inference alone, so that both spellings reach
-  the check whether they are in one structure, in different resources of the batch, or the defined one is
-  absent. Dropped without a warning, as conformant content:
+  schema with `spark.sql.caseSensitive` true, in a session of its own made from the caller's
+  (`newSession`, with the caller's settings copied) and made the inferring thread's active session for the
+  inference alone, so that both spellings reach the check whether they are in one structure, in different
+  resources of the batch, or the defined one is absent. The caller's session is never changed; the data is
+  then read in it with the schema inferred. Dropped without a warning, as conformant content:
     - the exceptions of FR-002 that the layout does not store, `contained` and an inline resource beneath
       an element declared as the abstract `Resource`;
     - XML-level content: namespace declarations, attributes in another namespace such as
@@ -652,6 +656,10 @@ Superseded by R39 for text the cast does not read, and for text that is a JSON n
 - **Unchanged**: stored and defined schemas, where an undescribed column fails (FR-006, FR-007), until
   #2925. A JSON read with a defined schema drops keys the schema lacks without a warning, because Spark
   never sees them; detecting them is [#3099](https://github.com/aehrc/pathling/issues/3099)'s.
+- **Limitation**: read from files, two undescribed keys that differ only in case from each other, but from
+  no defined name, such as `colour` and `Colour`, pass the check and then fail the read with Spark's
+  `COLUMN_ALREADY_EXISTS`, because the files are read in the caller's case-insensitive session with a
+  schema holding both. Read from documents or bundles, both are dropped with the warning.
 
 - **Rationale**: Pathling is not a FHIR JSON validator
   ([ADR 0010](../../docs/adr/0010-pathling-is-not-a-fhir-validator.md)). Data that is otherwise valid
@@ -665,8 +673,18 @@ Superseded by R39 for text the cast does not read, and for text that is a JSON n
   above. Neither documents the merge of nested keys under case-insensitive analysis that the probe shows.
   Probed on 2026-12-09 with Spark 4.1.0: with the setting true for the inference, JSON documents, JSON
   files and XML documents each keep both spellings as separate fields at the top level and nested, in one
-  structure or across records; with it false, the nested and XML spellings are merged. Plans built from
-  the schema are then analysed with the session's own setting.
+  structure or across records; with it false, the nested and XML spellings are merged. On per-session
+  settings, Spark's `SparkSession.newSession` is documented to return a session with separate SQLConf,
+  temporary views and UDFs, sharing the SparkContext and table cache; it starts from the context's
+  configuration, not the caller's, so the caller's settings are copied. Which session Spark takes the
+  setting for inference from is not documented: probed, an inference made through the isolated session's
+  reader over a dataset of the caller's session still merges nested JSON and XML spellings, and an XML
+  inference over a dataset of the isolated session merges them unless that session is also active on the
+  thread (`XmlInferSchema` receives the setting as a constructor argument). So documents are re-created in
+  the isolated session, and that session is made active on the inferring thread, which Spark holds per
+  thread. No per-read case-sensitivity option exists for
+  the JSON or XML source: the JSON source documentation lists none, and SPARK-45346 (fixed in 3.5.1 and
+  4.0.0) concerns Parquet schema merging honouring the session setting.
 - **Alternatives considered**: (A) failing every undescribed field in an inferred schema, as in a defined
   one, which the owner took first on 2026-12-09 and then rejected: HL7's own fhirpath.js test resources
   carry four kinds of undescribed content, so conformance data itself would fail to read; (B) keeping the

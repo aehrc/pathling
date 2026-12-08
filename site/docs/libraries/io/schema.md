@@ -160,9 +160,17 @@ Patient: Gender: expected no field (differs only in case from gender), found big
 Patient: name.Family: expected no field (differs only in case from family), found string
 ```
 
-Pathling infers the schema with case-sensitive names, so that Spark keeps both
-spellings apart for the check, rather than merging them and losing the values of
-one.
+This includes a key that differs only in case from `contained`, which the
+definitions give though it is not stored. Pathling infers the schema with
+case-sensitive names, so that Spark keeps both spellings apart for the check,
+rather than merging them and losing the values of one. The inference runs in a
+Spark session of its own, so the setting of your session is never changed.
+
+Read from files, two keys that the definitions do not describe and that differ
+only in case from each other, such as `colour` in one resource and `Colour` in
+another, fail the read with Spark's own `COLUMN_ALREADY_EXISTS` error, because
+Spark's file source refuses such columns. Read from a dataset of documents or
+of bundles, both are dropped with the warning.
 
 **Inferred from XML.** XML carries every value as text, so only the structure is
 checked. A repeating element that occurs once passes. A singular element that
@@ -178,7 +186,10 @@ Patient: Gender: expected no field (differs only in case from gender), found a s
 ```
 
 An element, including one in another namespace, or an attribute that the
-definitions do not describe is dropped with the warning described above.
+definitions do not describe is dropped with the warning described above. An
+element in another namespace is named in the warning with its prefix, such as
+`o:favourite`, or with the prefix `ns` where the source gave it none, and its
+content is never read as FHIR.
 Content that belongs to XML rather than to FHIR is dropped without a warning:
 namespace declarations, attributes in another namespace such as
 `xsi:schemaLocation`, comments and whitespace.
