@@ -149,9 +149,9 @@ Patient: favouriteColour: expected no field (not described by the definitions), 
 Patient: Gender: expected no field (not described by the definitions), found bigint
 ```
 
-Read from files, a top-level key that differs only in case from another fails
-first with Spark's own `COLUMN_ALREADY_EXISTS` error, because Spark refuses such
-columns while it infers the schema of files.
+Read from files, a key that differs only in case from another in the same
+structure, at any depth, fails first with Spark's own `COLUMN_ALREADY_EXISTS`
+error, because Spark refuses such fields while it infers the schema of files.
 
 Spark's JSON inference cannot always show the check a nested key that differs
 only in case. Within one object, such as `"name": [{"family": "Smith",

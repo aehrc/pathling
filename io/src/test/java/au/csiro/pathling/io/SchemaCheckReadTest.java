@@ -37,11 +37,11 @@ import org.apache.spark.sql.AnalysisException;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests the schema check of reads without a defined schema, over the shared non-conformant corpus,
@@ -108,13 +108,7 @@ class SchemaCheckReadTest {
                 "schema/undescribed-element.ndjson",
                 "Patient",
                 "Patient: favouriteColour: expected no field (not described by the definitions),"
-                    + " found string"),
-            // A key that differs only in case from an element is not described (R40).
-            arguments(
-                "schema/case-differing-nested-key.ndjson",
-                "Patient",
-                "Patient: name.Family: expected no field (not described by the definitions), found"
-                    + " string"));
+                    + " found string"));
     final Stream<Arguments> xml =
         Stream.of(
             // US1 scenario 7: a singular element twice, and a complex element holding only text.
@@ -142,16 +136,24 @@ class SchemaCheckReadTest {
                 "Patient",
                 "Patient: gender.colour: expected no field (not described by the definitions),"
                     + " found text"));
-    // Read from files, a top-level key that differs only in case from an element's fails first
-    // with Spark's own error, as caseDifferingKeyInFilesFailsWithSparksError shows.
-    final Arguments caseDiffering =
-        arguments(
-            "schema/case-differing-key.ndjson",
-            "Patient",
-            "Patient: Gender: expected no field (not described by the definitions), found bigint");
+    // A key that differs only in case from an element's is not described (R40). Read from files,
+    // it fails first with Spark's own error, as caseDifferingKeyInFilesFailsWithSparksError shows.
+    final Stream<Arguments> caseDiffering =
+        Stream.of(
+            arguments(
+                "schema/case-differing-key.ndjson",
+                "Patient",
+                "Patient: Gender: expected no field (not described by the definitions), found"
+                    + " bigint"),
+            arguments(
+                "schema/case-differing-nested-key.ndjson",
+                "Patient",
+                "Patient: name.Family: expected no field (not described by the definitions), found"
+                    + " string"));
     return Stream.of(
             json.flatMap(c -> JSON_ROUTES.stream().map(route -> withRoute(route, c))),
-            Stream.of(JSON_DOCUMENTS, JSON_BUNDLES).map(route -> withRoute(route, caseDiffering)),
+            caseDiffering.flatMap(
+                c -> Stream.of(JSON_DOCUMENTS, JSON_BUNDLES).map(route -> withRoute(route, c))),
             xml.flatMap(c -> XML_ROUTES.stream().map(route -> withRoute(route, c))))
         .flatMap(cases -> cases);
   }
@@ -266,12 +268,16 @@ class SchemaCheckReadTest {
   }
 
   /**
-   * Read from files, a top-level key that differs only in case from an element's fails while Spark
-   * infers the schema, with Spark's own error, before the schema check can name it.
+   * Read from files, a key that differs only in case from another in the same structure, at any
+   * depth, fails while Spark infers the schema, with Spark's own error, before the schema check can
+   * name it.
    */
-  @Test
-  void caseDifferingKeyInFilesFailsWithSparksError() throws IOException, URISyntaxException {
-    final List<String> documents = corpus("schema/case-differing-key.ndjson");
+  @ParameterizedTest
+  @ValueSource(
+      strings = {"schema/case-differing-key.ndjson", "schema/case-differing-nested-key.ndjson"})
+  void caseDifferingKeyInFilesFailsWithSparksError(@Nonnull final String file)
+      throws IOException, URISyntaxException {
+    final List<String> documents = corpus(file);
     final FhirReader reader = TransformFixtures.fhirReader();
 
     final AnalysisException error =

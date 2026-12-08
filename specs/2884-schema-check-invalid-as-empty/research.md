@@ -631,20 +631,16 @@ Superseded by R39 for text the cast does not read, and for text that is a JSON n
 - **Decision**: an inferred schema is treated like a defined schema. An element the definitions do not
   describe fails the check of a schema inferred from JSON or XML, as it fails a defined or stored schema
   (FR-006), naming the field: `Patient: Gender: expected no field (not described by the definitions),
-found bigint`. In XML, an unknown element and an unknown attribute fail. Excepted:
-    - the exceptions of FR-002 that the layout does not store, `contained` and an inline resource beneath
-      an element declared as the abstract `Resource`, which are conformant and stay dropped;
-    - XML-level content: namespace declarations, attributes in another namespace such as
-      `xsi:schemaLocation`, comments and whitespace;
-    - a field whose name starts with `__`, as in the layout rule;
-    - a JSON read with a defined schema, where Spark never sees keys the schema lacks, so they stay
-      dropped. Detecting them is [#3099](https://github.com/aehrc/pathling/issues/3099)'s.
+found bigint`. In XML, an unknown element and an unknown attribute fail. Excepted: - the exceptions of FR-002 that the layout does not store, `contained` and an inline resource beneath
+  an element declared as the abstract `Resource`, which are conformant and stay dropped; - XML-level content: namespace declarations, attributes in another namespace such as
+  `xsi:schemaLocation`, comments and whitespace; - a field whose name starts with `__`, as in the layout rule; - a JSON read with a defined schema, where Spark never sees keys the schema lacks, so they stay
+  dropped. Detecting them is [#3099](https://github.com/aehrc/pathling/issues/3099)'s.
 - **Rationale**: an unknown field is an error, not something to lose silently. A key that differs only in
   case is the plainest case: it is almost certainly a mistake for the element, and it now fails with an
   error that names it.
 - **Consequence**: a breaking change. Data that read before, with fields FHIR does not define, now fails
-  the read of its resource type, and the documentation says so. Read from files, a top-level key that
-  differs only in case from another fails first with Spark's own `COLUMN_ALREADY_EXISTS`, because Spark's
+  the read of its resource type, and the documentation says so. Read from files, a key that differs
+  only in case from another in the same structure, at any depth, fails first with Spark's own `COLUMN_ALREADY_EXISTS`, because Spark's
   file sources refuse such columns while inferring the schema. A nested key differing only in case from an
   element in another resource of the batch is merged with it by Spark 4.1's JSON inference, named as in
   the resource read first, so the check sees one field: where the element's spelling comes first the other
