@@ -432,6 +432,11 @@ situations where people are working at cross-purposes.
 
 Your branch should be named `issue/[GitHub issue #]`.
 
+An issue should be closed once the pull request that resolves it has been merged
+to `main` or to a `release/` branch. GitHub only closes linked issues
+automatically when a pull request is merged to `main`, so issues resolved by a
+merge to a release branch need to be closed manually.
+
 ## Code of conduct
 
 Before making a contribution, please read the
