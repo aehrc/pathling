@@ -1,3 +1,10 @@
+---
+name: trivy-scan
+description: Run Trivy vulnerability scans on one or more modules and assess the findings.
+argument-hint: "[server|ui|core-libraries|site|fhirpath-lab-api|all]"
+disable-model-invocation: true
+---
+
 # Trivy security scan
 
 Run Trivy vulnerability scans scoped to the requested module(s), then analyse
@@ -5,7 +12,7 @@ the results and provide actionable recommendations.
 
 ## Step 1: Determine scan scope from user input
 
-The user passes the scan scope(s) as an argument or instruction. Accept one or
+The scan scope(s) are the arguments the skill was invoked with. Accept one or
 more of the following values:
 
 | Scope              | Directories scanned                                                                                |
@@ -22,58 +29,34 @@ If the user does not specify a scope, default to `all`.
 If the user provides an invalid scope, inform them of the valid options and
 stop.
 
-## Step 2: Verify Trivy version matches CI
+## Step 2: Check the Trivy version and refresh the vulnerability database
 
-Before scanning, confirm that the locally-installed Trivy version matches the
-version pinned in `.github/actions/trivy-scan/action.yml`. Trivy's pom parser
-has shown version-to-version differences in how `dependencyManagement` BOM
-import ordering is honoured, so a local result will not reliably match CI
-unless the versions are aligned.
+Run this once, from the repository root, before any scans:
 
 ```bash
-local_version=$(trivy --version | awk '/^Version:/ {print "v"$2; exit}')
-ci_version=$(grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' .github/actions/trivy-scan/action.yml | head -1)
-echo "Local: $local_version  CI: $ci_version"
-[ "$local_version" = "$ci_version" ] || echo "MISMATCH"
+.claude/skills/trivy-scan/scripts/prepare-trivy.sh
 ```
 
-If they differ, stop and tell the user. Suggest either upgrading the local
-binary (`brew upgrade trivy`) or bumping the pinned version in
-`.github/actions/trivy-scan/action.yml`, depending on which is older.
+The script checks that the local Trivy version matches the version pinned in
+`.github/actions/trivy-scan/action.yml`, because Trivy's pom parser has shown
+version-to-version differences in how `dependencyManagement` BOM import
+ordering is honoured. It then forces a refresh of the vulnerability database
+and checks that it is less than 24 hours old, because a stale database misses
+recently disclosed CVEs and disagrees with CI.
 
-## Step 3: Refresh the vulnerability database
+If the script exits non-zero, stop and report its output to the user:
 
-Before running any scans, force a refresh of the Trivy vulnerability database.
-Trivy normally only re-downloads the DB if the local copy is older than 24
-hours; running this command bypasses that check so scans always use the latest
-data.
+- Trivy not installed: suggest `brew install trivy`.
+- Version mismatch: suggest either upgrading the local binary
+  (`brew upgrade trivy`) or bumping the pinned version in
+  `.github/actions/trivy-scan/action.yml`, depending on which is older.
+- Database download failed or stale: report it rather than scanning with
+  stale data.
 
-The DB image is ~100 MiB. Trivy's default download timeout (5 minutes) can
-expire on slow links. Set `TRIVY_TIMEOUT=15m` to give it room. After the
-download, verify the DB is current (less than 24 hours old) by reading
-`~/Library/Caches/trivy/db/metadata.json` (Linux:
-`~/.cache/trivy/db/metadata.json`). If the download fails or the DB is still
-stale, **stop and tell the user** rather than proceeding with stale data - a
-stale DB will silently miss recently-disclosed CVEs and produce results that
-disagree with CI.
+Pass `--skip-db-update` to the scan commands in Step 3 so Trivy reuses the
+freshly downloaded database instead of updating it again mid-scan.
 
-```bash
-TRIVY_TIMEOUT=15m trivy image --download-db-only
-
-# Verify freshness. The DB is regenerated daily; reject anything older than 24h.
-db_meta=~/Library/Caches/trivy/db/metadata.json
-[ "$(uname)" = "Linux" ] && db_meta=~/.cache/trivy/db/metadata.json
-updated_at=$(jq -r '.UpdatedAt' "$db_meta")
-age_hours=$(( ($(date -u +%s) - $(date -u -j -f "%Y-%m-%dT%H:%M:%S" "${updated_at%.*}" +%s 2>/dev/null || date -u -d "$updated_at" +%s)) / 3600 ))
-echo "DB UpdatedAt: $updated_at (age: ${age_hours}h)"
-[ "$age_hours" -lt 24 ] || { echo "STALE DB - aborting"; exit 1; }
-```
-
-Run this once per invocation, before the scans in Step 4. Pass
-`--skip-db-update` to the scan commands so Trivy reuses the freshly-downloaded
-DB instead of attempting a second (potentially slower) update mid-scan.
-
-## Step 4: Run Trivy for each scope
+## Step 3: Run Trivy for each scope
 
 Each scope has its own `.trivyignore` file. Run Trivy from within the scope's
 directory so that the local `.trivyignore` is picked up automatically.
@@ -168,10 +151,9 @@ cd fhirpath-lab-api && trivy repo . \
 ```
 
 Run scans for different scopes in parallel where possible. Use a timeout of
-5 minutes per scan. If Trivy is not installed, inform the user and suggest
-`brew install trivy`.
+5 minutes per scan.
 
-## Step 5: Analyse results and provide recommendations
+## Step 4: Analyse results and provide recommendations
 
 For each vulnerability reported by Trivy, perform a contextual impact
 assessment before recommending an action. This means reading the relevant parts
