@@ -36,6 +36,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import io.delta.tables.DeltaTable;
 import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URISyntaxException;
@@ -87,6 +88,11 @@ class TerminologyStoreMigratorTest {
 
   private static SparkSession spark;
 
+  /** A directory that lives for the whole class, holding the store {@link #freshImport} writes. */
+  @TempDir static Path classDirectory;
+
+  @Nullable private static String freshStore;
+
   @BeforeAll
   static void startSpark(@TempDir final Path warehouse) {
     spark =
@@ -120,7 +126,7 @@ class TerminologyStoreMigratorTest {
     // The mappings of each migrated ConceptMap are exactly those a fresh import of its source
     // writes, so translation through a migrated map behaves as through a re-imported one.
     final String store = formatOneStore(dir);
-    final String fresh = freshImport(dir);
+    final String fresh = freshImport();
 
     migrate(store);
 
@@ -135,7 +141,7 @@ class TerminologyStoreMigratorTest {
     // keeps the source and import time of the import that originally wrote it.
     final String store = formatOneStore(dir);
     final Map<String, ManifestEntry> before = conceptMapEntries(manifest(store));
-    final Map<String, ManifestEntry> fresh = conceptMapEntries(manifest(freshImport(dir)));
+    final Map<String, ManifestEntry> fresh = conceptMapEntries(manifest(freshImport()));
 
     migrate(store);
 
@@ -232,7 +238,7 @@ class TerminologyStoreMigratorTest {
   @Test
   void writesNothingToACurrentStore(@TempDir final Path dir) {
     // A current store is opened read-only in many deployments, so migration must not write to it.
-    final String store = freshImport(dir);
+    final String store = freshImport();
     final long commits = manifestCommits(store);
 
     withReadOnly(Path.of(store), () -> assertDoesNotThrow(() -> migrate(store)));
@@ -344,7 +350,7 @@ class TerminologyStoreMigratorTest {
     migrate(store);
 
     assertDoesNotThrow(() -> TerminologyStoreReader.open(store, Map.of()));
-    assertEquals(sortedRows(freshImport(dir), CONCEPT_MAPPING), sortedRows(store, CONCEPT_MAPPING));
+    assertEquals(sortedRows(freshImport(), CONCEPT_MAPPING), sortedRows(store, CONCEPT_MAPPING));
   }
 
   @Test
@@ -386,7 +392,7 @@ class TerminologyStoreMigratorTest {
     migrate(store);
 
     assertDoesNotThrow(() -> TerminologyStoreReader.open(store, Map.of()));
-    assertEquals(sortedRows(freshImport(dir), CONCEPT_MAPPING), sortedRows(store, CONCEPT_MAPPING));
+    assertEquals(sortedRows(freshImport(), CONCEPT_MAPPING), sortedRows(store, CONCEPT_MAPPING));
   }
 
   // --- Helpers. ---
@@ -413,15 +419,21 @@ class TerminologyStoreMigratorTest {
     }
   }
 
-  /** Imports the sources of the format 1 fixture's FHIR content into a new current store. */
+  /**
+   * Returns a current store imported from the sources of the format 1 fixture's FHIR content. It is
+   * imported once for the class, as no test changes it.
+   */
   @Nonnull
-  private static String freshImport(@Nonnull final Path dir) {
-    final String store = dir.resolve("fresh-" + System.nanoTime()).toString();
-    final FhirTerminologyImporter importer = new FhirTerminologyImporter(spark, store);
-    for (final String source : FHIR_SOURCES) {
-      importer.importFrom(resource(source).toString(), false, null);
+  private static String freshImport() {
+    if (freshStore == null) {
+      final String store = classDirectory.resolve("fresh").toString();
+      final FhirTerminologyImporter importer = new FhirTerminologyImporter(spark, store);
+      for (final String source : FHIR_SOURCES) {
+        importer.importFrom(resource(source).toString(), false, null);
+      }
+      freshStore = store;
     }
-    return store;
+    return freshStore;
   }
 
   @Nonnull
