@@ -206,6 +206,75 @@
           }
         }
       ]
+    },
+    {
+      "id": "48030216844",
+      "date": "2026-12-08T10:15:48Z",
+      "commit": "d710dbf08075d522c47f8acc11c1ac87dd21b279",
+      "version": "11.0.0-SNAPSHOT",
+      "reference": "9.1.0",
+      "results": [
+        {
+          "benchmark": "PathlingBenchmark.encodeCondition",
+          "mode": "sample",
+          "params": "",
+          "score": 361.5971661395349,
+          "scoreError": 40.7429866441235,
+          "scoreUnit": "ms/op",
+          "relative": {
+            "score": 0.5788822249627473,
+            "scoreError": 0.13592302970214495
+          }
+        },
+        {
+          "benchmark": "PathlingBenchmark.encodeEncounter",
+          "mode": "sample",
+          "params": "",
+          "score": 832.8382096410254,
+          "scoreError": 157.41727674048627,
+          "scoreUnit": "ms/op",
+          "relative": {
+            "score": 0.6412453939469215,
+            "scoreError": 0.21525560694879242
+          }
+        },
+        {
+          "benchmark": "PathlingBenchmark.encodeObservation",
+          "mode": "sample",
+          "params": "",
+          "score": 3226.8178773333334,
+          "scoreError": 577.6853867319402,
+          "scoreUnit": "ms/op",
+          "relative": {
+            "score": 0.6812278630460448,
+            "scoreError": 0.1560526293231182
+          }
+        },
+        {
+          "benchmark": "PathlingBenchmark.encodePatient",
+          "mode": "sample",
+          "params": "",
+          "score": 166.76655842622947,
+          "scoreError": 13.433519690441058,
+          "scoreUnit": "ms/op",
+          "relative": {
+            "score": 0.6652723251787215,
+            "scoreError": 0.07743556474085994
+          }
+        },
+        {
+          "benchmark": "PathlingBenchmark.encodeQuestionnaireResponse",
+          "mode": "sample",
+          "params": "",
+          "score": 631.7460684799998,
+          "scoreError": 112.61264854838771,
+          "scoreUnit": "ms/op",
+          "relative": {
+            "score": 0.5234741753821399,
+            "scoreError": 0.14684145785878255
+          }
+        }
+      ]
     }
   ]
 }
