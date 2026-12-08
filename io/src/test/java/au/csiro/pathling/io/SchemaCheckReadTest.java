@@ -50,7 +50,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Tests the schema check of reads without a defined schema, over the shared non-conformant corpus,
  * for JSON files, documents and bundles, and for XML documents and bundles (T007, US1 scenarios 1
- * to 8, FR-003 to FR-006, R33).
+ * to 8 and 14, FR-003 to FR-006, R33, R40).
  */
 class SchemaCheckReadTest {
 
