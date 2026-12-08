@@ -110,6 +110,7 @@ tests:
 
 subject:
   resourceType: Observation
+  CustomField: "test"
   valueString: "high"
   contained:
     - resourceType: Observation

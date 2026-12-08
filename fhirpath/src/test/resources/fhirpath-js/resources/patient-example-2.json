@@ -1,5 +1,11 @@
 {
   "resourceType": "Patient",
+  "_address": [
+    null,
+    {
+      "id": "someId"
+    }
+  ],
   "name": [
     {
       "use": "official",

@@ -212,6 +212,8 @@ subject:
       period:
         end: '2002'
   birthDate: '1974-12-25'
+  deceased:
+    boolean: false
   active: true
   identifier:
     - use: usual
