@@ -49,7 +49,7 @@ public final class NonConformantParquetFixtures {
   /** The annotations of a decimal and a Quantity, as Pathling stores them. */
   @Nonnull
   private static final String ANNOTATED_QUANTITY =
-      "STRUCT<value: STRING, _value: STRUCT<__numeric: DECIMAL(38,6)>, __canonical_code: STRING,"
+      "STRUCT<value: STRING, _value: STRUCT<__numeric: DECIMAL(38,8)>, __canonical_code: STRING,"
           + " __canonical_value_exact: STRUCT<value: DECIMAL(38,0), scale: INT>>";
 
   /** The extension that the metadata groups of the rows carry. */
@@ -117,7 +117,7 @@ public final class NonConformantParquetFixtures {
     return table(
         spark,
         "resourceType STRING, id STRING, valueQuantity STRUCT<value: STRING, _value:"
-            + " STRUCT<__numeric: DECIMAL(38,6), __foo: STRING>>",
+            + " STRUCT<__numeric: DECIMAL(38,8), __foo: STRING>>",
         "{\"resourceType\": \"Observation\", \"id\": \"o1\", \"valueQuantity\": {\"value\":"
             + " \"1.5\", \"_value\": {\"__numeric\": 1.5, \"__foo\": \"bar\"}}}");
   }
@@ -144,7 +144,7 @@ public final class NonConformantParquetFixtures {
   /**
    * Returns Observations with invalid values and decimals (US5): an invalid timed dateTime, instant
    * and time ({@code o1}); the decimal {@code abc} ({@code o2}); the valid decimal {@code 1.50}
-   * ({@code o3}); a valid decimal beyond {@code DECIMAL(38,6)} ({@code o4}); and the decimals
+   * ({@code o3}); a valid decimal beyond {@code DECIMAL(38,8)} ({@code o4}); and the decimals
    * {@code 1.5} and {@code abc} in two components ({@code o5}). Annotated, each carries the
    * annotations Pathling computes, null where a value is invalid or out of range.
    */

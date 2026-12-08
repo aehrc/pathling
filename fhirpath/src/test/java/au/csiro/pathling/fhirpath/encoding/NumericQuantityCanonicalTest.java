@@ -27,11 +27,13 @@ import au.csiro.pathling.schema.annotation.kinds.QuantityCanonicalKind;
 import au.csiro.pathling.test.SpringBootUnitTest;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.stream.Stream;
 import org.apache.spark.sql.Column;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
+import org.apache.spark.sql.types.DataTypes;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -112,5 +114,30 @@ class NumericQuantityCanonicalTest {
     assertThat(canonical.getStruct(0).<BigDecimal>getAs(0)).isEqualTo(new BigDecimal("125"));
     assertThat(canonical.getStruct(0).getInt(1)).isEqualTo(2);
     assertThat(canonical.getString(1)).isEqualTo(UcumUnit.ONE.code());
+  }
+
+  /**
+   * A computed number is not text, so it is not decoded through the numeric annotation, and keeps
+   * up to the 30 integer digits the engine's System.Decimal holds; a number with more has no value.
+   */
+  @Test
+  void aNumberKeepsUpToThirtyIntegerDigits() {
+    final BigDecimal widest = new BigDecimal("999999999999999999999999999999.999999");
+    final BigDecimal tooWide = new BigDecimal("99999999999999999999999999999999.999999");
+    final List<BigDecimal> values =
+        Stream.of(widest, tooWide)
+            .map(
+                number ->
+                    spark
+                        .range(1)
+                        .select(
+                            QuantityEncoding.encodeNumeric(
+                                    lit(number).cast(DataTypes.createDecimalType(38, 6)))
+                                .getField(QuantityEncoding.VALUE_COLUMN))
+                        .first()
+                        .<BigDecimal>getAs(0))
+            .toList();
+
+    assertThat(values).containsExactly(widest.setScale(8), null);
   }
 }

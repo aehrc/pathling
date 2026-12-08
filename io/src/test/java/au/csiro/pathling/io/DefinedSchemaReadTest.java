@@ -25,6 +25,7 @@ import au.csiro.pathling.schema.SchemaConfiguration;
 import au.csiro.pathling.test.JobCountingListener;
 import jakarta.annotation.Nonnull;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -247,7 +248,7 @@ class DefinedSchemaReadTest {
         StructType.fromDDL(
             "resourceType STRING, id STRING, status STRING, effectiveDateTime STRING,"
                 + " _effectiveDateTime STRUCT<__start: TIMESTAMP, __end: TIMESTAMP>,"
-                + " valueQuantity STRUCT<value: STRING, _value: STRUCT<__numeric: DECIMAL(38,6)>,"
+                + " valueQuantity STRUCT<value: STRING, _value: STRUCT<__numeric: DECIMAL(38,8)>,"
                 + " unit: STRING, __canonical_code: STRING>, __custom STRING");
     final SchemaConfiguration rangeOnly =
         SchemaConfiguration.builder()
@@ -280,6 +281,44 @@ class DefinedSchemaReadTest {
     assertEquals("2020-01-01", row.getAs("effectiveDateTime"));
     assertEquals("1.5", row.<Row>getAs("valueQuantity").getAs("value"));
     assertEquals("kg", row.<Row>getAs("valueQuantity").getAs("unit"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "jsonFiles",
+        "jsonDocuments",
+        "jsonBundles",
+        "xmlFiles",
+        "xmlDocuments",
+        "xmlBundles"
+      })
+  void aDefinedNumericAnnotationIsStoredAtEightPlaces(@Nonnull final String route)
+      throws IOException {
+    // The schema declares the numeric annotation of the quantity's value, which is configured.
+    final StructType schema =
+        StructType.fromDDL(
+            "resourceType STRING, id STRING, status STRING,"
+                + " valueQuantity STRUCT<value: STRING, _value: STRUCT<__numeric: DECIMAL(38,8)>,"
+                + " unit: STRING>");
+    final SchemaConfiguration numericOnly =
+        SchemaConfiguration.builder().enableCanonicalAnnotation(false).build();
+
+    final Dataset<Row> result =
+        read(
+            route,
+            TransformFixtures.fhirReader(),
+            "Observation",
+            OBSERVATION_JSON,
+            OBSERVATION_XML,
+            schema);
+    final Dataset<Row> annotated =
+        Annotator.of(TransformFixtures.DEFINITIONS, numericOnly).annotate("Observation", result);
+
+    assertEquals(schema.catalogString(), annotated.schema().catalogString());
+    assertEquals(
+        new BigDecimal("1.50000000"),
+        annotated.selectExpr("valueQuantity._value.__numeric").first().getDecimal(0));
   }
 
   @ParameterizedTest

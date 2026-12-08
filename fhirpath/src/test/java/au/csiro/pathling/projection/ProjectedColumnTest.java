@@ -149,7 +149,7 @@ class ProjectedColumnTest {
   /**
    * A column over a stored decimal the System decimal holds gives its stored text, so a directly
    * written {@code 1.50} gives {@code 1.50} while {@code toString()} gives {@code 1.5}. An invalid
-   * decimal, and a valid one beyond {@code DECIMAL(38,6)}, are NULL with no {@code sqlType}, with a
+   * decimal, and a valid one beyond {@code DECIMAL(38,8)}, are NULL with no {@code sqlType}, with a
    * numeric one, and over {@code toString()} (US5 scenarios 6 and 8, FR-017, R28, R29).
    */
   @Test
@@ -207,7 +207,7 @@ class ProjectedColumnTest {
   }
 
   /**
-   * A valid decimal beyond {@code DECIMAL(38,6)} has no System value, so a {@code collection: true}
+   * A valid decimal beyond {@code DECIMAL(38,8)} has no System value, so a {@code collection: true}
    * column leaves it out, as it does an invalid one (R29).
    */
   @Test
@@ -243,7 +243,7 @@ class ProjectedColumnTest {
   /**
    * Stored decimals combined with a computed one leave out the items with no System value: the
    * decimals {@code 1.5} and {@code abc} with {@code 2.0} give {@code [1.5, 2]}, and a decimal
-   * beyond {@code DECIMAL(38,6)} with {@code 2.0} gives {@code [2]} (FR-017a, R29).
+   * beyond {@code DECIMAL(38,8)} with {@code 2.0} gives {@code [2]} (FR-017a, R29).
    */
   @Test
   void aStoredDecimalArrayCombinedWithALiteralLeavesOutInvalidValues() {
@@ -269,9 +269,9 @@ class ProjectedColumnTest {
   }
 
   /**
-   * A stored decimal with more than six fractional digits is output as its stored text by a column,
-   * while {@code toString()} renders the engine's System.Decimal number, which holds six (FR-015.1,
-   * FR-017, R25, R28). This holds singular and in a {@code collection: true} column.
+   * A stored decimal with more than eight fractional digits is output as its stored text by a
+   * column, while {@code toString()} renders the engine's System.Decimal number, which holds eight
+   * (FR-015.1, FR-017, R25, R28). This holds singular and in a {@code collection: true} column.
    */
   @Test
   void toStringOfAStoredDecimalRendersTheSystemNumberWhileTheColumnKeepsItsText() {
@@ -286,11 +286,11 @@ class ProjectedColumnTest {
                 spark.createDataset(
                     List.of(
                         "{\"resourceType\": \"Observation\", \"id\": \"o1\", \"valueQuantity\":"
-                            + " {\"value\": \"1.0000001\"}, \"component\": [{\"valueQuantity\":"
-                            + " {\"value\": \"1.0000001\"}}, {\"valueQuantity\": {\"value\":"
-                            + " \"0.1234567\"}}]}",
+                            + " {\"value\": \"1.000000001\"}, \"component\": [{\"valueQuantity\":"
+                            + " {\"value\": \"1.000000001\"}}, {\"valueQuantity\": {\"value\":"
+                            + " \"0.123456789\"}}]}",
                         "{\"resourceType\": \"Observation\", \"id\": \"o2\", \"valueQuantity\":"
-                            + " {\"value\": \"0.1234567\"}}"),
+                            + " {\"value\": \"0.123456789\"}}"),
                     Encoders.STRING()));
     assertThat(
             rows(
@@ -309,7 +309,8 @@ class ProjectedColumnTest {
                 ]}
                 """))
         .containsExactly(
-            "o1|1.0000001|1|[1.0000001, 0.1234567]|[1, 0.123457]", "o2|0.1234567|0.123457|[]|[]");
+            "o1|1.000000001|1|[1.000000001, 0.123456789]|[1, 0.12345679]",
+            "o2|0.123456789|0.12345679|[]|[]");
   }
 
   /**

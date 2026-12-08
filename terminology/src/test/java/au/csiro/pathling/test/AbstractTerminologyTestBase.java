@@ -19,8 +19,8 @@ package au.csiro.pathling.test;
 
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
-import au.csiro.pathling.encoders.datatypes.DecimalCustomCoder;
 import au.csiro.pathling.fhirpath.encoding.CodingSchema;
+import au.csiro.pathling.utilities.SystemDecimal;
 import jakarta.annotation.Nonnull;
 import java.math.BigDecimal;
 import java.util.List;
@@ -134,7 +134,7 @@ public abstract class AbstractTerminologyTestBase {
             List.of(false, true)),
         primitiveArguments(
             "decimal",
-            DecimalCustomCoder.decimalType(),
+            SystemDecimal.TYPE,
             DecimalType::new,
             List.of(new BigDecimal("1.11")),
             List.of(new BigDecimal("2.22"), new BigDecimal("3.33"))),

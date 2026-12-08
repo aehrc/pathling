@@ -195,7 +195,7 @@ of its T024 and T025, and its moved lines of T049.
       `DecimalCollection.getDecimalType()`, a Quantity to `QuantityEncoding.dataType()`, a Coding to
       `CodingSchema.codingStructType()` and NULL to `NullType`, none of which the layout rule accepts.
       A field of `FHIRDefinedType.NULL`, which a subject gives for a value that is only null, is left out
-      of the generated schema, and so is absent. A decimal subject changes from `DECIMAL(38,6)` to text,
+      of the generated schema, and so is absent. A decimal subject changes from `DECIMAL(38,8)` to text,
       which can change DSL and YAML results; list every expectation that changes for the owner before
       changing it (FR-007; owner approval).
 - [x] T014 [US1] Check every defined schema by the layout rule in `DefinedSchemaLogic.observedShape`
@@ -249,7 +249,7 @@ of its T024 and T025, and its moved lines of T049.
       already catches `RuntimeException` (`UcumUnits.java:83`), so no implementation task follows it.
 - [x] T020 [P] [US5] Test that ingest stores an invalid date or decimal as received with null annotations,
       in `io/…/io/NonConformantIngestTest.java` (US3 scenario 3, FR-016).
-- [x] T021 [P] [US5] Test US5 scenarios 1 to 5 and 8, and a valid decimal beyond `DECIMAL(38,6)` that
+- [x] T021 [P] [US5] Test US5 scenarios 1 to 5 and 8, and a valid decimal beyond `DECIMAL(38,8)` that
       exists and is empty on conversion (R29), over T004's tables, each with and without
       annotations giving identical answers, in `fhirpath/…/test/NonConformantQueryTest.java`. Cover every
       conversion over an invalid value, not only the identity one: `toDateTime()` and
@@ -276,7 +276,7 @@ of its T024 and T025, and its moved lines of T049.
       or numeric `sqlType`, and selecting `toString()`, in `fhirpath/…/projection/ProjectedColumnTest.java`.
       An invalid value gives NULL in a singular column and is left out of a `collection: true` one, so the
       decimals `1.5` and `abc` give `["1.5"]`, and the dates `["2020-01-01", "2020-02-30"]` give
-      `["2020-01-01"]`, not `["2020-01-01", null]`. A valid decimal beyond `DECIMAL(38,6)` is treated as an
+      `["2020-01-01"]`, not `["2020-01-01", null]`. A valid decimal beyond `DECIMAL(38,8)` is treated as an
       invalid one: NULL in a singular column, and left out of a `collection: true` one (R29). A valid
       stored decimal the System decimal holds gives its stored text, so a directly written `1.50` gives
       `1.50` while `toString()` gives `1.5`, and a constant `123.450` still gives `123.45`. A valid date
@@ -302,7 +302,7 @@ of its T024 and T025, and its moved lines of T049.
       `StoredDecimal.java`. Remove with it the code that only served the removal: the decimal-only branch
       of `traverseStored` (`DefaultRepresentation.java:214-230`), the null-item filter in
       `DecimalCollection.toEngineForm` (`:221-240`), and the passage of `StoredDecimal`'s class comment
-      that describes it. A decimal beyond `DECIMAL(38,6)` becomes an element too (FR-012, R29).
+      that describes it. A decimal beyond `DECIMAL(38,8)` becomes an element too (FR-012, R29).
 - [x] T029 [US5] Give empty for `toString()` of an invalid date, dateTime, time or decimal, the rendered
       number for a valid stored decimal, `1.50` giving `1.5` (`DecimalCollection.asStringPath`, R25), and
       empty for every `toX()` of an invalid value, with `convertsToX()` false. This covers the
@@ -329,7 +329,7 @@ of its T024 and T025, and its moved lines of T049.
       `fhirpath/…/fhirpath/comparison/TemporalComparator.java` and
       `fhirpath/…/fhirpath/comparison/StoredDecimalComparator.java` (FR-015.3).
 - [x] T031 [US5] Output the stored text of every valid stored decimal the System decimal holds, and
-      leave out an invalid one or one beyond `DECIMAL(38,6)`, which has no System value, singular and in
+      leave out an invalid one or one beyond `DECIMAL(38,8)`, which has no System value, singular and in
       array output, in `DecimalCollection.toExternalValue` (`DecimalCollection.java:312`), the SQL on FHIR
       output (FR-017, FR-017a, R28, R29). Only `toExternalValue` changes. `getOutputColumn`
       (`DecimalCollection.java:327`) keeps the number, because search (`SearchColumnBuilder.java:232`) and
@@ -478,11 +478,11 @@ by metadata is an item exactly where the metadata is stored.
       tool (FR-006); a defined schema that is not a PoF schema refused, contrasted with the silent drop of
       content a defined schema has no field for (#2881's moved T049 lines); canonicalising to remove
       undescribed fields; decimals under a defined schema; invalid values and decimals beyond
-      `DECIMAL(38,6)`, including that they count towards cardinality before a single item converts
+      `DECIMAL(38,8)`, including that they count towards cardinality before a single item converts
       (FR-012), are left out where combined with a computed value (R38), and are never duplicates
       (FR-015.3); null positions, by the three rules of FR-013 with the worked examples FR-021
       lists, including that positions depend on whether the stored data carries the metadata; SQL on
-      FHIR columns, which leave out invalid values and decimals beyond `DECIMAL(38,6)` (R29) and give any
+      FHIR columns, which leave out invalid values and decimals beyond `DECIMAL(38,8)` (R29) and give any
       other valid stored decimal as its stored text, including the text JSON ingest stores through a
       double on every route `library-api` uses (`1.50` as `1.5`, `1e-7` as `1.0E-7`, R28); how a stored
       decimal is written to JSON, `abc` as a JSON string and `+1` as `1` (FR-010a, R34);

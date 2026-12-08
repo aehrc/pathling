@@ -1,0 +1,37 @@
+{
+  "terminology": [
+    {
+      "shard": "importer",
+      "include": "au/csiro/pathling/terminology/store/FhirTerminologyImporterTest.java"
+    },
+    {
+      "shard": "store",
+      "include": "au/csiro/pathling/terminology/store/",
+      "exclude": "au/csiro/pathling/terminology/store/FhirTerminologyImporterTest.java"
+    },
+    {
+      "shard": "other",
+      "exclude": "au/csiro/pathling/terminology/store/**"
+    }
+  ],
+  "library-api": [
+    {
+      "shard": "io",
+      "include": "au/csiro/pathling/library/io/"
+    },
+    {
+      "shard": "other",
+      "exclude": "au/csiro/pathling/library/io/**"
+    }
+  ],
+  "fhirpath": [
+    {
+      "shard": "fhirpath",
+      "include": "au/csiro/pathling/fhirpath/"
+    },
+    {
+      "shard": "other",
+      "exclude": "au/csiro/pathling/fhirpath/**"
+    }
+  ]
+}

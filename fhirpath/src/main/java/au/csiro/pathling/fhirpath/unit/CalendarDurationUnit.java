@@ -243,13 +243,16 @@ public enum CalendarDurationUnit implements FhirPathUnit {
    *
    * @param value the value to convert
    * @param targetUnit the target calendar duration unit to convert to
+   * @param scale the number of decimal places the result is rounded to, half up
    * @return an Optional containing the converted value if conversion is possible, or empty if the
    *     units are incompatible (e.g., week to month)
    */
   @Nonnull
   public Optional<BigDecimal> convertValue(
-      @Nonnull final BigDecimal value, @Nonnull final CalendarDurationUnit targetUnit) {
-    return conversionFactorTo(targetUnit).map(cf -> cf.apply(value));
+      @Nonnull final BigDecimal value,
+      @Nonnull final CalendarDurationUnit targetUnit,
+      final int scale) {
+    return conversionFactorTo(targetUnit).map(cf -> cf.apply(value, scale));
   }
 
   /**
@@ -270,7 +273,9 @@ public enum CalendarDurationUnit implements FhirPathUnit {
   @Nonnull
   public Optional<BigDecimal> convertValue(
       @Nonnull final BigDecimal value, @Nonnull final UcumUnit ucumUnitTarget) {
-    return convertValue(value, SECOND)
+    // A calendar duration is a whole number of seconds or a millisecond, so the seconds are exact
+    // at the default precision for any System.Decimal value, and only the UCUM step rounds.
+    return convertValue(value, SECOND, DEFAULT_PRECISION)
         .flatMap(secondsValue -> SECOND.asUcum().convertValue(secondsValue, ucumUnitTarget));
   }
 
@@ -286,15 +291,16 @@ public enum CalendarDurationUnit implements FhirPathUnit {
    *
    * @param value the value to convert
    * @param ucumUnitSource the source UCUM unit to convert from
+   * @param scale the number of decimal places the result is rounded to, half up
    * @return an Optional containing the converted value if conversion is possible, or empty
    *     otherwise
    */
   @Nonnull
   public Optional<BigDecimal> convertValueFrom(
-      @Nonnull final BigDecimal value, @Nonnull final UcumUnit ucumUnitSource) {
+      @Nonnull final BigDecimal value, @Nonnull final UcumUnit ucumUnitSource, final int scale) {
     return ucumUnitSource
         .convertValue(value, SECOND.asUcum())
-        .flatMap(secondsValue -> SECOND.convertValue(secondsValue, this));
+        .flatMap(secondsValue -> SECOND.convertValue(secondsValue, this, scale));
   }
 
   /**

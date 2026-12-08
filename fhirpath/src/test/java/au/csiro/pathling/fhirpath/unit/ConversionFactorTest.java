@@ -28,14 +28,25 @@ class ConversionFactorTest {
   @Test
   void testInverseProducesExactResult() {
     assertEquals(
-        BigDecimal.ONE, ConversionFactor.inverseOf(new BigDecimal(12)).apply(new BigDecimal(12)));
+        BigDecimal.ONE,
+        ConversionFactor.inverseOf(new BigDecimal(12))
+            .apply(new BigDecimal(12), FhirPathUnit.DEFAULT_PRECISION));
   }
 
   @Test
   void testFractionProducesExactResult() {
     assertEquals(
         new BigDecimal(4),
-        ConversionFactor.ofFraction(new BigDecimal(2), new BigDecimal(3)).apply(new BigDecimal(6)));
+        ConversionFactor.ofFraction(new BigDecimal(2), new BigDecimal(3))
+            .apply(new BigDecimal(6), FhirPathUnit.DEFAULT_PRECISION));
+  }
+
+  /** A result can be rounded to a whole number. */
+  @Test
+  void testScaleOfZeroRoundsToAWholeNumber() {
+    assertEquals(
+        BigDecimal.ONE,
+        ConversionFactor.ofFraction(BigDecimal.ONE, new BigDecimal(3)).apply(new BigDecimal(2), 0));
   }
 
   /** A zero denominator is rejected, as it would make the conversion undefined. */

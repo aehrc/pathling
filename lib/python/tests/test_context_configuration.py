@@ -32,7 +32,7 @@ from pathling._spark_defaults import (
     OUTPUT_TIMESTAMP_TYPE_KEY,
     PACKAGES_KEY,
 )
-from pathling._version import __java_version__
+from tests.conftest import get_or_create_session
 
 PROJECT_DIR = os.path.abspath(
     os.path.join(os.path.dirname(__file__), os.pardir, os.pardir, os.pardir)
@@ -49,17 +49,11 @@ def spark_session(request):
     gateway_log = logging.getLogger("java_gateway")
     gateway_log.setLevel(logging.ERROR)
 
-    # Get the shaded JAR for testing purposes.
-    spark = (
+    spark = get_or_create_session(
         SparkSession.builder.appName("pathling-config-test")
         .master("local[2]")
-        .config(
-            "spark.jars.packages",
-            f"au.csiro.pathling:library-runtime:{__java_version__}",
-        )
         .config("spark.sql.warehouse.dir", mkdtemp())
         .config("spark.driver.memory", "4g")
-        .getOrCreate()
     )
 
     request.addfinalizer(lambda: spark.stop())

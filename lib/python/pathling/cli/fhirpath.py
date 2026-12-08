@@ -27,6 +27,7 @@ Author: John Grimes.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING, Optional, Tuple
 
 import click
@@ -241,7 +242,8 @@ def _run_single_resource(
     :param console: the stderr console.
     :param verbose: whether verbose mode is active.
     """
-    detected_type, resource_json = read_single_resource(spec.path)
+    # A single resource is only ever detected on a local path.
+    detected_type, resource_json = read_single_resource(Path(spec.path))
     effective_type = resource_type or detected_type
 
     with progress_status(console, "Evaluating FHIRPath...", verbose):

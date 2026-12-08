@@ -101,8 +101,8 @@ public class NumberMatcher implements ElementMatcher {
   /**
    * Matches integer types using exact match semantics.
    *
-   * <p>The search value is first taken as the engine's System.Decimal holds it, rounded to six
-   * fractional digits ({@link NumericMatchingSupport#systemValue}), so that {@code eq1.0000001}
+   * <p>The search value is first taken as the engine's System.Decimal holds it, rounded to eight
+   * fractional digits ({@link NumericMatchingSupport#systemValue}), so that {@code eq1.000000001}
    * finds 1 (owner, 2026-11-12, decision 153). A value outside its range matches nothing, under
    * {@code ne} as under {@code eq}. If the rounded value has a non-zero fractional part, no matches
    * are possible (returns false). If it has no fractional part, exact match semantics are used.

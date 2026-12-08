@@ -135,7 +135,7 @@ class QuantityTypesTest {
             "dosageInstruction.timing.repeat.bounds.ofType(Duration)",
             "Duration",
             "{\"value\":7,\"unit\":\"days\",\"system\":\"" + UCUM + "\",\"code\":\"d\"}"),
-        arguments("Encounter", "length.value", "decimal", "90.000000"));
+        arguments("Encounter", "length.value", "decimal", "90.00000000"));
   }
 
   @ParameterizedTest(name = "{1}")

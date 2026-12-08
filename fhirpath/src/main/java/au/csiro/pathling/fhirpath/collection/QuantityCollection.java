@@ -25,6 +25,7 @@ import au.csiro.pathling.definition.NodeDefinition;
 import au.csiro.pathling.definition.defaults.DefaultCompositeDefinition;
 import au.csiro.pathling.definition.defaults.DefaultPrimitiveDefinition;
 import au.csiro.pathling.encoders.ColumnFunctions;
+import au.csiro.pathling.errors.InvalidUserInputError;
 import au.csiro.pathling.errors.UnsupportedFhirPathFeatureError;
 import au.csiro.pathling.fhirpath.FhirPathQuantity;
 import au.csiro.pathling.fhirpath.FhirPathType;
@@ -142,15 +143,21 @@ public class QuantityCollection extends Collection implements Comparable, String
   /**
    * Returns a new instance, parsed from a FHIRPath literal representing a calendar duration.
    *
+   * <p>A literal whose value has more integer or fractional digits than System.Decimal holds is an
+   * error, as a decimal literal is, rather than a quantity with no value or a rounded one.
+   *
    * @param quantityLiteral the FHIRPath representation of the literal
    * @return A new instance of {@link QuantityCollection}
+   * @throws InvalidUserInputError if the value has more integer or fractional digits than
+   *     System.Decimal holds
    * @see <a href="https://hl7.org/fhirpath/#time-valued-quantities">Time-valued quantities</a>
    */
   @Nonnull
   public static QuantityCollection fromLiteral(@Nonnull final String quantityLiteral) {
+    final FhirPathQuantity quantity = FhirPathQuantity.parse(quantityLiteral);
+    DecimalCollection.requireFitsSystemDecimal(quantity.getValue(), "Quantity", quantityLiteral);
     return QuantityCollection.build(
-        new DefaultRepresentation(
-            QuantityEncoding.encodeLiteral(FhirPathQuantity.parse(quantityLiteral))),
+        new DefaultRepresentation(QuantityEncoding.encodeLiteral(quantity)),
         Optional.of(LITERAL_DEFINITION));
   }
 

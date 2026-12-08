@@ -188,7 +188,8 @@ class StoredSchemaCheckTest {
             NonConformantSchemaException.class, () -> read(kind, schemaSet, OBSERVATION, stored));
 
     assertEquals(
-        "Observation: valueQuantity._value.__numeric: expected decimal(38,6), found string",
+        "Observation: valueQuantity._value.__numeric: expected decimal(38,8) or decimal(38,6),"
+            + " found string",
         error.getMessage());
   }
 

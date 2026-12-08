@@ -36,7 +36,7 @@ import lombok.Value;
  * <pre>
  *   // Convert 1000 mg to kg (factor = 1/1000)
  *   ConversionFactor factor = ConversionFactor.ofFraction(BigDecimal.ONE, new BigDecimal(1000));
- *   BigDecimal result = factor.apply(new BigDecimal(1000)); // = 1
+ *   BigDecimal result = factor.apply(new BigDecimal(1000), 8); // = 1
  * </pre>
  */
 @Value
@@ -50,42 +50,26 @@ class ConversionFactor {
   @Nonnull BigDecimal denominator;
 
   /**
-   * Applies this conversion factor to a numeric value with the default precision.
+   * Applies this conversion factor to a numeric value, rounding the result to the given scale.
    *
    * <p>The conversion is performed as: {@code value * numerator / denominator}
    *
-   * <p>The result is calculated with {@value FhirPathUnit#DEFAULT_PRECISION} decimal places of
-   * precision using {@link RoundingMode#HALF_UP}, and trailing zeros are stripped.
+   * <p>The result is rounded to the given number of decimal places using {@link
+   * RoundingMode#HALF_UP}, and trailing zeros are stripped.
    *
    * @param value the value to convert
+   * @param scale the number of decimal places to round to (must be between 0 and 100)
    * @return the converted value
+   * @throws IllegalArgumentException if scale is not between 0 and 100
    */
   @Nonnull
-  public BigDecimal apply(@Nonnull final BigDecimal value) {
-    return apply(value, FhirPathUnit.DEFAULT_PRECISION);
-  }
-
-  /**
-   * Applies this conversion factor to a numeric value with the specified precision.
-   *
-   * <p>The conversion is performed as: {@code value * numerator / denominator}
-   *
-   * <p>The result is calculated with the specified number of decimal places of precision using
-   * {@link RoundingMode#HALF_UP}, and trailing zeros are stripped.
-   *
-   * @param value the value to convert
-   * @param precision the number of decimal places to use (must be between 1 and 100)
-   * @return the converted value
-   * @throws IllegalArgumentException if precision is not between 1 and 100
-   */
-  @Nonnull
-  public BigDecimal apply(@Nonnull final BigDecimal value, final int precision) {
-    if (precision < 1 || precision > 100) {
-      throw new IllegalArgumentException("precision must be between 1 and 100, got: " + precision);
+  public BigDecimal apply(@Nonnull final BigDecimal value, final int scale) {
+    if (scale < 0 || scale > 100) {
+      throw new IllegalArgumentException("scale must be between 0 and 100, got: " + scale);
     }
     return value
         .multiply(numerator)
-        .divide(denominator, precision, RoundingMode.HALF_UP)
+        .divide(denominator, scale, RoundingMode.HALF_UP)
         .stripTrailingZeros();
   }
 

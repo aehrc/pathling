@@ -227,7 +227,8 @@ public class FhirPathQuantity {
     if (targetUnit.equals(sourceUnit)) {
       return Optional.of(FhirPathQuantity.ofUnit(getValue(), targetUnit, unitName));
     } else {
-      return FhirPathUnit.convertValue(getValue(), getUnit(), targetUnit)
+      // The last calendar duration step rounds at the scale, so that the value is rounded once.
+      return FhirPathUnit.convertValue(getValue(), getUnit(), targetUnit, scale)
           .map(
               convertedValue ->
                   FhirPathQuantity.ofUnit(

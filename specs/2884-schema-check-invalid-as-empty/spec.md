@@ -319,7 +319,7 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   `given: [null, "Bob"]` beside `_given: [{"extension": [...]}, null]` (FR-013, FR-021).
 - An element the definitions do not describe is dropped from an inferred load, as today.
 - `contained` and `Bundle` are exceptions, not non-conformant content (FR-002).
-- A decimal beyond `DECIMAL(38,6)` is valid FHIR but cannot be held by the System decimal, as FR-035 of spec
+- A decimal beyond `DECIMAL(38,8)` is valid FHIR but cannot be held by the System decimal, as FR-035 of spec
   001 records. Like an invalid value, it is an element: it exists and is counted, and it is empty wherever
   it is converted to a System type, and a SQL on FHIR column leaves it out as it does an invalid value
   (FR-017). Today it is removed with invalid decimals, so `exists()` changes from false to true.
@@ -340,7 +340,7 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   content that a defined schema has no field for (#2881); the ids and extensions of primitives when
   primitive metadata is not stored (spec 001, FR-016 exception 3); `base64Binary` whitespace; byte identity
   (key order, whitespace, escaping and number formatting); the decimal precision losses spec 001's OQ-1
-  lists until it is answered; and a valid decimal beyond `DECIMAL(38,6)`, which is an element but is empty
+  lists until it is answered; and a valid decimal beyond `DECIMAL(38,8)`, which is an element but is empty
   wherever it is converted to a System type (R29).
 
 ### Schema check
@@ -374,7 +374,8 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   each primitive exactly the Spark data type the layout stores, ignoring nullability and field metadata,
   and each element the layout's cardinality and structure; any other type fails, including one that a cast
   could read. Either MAY hold any subset of the fields the layout defines; a field it omits is absent. In a
-  stored schema, a known annotation field of the wrong type MUST fail, and a field whose name starts with
+  stored schema, a known annotation field of the wrong type MUST fail, except a `__numeric` at the legacy
+  `DECIMAL(38,6)`, which is accepted and widened (R35), and a field whose name starts with
   `__` but that no annotation defines MUST be ignored. A defined schema's annotation fields MUST be ignored,
   as #2881's FR-007 requires; a stored source read with a defined schema checks its stored schema as a read
   without one does.
@@ -496,7 +497,7 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   defined schema `123` as `123` or `123.0` depending on the batch. The exception is `io`'s read of a
   file path under a defined schema, which keeps the text. That text is taken to be the value. The loss
   of precision is a known divergence of JSON ingest from FHIR, listed in FR-022 and left to #2883
-  (R28). An invalid value, and a valid decimal beyond `DECIMAL(38,6)` (R29), have no System value, so
+  (R28). An invalid value, and a valid decimal beyond `DECIMAL(38,8)` (R29), have no System value, so
   they are left out as FR-017a says: a singular column over either gives NULL, and a `collection: true`
   column over the decimals `1.5` and `abc` gives `["1.5"]`. Test expectations that change need the owner's
   approval. A column with an `sqlType` MUST convert with `try_cast`, so an invalid value is NULL. A column

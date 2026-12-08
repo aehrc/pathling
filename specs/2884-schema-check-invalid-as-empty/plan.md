@@ -28,10 +28,10 @@ In the engine, an invalid value of a parsed-text type (`date`, `dateTime`, `inst
 `decimal`) is an element. It is counted and keeps its position, and it is empty wherever it is converted
 to a System type. To get there, `DateRangeKind` and the time boundary functions give null in place of
 throwing, and `DefaultRepresentation` stops removing decimals that do not decode, which also makes a
-decimal beyond `DECIMAL(38,6)` an element (R29). Conversions, comparison keys and SQL on FHIR output
+decimal beyond `DECIMAL(38,8)` an element (R29). Conversions, comparison keys and SQL on FHIR output
 treat such a value as described in FR-015 to FR-017a. A column gives NULL for an invalid value, or leaves
 it out of a `collection: true` column, as it does for any item with no System value, a valid decimal
-beyond `DECIMAL(38,6)` included (R29). A decimal column gives the stored text of every other valid
+beyond `DECIMAL(38,8)` included (R29). A decimal column gives the stored text of every other valid
 stored decimal, and a computed one, such as a constant, gives the number (R28). Writing to JSON gives a
 stored decimal as a JSON number where the safe cast reads its text and as a JSON string holding the text
 where it does not, for whole resources and elements alike (FR-010a, R34).
@@ -122,7 +122,7 @@ fhir-schema/src/main/java/au/csiro/pathling/schema/annotation/
 ├── AnnotationKind.java                # The stored type of each annotation field.
 ├── kinds/                             # Each kind's stored type (T010).
 ├── kinds/DateRangeKind.java           # Bounds null on text that does not parse.
-└── kinds/DecimalNumericKind.java      # read() no longer decodes other stored types (T054, R35).
+└── kinds/DecimalNumericKind.java      # read() widens only a legacy DECIMAL(38,6) annotation (T054, R35).
 
 io/src/main/java/au/csiro/pathling/io/
 ├── SchemaCheck.java                   # New, public: the inferred-JSON, inferred-XML and layout rules.
@@ -198,7 +198,7 @@ SC-006, which runs last.
 The owner settled the first review's points on 2026-12-02: every array position is an item whatever the
 metadata option (R27, superseded on 2026-12-03 by R31), US5 scenario 9 uses `ofType` (removed on
 2026-12-03 with FR-016a, R21), decimal columns give the stored text of every stored value (R28, amended on
-2026-12-03 to leave invalid values out), decimals beyond `DECIMAL(38,6)` are elements (R29), legacy-layout recognition with layout
+2026-12-03 to leave invalid values out), decimals beyond `DECIMAL(38,8)` are elements (R29), legacy-layout recognition with layout
 detection off is #2922's (R30), and partial sink output, canonicalisation and defined-schema decimals
 are documented as edge cases. The points below were left open; the first two are now resolved.
 
