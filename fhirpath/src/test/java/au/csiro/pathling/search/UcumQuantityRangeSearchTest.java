@@ -75,7 +75,10 @@ class UcumQuantityRangeSearchTest {
           observation("upper", "5.45", "mg"),
           observation("grams", "0.00541", "g"),
           observation("teragrams", "5.41", "Tg"),
-          observation("huge", HUGE_VALUE, "Tg"));
+          observation("huge", HUGE_VALUE, "Tg"),
+          observation("metre", "1", "m"),
+          observation("metres", "1.0000001", "m"),
+          observation("millimetres", "1000.0001", "mm"));
 
   private final SearchParameterRegistry registry =
       SearchParameterRegistry.fromSearchParameters(List.of(quantityParameter()));
@@ -120,7 +123,12 @@ class UcumQuantityRangeSearchTest {
             "ne5.4|" + UCUM + "|Tg", List.of("exact", "within", "lower", "upper", "grams", "huge")),
         // A search value whose own canonical form has no exact form falls back to its own unit.
         arguments(HUGE_VALUE + ".0|" + UCUM + "|Tg", List.of("huge")),
-        arguments("ne" + HUGE_VALUE + ".0|" + UCUM + "|Tg", List.of("teragrams")));
+        arguments("ne" + HUGE_VALUE + ".0|" + UCUM + "|Tg", List.of("teragrams")),
+        // A stored value and the search value are canonicalised from their values rounded to
+        // eight fractional digits, which the System.Decimal would round to 1 m (FR-008).
+        arguments("gt1|" + UCUM + "|m", List.of("metres", "millimetres")),
+        arguments("gt0.99999995|" + UCUM + "|m", List.of("metre", "metres", "millimetres")),
+        arguments("lt1.00000005|" + UCUM + "|m", List.of("metre")));
   }
 
   @ParameterizedTest(name = "value-quantity={0}")

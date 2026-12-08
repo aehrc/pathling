@@ -65,6 +65,12 @@
           <groupId>org.apache.logging.log4j</groupId>
           <artifactId>log4j-slf4j2-impl</artifactId>
         </exclusion>
+        <!-- The shims are stubs of the classic session's classes, which shadow the real ones that
+             spark-sql brings to the tests. spark-sql excludes them in the same way. -->
+        <exclusion>
+          <groupId>org.apache.spark</groupId>
+          <artifactId>spark-connect-shims_${pathling.scalaVersion}</artifactId>
+        </exclusion>
       </exclusions>
     </dependency>
 
@@ -106,6 +112,19 @@
       <artifactId>logback-classic</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- Spark SQL lets the tests evaluate columns in a local session. It is test scope only, which
+         the dependency ban below allows. -->
+    <dependency>
+      <groupId>org.apache.spark</groupId>
+      <artifactId>spark-sql_${pathling.scalaVersion}</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>org.apache.logging.log4j</groupId>
+          <artifactId>log4j-slf4j2-impl</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
   </dependencies>
 
   <build>
@@ -123,10 +142,14 @@
               <rules>
                 <bannedDependencies>
                   <excludes>
-                    <exclude>org.apache.spark:spark-catalyst_*</exclude>
-                    <exclude>org.apache.spark:spark-sql_*</exclude>
+                    <exclude>org.apache.spark:spark-catalyst_*:*:*:compile</exclude>
+                    <exclude>org.apache.spark:spark-catalyst_*:*:*:provided</exclude>
+                    <exclude>org.apache.spark:spark-catalyst_*:*:*:runtime</exclude>
+                    <exclude>org.apache.spark:spark-sql_*:*:*:compile</exclude>
+                    <exclude>org.apache.spark:spark-sql_*:*:*:provided</exclude>
+                    <exclude>org.apache.spark:spark-sql_*:*:*:runtime</exclude>
                   </excludes>
-                  <message>FR-048: FHIR definition and schema derivation must not depend on internal Spark Catalyst API; this module may use spark-sql-api only. Exclude the offending transitive dependency rather than relaxing this rule.</message>
+                  <message>FR-048: the main code of FHIR definition and schema derivation must not depend on internal Spark Catalyst API; it may use spark-sql-api only. Tests may use spark-sql and Catalyst at test scope. Exclude the offending transitive dependency rather than relaxing this rule.</message>
                 </bannedDependencies>
               </rules>
             </configuration>

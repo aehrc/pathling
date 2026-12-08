@@ -69,6 +69,7 @@ import org.junit.jupiter.api.Test;
  * conformance suite's concern, not this test's, so no case is excluded here.
  *
  * @author Piotr Szul
+ * @author John Grimes
  */
 class FhirPathToColumnTest {
 
@@ -173,22 +174,30 @@ class FhirPathToColumnTest {
           inputs.narrow().schema(),
           inputs.wide().schema(),
           "the wide dataset should have a wider schema than the narrow one for " + entry.getKey());
+      final List<TestCase> compiledCases = new ArrayList<>();
+      final List<Column> columns = new ArrayList<>();
       for (final TestCase testCase : entry.getValue()) {
         final Optional<Column> column = compile(inputs.resourceType(), testCase.expression());
         if (column.isEmpty()) {
           uncompiled++;
           continue;
         }
-        final String narrow = outcome(inputs.narrow(), column.get(), inputs.id());
-        final String wide = outcome(inputs.wide(), column.get(), inputs.id());
+        compiledCases.add(testCase);
+        columns.add(column.get());
+      }
+      final List<String> narrow = outcomes(inputs.narrow(), columns, inputs.id());
+      final List<String> wide = outcomes(inputs.wide(), columns, inputs.id());
+      for (int i = 0; i < columns.size(); i++) {
+        final TestCase testCase = compiledCases.get(i);
         compared++;
-        if (!narrow.equals(wide)) {
-          mismatches.add(testCase + "\n    narrow: " + narrow + "\n    wide:   " + wide);
+        if (!narrow.get(i).equals(wide.get(i))) {
+          mismatches.add(
+              testCase + "\n    narrow: " + narrow.get(i) + "\n    wide:   " + wide.get(i));
         }
         // Every branch of the traversal yields the same type, so the column's type does not depend
         // on the width of the schema either.
-        final Optional<DataType> narrowType = type(inputs.narrow(), column.get());
-        final Optional<DataType> wideType = type(inputs.wide(), column.get());
+        final Optional<DataType> narrowType = type(inputs.narrow(), columns.get(i));
+        final Optional<DataType> wideType = type(inputs.wide(), columns.get(i));
         if (!narrowType.equals(wideType)) {
           mismatches.add(
               testCase + "\n    narrow type: " + narrowType + "\n    wide type:   " + wideType);
@@ -402,30 +411,55 @@ class FhirPathToColumnTest {
   }
 
   /**
-   * Returns the result of a column for one resource, as JSON from which nulls are left out, so that
-   * a structure is compared by the values it carries rather than by the width of its type; or the
-   * class of the failure, where the column fails.
+   * Returns the result of each column for one resource, as JSON from which nulls are left out, so
+   * that a structure is compared by the values it carries rather than by the width of its type; or
+   * the class of the failure, where the column fails.
+   *
+   * <p>The columns are evaluated in one query, which costs one Spark job where a query for each
+   * would cost hundreds. A column that fails takes the query with it, so the two halves of the
+   * columns are then evaluated apart, until each failing column is alone in its query.
    */
   @Nonnull
-  private static String outcome(
+  private static List<String> outcomes(
       @Nonnull final Dataset<Row> dataset,
-      @Nonnull final Column column,
+      @Nonnull final List<Column> columns,
       @Nullable final String id) {
+    if (columns.isEmpty()) {
+      return List.of();
+    }
     // A resource without an id is stored without an id column when it is stored alone.
     final boolean hasIds = List.of(dataset.columns()).contains("id");
     final Column selected =
         id == null
             ? (hasIds ? functions.col("id").isNull() : functions.lit(true))
             : functions.col("id").equalTo(id);
+    final int count = columns.size();
     try {
-      return dataset
-          .filter(selected)
-          .select(functions.to_json(functions.struct(column.alias(RESULT))).alias(RESULT))
-          .as(Encoders.STRING())
-          .collectAsList()
-          .toString();
+      final List<Row> rows =
+          dataset
+              .filter(selected)
+              .select(
+                  IntStream.range(0, count)
+                      .mapToObj(
+                          i ->
+                              functions
+                                  .to_json(functions.struct(columns.get(i).alias(RESULT)))
+                                  .alias(RESULT + i))
+                      .toArray(Column[]::new))
+              .collectAsList();
+      return IntStream.range(0, count)
+          .mapToObj(i -> rows.stream().map(row -> row.getString(i)).toList().toString())
+          .toList();
     } catch (final Exception e) {
-      return "failed: " + rootCause(e).getClass().getName() + firstLine(rootCause(e).getMessage());
+      if (count == 1) {
+        return List.of(
+            "failed: " + rootCause(e).getClass().getName() + firstLine(rootCause(e).getMessage()));
+      }
+      final int middle = count / 2;
+      return Stream.concat(
+              outcomes(dataset, columns.subList(0, middle), id).stream(),
+              outcomes(dataset, columns.subList(middle, count), id).stream())
+          .toList();
     }
   }
 

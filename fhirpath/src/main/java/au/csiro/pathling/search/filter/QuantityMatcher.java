@@ -29,6 +29,7 @@ import static org.apache.spark.sql.functions.when;
 import au.csiro.pathling.fhirpath.FhirPathNumber;
 import au.csiro.pathling.fhirpath.encoding.QuantityEncoding;
 import au.csiro.pathling.fhirpath.unit.UcumUnit;
+import au.csiro.pathling.schema.annotation.kinds.DecimalNumericKind;
 import au.csiro.pathling.schema.annotation.kinds.QuantityCanonicalKind;
 import au.csiro.pathling.schema.unit.CanonicalQuantity;
 import jakarta.annotation.Nonnull;
@@ -186,11 +187,12 @@ public class QuantityMatcher implements ElementMatcher {
         .getCode()
         .flatMap(
             code -> {
-              // The search value is canonicalised as the engine's System.Decimal holds it, as the
-              // element is (decision 153). One outside its range has no canonical form, and the
-              // standard match then matches nothing.
+              // The search value is canonicalised from its value rounded to eight fractional
+              // digits, as a stored element is (FR-008). One outside the range of the numeric
+              // annotation has no canonical form, and the standard match then matches nothing.
               final BigDecimal numericValue =
-                  NumericMatchingSupport.systemValue(parsedValue.getNumericValue());
+                  DecimalNumericKind.annotationValue(
+                      NumericMatchingSupport.parseNumber(parsedValue.getNumericValue()));
               return Optional.ofNullable(
                       QuantityCanonicalKind.canonicalOf(numericValue, system, code))
                   .map(
@@ -264,7 +266,8 @@ public class QuantityMatcher implements ElementMatcher {
       @Nonnull final String code,
       @Nullable final CanonicalQuantity exact,
       @Nonnull final QuantitySearchValue parsedValue) {
-    // The search value has a canonical form, so it is within the range the System.Decimal holds.
+    // The search value has a canonical form, so it is within the range the numeric annotation
+    // holds.
     final FhirPathNumber range =
         Objects.requireNonNull(NumericMatchingSupport.implicitRange(parsedValue.getNumericValue()));
     final CanonicalQuantity lower = exactCanonicalOf(range.getLowerBoundary(), system, code);

@@ -161,7 +161,7 @@ def test_resolve_source_with_explicit_from(tmp_path):
     spec = resolve_source(str(tmp_path), from_format=SourceFormat.PARQUET)
 
     assert spec.format == SourceFormat.PARQUET
-    assert spec.path == tmp_path
+    assert spec.path == str(tmp_path)
 
 
 def test_resolve_source_missing_with_from_errors(tmp_path):
@@ -304,7 +304,7 @@ def test_read_source_with_types_skips_discovery(tmp_path, monkeypatch):
         lambda path: calls.append(path) or ["should-not-be-used"],
     )
     pc = _RecordingPc()
-    spec = SourceSpec(path=tmp_path, format=SourceFormat.BUNDLES)
+    spec = SourceSpec(path=str(tmp_path), format=SourceFormat.BUNDLES)
 
     result = read_source(pc, spec, types=["Patient", "Condition"])
 
@@ -338,7 +338,7 @@ def test_read_source_types_inert_for_non_bundles(tmp_path, monkeypatch):
         read = _NdjsonReader()
 
     pc = _Pc()
-    spec = SourceSpec(path=tmp_path, format=SourceFormat.NDJSON)
+    spec = SourceSpec(path=str(tmp_path), format=SourceFormat.NDJSON)
 
     result = read_source(pc, spec, types=["Patient", "Condition"])
 
@@ -357,7 +357,7 @@ def test_read_source_without_types_runs_discovery(tmp_path, monkeypatch):
         lambda path: calls.append(path) or ["Patient"],
     )
     pc = _RecordingPc()
-    spec = SourceSpec(path=tmp_path, format=SourceFormat.BUNDLES)
+    spec = SourceSpec(path=str(tmp_path), format=SourceFormat.BUNDLES)
 
     read_source(pc, spec)
 

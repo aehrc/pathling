@@ -19,6 +19,7 @@ package au.csiro.pathling.fhirpath.collection;
 
 import static au.csiro.pathling.sql.SqlFunctions.let;
 import static au.csiro.pathling.utilities.Preconditions.checkPresent;
+import static org.apache.spark.sql.functions.lit;
 import static org.apache.spark.sql.functions.when;
 
 import au.csiro.pathling.definition.NodeDefinition;
@@ -34,6 +35,7 @@ import au.csiro.pathling.fhirpath.comparison.ColumnComparator;
 import au.csiro.pathling.fhirpath.comparison.Comparable;
 import au.csiro.pathling.fhirpath.comparison.DecimalComparator;
 import au.csiro.pathling.fhirpath.comparison.StoredDecimalComparator;
+import au.csiro.pathling.schema.annotation.kinds.DecimalNumericKind;
 import au.csiro.pathling.sql.misc.DecimalToLiteral;
 import au.csiro.pathling.utilities.SystemDecimal;
 import jakarta.annotation.Nonnull;
@@ -107,7 +109,9 @@ public class DecimalCollection extends Collection
   }
 
   /**
-   * Returns a new instance, parsed from a FHIRPath literal.
+   * Returns a new instance, parsed from a FHIRPath literal. The literal is typed as System.Decimal,
+   * {@link SystemDecimal#TYPE}, whatever its own digits, so that arithmetic on it keeps the
+   * precision it keeps for any other decimal (ADR-0009).
    *
    * @param literal the FHIRPath representation of the literal
    * @return a new instance of {@link DecimalCollection}
@@ -117,18 +121,25 @@ public class DecimalCollection extends Collection
   public static DecimalCollection fromLiteral(@Nonnull final String literal)
       throws NumberFormatException {
     final BigDecimal value = parseLiteral(literal);
-    return DecimalCollection.build(DefaultRepresentation.literal(value));
+    // The literal fits the type, as parseLiteral checks, so the cast is exact.
+    return DecimalCollection.build(new DefaultRepresentation(lit(value).cast(getDecimalType())));
   }
 
   /**
-   * Returns a new instance based upon a {@link DecimalType}.
+   * Returns a new instance based upon a {@link DecimalType}, such as a view's constant. The value
+   * is System.Decimal, {@link SystemDecimal#TYPE}, as a literal is: rounded once, half up, to its
+   * scale, and empty where it has more integer digits than the type holds. Unlike a literal, it is
+   * a value rather than an expression, so it is not an error where it does not fit.
    *
    * @param value The value to use
    * @return A new instance of {@link DecimalCollection}
    */
   @Nonnull
   public static DecimalCollection fromValue(@Nonnull final DecimalType value) {
-    return DecimalCollection.build(DefaultRepresentation.literal(value.getValue()));
+    // The annotation's value fits the type, or is null, so the cast is exact.
+    return DecimalCollection.build(
+        new DefaultRepresentation(
+            lit(DecimalNumericKind.annotationValue(value.getValue())).cast(getDecimalType())));
   }
 
   /**
@@ -140,24 +151,39 @@ public class DecimalCollection extends Collection
   @Nonnull
   public static BigDecimal parseLiteral(final @Nonnull String literal) {
     final BigDecimal value = new BigDecimal(literal);
+    requireFitsSystemDecimal(value, "Decimal", literal);
+    return value;
+  }
 
-    // A literal with more integer digits than the type holds would become null wherever it is cast
-    // to the type. Together with the scale, this also bounds the literal's precision.
+  /**
+   * Checks that the value of a literal fits System.Decimal, {@link SystemDecimal#TYPE}, so that it
+   * is an error rather than a null or rounded value wherever it is cast to the type.
+   *
+   * @param value the value of the literal
+   * @param kind the kind of literal, such as {@code Decimal}, for the error message
+   * @param literal the FHIRPath representation of the literal, for the error message
+   * @throws InvalidUserInputError if the value has more integer or fractional digits than
+   *     System.Decimal holds
+   */
+  static void requireFitsSystemDecimal(
+      @Nonnull final BigDecimal value, @Nonnull final String kind, @Nonnull final String literal) {
+    // Together with the scale, the integer digits also bound the literal's precision.
     if (value.precision() - value.scale() > SystemDecimal.INTEGER_DIGITS) {
       throw new InvalidUserInputError(
-          "Decimal literal exceeded maximum integer digits supported ("
+          kind
+              + " literal exceeded maximum integer digits supported ("
               + SystemDecimal.INTEGER_DIGITS
               + "): "
               + literal);
     }
-    if (value.scale() > DecimalCollection.getDecimalType().scale()) {
+    if (value.scale() > SystemDecimal.SCALE) {
       throw new InvalidUserInputError(
-          "Decimal literal exceeded maximum scale supported ("
-              + DecimalCollection.getDecimalType().scale()
+          kind
+              + " literal exceeded maximum scale supported ("
+              + SystemDecimal.SCALE
               + "): "
               + literal);
     }
-    return value;
   }
 
   /**

@@ -107,6 +107,8 @@ public sealed interface FhirPathUnit permits UcumUnit, CalendarDurationUnit {
    * @param value the value to convert
    * @param sourceUnit the source unit to convert from
    * @param targetUnit the target unit to convert to
+   * @param scale the number of decimal places a calendar duration step rounds its result to, where
+   *     that step is the last one
    * @return an Optional containing the converted value if conversion is possible, or empty if the
    *     units are incompatible
    */
@@ -114,13 +116,14 @@ public sealed interface FhirPathUnit permits UcumUnit, CalendarDurationUnit {
   static Optional<BigDecimal> convertValue(
       @Nonnull final BigDecimal value,
       @Nonnull final FhirPathUnit sourceUnit,
-      @Nonnull final FhirPathUnit targetUnit) {
+      @Nonnull final FhirPathUnit targetUnit,
+      final int scale) {
     // This handles cross-unit conversions.
     return switch (sourceUnit) {
       case final CalendarDurationUnit cdUnitSource ->
           switch (targetUnit) {
             case final CalendarDurationUnit cdUnitTarget ->
-                cdUnitSource.convertValue(value, cdUnitTarget);
+                cdUnitSource.convertValue(value, cdUnitTarget, scale);
             case final UcumUnit ucumUnitTarget -> cdUnitSource.convertValue(value, ucumUnitTarget);
           };
       case final UcumUnit ucumUnitSource ->
@@ -128,7 +131,7 @@ public sealed interface FhirPathUnit permits UcumUnit, CalendarDurationUnit {
             case final UcumUnit ucumUnitTarget ->
                 ucumUnitSource.convertValue(value, ucumUnitTarget);
             case final CalendarDurationUnit cdUnitTarget ->
-                cdUnitTarget.convertValueFrom(value, ucumUnitSource);
+                cdUnitTarget.convertValueFrom(value, ucumUnitSource, scale);
           };
     };
   }

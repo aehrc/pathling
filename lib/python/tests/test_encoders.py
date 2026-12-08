@@ -25,8 +25,8 @@ from pyspark.sql.functions import lit
 from pytest import fixture, mark, raises
 
 from pathling import PathlingContext
-from pathling._version import __java_version__
 from pathling.fhir import MimeType
+from tests.conftest import get_or_create_session
 from tests.schema_equality import same_schema
 
 PROJECT_DIR = os.path.abspath(
@@ -44,17 +44,11 @@ def spark_session(request):
     gateway_log = logging.getLogger("java_gateway")
     gateway_log.setLevel(logging.ERROR)
 
-    # Get the shaded JAR for testing purposes.
-    spark = (
+    spark = get_or_create_session(
         SparkSession.builder.appName("pathling-test")
         .master("local[2]")
-        .config(
-            "spark.jars.packages",
-            f"au.csiro.pathling:library-runtime:{__java_version__}",
-        )
         .config("spark.sql.warehouse.dir", mkdtemp())
         .config("spark.driver.memory", "4g")
-        .getOrCreate()
     )
 
     request.addfinalizer(lambda: spark.stop())

@@ -92,7 +92,7 @@ def test_ignores_annotation_fields() -> None:
         ],
     )
     annotated = StructType(
-        [annotated["id"], StructField("__first", DecimalType(38, 6))]
+        [annotated["id"], StructField("__first", DecimalType(38, 8))]
         + annotated.fields[1:]
         + [StructField("__custom", StringType())]
     )

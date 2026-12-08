@@ -192,8 +192,8 @@ class AnnotationsByExampleTest {
             "§3.1 a decimal: its stored text and its number",
             "annotated",
             "valueQuantity.value",
-            "struct<value:string,__numeric:decimal(38,6)>",
-            "[72.50,72.500000]"),
+            "struct<value:string,__numeric:decimal(38,8)>",
+            "[72.50,72.50000000]"),
         arguments(
             "§3.1 the same over unannotated data",
             "unannotated",
@@ -224,10 +224,10 @@ class AnnotationsByExampleTest {
             "annotated",
             "valueQuantity",
             "struct<extension:array<struct<url:string,valueString:string>>,value:string,"
-                + "_value:struct<__numeric:decimal(38,6)>,comparator:string,unit:string,system:string,"
+                + "_value:struct<__numeric:decimal(38,8)>,comparator:string,unit:string,system:string,"
                 + "code:string,__canonical_code:string,"
                 + "__canonical_value_exact:struct<value:decimal(38,0),scale:int>>",
-            "[ArraySeq([http://example.org/method,scale]),72.50,[72.500000],null,kg,"
+            "[ArraySeq([http://example.org/method,scale]),72.50,[72.50000000],null,kg,"
                 + UCUM
                 + ",kg,g,[72500,0]]"),
         arguments(
@@ -267,31 +267,31 @@ class AnnotationsByExampleTest {
             "§4.2 System.Decimal: the number only",
             "annotated",
             "valueQuantity.value + 0",
-            "decimal(38,6)",
-            "72.500000"),
+            "decimal(38,8)",
+            "72.50000000"),
         // §4.3 System.Quantity.
         arguments(
             "§4.3 the literal 72.50 'kg': the canonical form as constants",
             "unannotated",
             "72.50 'kg'",
-            "struct<value:decimal(38,6),unit:string,code:string,system:string,"
+            "struct<value:decimal(38,8),unit:string,code:string,system:string,"
                 + "__canonical_code:string,"
                 + "__canonical_value_exact:struct<value:decimal(38,0),scale:int>>",
-            "[72.500000,kg,kg," + UCUM + ",g,[72500,0]]"),
+            "[72.50000000,kg,kg," + UCUM + ",g,[72500,0]]"),
         arguments(
             "§4.3 the literal 4 days: no canonical form",
             "unannotated",
             "4 days",
-            "struct<value:decimal(38,6),unit:string,code:string,system:string>",
-            "[4.000000,days,day,https://hl7.org/fhirpath/N1/calendar-duration]"),
+            "struct<value:decimal(38,8),unit:string,code:string,system:string>",
+            "[4.00000000,days,day,https://hl7.org/fhirpath/N1/calendar-duration]"),
         arguments(
             "§4.3 the literal 5 seconds: canonicalised to UCUM s",
             "unannotated",
             "5 seconds",
-            "struct<value:decimal(38,6),unit:string,code:string,system:string,"
+            "struct<value:decimal(38,8),unit:string,code:string,system:string,"
                 + "__canonical_code:string,"
                 + "__canonical_value_exact:struct<value:decimal(38,0),scale:int>>",
-            "[5.000000,seconds,second,https://hl7.org/fhirpath/N1/calendar-duration,s,[5,0]]"),
+            "[5.00000000,seconds,second,https://hl7.org/fhirpath/N1/calendar-duration,s,[5,0]]"),
         // §5.1 Merges.
         arguments(
             "§5.1 birthDate | @2000, annotated data: both sides keep their bounds",
@@ -310,20 +310,20 @@ class AnnotationsByExampleTest {
             "§4.3 and §5.1 valueQuantity | 5 'kg', annotated data: the stored canonical fields",
             "annotated",
             "valueQuantity | 5 'kg'",
-            "array<struct<value:decimal(38,6),unit:string,code:string,system:string,"
+            "array<struct<value:decimal(38,8),unit:string,code:string,system:string,"
                 + "__canonical_code:string,"
                 + "__canonical_value_exact:struct<value:decimal(38,0),scale:int>>>",
-            "ArraySeq([72.500000,kg,kg,"
+            "ArraySeq([72.50000000,kg,kg,"
                 + UCUM
-                + ",g,[72500,0]], [5.000000,kg,kg,"
+                + ",g,[72500,0]], [5.00000000,kg,kg,"
                 + UCUM
                 + ",g,[5000,0]])"),
         arguments(
             "§4.3 and §5.1 valueQuantity | 5 'kg', unannotated data: no canonical fields",
             "unannotated",
             "valueQuantity | 5 'kg'",
-            "array<struct<value:decimal(38,6),unit:string,code:string,system:string>>",
-            "ArraySeq([72.500000,kg,kg," + UCUM + "], [5.000000,kg,kg," + UCUM + "])"));
+            "array<struct<value:decimal(38,8),unit:string,code:string,system:string>>",
+            "ArraySeq([72.50000000,kg,kg," + UCUM + "], [5.00000000,kg,kg," + UCUM + "])"));
   }
 
   @ParameterizedTest(name = "{0}")
@@ -352,8 +352,13 @@ class AnnotationsByExampleTest {
         evaluate("annotated", ResourceType.OBSERVATION, "valueQuantity | 1 'g'");
     assertThat(valueOf(merged, "obs2"))
         .isEqualTo(
-            "ArraySeq([1.000000,ns,ns," + UCUM + ",s,[1,9]], [1.000000,g,g," + UCUM + ",g,[1,0]])");
-    assertThat(valueOf(merged, "obs3")).isEqualTo("ArraySeq([1.000000,g,g," + UCUM + ",g,[1,0]])");
+            "ArraySeq([1.00000000,ns,ns,"
+                + UCUM
+                + ",s,[1,9]], [1.00000000,g,g,"
+                + UCUM
+                + ",g,[1,0]])");
+    assertThat(valueOf(merged, "obs3"))
+        .isEqualTo("ArraySeq([1.00000000,g,g," + UCUM + ",g,[1,0]])");
   }
 
   /**
@@ -384,7 +389,7 @@ class AnnotationsByExampleTest {
             "struct<id:string,extension:array<struct<url:string,valueString:string>>,"
                 + "system:string,code:string,display:string>");
     assertThat(output.schema().apply("quantity").dataType().simpleString())
-        .isEqualTo("struct<value:decimal(38,6),unit:string,code:string,system:string>");
+        .isEqualTo("struct<value:decimal(38,8),unit:string,code:string,system:string>");
   }
 
   @Nonnull

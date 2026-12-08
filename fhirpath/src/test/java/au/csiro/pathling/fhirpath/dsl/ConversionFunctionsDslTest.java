@@ -253,6 +253,19 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testEquals(3.14, "3.14.toDecimal()", "toDecimal() returns decimal as-is")
         .testEquals(3.14159, "'3.14159'.toDecimal()", "toDecimal() converts valid string")
         .testEmpty("'notNumber'.toDecimal()", "toDecimal() returns empty for invalid string")
+        .group("toDecimal() of a string, through the numeric annotation's eight places")
+        .testFalse(
+            "'0.1234565'.toDecimal() = 0.123457",
+            "toDecimal() does not round a tie at the seventh digit")
+        .testTrue(
+            "'0.1234565'.toDecimal() = 0.1234565", "toDecimal() keeps a seventh fractional digit")
+        .testFalse("'0.123456495'.toDecimal() = 0.123457", "toDecimal() does not round twice")
+        .testTrue(
+            "'0.123456495'.toDecimal() = 0.12345650",
+            "toDecimal() rounds once, to eight places, as a stored decimal's text is")
+        .testEmpty(
+            "'1234567890123456789012345678901'.toDecimal()",
+            "toDecimal() returns empty for a string with more than 30 integer digits")
         .group("toDecimal() with non-convertible types")
         .testEmpty("@2023-01-15.toDecimal()", "toDecimal() returns empty for Date")
         .group("toDecimal() with empty values")
@@ -735,6 +748,10 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testFalse(
             "'notNumber'.convertsToDecimal()",
             "convertsToDecimal() returns false for invalid string")
+        .testFalse(
+            "'1234567890123456789012345678901'.convertsToDecimal()",
+            "convertsToDecimal() returns false for a string with more than 30 integer digits, as"
+                + " toDecimal() gives no value for it")
         .group("convertsToDecimal() with empty values")
         .testEmpty(
             "emptyDec.convertsToDecimal()", "convertsToDecimal() returns empty for empty Decimal")
@@ -811,6 +828,9 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
             toQuantity("3 months"),
             "'3 months'.toQuantity()",
             "toQuantity() parses calendar duration (months)")
+        .testEmpty(
+            "'1 Year'.toQuantity()",
+            "toQuantity() returns empty for a capitalised calendar duration")
         .group("toQuantity() - String sources (numeric literals)")
         .testEquals(
             toQuantity("42 '1'"),
@@ -909,6 +929,19 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
             toQuantity("273.15 'K'"),
             "'0 \\'Cel\\''.toQuantity('K')",
             "toQuantity() converts Celsius to Kelvin (temperature, additive)")
+        .group("toQuantity() and unit conversion - how the value reaches eight places")
+        .testFalse(
+            "'0.123456495 \\'g\\''.toQuantity().value = 0.123457",
+            "toQuantity() of a string does not round its value twice")
+        .testTrue(
+            "'0.123456495 \\'g\\''.toQuantity().value = 0.12345650",
+            "toQuantity() of a string rounds its value once, to eight places")
+        .testFalse(
+            "(123.456495 'mg').toQuantity('g').value = 0.123456",
+            "a unit conversion does not round its exact result to six places")
+        .testTrue(
+            "(123.456495 'mg').toQuantity('g').value = 0.12345650",
+            "a unit conversion rounds its exact result, 0.123456495 g, once to eight places")
         .group("toQuantity(unitCode) - UCUM string sources → incompatible units")
         .testEmpty(
             "'1 \\'kg\\''.toQuantity('m')",
@@ -995,6 +1028,10 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testTrue(
             "'4 days'.convertsToQuantity()",
             "convertsToQuantity() returns true for calendar duration string")
+        .testFalse(
+            "'1 Year'.convertsToQuantity()",
+            "convertsToQuantity() returns false for a capitalised calendar duration, as"
+                + " toQuantity() is empty for it")
         .group("convertsToQuantity() - String sources (numeric literals)")
         .testTrue(
             "'42'.convertsToQuantity()",

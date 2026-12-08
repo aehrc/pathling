@@ -258,12 +258,12 @@ class ShapeReconciliationTest {
   @Nonnull
   Stream<Arguments> decimalCases() {
     return Stream.of(
-        // Arithmetic keeps the precision of its operands. The quotient is computed at scale 7,
-        // 0.0014975, and then rounded to 0.001498. Casting both operands to DECIMAL(38,6) first
-        // would compute it at scale 6 and give 0.001497.
-        arguments("1.5 / 1001.7", List.of("p1=0.001498", "p2=0.001498")),
-        arguments("(1.5 / 1001.7) = 0.001498", List.of("p1=true", "p2=true")),
-        arguments("(1.5 / 1001.7) > 0.001497", List.of("p1=true", "p2=true")),
+        // A decimal literal is System.Decimal, DECIMAL(38,8), so Spark computes the quotient of
+        // two literals at six places, 0.001497, rounded once from 0.00149745..., and casts it
+        // back to System.Decimal (ADR-0009).
+        arguments("1.5 / 1001.7", List.of("p1=0.00149700", "p2=0.00149700")),
+        arguments("(1.5 / 1001.7) = 0.001498", List.of("p1=false", "p2=false")),
+        arguments("(1.5 / 1001.7) > 0.001497", List.of("p1=false", "p2=false")),
         // A union and a combination hold decimals of different precision in one array.
         arguments("(1.5 | 1001.75).count()", List.of("p1=2", "p2=2")),
         arguments("1.5.combine(1001.75).combine(1.5).count()", List.of("p1=3", "p2=3")));

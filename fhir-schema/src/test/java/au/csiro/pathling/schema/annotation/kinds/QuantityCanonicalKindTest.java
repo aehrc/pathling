@@ -25,6 +25,7 @@ import static au.csiro.pathling.schema.annotation.kinds.QuantityCanonicalKind.EX
 import static au.csiro.pathling.schema.annotation.kinds.QuantityCanonicalKind.UCUM_SYSTEM;
 import static org.apache.spark.sql.functions.col;
 import static org.apache.spark.sql.functions.lit;
+import static org.apache.spark.sql.functions.struct;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -32,23 +33,47 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import au.csiro.pathling.schema.unit.CanonicalQuantity;
 import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import org.apache.spark.sql.Column;
 import org.apache.spark.sql.Row;
+import org.apache.spark.sql.SparkSession;
 import org.apache.spark.sql.functions;
 import org.apache.spark.sql.types.DataTypes;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
  * Tests the canonical form of a quantity, and the exact value of the canonical annotation, which
- * keeps at most 38 digits. The computed annotations themselves are tested where a Spark session
- * evaluates them, in the modules that run one.
+ * keeps at most 38 digits, and the computed annotations of a stored quantity.
  *
  * @author Piotr Szul
  */
 class QuantityCanonicalKindTest {
+
+  @Nullable private static SparkSession spark;
+
+  @BeforeAll
+  static void startSpark() {
+    spark =
+        SparkSession.builder()
+            .master("local[1]")
+            .appName("fhir-schema-testing")
+            .config("spark.driver.bindAddress", "localhost")
+            .config("spark.driver.host", "localhost")
+            .config("spark.ui.enabled", "false")
+            .config("spark.sql.shuffle.partitions", "1")
+            .getOrCreate();
+  }
+
+  @AfterAll
+  static void stopSpark() {
+    Objects.requireNonNull(spark).stop();
+  }
 
   @Test
   void keepsValueThatFits() {
@@ -219,5 +244,37 @@ class QuantityCanonicalKindTest {
                 QuantityCanonicalKind.canonicalOf(BigDecimal.ONE, UCUM_SYSTEM, "ns")));
     assertEquals(new BigDecimal("1"), value.get(0));
     assertEquals(9, value.getInt(1));
+  }
+
+  @Test
+  void aStoredQuantityIsCanonicalisedFromItsValueRoundedToEightPlaces() {
+    // 1.234567891 mg rounds to 1.23456789 mg, which is 0.00123456789 g. The System.Decimal value,
+    // 1.234568 mg, would give 0.001234568 g.
+    final Row annotations = computedAnnotations("1.234567891", "mg");
+    assertEquals("g", annotations.getString(0));
+    final Row value = annotations.getStruct(1);
+    assertEquals(new BigDecimal("123456789"), value.get(0));
+    assertEquals(11, value.getInt(1));
+  }
+
+  @Test
+  void aStoredQuantityWithoutANumericAnnotationHasNoCanonicalForm() {
+    // A value of 31 integer digits does not fit the numeric annotation.
+    final Row annotations = computedAnnotations("1" + "0".repeat(30), "g");
+    assertNull(annotations.get(0));
+    assertNull(annotations.get(1));
+  }
+
+  /** Evaluates the computed canonical annotations of a UCUM quantity stored with the given text. */
+  @Nonnull
+  private static Row computedAnnotations(@Nonnull final String value, @Nonnull final String code) {
+    final Column quantity =
+        struct(lit(value).as("value"), lit(UCUM_SYSTEM).as("system"), lit(code).as("code"));
+    return Objects.requireNonNull(spark)
+        .range(1)
+        .select(
+            QuantityCanonicalKind.INSTANCE.compute(CANONICAL_CODE_ANNOTATION, quantity),
+            QuantityCanonicalKind.INSTANCE.compute(CANONICAL_VALUE_EXACT_ANNOTATION, quantity))
+        .first();
   }
 }

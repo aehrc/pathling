@@ -406,8 +406,8 @@ class AbsentElementTest {
   @Nonnull
   Stream<Arguments> populatedVariantsBesideAbsentOnes() {
     return Stream.of(
-        arguments("value.ofType(Quantity).value", "o1=5.000000", "o2=null"),
-        arguments("component.value.ofType(Quantity).value.first()", "o1=3.000000", "o2=null"));
+        arguments("value.ofType(Quantity).value", "o1=5.00000000", "o2=null"),
+        arguments("component.value.ofType(Quantity).value.first()", "o1=3.00000000", "o2=null"));
   }
 
   @ParameterizedTest(name = "{0} over the full schema")

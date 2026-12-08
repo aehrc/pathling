@@ -26,7 +26,6 @@ Author: John Grimes.
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING, Optional, Tuple
 
 import click
@@ -35,7 +34,13 @@ from rich.table import Table
 
 from pathling.cli import session
 from pathling.cli.errors import EXIT_USAGE, CliError
-from pathling.cli.io import FROM_CHOICES, read_source, resolve_source
+from pathling.cli.io import (
+    FROM_CHOICES,
+    SourceFormat,
+    is_uri,
+    read_source,
+    resolve_source,
+)
 from pathling.cli.render import check_overwrite, progress_status
 
 if TYPE_CHECKING:
@@ -69,7 +74,7 @@ MODE_CHOICES = ("overwrite", "error", "append", "merge")
     "--output",
     "output",
     required=True,
-    help="Output directory.",
+    help="Output directory or URI.",
 )
 @click.option(
     "--mode",
@@ -115,6 +120,13 @@ def convert(
     console = obj.console
 
     spec = resolve_source(source, from_format)
+    # Resource type discovery reads local files, so it cannot run on a URI.
+    if spec.format == SourceFormat.BUNDLES and not types and is_uri(source):
+        raise CliError(
+            f"Cannot discover the resource types in the bundles at {source}, as "
+            "discovery only reads local files. Name the types to read with --type.",
+            exit_code=EXIT_USAGE,
+        )
 
     effective_mode = "overwrite" if overwrite else mode
     if effective_mode == "merge" and to_format != "delta":
@@ -124,10 +136,9 @@ def convert(
             exit_code=EXIT_USAGE,
         )
 
-    output_path = Path(output)
     # Error-if-exists is the default; pre-check so the message names --overwrite.
     if effective_mode == "error":
-        check_overwrite(output_path, overwrite=False)
+        check_overwrite(output, overwrite=False)
 
     pc = session.create_context(config, console)
 
@@ -137,23 +148,20 @@ def convert(
         data_source = read_source(pc, spec, types=list(types) or None)
 
     with progress_status(
-        console, f"Writing {to_format} to {output_path}...", config.verbose
+        console, f"Writing {to_format} to {output}...", config.verbose
     ):
         sink = data_source.write
-        target = str(output_path)
         if to_format == "ndjson":
-            sink.ndjson(target, save_mode=effective_mode)
+            sink.ndjson(output, save_mode=effective_mode)
         elif to_format == "parquet":
-            sink.parquet(target, save_mode=effective_mode)
+            sink.parquet(output, save_mode=effective_mode)
         else:
-            sink.delta(target, save_mode=effective_mode)
+            sink.delta(output, save_mode=effective_mode)
 
-    _print_summary(console, data_source, output_path)
+    _print_summary(console, data_source, output)
 
 
-def _print_summary(
-    console: Console, data_source: DataSource, output_path: Path
-) -> None:
+def _print_summary(console: Console, data_source: DataSource, output: str) -> None:
     """Prints a table of the resource types written and the output location.
 
     Row counts are deliberately omitted: counting each type would trigger an
@@ -161,7 +169,7 @@ def _print_summary(
 
     :param console: the stderr console to print the summary to.
     :param data_source: the data source that was written.
-    :param output_path: the output path the data was written to.
+    :param output: the output path or URI the data was written to.
     """
     table = Table(title="Conversion summary")
     table.add_column("Resource type")
@@ -170,4 +178,4 @@ def _print_summary(
     console.print(table)
     # Report the output location on its own line so a long path is not wrapped
     # awkwardly inside the table.
-    console.print(f"Written to {output_path}")
+    console.print(f"Written to {output}")

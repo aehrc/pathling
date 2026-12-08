@@ -18,10 +18,15 @@
 package au.csiro.pathling.fhirpath.column;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import au.csiro.pathling.test.SpringBootUnitTest;
+import au.csiro.pathling.utilities.SystemDecimal;
+import jakarta.annotation.Nonnull;
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
@@ -29,6 +34,9 @@ import org.apache.spark.sql.types.DataTypes;
 import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
@@ -85,5 +93,49 @@ class StoredNumericAnnotationTest {
                 Optional.of(FHIRDefinedType.DECIMAL),
                 DataTypes.createArrayType(DataTypes.StringType));
     assertThat(data.select(decimals.getValue()).first().getList(0)).isEmpty();
+  }
+
+  /**
+   * The number of a decimal decoded from its text is the one read from the annotation computed from
+   * the same text: rounded half up once, to eight fractional digits (FR-004).
+   */
+  @ParameterizedTest
+  @MethodSource("decodingCases")
+  void aDecimalDecodedFromItsTextIsTheOneReadFromItsAnnotation(
+      @Nonnull final String text, @Nonnull final String expected) {
+    final Dataset<Row> data =
+        spark.sql(
+            "SELECT named_struct('x', '"
+                + text
+                + "') AS unannotated, named_struct('x', '"
+                + text
+                + "', '_x', named_struct('__numeric', try_cast('"
+                + text
+                + "' as decimal(38,8)))) AS annotated");
+    for (final String column : new String[] {"unannotated", "annotated"}) {
+      final ColumnRepresentation decimal =
+          new DefaultRepresentation(data.col(column))
+              .traverse("x", Optional.of(FHIRDefinedType.DECIMAL), DataTypes.StringType);
+      assertDecimal(data, decimal, expected);
+    }
+  }
+
+  @Nonnull
+  static Stream<Arguments> decodingCases() {
+    return Stream.of(
+        arguments("0.1234565", "0.12345650"),
+        // Rounded once, to eight places.
+        arguments("0.123456495", "0.12345650"));
+  }
+
+  /** Asserts that the number of a traversal is System.Decimal, and holds the expected value. */
+  private static void assertDecimal(
+      @Nonnull final Dataset<Row> data,
+      @Nonnull final ColumnRepresentation decimal,
+      @Nonnull final String expected) {
+    final Dataset<Row> result =
+        data.select(decimal.transform(StoredDecimal::number).getValue().alias("d"));
+    assertThat(result.schema().apply("d").dataType()).isEqualTo(SystemDecimal.TYPE);
+    assertThat(result.first().<BigDecimal>getAs(0)).isEqualTo(new BigDecimal(expected));
   }
 }
