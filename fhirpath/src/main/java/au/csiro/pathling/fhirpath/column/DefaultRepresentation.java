@@ -248,9 +248,13 @@ public class DefaultRepresentation extends ColumnRepresentation {
         .or(
             ColumnFunctions.resolveOrNull(group, PrimitiveMetadata.ID, DataTypes.StringType)
                 .isNotNull())
-        // The first extension stands for a non-empty array, so that every disjunct is a test of
-        // presence, which the annotation accessor sees through (AnnotationOrElse).
-        .or(functions.get(extensions, functions.lit(0)).isNotNull());
+        // The first extension that is not null stands for the array holding one, so that every
+        // disjunct is a test of presence, which the annotation accessor sees through
+        // (AnnotationOrElse).
+        .or(
+            functions
+                .get(functions.filter(extensions, Column::isNotNull), functions.lit(0))
+                .isNotNull());
   }
 
   /**

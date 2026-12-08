@@ -257,6 +257,33 @@ class NonConformantQueryTest {
     assertThat(rows(written, ResourceType.PATIENT, "name.given[0]")).contains("a4=Bob");
   }
 
+  /**
+   * FR-013: an extension backs a null value wherever it stands in the extension array, a null
+   * extension before it included.
+   */
+  @Test
+  void anExtensionAfterANullExtensionBacksANullValue() {
+    final String extensions = "[null,{\"url\":\"http://example.org/note\",\"valueString\":\"x\"}]";
+    for (final boolean metadata : List.of(true, false)) {
+      final Dataset<Row> patients =
+          PofDatasets.fromJson(
+              spark,
+              fhirEncoders.getContext(),
+              "Patient",
+              List.of(
+                  "{\"resourceType\":\"Patient\",\"id\":\"a8\",\"_birthDate\":{\"extension\":"
+                      + extensions
+                      + "},\"name\":[{\"given\":[null,\"Bob\"],\"_given\":[{\"extension\":"
+                      + extensions
+                      + "},null]}]}"),
+              metadata);
+      assertThat(rows(patients, ResourceType.PATIENT, "name.given.count()"))
+          .isEqualTo(metadata ? "a8=2" : "a8=1");
+      assertThat(rows(patients, ResourceType.PATIENT, "birthDate.exists()"))
+          .isEqualTo("a8=" + metadata);
+    }
+  }
+
   /** US5 scenario 1: an invalid date exists, is counted, and is a date. */
   @Test
   void anInvalidDateIsAnElement() {
