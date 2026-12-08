@@ -459,6 +459,12 @@ class SchemaCheckTest {
         "Patient",
         "resourceType STRING, _birthDate STRUCT<ID: STRING>",
         "Patient: _birthDate.ID: expected no field (differs only in case from id), found string");
+    // An element the definitions give and the layout leaves out is a name all the same.
+    assertInferredJsonFails(
+        "Patient",
+        "resourceType STRING, Contained ARRAY<STRUCT<resourceType: STRING>>",
+        "Patient: Contained: expected no field (differs only in case from contained), found an"
+            + " array of structures");
   }
 
   @Test
@@ -534,6 +540,11 @@ class SchemaCheckTest {
         "Patient",
         "name STRUCT<_ID: STRING>",
         "Patient: name.ID: expected no field (differs only in case from id), found text");
+    assertInferredXmlFails(
+        "Patient",
+        "Contained STRUCT<Organization: STRUCT<id: STRUCT<_value: STRING>>>",
+        "Patient: Contained: expected no field (differs only in case from contained), found a"
+            + " structure");
   }
 
   @Test

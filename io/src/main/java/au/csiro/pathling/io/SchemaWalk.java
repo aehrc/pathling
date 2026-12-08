@@ -235,7 +235,7 @@ final class SchemaWalk {
                 // An element the layout does not store is one of FR-002's exceptions, and is
                 // dropped where the schema was inferred from the content.
                 if (!(inferredJson && node.omits(field.name()))) {
-                  undescribed(node.fieldOrder(), field, path);
+                  undescribed(definedNames(node), field, path);
                 }
               });
     }
@@ -506,6 +506,15 @@ final class SchemaWalk {
   }
 
   /**
+   * Returns the names the definitions give at a node: those of the fields the layout stores there,
+   * and those of the elements it leaves out, such as {@code contained}.
+   */
+  @Nonnull
+  private static List<String> definedNames(@Nonnull final DefinitionCanonicalStructure node) {
+    return Stream.concat(node.fieldOrder().stream(), node.omittedNames().stream()).toList();
+  }
+
+  /**
    * Drops a field of an inferred schema that the definitions do not describe, recording its path,
    * unless its name differs only in case from one of the names the definitions give at its level.
    * That fails, because Spark cannot hold both spellings apart, and could read the field's value as
@@ -568,10 +577,12 @@ final class SchemaWalk {
         xmlElement(node, element.get(), field.dataType(), path);
       } else if (!node.omits(name)) {
         dropOrFail(
-            node.entries().stream()
-                .filter(LayoutEntry::isElement)
-                .map(LayoutEntry::getName)
-                .filter(n -> !XmlIngestShape.isAttribute(nodeType, isResource, n))
+            Stream.concat(
+                    node.entries().stream()
+                        .filter(LayoutEntry::isElement)
+                        .map(LayoutEntry::getName)
+                        .filter(n -> !XmlIngestShape.isAttribute(nodeType, isResource, n)),
+                    node.omittedNames().stream())
                 .toList(),
             name,
             path,

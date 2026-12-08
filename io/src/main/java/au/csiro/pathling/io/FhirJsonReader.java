@@ -54,9 +54,10 @@ import org.apache.spark.sql.types.StructType;
  * FR-012). Nothing is reported about the content (FR-018), with one exception: a read without a
  * schema drops a field the definitions do not describe, and logs one warning naming every path it
  * dropped, while one whose name differs only in case from a name the definitions give at its level
- * fails the check (FR-006, R40). The schema is inferred with case-sensitive names, so that such a
- * field is not merged with the element. A read with a defined schema never sees a key the schema
- * lacks, and drops it without a warning (#3099).
+ * fails the check (FR-006, R40). The schema is inferred with case-sensitive names, in a session of
+ * its own, so that such a field is not merged with the element, and the resources are then read in
+ * the caller's session with the schema inferred. A read with a defined schema never sees a key the
+ * schema lacks, and drops it without a warning (#3099).
  *
  * <p>Every resource read in one call is of that one type. This is not checked: a document of
  * another type is read as though it were of the named type, so its schema is checked, and its
@@ -151,9 +152,11 @@ public final class FhirJsonReader implements FhirFormatReader {
   @Nonnull
   public Dataset<Row> read(@Nonnull final String resourceType, @Nonnull final String path) {
     final ResourceDefinition resource = transformer.requireStorable(resourceType);
-    return transformer.toLayout(
-        resourceType,
-        conforming(resource, CaseSensitiveInference.infer(spark, () -> json(spark).json(path))));
+    final StructType inferred =
+        conforming(
+            resource,
+            CaseSensitiveInference.infer(spark, isolated -> json(isolated).json(path).schema()));
+    return transformer.toLayout(resourceType, json(spark).schema(inferred).json(path));
   }
 
   /**
@@ -185,10 +188,16 @@ public final class FhirJsonReader implements FhirFormatReader {
       @Nonnull final String resourceType, @Nonnull final Dataset<String> documents) {
     final ResourceDefinition resource = transformer.requireStorable(resourceType);
     final SparkSession session = documents.sparkSession();
-    return transformer.toLayout(
-        resourceType,
+    final StructType inferred =
         conforming(
-            resource, CaseSensitiveInference.infer(session, () -> json(session).json(documents))));
+            resource,
+            CaseSensitiveInference.infer(
+                session,
+                isolated ->
+                    json(isolated)
+                        .json(CaseSensitiveInference.documentsIn(isolated, documents))
+                        .schema()));
+    return transformer.toLayout(resourceType, json(session).schema(inferred).json(documents));
   }
 
   /**
@@ -248,15 +257,20 @@ public final class FhirJsonReader implements FhirFormatReader {
       @Nonnull final String resourceType, @Nonnull final Dataset<String> bundles) {
     final ResourceDefinition resource = transformer.requireStorable(resourceType);
     final Dataset<Row> resources = BundleResource.resources(bundles, SPLIT, resourceType);
-    final SparkSession session = bundles.sparkSession();
     final StructType observed =
-        CaseSensitiveInference.infer(
-            session,
-            () ->
-                json(session)
-                    .json(resources.select(BundleResource.DOCUMENT_COLUMN).as(Encoders.STRING()))
-                    .schema());
-    SchemaCheck.inferredJson(resource, observed);
+        conforming(
+            resource,
+            CaseSensitiveInference.infer(
+                bundles.sparkSession(),
+                isolated ->
+                    json(isolated)
+                        .json(
+                            CaseSensitiveInference.documentsIn(
+                                isolated,
+                                resources
+                                    .select(BundleResource.DOCUMENT_COLUMN)
+                                    .as(Encoders.STRING())))
+                        .schema()));
     return stored(resourceType, resources, observed, transformer);
   }
 
@@ -334,12 +348,13 @@ public final class FhirJsonReader implements FhirFormatReader {
 
   /**
    * Checks the schema Spark inferred from resources of a type against the definitions, before any
-   * row is stored (FR-004), returning the resources.
+   * row is stored (FR-004), returning the schema. The resources are then read in the caller's
+   * session with the schema, as it was inferred in a session of its own (R40).
    */
   @Nonnull
-  private static Dataset<Row> conforming(
-      @Nonnull final ResourceDefinition resource, @Nonnull final Dataset<Row> inferred) {
-    SchemaCheck.inferredJson(resource, inferred.schema());
+  private static StructType conforming(
+      @Nonnull final ResourceDefinition resource, @Nonnull final StructType inferred) {
+    SchemaCheck.inferredJson(resource, inferred);
     return inferred;
   }
 

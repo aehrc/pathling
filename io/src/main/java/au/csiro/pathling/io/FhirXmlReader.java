@@ -254,13 +254,15 @@ public final class FhirXmlReader implements FhirFormatReader {
     final StructType inferred =
         CaseSensitiveInference.infer(
             documents.sparkSession(),
-            () ->
-                documents
-                    .sparkSession()
+            isolated ->
+                isolated
                     .read()
                     .options(INFER)
                     .option(ROW_TAG, resourceType)
-                    .xml(documents.select(BundleResource.DOCUMENT_COLUMN).as(Encoders.STRING()))
+                    .xml(
+                        CaseSensitiveInference.documentsIn(
+                            isolated,
+                            documents.select(BundleResource.DOCUMENT_COLUMN).as(Encoders.STRING())))
                     .schema());
     final XmlIngestShape shape = XmlIngestShape.of(resource, resourceType, inferred);
     return toLayout(resourceType, documents, references, shape, transformer);

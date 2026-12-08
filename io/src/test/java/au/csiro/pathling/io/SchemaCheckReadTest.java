@@ -123,7 +123,13 @@ class SchemaCheckReadTest {
                 "schema/case-differing-nested-key-across.ndjson",
                 "Patient",
                 "Patient: name.Family: expected no field (differs only in case from family), found"
-                    + " string"));
+                    + " string"),
+            // So does a key that differs only in case from an element the layout leaves out.
+            arguments(
+                "schema/case-differing-omitted-key.ndjson",
+                "Patient",
+                "Patient: Contained: expected no field (differs only in case from contained), found"
+                    + " an array of structures"));
     final Stream<Arguments> xml =
         Stream.of(
             // US1 scenario 7: a singular element twice, and a complex element holding only text.
@@ -232,7 +238,8 @@ class SchemaCheckReadTest {
                 "Patient",
                 false,
                 List.of("{\"resourceType\":\"Patient\",\"id\":\"p1\",\"gender\":\"female\"}")),
-            // Elements and attributes the definitions do not describe are dropped (R40).
+            // Elements and attributes the definitions do not describe are dropped, as are elements
+            // in another namespace, whose content is never read as FHIR (R40).
             arguments(
                 "passing/undescribed-fields.xml",
                 "Patient",
@@ -341,13 +348,15 @@ class SchemaCheckReadTest {
                         route,
                         "passing/undescribed-fields.xml",
                         "Patient: dropped fields not defined by FHIR R4: favouriteColour,"
-                            + " name.family.colour, name.nickname")));
+                            + " name.family.colour, name.nickname, name.o:alias, ns:extra,"
+                            + " o:favourite")));
   }
 
   /**
    * Read from files, undescribed keys that differ only in case from each other pass the check, but
-   * the read then fails with Spark's own error, because Spark's file source resolves the columns it
-   * scans by Spark's case-insensitive default, while the schema was inferred case-sensitively.
+   * the read then fails with Spark's own error: the files are read in the caller's session with the
+   * schema inferred, and Spark's file source refuses a schema with such fields under its
+   * case-insensitive default.
    */
   @Test
   void undescribedKeysDifferingOnlyInCaseFailFileReadsWithSparksError()
@@ -360,7 +369,7 @@ class SchemaCheckReadTest {
             AnalysisException.class,
             () -> read(JSON_FILES, reader, "Patient", documents).collectAsList());
 
-    assertEquals("AMBIGUOUS_REFERENCE", error.getCondition());
+    assertEquals("COLUMN_ALREADY_EXISTS", error.getCondition());
   }
 
   /** US1 scenario 5: a batch where name is [] in some rows passes, and those rows have no name. */
@@ -458,26 +467,26 @@ class SchemaCheckReadTest {
       @Nonnull final String route,
       @Nonnull final String resourceType,
       @Nonnull final List<String> documents) {
-    final var json =
-        TransformFixtures.spark()
-            .read()
-            .option("mode", "FAILFAST")
-            .option("dropFieldIfAllNull", "true");
     CaseSensitiveInference.infer(
         TransformFixtures.spark(),
-        () ->
-            switch (route) {
-              case JSON_FILES -> json.json(file(documents)).schema();
-              case JSON_DOCUMENTS, JSON_BUNDLES -> json.json(strings(documents)).schema();
-              case XML_DOCUMENTS, XML_BUNDLES ->
-                  TransformFixtures.spark()
-                      .read()
-                      .option("inferSchema", "false")
-                      .option("rowTag", resourceType)
-                      .xml(strings(documents))
-                      .schema();
-              default -> throw new IllegalArgumentException(route);
-            });
+        isolated -> {
+          final var json =
+              isolated.read().option("mode", "FAILFAST").option("dropFieldIfAllNull", "true");
+          return switch (route) {
+            case JSON_FILES -> json.json(file(documents)).schema();
+            case JSON_DOCUMENTS, JSON_BUNDLES ->
+                json.json(CaseSensitiveInference.documentsIn(isolated, strings(documents)))
+                    .schema();
+            case XML_DOCUMENTS, XML_BUNDLES ->
+                isolated
+                    .read()
+                    .option("inferSchema", "false")
+                    .option("rowTag", resourceType)
+                    .xml(CaseSensitiveInference.documentsIn(isolated, strings(documents)))
+                    .schema();
+            default -> throw new IllegalArgumentException(route);
+          };
+        });
   }
 
   @Nonnull

@@ -18,9 +18,14 @@
 package au.csiro.pathling.io;
 
 import jakarta.annotation.Nonnull;
-import java.util.function.Supplier;
+import java.util.function.Function;
+import org.apache.spark.sql.Dataset;
+import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.RuntimeConfig;
 import org.apache.spark.sql.SparkSession;
+import org.apache.spark.sql.types.StructType;
+import scala.Option;
+import scala.jdk.javaapi.CollectionConverters;
 
 /**
  * Runs Spark's inference of a schema from FHIR JSON or XML with case-sensitive names, so that keys
@@ -31,9 +36,14 @@ import org.apache.spark.sql.SparkSession;
  * another of the same name in another case, and its XML inference does so at any depth, keeping one
  * spelling and losing the values of the other; its file sources refuse such keys within one
  * structure. Inferred case-sensitively, both spellings are fields of the schema, so a name that
- * differs only in case from one the definitions give fails the check, naming it. The setting is
- * restored once the schema is inferred, and the plans built from it are analysed as Spark's setting
- * decides.
+ * differs only in case from one the definitions give fails the check, naming it.
+ *
+ * <p>The inference runs in a session of its own, which shares the caller's Spark context but has
+ * its own SQL configuration: a copy of the caller's, with names resolved case-sensitively. It is
+ * made the active session of the inferring thread while the inference runs, which Spark holds per
+ * thread. The caller's configuration is never changed, so inferences that overlap, and the caller's
+ * other queries, are not affected. Only the schema leaves that session: the caller reads the data
+ * in its own session, with the schema inferred.
  */
 final class CaseSensitiveInference {
 
@@ -43,22 +53,54 @@ final class CaseSensitiveInference {
   private CaseSensitiveInference() {}
 
   /**
-   * Runs an inference with case-sensitive names, restoring the setting it had afterwards.
+   * Infers a schema with case-sensitive names, in a session of its own that copies the settings of
+   * the caller's session that a session may change.
    *
-   * @param spark the session the inference runs in
-   * @param inference the inference
-   * @param <T> what the inference gives
-   * @return what the inference gives
+   * @param session the caller's session, whose configuration is left as it is
+   * @param inference the inference, given the session to infer in
+   * @return the schema inferred
    */
   @Nonnull
-  static <T> T infer(@Nonnull final SparkSession spark, @Nonnull final Supplier<T> inference) {
-    final RuntimeConfig conf = spark.conf();
-    final String previous = conf.get(CASE_SENSITIVE);
+  static StructType infer(
+      @Nonnull final SparkSession session,
+      @Nonnull final Function<SparkSession, StructType> inference) {
+    final SparkSession isolated = session.newSession();
+    final RuntimeConfig conf = isolated.conf();
+    CollectionConverters.asJava(session.conf().getAll())
+        .forEach(
+            (key, value) -> {
+              if (conf.isModifiable(key)) {
+                conf.set(key, value);
+              }
+            });
     conf.set(CASE_SENSITIVE, "true");
+    // Spark's XML inference takes the setting from the active session, which is held per thread,
+    // so the isolated session is made active on this thread for the inference alone.
+    final Option<SparkSession> active = SparkSession.getActiveSession();
+    SparkSession.setActiveSession(isolated);
     try {
-      return inference.get();
+      return inference.apply(isolated);
     } finally {
-      conf.set(CASE_SENSITIVE, previous);
+      if (active.isDefined()) {
+        SparkSession.setActiveSession(active.get());
+      } else {
+        SparkSession.clearActiveSession();
+      }
     }
+  }
+
+  /**
+   * Returns documents of another session as a dataset of the session given, so that an inference
+   * over them runs with that session's settings, which Spark takes from the session of the dataset
+   * it infers from.
+   *
+   * @param isolated the session to infer in
+   * @param documents the documents, of any session
+   * @return the same documents, in the session given
+   */
+  @Nonnull
+  static Dataset<String> documentsIn(
+      @Nonnull final SparkSession isolated, @Nonnull final Dataset<String> documents) {
+    return isolated.createDataset(documents.rdd(), Encoders.STRING());
   }
 }
