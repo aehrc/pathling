@@ -45,6 +45,14 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import org.apache.hadoop.conf.Configuration;
+import org.apache.parquet.example.data.Group;
+import org.apache.parquet.example.data.simple.SimpleGroupFactory;
+import org.apache.parquet.hadoop.ParquetWriter;
+import org.apache.parquet.hadoop.example.ExampleParquetWriter;
+import org.apache.parquet.hadoop.example.GroupWriteSupport;
+import org.apache.parquet.schema.MessageType;
+import org.apache.parquet.schema.MessageTypeParser;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
@@ -54,6 +62,7 @@ import org.apache.spark.sql.types.StructType;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -204,6 +213,54 @@ class StoredSchemaCheckTest {
         read(kind, schemaSet, OBSERVATION, NonConformantParquetFixtures.unknownAnnotation(spark));
 
     assertEquals(1, observations.count());
+  }
+
+  /**
+   * Parquet that another producer wrote with {@code unsignedInt} and {@code positiveInt} at the
+   * unsigned logical type {@code INT(32, false)}, which Spark reads as {@code bigint}, is read and
+   * queried, as the Parquet on FHIR specification requires a consumer to accept it.
+   */
+  @Test
+  void unsignedIntegersStoredAsUnsignedInt32AreRead() throws IOException {
+    final Path files = directory.resolve("unsigned");
+    final MessageType schema =
+        MessageTypeParser.parseMessageType(
+            "message spark_schema { optional binary resourceType (STRING);"
+                + " optional binary id (STRING); optional int32 priority (INTEGER(32,false));"
+                + " optional int32 minutesDuration (INTEGER(32,false)); }");
+    final Configuration configuration = new Configuration();
+    GroupWriteSupport.setSchema(schema, configuration);
+    try (final ParquetWriter<Group> writer =
+        ExampleParquetWriter.builder(
+                new org.apache.hadoop.fs.Path(
+                    files.resolve("Appointment.parquet").resolve("part-00000.parquet").toUri()))
+            .withConf(configuration)
+            .withType(schema)
+            .build()) {
+      writer.write(
+          new SimpleGroupFactory(schema)
+              .newGroup()
+              .append("resourceType", "Appointment")
+              .append("id", "a1")
+              .append("priority", 5)
+              .append("minutesDuration", 30));
+    }
+
+    final List<Row> rows =
+        context
+            .read()
+            .parquet(files.toString())
+            .view("Appointment")
+            .json(
+                "{\"resource\": \"Appointment\", \"select\": [{\"column\": ["
+                    + "{\"name\": \"priority\", \"path\": \"priority\"},"
+                    + "{\"name\": \"minutes\", \"path\": \"minutesDuration + 1\"}]}]}")
+            .execute()
+            .collectAsList();
+
+    assertEquals(1, rows.size());
+    assertEquals(5L, ((Number) rows.get(0).getAs("priority")).longValue());
+    assertEquals(31L, ((Number) rows.get(0).getAs("minutes")).longValue());
   }
 
   /**

@@ -121,9 +121,13 @@ final class SchemaWalk {
    * Returns the walk of the layout rule, for stored and defined schemas (FR-007). A field the
    * definitions do not describe fails, unless its name starts with {@code __}.
    *
+   * <p>A stored schema also accepts {@code bigint} for an {@code unsignedInt} or a {@code
+   * positiveInt}, which is the type Spark reads the unsigned logical type {@code INT(32, false)}
+   * as. The Parquet on FHIR specification requires a consumer to accept that type.
+   *
    * @param resource the resource type the schema describes
-   * @param checkAnnotations whether a known annotation of the wrong type fails, as it does in a
-   *     stored schema; otherwise every annotation is ignored, as in a defined schema
+   * @param checkAnnotations whether the schema is stored, where a known annotation of the wrong
+   *     type fails; otherwise it is defined, and every annotation is ignored
    * @return the walk
    */
   @Nonnull
@@ -280,7 +284,8 @@ final class SchemaWalk {
       @Nonnull final DataType stored,
       @Nonnull final DataType value) {
     if (!inferredJson) {
-      return stored.equals(value);
+      return stored.equals(value)
+          || (checkAnnotations && DataTypes.LongType.equals(value) && isUnsigned(primitive));
     }
     if (FHIRDefinedType.DECIMAL.equals(primitive)) {
       return DataTypes.DoubleType.equals(value)
@@ -288,6 +293,14 @@ final class SchemaWalk {
           || value instanceof DecimalType;
     }
     return inferredType(stored).equals(value);
+  }
+
+  /**
+   * Returns whether a primitive is one the unsigned logical type {@code INT(32, false)} may hold.
+   */
+  private static boolean isUnsigned(@Nonnull final FHIRDefinedType primitive) {
+    return FHIRDefinedType.UNSIGNEDINT.equals(primitive)
+        || FHIRDefinedType.POSITIVEINT.equals(primitive);
   }
 
   /**
