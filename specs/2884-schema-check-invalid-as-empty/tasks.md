@@ -516,7 +516,7 @@ by metadata is an item exactly where the metadata is stored.
       library 10.0.0, so its uses of `DatasetSource.dataset` are checked when it moves to this release.
 - [ ] T049 Run the Benchmark workflow on this build and on the build before it, and record the comparison
       against SC-006 in `specs/2884-schema-check-invalid-as-empty/evidence/benchmark.md`.
-- [ ] T050 Run the scenarios of `specs/2884-schema-check-invalid-as-empty/quickstart.md`.
+- [x] T050 Run the scenarios of `specs/2884-schema-check-invalid-as-empty/quickstart.md`.
 
 ---
 
