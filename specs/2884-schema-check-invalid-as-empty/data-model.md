@@ -52,7 +52,7 @@ A stored annotation of another type fails the stored check. A defined schema's a
 
 | Annotation                | Carried by                    | Stored type                                |
 | ------------------------- | ----------------------------- | ------------------------------------------ |
-| `__numeric`               | `decimal`                     | `decimal(38,6)`                            |
+| `__numeric`               | `decimal`                     | `decimal(38,8)`                            |
 | `__start`, `__end`        | `date`, `dateTime`, `instant` | `timestamp`                                |
 | `__canonical_code`        | `Quantity`                    | `string`                                   |
 | `__canonical_value_exact` | `Quantity`                    | `struct<value: decimal(38,0), scale: int>` |
@@ -60,7 +60,7 @@ A stored annotation of another type fails the stored check. A defined schema's a
 ## Invalid value
 
 A value of a parsed-text type that does not parse (FR-012). Dates, dateTimes and instants parse with
-`FhirDateTime`, times with `FhirPathTime` in the engine, and decimals with `try_cast` to `decimal(38,6)` (FR-011).
+`FhirDateTime`, times with `FhirPathTime` in the engine, and decimals with `try_cast` to `decimal(38,8)` (FR-011).
 
 | Aspect                                                   | Behaviour                                                                                                    |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -79,7 +79,7 @@ A value of a parsed-text type that does not parse (FR-012). Dates, dateTimes and
 
 A native value that its Spark type holds, such as a `positiveInt` of `0`, is an ordinary value. One its
 Spark type cannot hold, such as `99999999999` for an integer, is absent (FR-010). Text-only types are
-never checked against their regex. A valid decimal beyond `decimal(38,6)` behaves as an invalid value
+never checked against their regex. A valid decimal beyond `decimal(38,8)` behaves as an invalid value
 (R29), in SQL on FHIR columns too. A SQL on FHIR column gives any other valid stored decimal as its
 stored text. For JSON ingest on every route `library-api` uses, with or without a defined schema, that
 text is Spark's rendering of the parsed number, such as `1.5` for `1.50`; `io`'s read of a file path
@@ -130,4 +130,4 @@ The closed list of FR-002: `contained` resources and `Bundle`; an inline resourc
 declared as the abstract `Resource`; content that a defined schema has no field for; the ids and
 extensions of primitives when primitive metadata is not stored; `base64Binary` whitespace; byte
 identity (key order, whitespace, escaping and number formatting); the decimal precision losses of spec
-001's OQ-1; and a valid decimal beyond `decimal(38,6)`, an element that is empty on conversion (R29).
+001's OQ-1; and a valid decimal beyond `decimal(38,8)`, an element that is empty on conversion (R29).

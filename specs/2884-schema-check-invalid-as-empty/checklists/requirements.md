@@ -29,7 +29,7 @@ the owner's decisions on the second review (R29 amended, R34 and R35 added).
       and R33, which the owner confirmed, and the second review of the same day by the amendment to R29
       and by R34 and R35.
 - [x] CHK005 Requirements are testable and unambiguous. FR-016a and US5 scenario 9 are dropped (R21),
-      FR-017 states the output for valid and invalid decimals and for decimals beyond `DECIMAL(38,6)`
+      FR-017 states the output for valid and invalid decimals and for decimals beyond `DECIMAL(38,8)`
       (R29), FR-010a states how a stored decimal is written to JSON (R34), and FR-015.3 states membership
       by side. US4 no longer
       evaluates `hasValue()`, which Pathling does not provide (plan.md, open point 2, resolved by R31).

@@ -264,8 +264,10 @@ led to these decisions.
 ## R25. `toString()` renders the System value
 
 - **Decision**: `toString()` gives the representation of the engine's System value, for valid values too,
-  so a stored decimal `1.50` gives `1.5`, as a computed `1.50` does. An invalid value gives empty. This
-  reverses the `toString()` clause of spec 001's decision 147.
+  so a stored decimal `1.50` gives `1.5`, as a computed `1.50` does. The System value holds eight fractional
+  digits, `DECIMAL(38,8)`, so a stored `0.1234567` gives `0.1234567` and a stored `0.123456789` gives
+  `0.12345679`, rounded half up. An invalid value gives empty. This reverses the `toString()` clause of spec
+  001's decision 147.
 - **Rationale** (owner, 2026-12-03): the FHIRPath specification allows both `1.5` and `1.50`. Its normative
   System.Decimal has a range and a step of 10⁻⁸ but no required scale; `precision()` and `lowBoundary()`,
   which imply a scale, are STU; equality ignores trailing zeros; and the `toString()` format fits both.
@@ -377,11 +379,13 @@ Regenerating the plan against the code raised these points.
   output, which gives the stored text. A valid decimal beyond the engine's range is left out likewise
   (R29, owner, 2026-12-03).
 
-## R29. Decimals beyond DECIMAL(38,6) are elements
+## R29. Decimals beyond DECIMAL(38,8) are elements
 
 - **Decision**: With `StoredDecimal.decodable` no longer removing values (FR-012), a valid decimal the System
   decimal cannot hold is an element that is empty on conversion, like an invalid value. `exists()` changes
-  from false to true.
+  from false to true. Since release 11.0.0 the System decimal is `DECIMAL(38,8)`, so a decimal is beyond it
+  where it has more than 30 integer digits, such as `1e30`; one with more than eight fractional digits is
+  rounded half up to eight, and is not beyond it.
 - **Alternatives considered**: keeping a filter for the out-of-range case only.
 - **SQL on FHIR columns** (owner, 2026-12-03): such a decimal has no System value, so a column leaves it
   out as it does an invalid value: NULL in a singular column, and left out of a `collection: true` one.
