@@ -192,9 +192,10 @@ Declaring column types is still good practice, and is what shareable views do.
 
 A column gives the FHIRPath value of each item that its expression selects. An
 item that has no value is left out: a `date`, `dateTime`, `instant`, `time` or
-`decimal` whose stored text is not valid for its type, a decimal with more than
-30 integer digits, and a primitive element that has only an id or extensions. A singular column over such an item
-is null, and a collection column leaves it out, so a collection column over the
+`decimal` whose stored text is not valid for its type, a decimal whose value,
+rounded to eight fractional digits, has more than 30 integer digits, and a
+primitive element that has only an id or extensions. A singular column over
+such an item is null, and a collection column leaves it out, so a collection column over the
 decimals `1.5` and `abc` gives `["1.5"]`. A `forEach`, `forEachOrNull` or
 `repeat` still gives a row for every item, so that a nested column can read its
 id and extensions.

@@ -17,9 +17,11 @@
 #'
 #' Executes a SQL on FHIR view definition and returns the result as a Spark DataFrame.
 #'
-#' A column with no SQL type gives a stored decimal as its stored text, so a decimal written as
+#' A column with no SQL type gives a stored decimal as its stored text, so a decimal stored as
 #' \code{1.50} gives \code{1.50}, while \code{toString()} gives the string of its number,
-#' \code{1.5}. A value with no FHIRPath value, such as a date or decimal whose text is not valid for
+#' \code{1.5}. A decimal read from JSON is stored as the text of the number Spark parses, so
+#' \code{1.50} in NDJSON or a bundle is stored as \code{1.5}; XML and other producers keep
+#' \code{1.50}. A value with no FHIRPath value, such as a date or decimal whose text is not valid for
 #' its type, is null in a singular column and left out of a collection column.
 #'
 #' @param ds The DataSource object containing the data to be queried.

@@ -344,9 +344,12 @@ using the `datasets` method. This method returns an object that can be populated
 with pairs of resource type and dataset, using the `dataset` method.
 
 The datasets are expected in the layout described in
-[Storage layout](./schema.md). Their layout is not checked. Datasets in the
-[layout of earlier releases](./schema.md#data-written-by-earlier-releases) are
-not supported, and the results of a query over them are undefined.
+[Storage layout](./schema.md). Their layout is not classified, but the schema
+of each dataset is checked against the FHIR definitions as it is added, as
+described under [The schema check](./schema.md#the-schema-check). A dataset in
+the [layout of earlier releases](./schema.md#data-written-by-earlier-releases)
+is refused by that check, with an error that names a field the definitions do
+not describe.
 
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>

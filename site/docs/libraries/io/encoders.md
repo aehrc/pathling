@@ -286,7 +286,10 @@ Encoding does not validate its input, but it checks the schema it reads the
 input with against the FHIR definitions before it stores anything. A value whose
 JSON type contradicts the type that the definitions give its element, such as
 `"multipleBirthInteger": "5"`, fails the encoding with an error naming the
-resource type, the path and the types. An element that the definitions do not
+resource type, the path and the types, where it decides the type Spark infers
+for the batch. In a batch where other rows hold text for an element that
+takes text, a number is absorbed instead, and stored as its JSON text,
+as described under [Divergences from FHIR](./schema.md#divergences-from-fhir). An element that the definitions do not
 describe is dropped. Input that is not valid JSON or XML at all fails. What is
 stored for other content that does not conform is described under
 [Conformance](./schema.md#conformance).

@@ -41,14 +41,21 @@ only those is conformant.
   This covers the schema Spark infers from JSON or XML, so a single value whose
   JSON form changes the inferred type fails the whole resource type.
 - **A read with a defined schema fails fast.** A value of the wrong JSON type or
-  shape, or a number that its field cannot hold, fails the read while it runs.
+  shape for a field that is not stored as text, or a number that its field
+  cannot hold, fails the read while it runs. A field stored as text keeps any
+  JSON value as its JSON text, as described under
+  [Values the check cannot see](#values-the-check-cannot-see).
 - **No value makes a query fail.** Once data is stored, a query over it
   succeeds, whatever values it holds.
 - **Invalid values are elements.** A `date`, `dateTime`, `instant`, `time` or
   `decimal` whose text is not valid for its type exists and is counted, and is
   empty wherever it is converted, as described under
   [Invalid values](#invalid-values).
-- **Input that is not well-formed JSON or XML fails the read.**
+- **Input that is not well-formed JSON or XML fails the read.** One exception:
+  a document in the plain form that most writers produce is assumed to be
+  well-formed rather than checked to be, so a fault such as an attribute given
+  twice is passed to Spark's XML reader, which may then fail without naming
+  the document.
 - **Data is not validated.** Pathling reports nothing about the non-conformant
   content it reads, beyond the failures above: there are no findings, warnings
   or log messages about it. To find out what your data holds, validate it with
@@ -69,8 +76,8 @@ this list:
 - byte identity: key order, whitespace, escaping and number formatting;
 - the lexical form and precision of a decimal read from JSON, as described
   under [Decimals](#decimals);
-- a valid decimal with more than 30 integer digits, beyond the `DECIMAL(38,8)`
-  that queries compute with. It is an element, but it has no number, so it
+- a valid decimal whose value, rounded to eight fractional digits, has more than 30 integer digits, beyond the `DECIMAL(38,8)` that queries compute with, such as
+  `999999999999999999999999999999.999999999`. It is an element, but it has no number, so it
   behaves as an [invalid value](#invalid-values) does.
 
 ### The schema check
@@ -85,14 +92,18 @@ FHIR definitions give it, by the rule for its kind:
 | [Defined](#defined-schemas), for a read or an encode                   | Each primitive has exactly the [type it is stored as](#primitive-types) | Fails                                   | Ignored                                                     |
 | Stored: Parquet files, Delta tables, catalog tables and Spark datasets | Each primitive has exactly the [type it is stored as](#primitive-types) | Fails                                   | A known annotation must have its type; any other is ignored |
 
-Every rule requires an array exactly where the definitions give one, and a
-structure exactly where they give a complex type. A schema may leave out any
+Every rule requires a structure exactly where the definitions give a complex
+type, and an array exactly where they give a repeating element, except the rule
+for inferred XML, under which a repeating element that occurs once passes. A schema may leave out any
 element, which is then absent.
 
 The check is made when the dataset of a resource type is built, from the
 schema alone, so no Spark job runs before it beyond the inference that a read
 without a schema makes anyway. A failure fails that resource type only: the
-other resource types of the same data source stay readable. The error names the
+other resource types of the same data source stay readable. A source of Spark
+datasets is the exception: it checks each dataset as it is added, so a dataset
+that fails stops the source from being created, and in Python
+`pc.read.datasets` raises for the whole call. The error names the
 resource type, the path, the type expected and the type found. In Java and
 Scala it is a `NonConformantSchemaException`, which is an
 `IllegalArgumentException`, and in Python it is raised as a
@@ -265,8 +276,9 @@ conversions do not yet count an item that has no value towards the cardinality
 of its collection ([#3100](https://github.com/aehrc/pathling/issues/3100)).
 
 Every query gives the same answer over an invalid value whether its annotations
-were stored by Pathling or not. A valid decimal with more than 30 integer
-digits behaves as an invalid value. A number that fits the type it is stored
+were stored by Pathling or not. A valid decimal whose value, rounded to eight
+fractional digits, has more than 30 integer digits behaves as an invalid
+value. A number that fits the type it is stored
 as, such as a `positiveInt` of `0`, is an ordinary value.
 
 ### Null positions
@@ -297,8 +309,8 @@ item out, as described under [SQL on FHIR columns](#sql-on-fhir-columns).
 ### SQL on FHIR columns
 
 A column gives each item its FHIRPath value, and leaves out an item that has
-none: an invalid value, a decimal with more than 30 integer digits, and a
-primitive with no value. A singular column over such an item is NULL, and a
+none: an invalid value, a decimal whose value, rounded to eight fractional
+digits, has more than 30 integer digits, and a primitive with no value. A singular column over such an item is NULL, and a
 `collection: true` column leaves it out, so the decimals `1.5` and `abc` give
 `["1.5"]`. The index of an item in such a column can therefore differ from its
 FHIRPath index. `forEach`, `forEachOrNull` and `repeat` give rows for elements
@@ -351,9 +363,10 @@ described under [How queries use annotations](#how-queries-use-annotations).
 
 A sink builds the dataset of every resource type it writes before it writes
 any, so a resource type that fails the check stops the write before anything is
-written. A read with a defined schema that fails while it runs fails while its
-resource type is written, and the resource types written before it stay
-written.
+written. A failure while a read runs happens while its resource type is
+written, and the resource types written before it stay written. That includes
+a read with a defined schema that fails fast, `""` beside numbers or booleans
+in a read without one, and an XML document that fails while it is parsed.
 
 ### Divergences from FHIR
 

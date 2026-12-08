@@ -43,11 +43,13 @@ import org.apache.spark.sql.types.StructType;
  * read. A read without a schema checks the schema Spark infers against the definitions before any
  * row is stored, and fails where it does not comply (FR-004); a field that holds only {@code null},
  * {@code []}, {@code {}} or {@code ""} in every row is left out of it, and so is absent (R18, R36).
- * A read with a defined schema checks that schema instead, and parses in Spark's fail-fast mode, so
- * a value of the wrong JSON type or shape fails it while it runs (FR-008). Beyond that, no value
- * fails the read: each is converted with a safe cast, a value its stored type cannot hold is
- * absent, and an invalid value of a parsed-text type is stored as received (FR-009, FR-010,
- * FR-012). Nothing is reported about the content (FR-018).
+ * A read with a defined schema checks that schema instead. Every read parses in Spark's fail-fast
+ * mode. Under a defined schema, a value of the wrong JSON type or shape for a field that is not
+ * stored as text fails the read while it runs, while a field stored as text keeps any JSON value as
+ * its JSON text (FR-008). Without one, {@code ""} beside numeric or boolean content fails it while
+ * it runs (R36). Beyond that, no value fails the read: each is converted with a safe cast, a value
+ * its stored type cannot hold is absent, and an invalid value of a parsed-text type is stored as
+ * received (FR-009, FR-010, FR-012). Nothing is reported about the content (FR-018).
  *
  * <p>Every resource read in one call is of that one type. This is not checked: a document of
  * another type is read as though it were of the named type, so its schema is checked, and its
