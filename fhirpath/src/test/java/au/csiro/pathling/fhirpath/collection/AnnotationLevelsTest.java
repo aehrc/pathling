@@ -322,19 +322,19 @@ class AnnotationLevelsTest {
             "Observation",
             "valueQuantity.value",
             List.of("o1=[10]", "o2=[1]"),
-            List.of("o1=[-10]", "o2=[-1]")),
+            List.of("o1=[10]", "o2=[1]")),
         arguments(
             "Observation",
             "component.value.ofType(Quantity).value",
             List.of("o1=[9, 2000]", "o2=[]"),
-            List.of("o1=[-9, -2000]", "o2=[]")));
+            List.of("o1=[9, 2000]", "o2=[]")));
   }
 
   /**
-   * A decimal is the one exception: traversal tests whether its number decodes, because a decimal
-   * the engine's System.Decimal cannot hold is absent (design §3.1 of `annotations-by-example.md`,
-   * ticket 50), and a view outputs its number until ticket 16. Over annotated data the stored
-   * number is output, and over unannotated data the text is decoded.
+   * A view outputs a decimal as its stored text (R28), and leaves it out where it has no System
+   * value (FR-017a, R29), so its number is still needed: decoded from the text over unannotated
+   * data, and read from the stored annotation over annotated data. The disagreeing annotations are
+   * not null, so the output is the stored text on both.
    */
   @ParameterizedTest(name = "{1}")
   @MethodSource("decimalOutputs")

@@ -128,10 +128,9 @@ class SystemDecimalUsersTest {
   }
 
   /**
-   * A view outputs a decimal column, declared or not and stored or computed, as the text of its
-   * System.Decimal number without trailing zeros (decision 76), so it keeps eight places. A stored
-   * decimal's own text reaches views only with ticket 16, so {@code 1.123456789} is output as
-   * {@code 1.12345679}.
+   * A view outputs a computed decimal column as the text of its System.Decimal number without
+   * trailing zeros (decision 76), so it keeps eight places, and a stored one as its stored text
+   * (R28), so {@code 1.123456789} is output as it is stored.
    */
   @Test
   void aViewOutputsADecimalAsTheTextOfItsNumber() {
@@ -145,7 +144,7 @@ class SystemDecimalUsersTest {
         .allSatisfy(field -> assertThat(field.dataType()).isEqualTo(DataTypes.StringType));
     assertThat(result.collectAsList())
         .singleElement()
-        .hasToString("[1.12345678,1.12345679,1.1234568,2.5]");
+        .hasToString("[1.12345678,1.123456789,1.1234568,2.5]");
   }
 
   /**
@@ -205,9 +204,9 @@ class SystemDecimalUsersTest {
         arguments("(position.latitude + 0).toString()", "1.1234568"),
         arguments("(position.latitude * 1).toString()", "1.123457"),
         arguments("'1.123456789'.toDecimal().toString()", "1.12345679"),
-        // A stored decimal is given as its stored text (decision 147).
+        // A stored decimal renders its System.Decimal number (R25).
         arguments("position.latitude.toString()", "1.12345678"),
-        arguments("position.altitude.toString()", "1.123456789"),
+        arguments("position.altitude.toString()", "1.12345679"),
         // A quantity converted from a computed decimal keeps its eight places.
         arguments("(1.5 + 1).toQuantity().toString()", "2.5 '1'"),
         arguments("(position.latitude + 0).toQuantity().toString()", "1.1234568 '1'"),

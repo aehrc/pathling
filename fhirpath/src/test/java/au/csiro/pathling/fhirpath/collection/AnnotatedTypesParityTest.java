@@ -648,8 +648,9 @@ class AnnotatedTypesParityTest {
 
   /**
    * A stored decimal's number is its text rounded half up once, to eight fractional digits, whether
-   * it is read from the numeric annotation or decoded from the text, and is absent where the text
-   * has more integer digits than the annotation holds (FR-004 to FR-006).
+   * it is read from the numeric annotation or decoded from the text, and is an element that
+   * converts to empty where the text has more integer digits than the annotation holds (FR-004 to
+   * FR-006, R29).
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("decodingCases")
@@ -667,7 +668,8 @@ class AnnotatedTypesParityTest {
             "valueQuantity.value = 0.123457", List.of("o10=false", "o11=false", "o12=null")),
         Arguments.of(
             "valueQuantity.value = 0.1234565", List.of("o10=true", "o11=true", "o12=null")),
-        Arguments.of("valueQuantity.value.exists()", List.of("o10=true", "o11=true", "o12=false")));
+        // A decimal the System decimal cannot hold is an element that converts to empty (R29).
+        Arguments.of("valueQuantity.value.exists()", List.of("o10=true", "o11=true", "o12=true")));
   }
 
   /** The value of an expression for each Observation, as {@code id=value}. */
