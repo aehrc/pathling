@@ -31,13 +31,16 @@ import org.apache.spark.sql.types.StructType;
  *
  * <ul>
  *   <li>the layout rule, for stored and defined schemas: each primitive exactly at the type the
- *       layout stores it at, each element with the layout's cardinality and structure, and no field
- *       the definitions do not describe (FR-006, FR-007);
+ *       layout stores it at, each element with the layout's cardinality and structure (FR-007);
  *   <li>the inferred-JSON rule: each primitive at a type Spark's JSON inference gives correctly
- *       encoded FHIR, each element with the definitions' cardinality and structure, and any field
- *       the definitions do not describe left to be dropped (FR-004);
+ *       encoded FHIR, each element with the definitions' cardinality and structure (FR-004);
  *   <li>the inferred-XML rule: structure only, every value being text (FR-005).
  * </ul>
+ *
+ * <p>Under every rule a field the definitions do not describe fails (FR-006, R40), apart from a
+ * field whose name starts with {@code __}. An inferred schema drops {@code contained} and an inline
+ * resource beneath an element declared as the abstract {@code Resource}, which are exceptions the
+ * layout does not store (FR-002), and an XML schema drops namespace declarations.
  *
  * <p>Any schema may hold any subset of the fields it may hold. Nullability and field metadata are
  * not checked. The rules share one walk over the definitions with {@link SchemaCanonicalisation},
@@ -84,9 +87,9 @@ public final class SchemaCheck {
 
   /**
    * Checks a schema Spark's XML reader inferred from FHIR XML by the inferred-XML rule, for
-   * structure only: a singular element that occurs more than once fails, as does text where the
-   * definitions give a complex type, while a repeating element that occurs once passes (FR-005,
-   * R33).
+   * structure only: a singular element that occurs more than once fails, as do text where the
+   * definitions give a complex type and an element or an attribute the definitions do not describe,
+   * while a repeating element that occurs once passes (FR-005, R33, R40).
    *
    * @param resource the definition of the resource type the schema describes
    * @param inferred the inferred schema, in the shape of Spark's XML reader

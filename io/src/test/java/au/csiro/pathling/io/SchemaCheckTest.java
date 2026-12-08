@@ -429,13 +429,38 @@ class SchemaCheckTest {
   }
 
   @Test
-  void inferredJsonPassesFieldsTheDefinitionsDoNotDescribe() {
+  void inferredJsonFailsAFieldTheDefinitionsDoNotDescribe() {
+    assertInferredJsonFails(
+        "Patient",
+        "resourceType STRING, nickname BIGINT",
+        "Patient: nickname: expected no field (not described by the definitions), found bigint");
+    assertInferredJsonFails(
+        "Patient",
+        "resourceType STRING, name ARRAY<STRUCT<family: STRING, note: STRUCT<text: BIGINT>>>",
+        "Patient: name.note: expected no field (not described by the definitions), found a"
+            + " structure");
+    assertInferredJsonFails(
+        "Patient",
+        "resourceType STRING, _birthDate STRUCT<id: STRING, note: STRING>",
+        "Patient: _birthDate.note: expected no field (not described by the definitions), found"
+            + " string");
+    // A key differing only in case from an element is not the element.
+    assertInferredJsonFails(
+        "Patient",
+        "resourceType STRING, Gender BIGINT, gender STRING",
+        "Patient: Gender: expected no field (not described by the definitions), found bigint");
+  }
+
+  @Test
+  void inferredJsonPassesContainedAndInlineResources() {
     assertInferredJsonPasses(
         "Patient",
-        "resourceType STRING, nickname BIGINT, _rescued_data STRING,"
-            + " contained ARRAY<STRUCT<resourceType: STRING>>,"
-            + " name ARRAY<STRUCT<family: STRING, note: STRUCT<text: BIGINT>>>,"
+        "resourceType STRING, contained ARRAY<STRUCT<resourceType: STRING>>,"
             + " _birthDate STRUCT<id: STRING, __start: BIGINT>");
+    assertInferredJsonPasses(
+        "Parameters",
+        "resourceType STRING, parameter ARRAY<STRUCT<name: STRING,"
+            + " resource: STRUCT<resourceType: STRING, id: STRING>>>");
   }
 
   // The inferred-XML rule (FR-005), on schemas shaped as Spark's XML inference gives them.
@@ -464,5 +489,36 @@ class SchemaCheckTest {
         "Patient",
         "birthDate STRUCT<_value: STRING, extension: STRING>",
         "Patient: birthDate.extension: expected Extension, found text");
+  }
+
+  @Test
+  void inferredXmlFailsAnElementOrAttributeTheDefinitionsDoNotDescribe() {
+    assertInferredXmlFails(
+        "Patient",
+        "_xmlns STRING, favouriteColour STRUCT<_value: STRING>",
+        "Patient: favouriteColour: expected no field (not described by the definitions), found"
+            + " a structure");
+    assertInferredXmlFails(
+        "Patient",
+        "name STRUCT<family: STRUCT<_value: STRING>, nickname STRUCT<_value: STRING>>",
+        "Patient: name.nickname: expected no field (not described by the definitions), found a"
+            + " structure");
+    assertInferredXmlFails(
+        "Patient",
+        "gender STRUCT<_value: STRING, _foo: STRING>",
+        "Patient: gender.foo: expected no field (not described by the definitions), found text");
+    assertInferredXmlFails(
+        "Patient",
+        "name STRUCT<_foo: STRING, family: STRUCT<_value: STRING>>",
+        "Patient: name.foo: expected no field (not described by the definitions), found text");
+  }
+
+  @Test
+  void inferredXmlPassesNamespaceDeclarationsAndContainedResources() {
+    assertInferredXmlPasses(
+        "Patient",
+        "_xmlns STRING, `_xmlns:xsi` STRING, `_xsi:schemaLocation` STRING,"
+            + " contained STRUCT<Patient: STRUCT<id: STRUCT<_value: STRING>>>,"
+            + " name STRUCT<_id: STRING, family: STRUCT<_value: STRING, _id: STRING>>");
   }
 }

@@ -33,9 +33,11 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
+import org.apache.spark.sql.AnalysisException;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -100,7 +102,19 @@ class SchemaCheckReadTest {
             arguments(
                 "schema/name-as-object.ndjson",
                 "Patient",
-                "Patient: name: expected an array of HumanName, found a structure"));
+                "Patient: name: expected an array of HumanName, found a structure"),
+            // US1 scenario 8: an element the definitions do not describe fails (R40).
+            arguments(
+                "schema/undescribed-element.ndjson",
+                "Patient",
+                "Patient: favouriteColour: expected no field (not described by the definitions),"
+                    + " found string"),
+            // A key that differs only in case from an element is not described (R40).
+            arguments(
+                "schema/case-differing-nested-key.ndjson",
+                "Patient",
+                "Patient: name.Family: expected no field (not described by the definitions), found"
+                    + " string"));
     final Stream<Arguments> xml =
         Stream.of(
             // US1 scenario 7: a singular element twice, and a complex element holding only text.
@@ -116,10 +130,30 @@ class SchemaCheckReadTest {
             arguments(
                 "schema/empty-complex.xml",
                 "Patient",
-                "Patient: maritalStatus: expected CodeableConcept, found text"));
-    return Stream.concat(
-        json.flatMap(c -> JSON_ROUTES.stream().map(route -> withRoute(route, c))),
-        xml.flatMap(c -> XML_ROUTES.stream().map(route -> withRoute(route, c))));
+                "Patient: maritalStatus: expected CodeableConcept, found text"),
+            // An element or an attribute the definitions do not describe fails (R40).
+            arguments(
+                "schema/undescribed-element.xml",
+                "Patient",
+                "Patient: favouriteColour: expected no field (not described by the definitions),"
+                    + " found a structure"),
+            arguments(
+                "schema/undescribed-attribute.xml",
+                "Patient",
+                "Patient: gender.colour: expected no field (not described by the definitions),"
+                    + " found text"));
+    // Read from files, a top-level key that differs only in case from an element's fails first
+    // with Spark's own error, as caseDifferingKeyInFilesFailsWithSparksError shows.
+    final Arguments caseDiffering =
+        arguments(
+            "schema/case-differing-key.ndjson",
+            "Patient",
+            "Patient: Gender: expected no field (not described by the definitions), found bigint");
+    return Stream.of(
+            json.flatMap(c -> JSON_ROUTES.stream().map(route -> withRoute(route, c))),
+            Stream.of(JSON_DOCUMENTS, JSON_BUNDLES).map(route -> withRoute(route, caseDiffering)),
+            xml.flatMap(c -> XML_ROUTES.stream().map(route -> withRoute(route, c))))
+        .flatMap(cases -> cases);
   }
 
   /**
@@ -160,15 +194,7 @@ class SchemaCheckReadTest {
                     "{\"resourceType\":\"MolecularSequence\",\"id\":\"m1\",\"coordinateSystem\":0,"
                         + "\"quality\":[{\"type\":\"snp\",\"roc\":{}}]}",
                     "{\"resourceType\":\"MolecularSequence\",\"id\":\"m2\",\"coordinateSystem\":0,"
-                        + "\"quality\":[{\"type\":\"snp\",\"roc\":{}}]}")),
-            // US1 scenario 8: an element the definitions do not describe is dropped.
-            arguments(
-                "passing/undescribed-element.ndjson",
-                "Patient",
-                false,
-                List.of(
-                    "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"gender\":\"female\"}",
-                    "{\"resourceType\":\"Patient\",\"id\":\"p2\",\"gender\":\"male\"}")));
+                        + "\"quality\":[{\"type\":\"snp\",\"roc\":{}}]}")));
     final Stream<Arguments> xml =
         Stream.of(
             // US1 scenario 7: a repeating element that occurs once passes.
@@ -178,7 +204,14 @@ class SchemaCheckReadTest {
                 false,
                 List.of(
                     "{\"resourceType\":\"Patient\",\"id\":\"p1\","
-                        + "\"name\":[{\"family\":\"Smith\",\"given\":[\"Ann\"]}]}")));
+                        + "\"name\":[{\"family\":\"Smith\",\"given\":[\"Ann\"]}]}")),
+            // Namespace declarations, an attribute in another namespace, a comment and whitespace
+            // are XML-level content, which is dropped (R40).
+            arguments(
+                "passing/xml-level-content.xml",
+                "Patient",
+                false,
+                List.of("{\"resourceType\":\"Patient\",\"id\":\"p1\",\"gender\":\"female\"}")));
     return Stream.concat(
         json.flatMap(c -> JSON_ROUTES.stream().map(route -> withRoute(route, c))),
         xml.flatMap(c -> XML_ROUTES.stream().map(route -> withRoute(route, c))));
@@ -230,6 +263,21 @@ class SchemaCheckReadTest {
     final Dataset<Row> result = read(route, reader, resourceType, corpus(file));
 
     assertEquals(expected, result.orderBy("id").toJSON().collectAsList());
+  }
+
+  /**
+   * Read from files, a top-level key that differs only in case from an element's fails while Spark
+   * infers the schema, with Spark's own error, before the schema check can name it.
+   */
+  @Test
+  void caseDifferingKeyInFilesFailsWithSparksError() throws IOException, URISyntaxException {
+    final List<String> documents = corpus("schema/case-differing-key.ndjson");
+    final FhirReader reader = TransformFixtures.fhirReader();
+
+    final AnalysisException error =
+        assertThrows(AnalysisException.class, () -> read(JSON_FILES, reader, "Patient", documents));
+
+    assertEquals("COLUMN_ALREADY_EXISTS", error.getCondition());
   }
 
   /** US1 scenario 5: a batch where name is [] in some rows passes, and those rows have no name. */

@@ -25,8 +25,6 @@ subject:
         code: COMORB
       prefix: '1'
       type: choice
-      options:
-        reference: http://hl7.org/fhir/ValueSet/yesnodontknow
       item:
       - linkId: 1.1.1
         code:
@@ -45,8 +43,6 @@ subject:
             code: COMORBCAR
           prefix: '1.1'
           type: choice
-          options:
-            reference: http://hl7.org/fhir/ValueSet/yesnodontknow
           item:
           - linkId: 1.1.1.1.1
             code:
@@ -58,8 +54,6 @@ subject:
               display: Angina (disorder)
             prefix: 1.1.1
             type: choice
-            options:
-              reference: http://hl7.org/fhir/ValueSet/yesnodontknow
           - linkId: 1.1.1.1.2
             code:
             - system: http://snomed.info/sct
@@ -67,16 +61,12 @@ subject:
               display: Myocardial infarction (disorder)
             prefix: 1.1.2
             type: choice
-            options:
-              reference: http://hl7.org/fhir/ValueSet/yesnodontknow
         - linkId: 1.1.1.2
           code:
           - system: http://example.org/system/code/questions
             code: COMORBVAS
           prefix: '1.2'
           type: choice
-          options:
-            reference: http://hl7.org/fhir/ValueSet/yesnodontknow
   - linkId: '2'
     code:
     - system: http://example.org/system/code/sections

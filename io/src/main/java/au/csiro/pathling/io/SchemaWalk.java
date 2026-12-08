@@ -53,7 +53,8 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
  * that both raise the same messages. The walk reads the schema alone, so no job is run.
  *
  * <p>A walk is made for one rule, which decides the type a primitive must have, whether a field the
- * definitions do not describe fails or is dropped, and whether annotations are checked. Every rule
+ * definitions do not describe fails or is dropped, and whether annotations are checked. A check
+ * fails such a field under every rule (FR-006, R40); only canonicalisation drops it. Every rule
  * requires an array exactly where the definitions give one, a structure where they give a complex
  * type, and a metadata group of the shape FHIR gives it. A failure names the resource type, the
  * path, what was expected and what was found.
@@ -72,6 +73,12 @@ final class SchemaWalk {
   @Nonnull private static final String AN_ARRAY_OF = "an array of ";
 
   @Nonnull private static final String EXTENSION_TYPE = FHIRDefinedType.EXTENSION.toCode();
+
+  /**
+   * The name of a default namespace declaration, which Spark's XML reader reads as an attribute, as
+   * it does a prefixed declaration such as {@code xmlns:xsi}.
+   */
+  @Nonnull private static final String XMLNS = "xmlns";
 
   @Nonnull private final ResourceDefinition resource;
 
@@ -126,15 +133,17 @@ final class SchemaWalk {
   }
 
   /**
-   * Returns the walk of the inferred-JSON rule (FR-004). A field the definitions do not describe,
-   * an annotation among them, is dropped.
+   * Returns the walk of the inferred-JSON rule (FR-004). A field the definitions do not describe
+   * fails (FR-006, R40), unless its name starts with {@code __}, or the definitions describe it and
+   * the layout does not store it, as {@code contained} (FR-002). Either is dropped, as is an
+   * annotation, which the rule does not expect.
    *
    * @param resource the resource type the schema describes
    * @return the walk
    */
   @Nonnull
   static SchemaWalk inferredJson(@Nonnull final ResourceDefinition resource) {
-    return new SchemaWalk(resource, true, false, false);
+    return new SchemaWalk(resource, true, true, false);
   }
 
   /**
@@ -154,14 +163,18 @@ final class SchemaWalk {
    * Walks a schema Spark's XML reader inferred, for structure only. Spark reads attributes, a
    * primitive's value among them, as fields prefixed with an underscore, which hold text and are
    * not checked; a repeating element that occurs once is a single value; and a primitive is a
-   * structure holding its value, id and extensions. What the definitions do not describe is left to
-   * be dropped. This is the inferred-XML rule (FR-005), whose walk is made here, so that it cannot
-   * be applied with the flags of another rule.
+   * structure holding its value, id and extensions. An element or an attribute the definitions do
+   * not describe fails (FR-006, R40), except a namespace declaration or another prefixed attribute,
+   * which is XML-level content, a field whose name starts with {@code __}, and an element the
+   * definitions describe and the layout does not store, as {@code contained}. The other XML-level
+   * content, comments and whitespace, never reaches Spark's schema. This is the inferred-XML rule
+   * (FR-005), whose walk is made here, so that it cannot be applied with the flags of another rule.
    *
    * @param resource the resource type the schema describes
    * @param schema the inferred schema
-   * @throws NonConformantSchemaException if a singular element occurs more than once, or if text is
-   *     found where the definitions give a complex type
+   * @throws NonConformantSchemaException if a singular element occurs more than once, if text is
+   *     found where the definitions give a complex type, or if an element or an attribute is found
+   *     that the definitions do not describe
    */
   static void walkXml(
       @Nonnull final ResourceDefinition resource, @Nonnull final StructType schema) {
@@ -183,7 +196,13 @@ final class SchemaWalk {
               entry ->
                   describedField(node, entry, field, path)
                       .ifPresent(type -> kept.put(field.name(), type)),
-              () -> undescribed(field, path));
+              () -> {
+                // An element the layout does not store is one of FR-002's exceptions, and is
+                // dropped where the schema was inferred from the content.
+                if (!(inferredJson && node.omits(field.name()))) {
+                  undescribed(field, path);
+                }
+              });
     }
     return ordered(node.fieldOrder(), kept);
   }
@@ -431,7 +450,10 @@ final class SchemaWalk {
     }
   }
 
-  /** Walks a structure as Spark's XML reader infers it, for structure only. */
+  /**
+   * Walks a structure as Spark's XML reader infers it, for structure only, failing an element or an
+   * attribute the definitions do not describe.
+   */
   private void xmlStructure(
       @Nonnull final DefinitionCanonicalStructure node,
       @Nullable final FHIRDefinedType nodeType,
@@ -440,11 +462,26 @@ final class SchemaWalk {
       @Nonnull final String parentPath) {
     for (final StructField field : schema.fields()) {
       final String name = field.name();
-      if (!name.startsWith(XmlIngestShape.ATTRIBUTE)) {
-        node.entry(name)
-            .filter(LayoutEntry::isElement)
-            .filter(entry -> !XmlIngestShape.isAttribute(nodeType, isResource, name))
-            .ifPresent(entry -> xmlElement(node, entry, field.dataType(), path(parentPath, name)));
+      if (name.startsWith(LayoutFields.ANNOTATION_PREFIX)) {
+        continue;
+      }
+      if (name.startsWith(XmlIngestShape.ATTRIBUTE)) {
+        final String attribute = name.substring(XmlIngestShape.ATTRIBUTE.length());
+        if (!isXmlLevel(attribute)
+            && !XmlIngestShape.isAttribute(nodeType, isResource, attribute)) {
+          throw xmlContradiction(path(parentPath, attribute), NO_FIELD, field.dataType());
+        }
+        continue;
+      }
+      final String path = path(parentPath, name);
+      final Optional<LayoutEntry> element =
+          node.entry(name)
+              .filter(LayoutEntry::isElement)
+              .filter(entry -> !XmlIngestShape.isAttribute(nodeType, isResource, name));
+      if (element.isPresent()) {
+        xmlElement(node, element.get(), field.dataType(), path);
+      } else if (!node.omits(name)) {
+        throw xmlContradiction(path, NO_FIELD, field.dataType());
       }
     }
   }
@@ -478,22 +515,40 @@ final class SchemaWalk {
           path);
       return;
     }
-    // A primitive's extensions are inside it, and take the shape of its group's extensions.
+    // A primitive holds its value and id as attributes, and its extensions, which take the shape of
+    // its group's extensions, as elements.
     final Optional<DefinitionCanonicalStructure> extension =
         MetadataGroups.extensionStructure(node, entry);
-    Stream.of(structure.fields())
-        .filter(field -> LayoutFields.METADATA_GROUP_EXTENSION.equals(field.name()))
-        .forEach(
-            field -> {
-              final String extensionPath = path(path, field.name());
-              if (!(elementTypeOf(field.dataType()) instanceof final StructType content)) {
-                throw xmlContradiction(extensionPath, EXTENSION_TYPE, field.dataType());
-              }
-              extension.ifPresent(
-                  extensionNode ->
-                      xmlStructure(
-                          extensionNode, FHIRDefinedType.EXTENSION, false, content, extensionPath));
-            });
+    for (final StructField field : structure.fields()) {
+      final String name = field.name();
+      if (name.startsWith(LayoutFields.ANNOTATION_PREFIX)
+          || XmlIngestShape.isPrimitiveAttribute(name)) {
+        continue;
+      }
+      if (!LayoutFields.METADATA_GROUP_EXTENSION.equals(name)) {
+        throw xmlContradiction(
+            path(path, name.startsWith(XmlIngestShape.ATTRIBUTE) ? name.substring(1) : name),
+            NO_FIELD,
+            field.dataType());
+      }
+      final String extensionPath = path(path, name);
+      if (!(elementTypeOf(field.dataType()) instanceof final StructType content)) {
+        throw xmlContradiction(extensionPath, EXTENSION_TYPE, field.dataType());
+      }
+      extension.ifPresent(
+          extensionNode ->
+              xmlStructure(
+                  extensionNode, FHIRDefinedType.EXTENSION, false, content, extensionPath));
+    }
+  }
+
+  /**
+   * Returns whether an attribute, by its name as Spark's XML reader reads it, is XML-level content:
+   * a namespace declaration, or an attribute in a namespace, whose name is prefixed. FHIR's own
+   * attributes are never prefixed.
+   */
+  private static boolean isXmlLevel(@Nonnull final String attribute) {
+    return XMLNS.equals(attribute) || attribute.contains(":");
   }
 
   /** Returns the name of the FHIR type the definitions give an element. */
