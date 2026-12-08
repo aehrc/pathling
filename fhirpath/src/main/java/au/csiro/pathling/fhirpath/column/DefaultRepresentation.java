@@ -29,7 +29,6 @@ import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import lombok.AccessLevel;
@@ -137,6 +136,9 @@ public class DefaultRepresentation extends ColumnRepresentation {
    * <p>A decimal and a date are read as a structure of their stored text and the annotations the
    * schema carries, with no annotation computed (design §4.1).
    *
+   * <p>A null position is no item, at every level (FR-013): the nulls of the parents' arrays are
+   * removed before they are flattened, and, where the field repeats, the nulls of its arrays after.
+   *
    * @param fieldName the name of the field to traverse to
    * @param fhirType the FHIR type of the field
    * @param fallback the type of the null that stands for the field where it is absent
@@ -158,7 +160,9 @@ public class DefaultRepresentation extends ColumnRepresentation {
                 ColumnFunctions.resolveOrNull(
                     array, fieldName, DataTypes.createArrayType(fallback)),
             singular -> ColumnFunctions.resolveOrNull(singular, fieldName, fallback));
-    return decodeField(copyOf(field).removeNulls().flatten(), fhirType);
+    final ColumnRepresentation flattened = copyOf(field).removeNulls().flatten();
+    return decodeField(
+        fallback instanceof ArrayType ? flattened.removeNulls() : flattened, fhirType);
   }
 
   /**
@@ -183,7 +187,7 @@ public class DefaultRepresentation extends ColumnRepresentation {
    * <p>Each parent's values are read from the field and its metadata group, so that the read names
    * only the annotations, a repeating field's annotations paired with its values by position. A
    * parent is evaluated once for both, so that a parent with side effects, such as a trace, fires
-   * once.
+   * once. A null position is no item, at every level (FR-013).
    */
   @Nonnull
   private ColumnRepresentation traverseStored(
@@ -192,31 +196,24 @@ public class DefaultRepresentation extends ColumnRepresentation {
       @Nonnull final DataType fallback,
       final boolean withMetadata) {
     final boolean repeating = fallback instanceof ArrayType;
-    final Function<Boolean, UnaryOperator<Column>> stored =
-        keepAbsent ->
-            parent ->
-                let(
-                    parent,
-                    p ->
-                        storedValues(
-                            ColumnFunctions.resolveOrNull(p, fieldName, fallback),
-                            groupOf(p, fieldName),
-                            fhirType,
-                            repeating,
-                            withMetadata,
-                            keepAbsent));
-    // Without its id and extensions, a repeating primitive under a repeating parent keeps its items
-    // without a value as null items, as the engine has always given them (decision 152 changes
-    // nothing that is read without the metadata).
-    final UnaryOperator<Column> underRepeating = stored.apply(!withMetadata);
-    final UnaryOperator<Column> underSingular = stored.apply(false);
-    // Only the parents without an element are left out.
-    return vectorize(
-            array ->
-                functions.filter(
-                    functions.transform(array, underRepeating::apply), Column::isNotNull),
-            underSingular)
-        .flatten();
+    final UnaryOperator<Column> stored =
+        parent ->
+            let(
+                parent,
+                p ->
+                    storedValues(
+                        ColumnFunctions.resolveOrNull(p, fieldName, fallback),
+                        groupOf(p, fieldName),
+                        fhirType,
+                        repeating,
+                        withMetadata));
+    final ColumnRepresentation flattened =
+        vectorize(
+                array ->
+                    functions.filter(functions.transform(array, stored::apply), Column::isNotNull),
+                stored)
+            .flatten();
+    return repeating ? flattened.removeNulls() : flattened;
   }
 
   /** The base64 text of a stored binary value, or of each of them where the field repeats. */
@@ -233,30 +230,27 @@ public class DefaultRepresentation extends ColumnRepresentation {
   }
 
   /**
-   * Returns whether a stored value and its metadata group make an element: where the value is
-   * present, and, where a primitive's id and extensions are read, where either is present beside a
-   * value that is not (decision 141, D14), as FHIRPath takes an element with no value.
+   * Returns whether a stored value and its metadata group hold anything: a value, or, where a
+   * primitive's id and extensions are read, an id or a non-empty extension array beside a value
+   * that is absent, which FHIRPath takes as an element with no value (decision 141, D14, FR-013).
    */
   @Nonnull
-  private static Column isElement(
+  private static Column holdsContent(
       @Nonnull final Column value, @Nonnull final Column group, final boolean withMetadata) {
     if (!withMetadata) {
       return value.isNotNull();
     }
+    final Column extensions =
+        ColumnFunctions.resolveOrNull(
+            group, PrimitiveMetadata.EXTENSION, DataTypes.createArrayType(DataTypes.NullType));
     return value
         .isNotNull()
         .or(
             ColumnFunctions.resolveOrNull(group, PrimitiveMetadata.ID, DataTypes.StringType)
                 .isNotNull())
-        .or(
-            ColumnFunctions.resolveOrNull(group, PrimitiveMetadata.EXTENSION, DataTypes.NullType)
-                .isNotNull());
-  }
-
-  /** Returns whether one primitive, as {@link #storedValues} pairs it, is an element. */
-  @Nonnull
-  private static Column isElement(@Nonnull final Column primitive, final boolean withMetadata) {
-    return isElement(primitive.getField(StoredPrimitive.VALUE), primitive, withMetadata);
+        // The first extension stands for a non-empty array, so that every disjunct is a test of
+        // presence, which the annotation accessor sees through (AnnotationOrElse).
+        .or(functions.get(extensions, functions.lit(0)).isNotNull());
   }
 
   /**
@@ -270,16 +264,15 @@ public class DefaultRepresentation extends ColumnRepresentation {
    * extensions is an element without a value, as FHIRPath takes it (decision 141, D14). Every field
    * is read from the group by name, never the group itself.
    *
-   * <p>A repeating field's values are paired with its metadata by position. A position that is no
-   * element is left out, or, where asked, kept as a null item.
+   * <p>A repeating field's values are paired with its metadata by position. A position that holds
+   * nothing, with no value, no id and no extensions, is paired as a null, as is a singular one, so
+   * that it is a null position, which traversal drops by the same rule as any other (FR-013).
    *
    * @param values the stored values, an array of them where the field repeats
    * @param groups the metadata groups beside them, aligned with them by position
    * @param fhirType the FHIR type of the field
    * @param repeating whether the field repeats
    * @param withMetadata whether the primitive's id and extensions are read
-   * @param keepAbsent whether a position of a repeating field that is no element is kept as a null
-   *     item rather than left out
    * @return the value, or an array of the values where the field repeats
    */
   @Nonnull
@@ -288,8 +281,7 @@ public class DefaultRepresentation extends ColumnRepresentation {
       @Nonnull final Column groups,
       @Nonnull final Optional<FHIRDefinedType> fhirType,
       final boolean repeating,
-      final boolean withMetadata,
-      final boolean keepAbsent) {
+      final boolean withMetadata) {
     final List<String> metadata =
         withMetadata ? List.of(PrimitiveMetadata.ID, PrimitiveMetadata.EXTENSION) : List.of();
     // The metadata fields, then the annotations of the type, in their stored order.
@@ -305,15 +297,14 @@ public class DefaultRepresentation extends ColumnRepresentation {
             : values;
     final Column paired = StoredPrimitive.paired(decoded, groups, fields, repeating);
     if (!repeating) {
-      return when(isElement(values, groups, withMetadata), paired);
+      return when(holdsContent(values, groups, withMetadata), paired);
     }
-    // An absent array of values keeps no null items, though the pairing pads it beside its groups.
-    return keepAbsent
-        ? when(
-            values.isNotNull(),
-            functions.transform(
-                paired, primitive -> when(isElement(primitive, withMetadata), primitive)))
-        : functions.filter(paired, primitive -> isElement(primitive, withMetadata));
+    return functions.transform(
+        paired,
+        primitive ->
+            when(
+                holdsContent(primitive.getField(StoredPrimitive.VALUE), primitive, withMetadata),
+                primitive));
   }
 
   /**

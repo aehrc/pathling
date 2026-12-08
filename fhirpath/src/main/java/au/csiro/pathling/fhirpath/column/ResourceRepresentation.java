@@ -244,15 +244,19 @@ public final class ResourceRepresentation extends ColumnRepresentation {
       @Nonnull final Optional<FHIRDefinedType> fhirType,
       @Nonnull final DataType fallback,
       final boolean withMetadata) {
-    return existing(
-        DefaultRepresentation.storedValues(
-            ColumnFunctions.columnOrNull(fieldName, fallback),
-            ColumnFunctions.columnOrNull(
-                LayoutFields.metadataGroupName(fieldName), DataTypes.NullType),
-            fhirType,
-            fallback instanceof ArrayType,
-            withMetadata,
-            false));
+    final boolean repeating = fallback instanceof ArrayType;
+    final ColumnRepresentation stored =
+        existing(
+            DefaultRepresentation.storedValues(
+                ColumnFunctions.columnOrNull(fieldName, fallback),
+                ColumnFunctions.columnOrNull(
+                    LayoutFields.metadataGroupName(fieldName), DataTypes.NullType),
+                fhirType,
+                repeating,
+                withMetadata));
+    // A position of a repeating field that holds nothing is paired as a null, which is no item
+    // (FR-013).
+    return repeating ? stored.removeNulls() : stored;
   }
 
   /**

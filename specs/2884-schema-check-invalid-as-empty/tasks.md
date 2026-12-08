@@ -366,7 +366,7 @@ primitive metadata stored and not stored (R31).
 - [x] T035 [US3] Test that a fixed set of expressions (existence, counting, comparison, arithmetic,
       conversion, search and a view) succeeds over every stored corpus table, in
       `fhirpath/…/test/NonConformantQueryTest.java` (FR-009, SC-003).
-- [ ] T036 [US4] Test US4 scenarios 1 to 4 and 6 over ingested and directly written data, in
+- [x] T036 [US4] Test US4 scenarios 1 to 4 and 6 over ingested and directly written data, in
       `fhirpath/…/test/NonConformantQueryTest.java`, each with primitive metadata stored and not stored.
       Ingested data is built with `PofDatasets.fromJson`
       (`fhirpath/src/test/java/au/csiro/pathling/test/layout/PofDatasets.java`), which ingests with
@@ -383,7 +383,7 @@ primitive metadata stored and not stored (R31).
       extensions with a null item, and a choice over a repeating parent where one parent holds none of the
       selected types (`extension.value.ofType(System.String).count()` over one string and one boolean
       extension is 1) (FR-013; owner approval).
-- [ ] T037 [P] [US4] Test US4 scenario 7, and `forEachOrNull` and `repeat` over the same arrays, in
+- [x] T037 [P] [US4] Test US4 scenario 7, and `forEachOrNull` and `repeat` over the same arrays, in
       `fhirpath/…/projection/NullPositionViewTest.java`: a dropped null gives no row, and a null value
       backed by stored metadata gives a row with a null value column and its id: `forEach: "name.given"`
       with columns `id`, `$this` and `%rowIndex` over `given: [null, "Bob"]` and
@@ -419,7 +419,7 @@ primitive metadata stored and not stored (R31).
       (`io/…/io/Annotator.java`) (FR-014). Ingest does not pad the stored value array beside longer
       groups: the engine already pairs over the longer of the two, `arrays_zip` padding the values with
       nulls (`encoders/src/main/scala/au/csiro/pathling/sql/ResolveOrNone.scala:41` and `:88`).
-- [ ] T042 [US4] Make dropping consistent at every level (R31). In `DefaultRepresentation.traverse`
+- [x] T042 [US4] Make dropping consistent at every level (R31). In `DefaultRepresentation.traverse`
       (`fhirpath/…/fhirpath/column/DefaultRepresentation.java:162`) and
       `ColumnRepresentation.traverseExtension` (`ColumnRepresentation.java:261`), remove the null
       items of a repeating child after flattening as well as the null per-parent arrays before it, so
@@ -434,7 +434,7 @@ primitive metadata stored and not stored (R31).
       its `isElement` filter, so make it drop the nulls itself before T043 removes the filter. List the
       expectations that counted null items under a repeating parent for the owner, then update them
       (FR-013; owner approval).
-- [ ] T043 [US4] Remove the null that `ColumnRepresentation.traverseChoice`
+- [x] T043 [US4] Remove the null that `ColumnRepresentation.traverseChoice`
       (`ColumnRepresentation.java:852-864`) gives for a parent holding none of the selected types, so
       that it is not counted as an item, confirmed first by T036's choice case. Keep a primitive whose
       value is null and whose stored metadata holds an id or extensions as an item with no value, at every

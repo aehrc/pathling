@@ -30,6 +30,7 @@ import au.csiro.pathling.schema.SchemaConfiguration;
 import au.csiro.pathling.search.SearchColumnBuilder;
 import au.csiro.pathling.test.datasource.DatasetDataSource;
 import au.csiro.pathling.test.datasource.PrunedSchemaReader;
+import au.csiro.pathling.test.layout.PofDatasets;
 import au.csiro.pathling.views.FhirView;
 import au.csiro.pathling.views.FhirViewExecutor;
 import com.google.gson.Gson;
@@ -92,6 +93,12 @@ class NonConformantQueryTest {
   /** The patients whose valid dates carry annotations that are null or disagree with them. */
   private Dataset<Row> annotationsAtOdds;
 
+  /**
+   * The patients with null positions, written directly and ingested, by whether their primitive
+   * metadata is stored. The ingested ones lack {@code a3} and {@code a4}.
+   */
+  private Map<Boolean, List<Dataset<Row>>> nullPositions;
+
   /** The repeating dates, without their metadata groups and with them. */
   private Map<Boolean, Dataset<Row>> dateArrays;
 
@@ -110,6 +117,18 @@ class NonConformantQueryTest {
         Map.of(
             false, store("dates", NonConformantParquetFixtures.dateArrays(spark, false)),
             true, store("datesWithMetadata", NonConformantParquetFixtures.dateArrays(spark, true)));
+    nullPositions =
+        Map.of(
+            false,
+            List.of(
+                store("nullPositions", NonConformantParquetFixtures.nullPositions(spark, false)),
+                store("nullPositionsIngested", ingestedNullPositions(false))),
+            true,
+            List.of(
+                store(
+                    "nullPositionsWithMetadata",
+                    NonConformantParquetFixtures.nullPositions(spark, true)),
+                store("nullPositionsIngestedWithMetadata", ingestedNullPositions(true))));
     repeatingTimes =
         table(
             "repeatingTimes",
@@ -189,6 +208,53 @@ class NonConformantQueryTest {
     }
 
     assertThat(failures).isEmpty();
+  }
+
+  /**
+   * US4 scenarios 1 to 4 and 6, FR-013: a null position is dropped at every level, primitive or
+   * complex, and a null value is an item exactly where stored metadata backs it with an id or
+   * extensions, over data written directly and ingested, with the metadata stored and not.
+   */
+  @Test
+  void nullPositionsAreDroppedUnlessMetadataBacksThem() {
+    final String given = "name.given";
+    // Scenario 1: a null position of a primitive array is dropped, whatever the metadata.
+    assertNullPositions(given + ".count()", "a1=2", "a1=2");
+    assertNullPositions(given + "[1]", "a1=Peter", "a1=Peter");
+    assertNullPositions(given + "[2].exists()", "a1=false", "a1=false");
+    // Scenarios 3 and 4: a null value backed by an extension is an item only with the metadata.
+    assertNullPositions(given + ".count()", "a2=2", "a2=1");
+    assertNullPositions(given + "[1]", "a2=Bob", "a2=null");
+    assertNullPositions(given + "[0]", "a2=null", "a2=Bob");
+    assertNullPositions(given + "[0].exists()", "a2=true", "a2=true");
+    assertNullPositions(given + "[0].extension.count()", "a2=1", "a2=0");
+    assertNullPositions(given + "[0] = 'x'", "a2=null", "a2=false");
+    // Scenario 2: a complex null position is dropped at the top level and under a singular and a
+    // repeating parent, and so is a primitive null position under a singular parent.
+    assertNullPositions("name.count()", "a5=1", "a5=1");
+    assertNullPositions("maritalStatus.coding.count()", "a5=1", "a5=1");
+    assertNullPositions("contact.telecom.count()", "a5=1", "a5=1");
+    assertNullPositions("meta.profile.count()", "a5=1", "a5=1");
+    // An extension with a null item, and a choice over a repeating parent where one parent holds
+    // none of the selected types.
+    assertNullPositions("extension.count()", "a6=1", "a6=1");
+    assertNullPositions("extension.value.ofType(System.String).count()", "a7=1", "a7=1");
+    // Scenario 6: invalid items are items.
+    for (final Dataset<Row> dates : dateArrays.values()) {
+      assertThat(rows(dates, ResourceType.OBSERVATION, events("count()"))).contains("d2=2");
+    }
+  }
+
+  /**
+   * FR-013: an empty metadata group backs nothing, so a null value beside it is dropped, as it is
+   * with no metadata.
+   */
+  @Test
+  void anEmptyMetadataGroupBacksNothing() {
+    // Only the table written directly holds an empty extension array.
+    final Dataset<Row> written = nullPositions.get(true).get(0);
+    assertThat(rows(written, ResourceType.PATIENT, "name.given.count()")).contains("a4=1");
+    assertThat(rows(written, ResourceType.PATIENT, "name.given[0]")).contains("a4=Bob");
   }
 
   /** US5 scenario 1: an invalid date exists, is counted, and is a date. */
@@ -782,6 +848,59 @@ class NonConformantQueryTest {
     return file.endsWith(".xml")
         ? reader.xml().read(resourceType, text)
         : reader.json().read(resourceType, text);
+  }
+
+  /**
+   * The patients of {@link NonConformantParquetFixtures#nullPositions} that FHIR JSON can carry,
+   * ingested with primitive metadata stored or not.
+   */
+  @Nonnull
+  private Dataset<Row> ingestedNullPositions(final boolean metadata) {
+    final String extension = "{\"url\":\"http://example.org/note\",\"valueString\":\"x\"}";
+    return PofDatasets.fromJson(
+        spark,
+        fhirEncoders.getContext(),
+        "Patient",
+        List.of(
+            "{\"resourceType\":\"Patient\",\"id\":\"a1\",\"name\":[{\"given\":[\"Ann\",null,"
+                + "\"Peter\"],\"_given\":[{\"id\":\"g0\"},null,{\"id\":\"g2\"}]}]}",
+            "{\"resourceType\":\"Patient\",\"id\":\"a2\",\"name\":[{\"given\":[null,\"Bob\"],"
+                + "\"_given\":[{\"extension\":["
+                + extension
+                + "]},null]}]}",
+            "{\"resourceType\":\"Patient\",\"id\":\"a5\",\"meta\":{\"profile\":[\"http://a\","
+                + "null]},\"name\":[{\"family\":\"A\"},null],\"maritalStatus\":{\"coding\":"
+                + "[{\"code\":\"M\"},null]},\"contact\":[{\"telecom\":[{\"value\":\"555\"},"
+                + "null]}]}",
+            "{\"resourceType\":\"Patient\",\"id\":\"a6\",\"extension\":[{\"url\":\"u\","
+                + "\"valueString\":\"s\"},null]}",
+            "{\"resourceType\":\"Patient\",\"id\":\"a7\",\"extension\":[{\"url\":\"s\","
+                + "\"valueString\":\"s\"},{\"url\":\"b\",\"valueBoolean\":true}]}"),
+        metadata);
+  }
+
+  /**
+   * Asserts the rows of an expression over the patients with null positions, written directly and
+   * ingested, for the patients the expected rows name, with the metadata stored and not.
+   */
+  private void assertNullPositions(
+      @Nonnull final String expression,
+      @Nonnull final String withMetadata,
+      @Nonnull final String withoutMetadata) {
+    for (final boolean metadata : List.of(true, false)) {
+      final String expected = metadata ? withMetadata : withoutMetadata;
+      final List<String> ids =
+          List.of(expected.split(" ")).stream().map(row -> row.split("=")[0]).toList();
+      for (final Dataset<Row> data : nullPositions.get(metadata)) {
+        final String actual =
+            String.join(
+                " ",
+                List.of(rows(data, ResourceType.PATIENT, expression).split(" ")).stream()
+                    .filter(row -> ids.contains(row.split("=")[0]))
+                    .toList());
+        assertThat(actual).as(expression + " metadata=" + metadata).isEqualTo(expected);
+      }
+    }
   }
 
   /** The expression over the events of each observation's timing. */
