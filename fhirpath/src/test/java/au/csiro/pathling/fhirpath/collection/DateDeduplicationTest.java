@@ -52,8 +52,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests that dates are deduplicated by a key computed once for each date, with the results of
- * comparing them pairwise (decision 151): a date without a time part by its text, and any other
- * date by its range, over data written with and without the range annotations, and with another
+ * comparing them pairwise (decision 151): every date by its range, so that deduplication agrees
+ * with equality, over data written with and without the range annotations, and with another
  * producer's annotation beside the stored ones; and that a date leaves the engine as its text.
  */
 @SpringBootUnitTest
@@ -134,6 +134,42 @@ class DateDeduplicationTest {
     assertThat(rows(read, expression)).containsExactlyInAnyOrderElementsOf(expected);
     assertThat(rows(annotated, expression)).containsExactlyInAnyOrderElementsOf(expected);
     assertThat(rows(foreign, expression)).containsExactlyInAnyOrderElementsOf(expected);
+  }
+
+  /**
+   * Untimed dates whose texts differ but whose ranges are equal, which the engine's date grammar
+   * allows, are duplicates, as {@code =} says they are equal: deduplication agrees with equality,
+   * over an array and over two singular values (FR-015.3).
+   */
+  @Test
+  void untimedDatesWithEqualRangesAreDuplicates() {
+    final Dataset<Row> resources =
+        PofDatasets.fromJson(
+            spark,
+            fhirEncoders.getContext(),
+            "Patient",
+            List.of(patient("offset", "2020-01-01", "2020-01-01Z")));
+    final Dataset<Row> offsetRead =
+        PrunedSchemaReader.write(resources, tempDir.resolve("offset-read").toString()).read();
+    final Dataset<Row> offsetAnnotated =
+        PrunedSchemaReader.write(
+                Annotator.of(
+                        FhirDefinitionContext.of(fhirEncoders.getContext()),
+                        SchemaConfiguration.builder().build())
+                    .annotate("Patient", resources),
+                tempDir.resolve("offset-annotated").toString())
+            .read();
+
+    for (final Dataset<Row> data : List.of(offsetRead, offsetAnnotated)) {
+      assertThat(rows(data, "name[0].period.start = name[1].period.start"))
+          .containsExactly("offset=true");
+      assertThat(rows(data, "name.period.start.distinct().count()")).containsExactly("offset=1");
+      assertThat(rows(data, "name.period.start.isDistinct()")).containsExactly("offset=false");
+      assertThat(rows(data, "(name.period.start | name.period.start).count()"))
+          .containsExactly("offset=1");
+      assertThat(rows(data, "(name[0].period.start | name[1].period.start).count()"))
+          .containsExactly("offset=1");
+    }
   }
 
   /**
