@@ -266,8 +266,9 @@ class DynamicDeltaSourceTest {
     assertThat(stale.storageLevel()).isEqualTo(StorageLevel.NONE());
   }
 
-  // Verifies the same for a type that was discovered on read after the source was built, which is
-  // served through dynamic discovery rather than through the delegate.
+  // Verifies that a type whose table has been deleted is also forgotten when it was discovered on
+  // read after the source was built, and so is served through dynamic discovery rather than through
+  // the delegate.
   @Test
   void refreshAllForgetsDiscoveredTypeWhoseTableWasDeleted(@TempDir final Path tempDir)
       throws IOException {
