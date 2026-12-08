@@ -194,7 +194,7 @@ class PatientCompartmentServiceTest {
     final Dataset<Row> filtered =
         service.filterByPatientCompartment("Observation", patientIds, dataset, dataSource);
 
-    assertThat(filtered.count()).isEqualTo(expectedIds.size());
+    // The assertion on the collected IDs also fixes their number, so one query is enough.
     final List<String> actualIds = filtered.select("id").as(Encoders.STRING()).collectAsList();
     assertThat(actualIds).containsExactlyInAnyOrderElementsOf(expectedIds);
   }
@@ -247,7 +247,7 @@ class PatientCompartmentServiceTest {
     final Dataset<Row> filtered =
         service.filterByPatientCompartment("Appointment", patientIds, dataset, dataSource);
 
-    assertThat(filtered.count()).isEqualTo(expectedIds.size());
+    // The assertion on the collected IDs also fixes their number, so one query is enough.
     final List<String> actualIds = filtered.select("id").as(Encoders.STRING()).collectAsList();
     assertThat(actualIds).containsExactlyInAnyOrderElementsOf(expectedIds);
   }
