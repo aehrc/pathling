@@ -284,6 +284,72 @@ class NonConformantQueryTest {
     }
   }
 
+  /** FR-013: a null position of a repeating primitive at the top level of a resource is no item. */
+  @Test
+  void aNullPositionOfATopLevelPrimitiveIsDropped() {
+    for (final boolean metadata : List.of(true, false)) {
+      final Dataset<Row> questionnaires =
+          PofDatasets.fromJson(
+              spark,
+              fhirEncoders.getContext(),
+              "Questionnaire",
+              List.of(
+                  "{\"resourceType\":\"Questionnaire\",\"id\":\"q1\",\"status\":\"draft\","
+                      + "\"subjectType\":[\"Patient\",null,\"Group\"]}"),
+              metadata);
+      assertThat(rows(questionnaires, ResourceType.QUESTIONNAIRE, "subjectType.count()"))
+          .as("metadata=" + metadata)
+          .isEqualTo("q1=2");
+    }
+  }
+
+  /** FR-013: a null item in the extensions of an element is no item. */
+  @Test
+  void aNullExtensionOfAnElementIsDropped() {
+    for (final boolean metadata : List.of(true, false)) {
+      final Dataset<Row> patients =
+          PofDatasets.fromJson(
+              spark,
+              fhirEncoders.getContext(),
+              "Patient",
+              List.of(
+                  "{\"resourceType\":\"Patient\",\"id\":\"a9\",\"name\":[{\"family\":\"A\","
+                      + "\"extension\":[{\"url\":\"u\",\"valueString\":\"s\"},null]}]}"),
+              metadata);
+      assertThat(rows(patients, ResourceType.PATIENT, "name.extension.count()"))
+          .as("metadata=" + metadata)
+          .isEqualTo("a9=1");
+    }
+  }
+
+  /**
+   * #3087: a stored quantity whose value is invalid compares as empty, so it is never a duplicate,
+   * even of a quantity stored with the same fields.
+   */
+  @Test
+  void aQuantityWithAnInvalidValueIsNeverADuplicate() {
+    final String quantity =
+        "{\"value\": \"%s\", \"system\": \"http://unitsofmeasure.org\", \"code\": \"g\"}";
+    final Dataset<Row> observations =
+        table(
+            "invalidQuantities",
+            "component ARRAY<STRUCT<valueQuantity: STRUCT<value: STRING, system: STRING, code:"
+                + " STRING>>>",
+            "{\"resourceType\": \"Observation\", \"id\": \"q1\", \"component\":"
+                + " [{\"valueQuantity\": "
+                + quantity.formatted("abc")
+                + "}, {\"valueQuantity\": "
+                + quantity.formatted("abc")
+                + "}, {\"valueQuantity\": "
+                + quantity.formatted("xyz")
+                + "}]}");
+    final String quantities = "component.value.ofType(Quantity)";
+    assertThat(rows(observations, ResourceType.OBSERVATION, quantities + ".distinct().count()"))
+        .isEqualTo("q1=3");
+    assertThat(rows(observations, ResourceType.OBSERVATION, quantities + ".isDistinct()"))
+        .isEqualTo("q1=true");
+  }
+
   /** US5 scenario 1: an invalid date exists, is counted, and is a date. */
   @Test
   void anInvalidDateIsAnElement() {
