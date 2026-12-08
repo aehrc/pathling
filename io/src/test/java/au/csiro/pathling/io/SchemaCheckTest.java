@@ -42,7 +42,7 @@ class SchemaCheckTest {
   private static final String ANNOTATED_OBSERVATION =
       "resourceType STRING, id STRING, effectiveDateTime STRING,"
           + " _effectiveDateTime STRUCT<__start: TIMESTAMP, __end: TIMESTAMP>,"
-          + " valueQuantity STRUCT<value: STRING, _value: STRUCT<__numeric: DECIMAL(38,6)>,"
+          + " valueQuantity STRUCT<value: STRING, _value: STRUCT<__numeric: DECIMAL(38,8)>,"
           + " unit: STRING, system: STRING, code: STRING, __canonical_code: STRING,"
           + " __canonical_value_exact: STRUCT<value: DECIMAL(38,0), scale: INT>>";
 
@@ -268,7 +268,7 @@ class SchemaCheckTest {
         "Observation",
         NonConformantParquetFixtures.numericAnnotationAsString(TransformFixtures.spark()).schema(),
         true,
-        "Observation: valueQuantity._value.__numeric: expected decimal(38,6), found string");
+        "Observation: valueQuantity._value.__numeric: expected decimal(38,8), found string");
     assertLayoutPasses(
         "Observation",
         NonConformantParquetFixtures.unknownAnnotation(TransformFixtures.spark()).schema(),

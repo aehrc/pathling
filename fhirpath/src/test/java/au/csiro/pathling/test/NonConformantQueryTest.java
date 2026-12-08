@@ -226,7 +226,7 @@ class NonConformantQueryTest {
     for (final boolean annotated : List.of(false, true)) {
       final String quantity =
           "STRUCT<value: STRING,"
-              + (annotated ? " _value: STRUCT<__numeric: DECIMAL(38,6)>," : "")
+              + (annotated ? " _value: STRUCT<__numeric: DECIMAL(38,8)>," : "")
               + " comparator: STRING, unit: STRING, system: STRING, code: STRING"
               + (annotated
                   ? ", __canonical_code: STRING, __canonical_value_exact: STRUCT<value:"
@@ -287,7 +287,7 @@ class NonConformantQueryTest {
   }
 
   /**
-   * R29: a valid decimal beyond {@code DECIMAL(38,6)} exists and is counted, and is empty wherever
+   * R29: a valid decimal beyond {@code DECIMAL(38,8)} exists and is counted, and is empty wherever
    * it is converted.
    */
   @Test

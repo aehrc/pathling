@@ -400,13 +400,14 @@ class AnnotatedTypesParityTest {
         Arguments.of("(valueQuantity.value | 10).count()", List.of("o1=1", "o2=2")),
         Arguments.of("(10 | valueQuantity.value).count()", List.of("o1=1", "o2=2")),
         // A decimal's string renders its System.Decimal number, whether it is stored or computed.
-        Arguments.of("valueQuantity.value.toString()", List.of("o1=10", "o2=1")),
+        Arguments.of("valueQuantity.value.toString()", List.of("o1=10", "o2=1.0000001")),
         Arguments.of("component.valueQuantity.value[2].toString()", List.of("o1=1", "o2=null")),
         Arguments.of(
             "(component.valueQuantity.value[1] | component.valueQuantity.value[2]).toString()",
             List.of("o1=1", "o2=null")),
-        Arguments.of("(valueQuantity.value | 1.5).first().toString()", List.of("o1=10", "o2=1")),
-        Arguments.of("(1.5 | valueQuantity.value)[1].toString()", List.of("o1=10", "o2=1")),
+        Arguments.of(
+            "(valueQuantity.value | 1.5).first().toString()", List.of("o1=10", "o2=1.0000001")),
+        Arguments.of("(1.5 | valueQuantity.value)[1].toString()", List.of("o1=10", "o2=1.0000001")),
         Arguments.of("(1.0 | 1.00).count()", List.of("o1=1", "o2=1")),
         Arguments.of("1.0 = 1.00", List.of("o1=true", "o2=true")),
         // Quantities: compared by their canonical forms, computed from the value rounded to eight

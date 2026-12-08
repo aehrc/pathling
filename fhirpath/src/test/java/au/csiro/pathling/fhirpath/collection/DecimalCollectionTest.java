@@ -201,7 +201,9 @@ class DecimalCollectionTest {
             List.of("l1=0.50000000", "l2=3.16666700", "l3=0.04115200")),
         // Rendering as a string: a stored decimal renders its System.Decimal number (R25).
         arguments(
-            "Location", "position.latitude.toString()", List.of("l1=1.5", "l2=9.5", "l3=0.123457")),
+            "Location",
+            "position.latitude.toString()",
+            List.of("l1=1.5", "l2=9.5", "l3=0.1234567")),
         // Decimals under a repeating parent, reached through a choice.
         arguments(
             "RiskAssessment",
