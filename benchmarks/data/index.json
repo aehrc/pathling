@@ -1,0 +1,73 @@
+{
+  "runs": [
+    {
+      "id": "48023379952",
+      "date": "2026-12-08T09:25:38Z",
+      "commit": "fd4a7674532a9c56f204be0fa968cb6afa143f2f",
+      "version": "11.0.0-SNAPSHOT",
+      "reference": "9.1.0",
+      "results": [
+        {
+          "benchmark": "PathlingBenchmark.encodeCondition",
+          "mode": "sample",
+          "params": "",
+          "score": 189.36077674534152,
+          "scoreError": 7.524975358735077,
+          "scoreUnit": "ms/op",
+          "relative": {
+            "score": 0.6771234342851522,
+            "scoreError": 0.06230347484421449
+          }
+        },
+        {
+          "benchmark": "PathlingBenchmark.encodeEncounter",
+          "mode": "sample",
+          "params": "",
+          "score": 392.678438886076,
+          "scoreError": 24.80521818960631,
+          "scoreUnit": "ms/op",
+          "relative": {
+            "score": 0.6883038296173093,
+            "scoreError": 0.12396019458528187
+          }
+        },
+        {
+          "benchmark": "PathlingBenchmark.encodeObservation",
+          "mode": "sample",
+          "params": "",
+          "score": 1605.2745309090906,
+          "scoreError": 207.0625873565628,
+          "scoreUnit": "ms/op",
+          "relative": {
+            "score": 0.7344691290718275,
+            "scoreError": 0.16974869166700474
+          }
+        },
+        {
+          "benchmark": "PathlingBenchmark.encodePatient",
+          "mode": "sample",
+          "params": "",
+          "score": 87.97262218075801,
+          "scoreError": 3.2664424725480337,
+          "scoreUnit": "ms/op",
+          "relative": {
+            "score": 0.6274770988127969,
+            "scoreError": 0.03710575029074294
+          }
+        },
+        {
+          "benchmark": "PathlingBenchmark.encodeQuestionnaireResponse",
+          "mode": "sample",
+          "params": "",
+          "score": 300.7835165825243,
+          "scoreError": 11.77754035627042,
+          "scoreUnit": "ms/op",
+          "relative": {
+            "score": 0.43424033355782177,
+            "scoreError": 0.06737413056576316
+          }
+        }
+      ]
+    }
+  ]
+}
