@@ -27,6 +27,7 @@ import au.csiro.pathling.definition.ResourceDefinition;
 import au.csiro.pathling.schema.DefinitionCanonicalStructure;
 import au.csiro.pathling.schema.LayoutEntry;
 import au.csiro.pathling.schema.LayoutFields;
+import au.csiro.pathling.schema.annotation.kinds.DecimalNumericKind;
 import au.csiro.pathling.utilities.AnnotationNames;
 import jakarta.annotation.Nonnull;
 import java.util.ArrayList;
@@ -850,27 +851,25 @@ final class ResourceTransformer {
   /**
    * Marks a decimal for {@link #unmarkDecimals} by FR-010a's rule: a structure whose fields have
    * names no FHIR element or extension can have, one of them null, which the JSON writer leaves
-   * out. Text the safe cast reads as a finite number is marked as a number, as stored where it is
-   * already a JSON number once its surrounding spaces and a leading {@code +} are taken off, and as
-   * the number read otherwise. Other text is marked as text. A null decimal stays null.
+   * out. Text that is already a JSON number once its surrounding spaces and a leading {@code +} are
+   * taken off is marked as a number, as stored. Other text the safe decimal cast reads, the one
+   * that computes the numeric annotation, is marked as the number it reads. Any other text is
+   * marked as text. A null decimal stays null.
    */
   @Nonnull
   private static Column markedDecimal(@Nonnull final Column stored) {
     final Column text = stored.cast(DataTypes.StringType);
-    final Column number = text.try_cast(DataTypes.DoubleType);
-    final Column finite =
-        number
-            .isNotNull()
-            .and(functions.not(functions.isnan(number)))
-            .and(functions.abs(number).notEqual(Double.POSITIVE_INFINITY));
     final Column unsigned = functions.regexp_replace(functions.trim(text), "^\\+", "");
+    final Column number = DecimalNumericKind.annotate(text);
     final Column numberText =
-        functions.when(unsigned.rlike(JSON_NUMBER), unsigned).otherwise(number.cast("string"));
+        functions
+            .when(unsigned.rlike(JSON_NUMBER), unsigned)
+            .when(number.isNotNull(), number.cast(DataTypes.StringType));
     return functions.when(
         stored.isNotNull(),
         functions.struct(
-            functions.when(finite, numberText).alias(DECIMAL_MARKER),
-            functions.when(functions.not(finite), text).alias(TEXT_MARKER)));
+            numberText.alias(DECIMAL_MARKER),
+            functions.when(numberText.isNull(), text).alias(TEXT_MARKER)));
   }
 
   /**

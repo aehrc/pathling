@@ -386,7 +386,7 @@ class NonConformantIngestTest {
             .json(
                 TransformFixtures.spark()
                     .createDataset(
-                        Stream.of("abc", "+1", " 1.5", "1.50")
+                        Stream.of("abc", "+1", " 1.5", "1.50", "1d", "007.123456789012345678")
                             .map(
                                 text ->
                                     "{\"resourceType\": \"Location\", \"id\": \""
@@ -403,10 +403,14 @@ class NonConformantIngestTest {
         List.of(
             "{\"resourceType\":\"Location\",\"id\":\"+1\","
                 + "\"position\":{\"longitude\":0,\"latitude\":1}}",
+            "{\"resourceType\":\"Location\",\"id\":\"007.123456789012345678\","
+                + "\"position\":{\"longitude\":0,\"latitude\":7.12345679}}",
             "{\"resourceType\":\"Location\",\"id\":\"1.5\","
                 + "\"position\":{\"longitude\":0,\"latitude\":1.5}}",
             "{\"resourceType\":\"Location\",\"id\":\"1.50\","
                 + "\"position\":{\"longitude\":0,\"latitude\":1.50}}",
+            "{\"resourceType\":\"Location\",\"id\":\"1d\","
+                + "\"position\":{\"longitude\":0,\"latitude\":\"1d\"}}",
             "{\"resourceType\":\"Location\",\"id\":\"abc\","
                 + "\"position\":{\"longitude\":0,\"latitude\":\"abc\"}}"),
         TransformFixtures.writer().write("Location", locations).collectAsList());
@@ -414,8 +418,10 @@ class NonConformantIngestTest {
     assertEquals(
         List.of(
             "{\"longitude\":0,\"latitude\":1}",
+            "{\"longitude\":0,\"latitude\":7.12345679}",
             "{\"longitude\":0,\"latitude\":1.5}",
             "{\"longitude\":0,\"latitude\":1.50}",
+            "{\"longitude\":0,\"latitude\":\"1d\"}",
             "{\"longitude\":0,\"latitude\":\"abc\"}"),
         locations
             .select(
