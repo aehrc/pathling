@@ -510,12 +510,12 @@ by metadata is an item exactly where the metadata is stored.
 
 ## Phase 7: Final
 
-- [ ] T048 Run every core suite, the YAML conformance suites and the SQL on FHIR compliance suite under
+- [x] T048 Run every core suite, the YAML conformance suites and the SQL on FHIR compliance suite under
       both ANSI settings (`-Dpathling.test.ansiEnabled=false` for the second), with primitive metadata
       stored and not stored where a suite takes the option, and the Python and R suites through
       `scripts/mvn-isolated.sh` (SC-001, R1). The server is not built against this change: it depends on
       library 10.0.0, so its uses of `DatasetSource.dataset` are checked when it moves to this release.
-- [ ] T049 Run the Benchmark workflow on this build and on the build before it, and record the comparison
+- [x] T049 Run the Benchmark workflow on this build and on the build before it, and record the comparison
       against SC-006 in `specs/2884-schema-check-invalid-as-empty/evidence/benchmark.md`.
 - [x] T050 Run the scenarios of `specs/2884-schema-check-invalid-as-empty/quickstart.md`.
 
