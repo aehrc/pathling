@@ -118,18 +118,54 @@ abstract class LayoutMigratorContractTest {
   // ---- conversion ----
 
   // A legacy table is replaced by one in the Parquet on FHIR layout, holding the same resources.
+  // The table is replaced in a single new version of itself: it is not removed and created again,
+  // which would lose its history and leave no table if the migration stopped part of the way. The
+  // table as it was before the migration is kept, in the legacy layout and with the resources it
+  // held. The migration is reported with a warning naming the table, where the table as it was is
+  // kept, and what the conversion could not recover, and the row count of the migrated table is
+  // reported once the migration completes. A migration takes seconds, so one serves all of these.
   @Test
   void migratesLegacyTableToParquetOnFhir() {
     final List<Patient> patients = List.of(patient("p1", "Smith"), patient("p2", "Jones"));
     writeLegacyTable("Patient", patients);
+    final long versionBefore = latestVersion("Patient");
 
-    newMigrator().migrate();
+    try (final LogCapture logCapture = LogCapture.forClass(LayoutMigrator.class)) {
+      newMigrator().migrate();
+
+      assertThat(logCapture.events())
+          .anySatisfy(
+              event -> {
+                assertThat(event.getLevel()).isEqualTo(Level.WARN);
+                assertThat(event.getFormattedMessage())
+                    .contains("Patient")
+                    .contains(store().describe("Patient"))
+                    .contains(keptPatientTableLocation())
+                    .contains(LegacyLayoutConversion.LOSSES);
+              });
+      assertThat(logCapture.events())
+          .anySatisfy(
+              event -> {
+                assertThat(event.getLevel()).isEqualTo(Level.INFO);
+                assertThat(event.getFormattedMessage()).contains("Patient").contains("2 resources");
+              });
+    }
 
     final Dataset<Row> migrated = store().read("Patient");
     assertThat(LayoutDetector.detect(migrated.schema()).getLayout())
         .isEqualTo(StorageLayout.PARQUET_ON_FHIR);
     assertThat(json(ResourceEncoding.decode(pathlingContext, "Patient", migrated)))
         .containsExactlyElementsOf(json(patients));
+
+    assertThat(latestVersion("Patient")).isEqualTo(versionBefore + 1);
+    assertThat(
+            LegacyLayoutConversion.isLegacy(store().readVersion("Patient", versionBefore).schema()))
+        .isTrue();
+
+    final Dataset<Row> kept = keptPatientTable();
+    assertThat(LegacyLayoutConversion.isLegacy(kept.schema())).isTrue();
+    assertThat(kept.select("id").as(Encoders.STRING()).collectAsList())
+        .containsExactlyInAnyOrder("p1", "p2");
   }
 
   // The table is replaced from a lazy read of itself. Every row of a table spread over several
@@ -146,21 +182,6 @@ abstract class LayoutMigratorContractTest {
     final Dataset<Row> migrated = store().read("Patient");
     assertThat(migrated.count()).isEqualTo(500);
     assertThat(migrated.select("id").distinct().count()).isEqualTo(500);
-  }
-
-  // The table is replaced in a single new version of itself. It is not removed and created again,
-  // which would lose its history and leave no table if the migration stopped part of the way.
-  @Test
-  void replacesTheTableInOneNewVersion() {
-    writeLegacyTable("Patient", List.of(patient("p1", "Smith")));
-    final long versionBefore = latestVersion("Patient");
-
-    newMigrator().migrate();
-
-    assertThat(latestVersion("Patient")).isEqualTo(versionBefore + 1);
-    assertThat(
-            LegacyLayoutConversion.isLegacy(store().readVersion("Patient", versionBefore).schema()))
-        .isTrue();
   }
 
   // An empty legacy table becomes an empty table in the Parquet on FHIR layout, which still has
@@ -201,20 +222,6 @@ abstract class LayoutMigratorContractTest {
   }
 
   // ---- the table as it was before the migration ----
-
-  // The table as it was before the migration is kept, in the legacy layout and with the resources
-  // it held.
-  @Test
-  void keepsTheLegacyTable() {
-    writeLegacyTable("Patient", List.of(patient("p1", "Smith"), patient("p2", "Jones")));
-
-    newMigrator().migrate();
-
-    final Dataset<Row> kept = keptPatientTable();
-    assertThat(LegacyLayoutConversion.isLegacy(kept.schema())).isTrue();
-    assertThat(kept.select("id").as(Encoders.STRING()).collectAsList())
-        .containsExactlyInAnyOrder("p1", "p2");
-  }
 
   // What an earlier attempt kept, before stopping short of replacing the table, is itself replaced,
   // so that what is kept is always the table as it was immediately before its migration.
@@ -263,20 +270,9 @@ abstract class LayoutMigratorContractTest {
     assertThat(latestVersion("Patient")).isEqualTo(versionBefore);
   }
 
-  // A second run over a migrated store finds nothing to do and writes nothing.
-  @Test
-  void secondRunWritesNothing() {
-    writeLegacyTable("Patient", List.of(patient("p1", "Smith")));
-    newMigrator().migrate();
-    final long versionAfterFirstRun = latestVersion("Patient");
-
-    newMigrator().migrate();
-
-    assertThat(latestVersion("Patient")).isEqualTo(versionAfterFirstRun);
-  }
-
   // A migration interrupted after some tables were converted continues where it stopped: the
-  // converted table is left alone and the remaining legacy table is converted.
+  // converted table is left alone, so that a second run writes nothing to it, and the remaining
+  // legacy table is converted.
   @Test
   void continuesAfterPartialMigration() {
     writeLegacyTable("Patient", List.of(patient("p1", "Smith")));
@@ -336,37 +332,6 @@ abstract class LayoutMigratorContractTest {
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("Failed to migrate the Patient table")
         .hasMessageContaining(store().describe("Patient"));
-  }
-
-  // ---- reporting ----
-
-  // Each migrated table is reported with a warning naming the table, where the table as it was
-  // before the migration is kept, and what the conversion could not recover.
-  @Test
-  void warnsWithLossesAndWhereTheLegacyTableIsKept() {
-    writeLegacyTable("Patient", List.of(patient("p1", "Smith")));
-
-    try (final LogCapture logCapture = LogCapture.forClass(LayoutMigrator.class)) {
-      newMigrator().migrate();
-
-      assertThat(logCapture.events())
-          .anySatisfy(
-              event -> {
-                assertThat(event.getLevel()).isEqualTo(Level.WARN);
-                assertThat(event.getFormattedMessage())
-                    .contains("Patient")
-                    .contains(store().describe("Patient"))
-                    .contains(keptPatientTableLocation())
-                    .contains(LegacyLayoutConversion.LOSSES);
-              });
-      // The row count of the migrated table is reported once the migration completes.
-      assertThat(logCapture.events())
-          .anySatisfy(
-              event -> {
-                assertThat(event.getLevel()).isEqualTo(Level.INFO);
-                assertThat(event.getFormattedMessage()).contains("Patient").contains("1 resource");
-              });
-    }
   }
 
   // ---- helpers ----
