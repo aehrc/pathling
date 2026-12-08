@@ -292,7 +292,10 @@ the legacy encoder, re-import the result, and compare it with the source data.
 - A decimal exceeding a double's precision: computed at the documented cap
   (FR-035). How it is stored is OQ-1.
 - A FHIR element whose JSON type contradicts the definitions: not conformant
-  input, so the schema check fails its resource type (FR-063).
+  input, so the schema check fails its resource type where the value decides
+  the type inferred for the batch; in a batch where it is hidden by the type
+  the other rows give the field, it is read as that type (FR-063; spec 2884,
+  FR-022).
 - A resource carrying `contained` resources: dropped silently, never
   represented (FR-006).
 - A structure whose every field is null, or an array whose every element is
@@ -463,7 +466,9 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
   with, inferred, defined or stored, is checked against the definitions, and a
   schema that does not comply fails that resource type with an error naming the
   resource type, the path and the types expected and found. A read with a
-  defined schema fails fast. Malformed JSON or XML fails the read. Otherwise no
+  defined schema fails fast. Malformed JSON or XML fails the read. JSON `""`
+  beside numeric or boolean content, for an element that takes that type, fails
+  a read without a defined schema while it runs (spec 2884, R36). Otherwise no
   value fails ingest, and no value ever fails the engine: an invalid value of a
   parsed-text type is an element that is empty wherever it is converted to a
   System type, and a native value its Spark type cannot hold is absent. Nothing

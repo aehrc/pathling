@@ -301,8 +301,9 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   user selects the FHIR columns, for example through a view, before reading it through Pathling (FR-006).
 - **Sinks and partial output.** A failure of the check happens when a resource type's dataset is built, and
   a sink builds the dataset of every type it writes before it writes any, so a failure of the check writes
-  nothing. A sink writing several types can still have committed earlier types when a defined-schema read
-  fails fast at run time, while a later type is written (FR-003, FR-021, R23).
+  nothing. A sink writing several types can still have committed earlier types when a read fails while it
+  runs, as a later type is written: a defined-schema read failing fast, `""` beside numeric or boolean
+  content (R36), or an XML document failing as it is parsed (FR-003, FR-021, R23).
 - **Canonicalising a schema set** (#2881 FR-027) drops fields the definitions do not describe, while a read
   with a defined or stored schema holding them fails the check. Canonicalising first is how a user removes
   them from a defined schema.
@@ -546,8 +547,8 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   whether a null value that they back is an item, so it can change positions in an array (FR-013).
 - **FR-021**: The documentation MUST state the rule of FR-001 to FR-017 for users, with an example of each
   kind of non-conformant content and what it reads as, and MUST say that a failure of the check writes
-  nothing through a sink, while a defined-schema read that fails fast at run time can leave other resource
-  types written (R23). It MUST
+  nothing through a sink, while any failure of a read at run time can leave other resource types written
+  (R23). It MUST
   state the three rules of FR-013 for null positions, each with its worked example:
     1. a null position is dropped, primitive or complex, at every level: for `given: ["Ann", null, "Peter"]`,
        `given.count()` is 2 and `given[1]` is `"Peter"`, and for `name: [{"family": "A"}, null]`,

@@ -246,16 +246,18 @@ led to these decisions.
   listed as a divergence. XML booleans are already read only from `true` or `false`.
 - **Alternatives considered**: restricting integer parses to FHIR's lexical form.
 
-## R23. Sinks add no check; only a fail-fast read leaves partial output across types
+## R23. Sinks add no check; only a failure at run time leaves partial output across types
 
 - **Decision**: The check runs when each resource type's dataset is built, and a sink builds the dataset of
   every type it writes before it writes any, so a failure of the check writes nothing. Sinks add no check
-  beyond today's layout check of the target. A defined-schema read failing fast at run time can leave other
-  types committed; this is documented.
+  beyond today's layout check of the target. Any read that fails while it runs, as its type is written, can
+  leave other types committed: a defined-schema read failing fast, `""` beside numeric or boolean content
+  (R36), or an XML document failing as it is parsed. This is documented.
 - **Alternatives considered**: a sink checking every type before writing any, which the sinks already do by
   building every dataset first.
-- **Amended** (2026-12-08): amended to match the sinks, which build all datasets before writing. The decision
-  had said that a later type failing the check could leave earlier types written.
+- **Amended** (2026-12-08): amended to match the sinks, which build all datasets before writing, so only a
+  failure while a read runs, of any kind, can leave earlier types written. The decision had said that a
+  later type failing the check could too.
 
 ## R24. Columns from other tools fail the stored check
 
