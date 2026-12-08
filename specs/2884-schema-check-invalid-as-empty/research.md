@@ -558,11 +558,11 @@ Regenerating the plan against the code raised these points.
 - **Decision**: such a value is dropped where it is combined with a computed value (`|`, `combine`),
   whatever its cardinality. The stored decimals `1.5` and `abc` combined with `2.0` give 2 items, as `abc`
   alone combined with `2.0` gives 1, and a repeating quantity with a comparator is left out of `| 1 'g'`
-  as a singular one is. Everywhere else it stays an item through the conversion to its System type, so
-  cardinality is checked on what is stored (owner, 2026-12-08): `[abc, 1.5]` is two items to
+  as a singular one is, as it is left out of output (FR-017a). Where a single item is converted to its
+  System type, it stays an item, so cardinality is checked on what is stored (owner, 2026-12-08): `[abc, 1.5]` is two items to
   `toString()`, `+` and `>`, which fail as they would for any two items, and is not equal to `1.5`.
-- **Rationale**: a conversion that gives empty yields no item (FR-015), and the singular and repeating
-  forms of one expression must agree. FR-012's "is counted" holds for the value on its own and where
+- **Rationale**: converting a collection to System values yields no item for a value that converts to
+  empty (FR-015), and the singular and repeating forms of one expression must agree. FR-012's "is counted" holds for the value on its own and where
   stored values are combined only with stored values, which keeps them stored and keys an invalid one by
   its text (FR-015.3); it does not survive a combination that leaves the value with no System value.
   Dropping it at every conversion was tried and rejected: whether `toString()` or `+` failed for want of
