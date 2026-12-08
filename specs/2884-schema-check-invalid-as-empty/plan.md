@@ -33,8 +33,9 @@ treat such a value as described in FR-015 to FR-017a. A column gives NULL for an
 it out of a `collection: true` column, as it does for any item with no System value, a valid decimal
 beyond `DECIMAL(38,8)` included (R29). A decimal column gives the stored text of every other valid
 stored decimal, and a computed one, such as a constant, gives the number (R28). Writing to JSON gives a
-stored decimal as a JSON number where the safe cast reads its text and as a JSON string holding the text
-where it does not, for whole resources and elements alike (FR-010a, R34).
+stored decimal as a JSON number, as stored where its text is already one and otherwise as the number
+the safe cast reads, and leaves out a decimal the cast does not read while writing its id and
+extensions, for whole resources and elements alike (FR-010a, R39).
 
 A null position of an array is dropped on traversal, primitive or complex, at every level (R31). Today
 the engine drops it at the top level and under a singular parent. Read without primitive metadata, it

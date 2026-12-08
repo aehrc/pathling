@@ -605,7 +605,9 @@ Superseded by R39 for text the cast does not read, and for text that is a JSON n
   field, the `_` element with the id and extensions is still written, and in an array the position is
   written as `null`, aligned with the `_` array, which a read drops (FR-013).
 - **Rationale**: Pathling must not write what FHIR JSON forbids and what its own reader rejects. Output
-  may be illegal only where the input was, and a value is never changed. The FHIR and FHIRPath
+  may be illegal only where the input was. A number that is not written as stored is the one the cast
+  reads, at the annotation's scale of 8 fractional digits with trailing zeros stripped, which is the
+  number the engine holds. The FHIR and FHIRPath
   specifications say nothing about writing an invalid stored value, so this is Pathling's choice.
 - **Alternatives considered**: (A) accepting a JSON string for a decimal at inference, which would let
   the round trip work but accept input FHIR JSON forbids; (C) writing a string and documenting that the

@@ -16,7 +16,7 @@ under both `spark.sql.ansi.enabled` settings. Build first with `mvn install -pl 
    and a SQL on FHIR column selecting `birthDate` is NULL. On a directly written decimal with the stored
    text `1.50`, a SQL on FHIR column gives `1.50` and `toString()` gives `1.5`. The answers are the same
    with annotations and without them (US5, SC-004). Written to JSON, that decimal gives `1.50`, and a
-   stored `abc` gives the JSON string `"abc"` (US3, FR-010a).
+   stored `abc` is left out, with its id and extensions still written (US3, FR-010a, R39).
 5. **Values the check cannot see.** Encode `values/`. The load succeeds; `99999999999` for an integer is
    absent and `""` beside string content is stored as `""` (`empty-strings.ndjson`, US3).
 6. **JSON and XML agree.** Encode `parity/` in both formats. The stored data is equal, decimals equal in
