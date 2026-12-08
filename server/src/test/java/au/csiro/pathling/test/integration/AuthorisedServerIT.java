@@ -145,10 +145,15 @@ class AuthorisedServerIT {
     // An earlier class may have written to the warehouse, and the server may still serve datasets
     // analysed against the tables as they were.
     DirectoryCleanup.cleanDirectoryTolerantly(warehouseDir);
-    if (!EmptyWarehouse.class.isAssignableFrom(testClass)) {
-      copyTestData();
+    copyTestData();
+    final DynamicDeltaSource source = (DynamicDeltaSource) deltaLake;
+    source.refreshAll();
+    if (EmptyWarehouse.class.isAssignableFrom(testClass)) {
+      // The tables are removed only once the server holds a dataset loaded from each, as refreshing
+      // a type whose table was removed before its dataset was loaded fails to load it.
+      DirectoryCleanup.cleanDirectoryTolerantly(warehouseDir);
+      source.refreshAll();
     }
-    ((DynamicDeltaSource) deltaLake).refreshAll();
   }
 
   @AfterAll

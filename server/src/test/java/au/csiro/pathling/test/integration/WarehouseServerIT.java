@@ -153,12 +153,15 @@ class WarehouseServerIT {
     ServerReset.stopJobs(jobRegistry, spark);
     // An earlier class may have emptied the warehouse or changed the schema of its tables, and the
     // server may still serve datasets analysed against the tables as they were.
+    TestDataSetup.copyTestDataToTempDir(warehouseDir);
+    final DynamicDeltaSource source = (DynamicDeltaSource) deltaLake;
+    source.refreshAll();
     if (EmptyWarehouse.class.isAssignableFrom(testClass)) {
+      // The tables are removed only once the server holds a dataset loaded from each, as refreshing
+      // a type whose table was removed before its dataset was loaded fails to load it.
       DirectoryCleanup.cleanDirectoryTolerantly(warehouseDir);
-    } else {
-      TestDataSetup.copyTestDataToTempDir(warehouseDir);
+      source.refreshAll();
     }
-    ((DynamicDeltaSource) deltaLake).refreshAll();
   }
 
   @AfterAll
