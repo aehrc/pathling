@@ -219,7 +219,7 @@ class NonConformantQueryTest {
   /**
    * A quantity with a comparator records a bound, which has no System form, so where it is combined
    * with a computed quantity it is left out, whether it is singular or repeats. It is still an
-   * element while it is stored.
+   * element while it is stored, and counts towards the cardinality of its collection.
    */
   @Test
   void aQuantityWithAComparatorCombinedWithAComputedOneIsLeftOut() {
@@ -272,6 +272,17 @@ class NonConformantQueryTest {
                   "(component.value.ofType(Quantity) | 1 'g').count()"))
           .as(variant)
           .isEqualTo("b1=2");
+      // Converted on its own, the bound still counts towards the cardinality of the repeating
+      // quantities, so they are two items to a conversion that needs one.
+      assertThatThrownBy(
+              () ->
+                  rows(
+                      bounds,
+                      ResourceType.OBSERVATION,
+                      "component.value.ofType(Quantity).toQuantity().exists()"))
+          .as(variant)
+          .satisfies(
+              error -> assertThat(error.getMessage()).containsAnyOf("single element", "singular"));
     }
   }
 
