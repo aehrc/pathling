@@ -41,6 +41,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -78,6 +79,9 @@ class SnomedRf2ImporterDialectTest {
   private static Path storeDir;
   private static Path workDir;
 
+  /** The stores {@link #sharedImport} has written, keyed by release and default dialect. */
+  private static final Map<String, String> SHARED_IMPORTS = new HashMap<>();
+
   @BeforeAll
   static void setUp(
       @TempDir final Path warehouse, @TempDir final Path stores, @TempDir final Path work) {
@@ -114,8 +118,7 @@ class SnomedRf2ImporterDialectTest {
     // The International default is US English, so naming GB English is what makes the difference
     // observable: the three divergent concepts take their GB terms, and every other concept takes
     // the one term both reference sets prefer.
-    final Map<String, String> gb =
-        displaysOf(importInto("named-gb", Rf2Mini.baseRelease(), "en-GB"));
+    final Map<String, String> gb = displaysOf(sharedImport(Rf2Mini.baseRelease(), "en-GB"));
     assertEquals(Rf2Mini.DIVERGENT_GB_ENDOCRINE, gb.get(Rf2Mini.ENDOCRINE_STRUCTURE));
     assertEquals(Rf2Mini.DIVERGENT_GB_PANCREAS, gb.get(Rf2Mini.PANCREAS_STRUCTURE));
     assertEquals(Rf2Mini.DIVERGENT_GB_DEGENERATION, gb.get(Rf2Mini.DEGENERATION_MORPH));
@@ -125,8 +128,7 @@ class SnomedRf2ImporterDialectTest {
   @Test
   void storesTheSameDisplaysWhenTheDialectIsNamedByIdentifierOrByExtensionTag() {
     // The three ways of naming one dialect must be interchangeable.
-    final Map<String, String> byTag =
-        displaysOf(importInto("by-tag", Rf2Mini.baseRelease(), "en-GB"));
+    final Map<String, String> byTag = displaysOf(sharedImport(Rf2Mini.baseRelease(), "en-GB"));
     final Map<String, String> byIdentifier =
         displaysOf(importInto("by-id", Rf2Mini.baseRelease(), Rf2Mini.GB_ENGLISH_REFSET));
     final Map<String, String> byExtension =
@@ -168,8 +170,7 @@ class SnomedRf2ImporterDialectTest {
   void storesUsEnglishDisplaysForAnUnnamedInternationalImport() {
     // The base release holds two language reference sets and is the International edition, so US
     // English is chosen. This is also the behaviour every other test in the suite depends on.
-    final Map<String, String> displays =
-        displaysOf(importInto("unnamed-international", Rf2Mini.baseRelease(), null));
+    final Map<String, String> displays = displaysOf(sharedImport(Rf2Mini.baseRelease(), null));
     assertEquals(Rf2Mini.DIVERGENT_US_ENDOCRINE, displays.get(Rf2Mini.ENDOCRINE_STRUCTURE));
     assertEquals(Rf2Mini.DIVERGENT_US_PANCREAS, displays.get(Rf2Mini.PANCREAS_STRUCTURE));
     assertEquals(Rf2Mini.DIVERGENT_US_DEGENERATION, displays.get(Rf2Mini.DEGENERATION_MORPH));
@@ -302,7 +303,7 @@ class SnomedRf2ImporterDialectTest {
     // be read in. Two stores are built from the same content, one from a copy whose description and
     // language rows have been reversed, and every display and designation list is compared.
     final Path shuffled = releaseWithReversedDescriptionAndLanguageRows();
-    final String asWritten = importInto("order-as-written", Rf2Mini.baseRelease(), null);
+    final String asWritten = sharedImport(Rf2Mini.baseRelease(), null);
     final String reversed = importInto("order-reversed", shuffled, null);
 
     try (final LocalTerminologyService first = serviceOver(asWritten);
@@ -335,6 +336,18 @@ class SnomedRf2ImporterDialectTest {
     new SnomedRf2Importer(spark, store)
         .importFrom(release.toString(), null, DenseIdOrder.CODE_ORDER, defaultDialect);
     return store;
+  }
+
+  /**
+   * Returns a store imported from a release with a default dialect, importing it the first time it
+   * is asked for. Tests that only read a store share it, as the import of the same release with the
+   * same dialect writes the same content each time.
+   */
+  @Nonnull
+  private static String sharedImport(@Nonnull final Path release, final String defaultDialect) {
+    return SHARED_IMPORTS.computeIfAbsent(
+        release + "|" + defaultDialect,
+        key -> importInto("shared-" + SHARED_IMPORTS.size(), release, defaultDialect));
   }
 
   /** Reads the stored display of every concept in a store, keyed by concept code. */
