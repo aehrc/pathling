@@ -99,13 +99,15 @@ class NarrowMergeTest {
 
   /**
    * Merging a source that lacks a column the target carries succeeds, leaves that column null on
-   * the written rows, and replaces the row whose id already existed (US3.1, US3.2, SC-007).
+   * the written rows, replaces the row whose id already existed, and leaves the target's schema as
+   * it was (US3.1, US3.2, US3.3, SC-007).
    */
   @Test
   void narrowerSourceMergesAndLeavesTheMissingColumnNull() {
     // Arrange: a target holding two patients, both with a gender.
     final String warehouse = warehouse("narrower-source");
     write(encode(targetPatients()), warehouse, "overwrite");
+    final StructType before = storedSchema(warehouse);
 
     // Arrange: a source that updates one of them and adds a third, carrying no gender column at
     // all.
@@ -113,6 +115,9 @@ class NarrowMergeTest {
 
     // Act.
     write(narrowerSource, warehouse, "merge");
+
+    // Assert: the schema is exactly what it was, so the merge widened nothing and dropped nothing.
+    assertEquals(before, storedSchema(warehouse));
 
     // Assert: the untouched row keeps its gender, and the two written rows have none.
     final Map<String, String> genders = valuesById(warehouse, "gender");
@@ -126,21 +131,6 @@ class NarrowMergeTest {
         "the updated value",
         stringExtensionValueOf(warehouse, "in-both"),
         "the row matching an existing id should have been replaced");
-  }
-
-  /** The target keeps its own schema after a narrower source is merged into it (US3.3). */
-  @Test
-  void mergeLeavesTheTargetSchemaUnchanged() {
-    // Arrange.
-    final String warehouse = warehouse("schema-unchanged");
-    write(encode(targetPatients()), warehouse, "overwrite");
-    final StructType before = storedSchema(warehouse);
-
-    // Act.
-    write(encode(sourcePatients()).drop("gender"), warehouse, "merge");
-
-    // Assert: the schema is exactly what it was, so the merge widened nothing and dropped nothing.
-    assertEquals(before, storedSchema(warehouse));
   }
 
   /**
