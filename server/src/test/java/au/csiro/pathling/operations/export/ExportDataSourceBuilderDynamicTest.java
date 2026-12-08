@@ -20,8 +20,8 @@ package au.csiro.pathling.operations.export;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import au.csiro.pathling.config.StorageConfiguration;
-import au.csiro.pathling.encoders.FhirEncoders;
 import au.csiro.pathling.io.DynamicDeltaSource;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import au.csiro.pathling.operations.compartment.PatientCompartmentService;
@@ -57,8 +57,6 @@ class ExportDataSourceBuilderDynamicTest {
   @Autowired private SparkSession sparkSession;
 
   @Autowired private PathlingContext pathlingContext;
-
-  @Autowired private FhirEncoders fhirEncoders;
 
   @Autowired private FhirContext fhirContext;
 
@@ -129,10 +127,7 @@ class ExportDataSourceBuilderDynamicTest {
     return new DynamicDeltaSource(
         pathlingContext,
         baseSource,
-        sparkSession,
-        databasePath,
-        fhirEncoders,
-        storageConfiguration,
-        Set.of());
+        new PathTableStore(sparkSession, databasePath),
+        storageConfiguration);
   }
 }

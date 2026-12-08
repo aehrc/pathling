@@ -45,6 +45,8 @@ import org.hl7.fhir.r4.model.CapabilityStatement.TypeRestfulInteraction;
 import org.hl7.fhir.r4.model.Enumerations.ResourceType;
 import org.hl7.fhir.r4.model.Enumerations.SearchParamType;
 import org.hl7.fhir.r4.model.IdType;
+import org.hl7.fhir.r4.model.OperationDefinition;
+import org.hl7.fhir.r4.model.OperationDefinition.OperationParameterUse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -239,6 +241,38 @@ class ConformanceProviderTest {
             conformanceProvider.getOperationDefinitionById(
                 new IdType("OperationDefinition/jobs-1")))
         .isNotNull();
+  }
+
+  @Test
+  void capabilityStatementIncludesInvalidateCacheOperation() {
+    // The cache invalidation operation is declared, pointing at its Pathling-authored definition.
+    final CapabilityStatement capabilityStatement =
+        conformanceProvider.getServerConformance(null, null);
+
+    assertThat(systemOperationDefinition(capabilityStatement, "invalidate-cache"))
+        .isEqualTo("https://pathling.csiro.au/fhir/OperationDefinition/invalidate-cache-1");
+  }
+
+  @Test
+  void invalidateCacheOperationDefinitionIsServed() {
+    // The Pathling-authored OperationDefinition declares a state-changing system operation with a
+    // single optional etag output.
+    final OperationDefinition definition =
+        (OperationDefinition)
+            conformanceProvider.getOperationDefinitionById(
+                new IdType("OperationDefinition/invalidate-cache-1"));
+
+    assertThat(definition.getCode()).isEqualTo("invalidate-cache");
+    assertThat(definition.getSystem()).isTrue();
+    assertThat(definition.getAffectsState()).isTrue();
+    assertThat(definition.getParameter())
+        .singleElement()
+        .satisfies(
+            parameter -> {
+              assertThat(parameter.getName()).isEqualTo("etag");
+              assertThat(parameter.getUse()).isEqualTo(OperationParameterUse.OUT);
+              assertThat(parameter.getMin()).isZero();
+            });
   }
 
   // -------------------------------------------------------------------------
@@ -516,7 +550,11 @@ class ConformanceProviderTest {
         Arguments.of(
             (java.util.function.Consumer<OperationConfiguration>)
                 ops -> ops.setSqlRunEnabled(false),
-            "sql-run"));
+            "sql-run"),
+        Arguments.of(
+            (java.util.function.Consumer<OperationConfiguration>)
+                ops -> ops.setInvalidateCacheEnabled(false),
+            "invalidate-cache"));
   }
 
   @ParameterizedTest

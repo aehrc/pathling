@@ -67,8 +67,12 @@ jobs:
         working-directory: server
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        # The dependencies layer of the image is about 1 GB, and pushing it has failed with Jib's
+        # default HTTP timeout of 20 seconds. The timeout is raised to 5 minutes to give the
+        # registry time to commit the layer.
         run: |
           mvn --batch-mode --update-snapshots deploy -PdockerPreRelease -Dmaven.deploy.skip \
+          -Djib.httpTimeout=300000 \
           org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
           -Dsonar.projectKey=aehrc_pathling_server -Dsonar.organization=aehrc \
           -Dsonar.host.url=https://sonarcloud.io \
