@@ -17,6 +17,11 @@
 #'
 #' Executes a SQL on FHIR view definition and returns the result as a Spark DataFrame.
 #'
+#' A column with no SQL type gives a stored decimal as its stored text, so a decimal written as
+#' \code{1.50} gives \code{1.50}, while \code{toString()} gives the string of its number,
+#' \code{1.5}. A value with no FHIRPath value, such as a date or decimal whose text is not valid for
+#' its type, is null in a singular column and left out of a collection column.
+#'
 #' @param ds The DataSource object containing the data to be queried.
 #' @param resource A string representing the type of FHIR resource that the view is based upon, e.g. 'Patient' or 'Observation'.
 #' @param select A list of columns and nested selects to include in the view. Each element should be a list with appropriate structure.

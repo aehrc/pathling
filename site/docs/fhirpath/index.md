@@ -285,7 +285,25 @@ digits and 30 integer digits, and a literal beyond either limit is an error.
 Any other value whose magnitude, once rounded, is 10^30 or more, including the
 result of arithmetic, is empty,
 and `convertsToDecimal()` and `convertsToQuantity()` return `false` for text
-whose value is out of range.
+whose value is out of range. A stored decimal out of range is still an element:
+it exists and is counted, and is empty wherever it is converted, as an
+[invalid value](#invalid-values) is.
+
+`toString()` of a decimal gives the string of its number, so a stored `1.50`
+gives `1.5`, as a computed `1.50` does.
+
+#### Invalid values
+
+A stored `date`, `dateTime`, `instant`, `time` or `decimal` whose text is not
+valid for its type, such as a `birthDate` of `2020-02-30`, is an element: it
+exists, is counted and keeps its position, and type tests treat it as a value of
+its type. It has no FHIRPath value, so comparison, equality, arithmetic,
+`toString()` and every `toX()` function give an empty result for it, and every
+`convertsToX()` function gives `false`. It matches nothing in `in` and
+`contains`, and it is never a duplicate in `distinct()`, `isDistinct()` or
+`union`. No query fails on such a value. See
+[Conformance](../libraries/io/schema.md#invalid-values) for the full rules,
+including null items in arrays.
 
 Arithmetic on decimals keeps fewer than the eight fractional digits that
 FHIRPath requires. Pathling uses Spark's decimal arithmetic, which rounds a

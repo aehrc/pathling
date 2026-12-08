@@ -894,10 +894,9 @@ class PathlingContext:
         :param schemas: the schema set, keyed by resource type code
         :return: the schema set in canonical order
         :raises TypeError: if a schema in the set is not a StructType, naming its key
-        :raises py4j.protocol.Py4JJavaError: wrapping an ``IllegalArgumentException`` if a key is
-            not a resource type that can be stored, naming it, or if a field contradicts the FHIR
-            definitions in its type or cardinality, naming the resource type and the path of the
-            field
+        :raises pyspark.errors.IllegalArgumentException: if a key is not a resource type that
+            can be stored, naming it, or if a field contradicts the FHIR definitions in its type or
+            cardinality, naming the resource type and the path of the field
         """
         java_schemas = _java_schema_set(self.spark._jvm, schemas)
         return _python_schema_set(self._jpc.canonicalSchemas(java_schemas))

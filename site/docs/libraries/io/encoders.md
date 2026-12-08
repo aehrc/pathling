@@ -282,12 +282,14 @@ Some content that FHIR allows is not stored, and is dropped silently:
 - the `id` and `extension` of primitive elements;
 - whitespace within `base64Binary` values.
 
-Encoding assumes that its input conforms to the FHIR definitions, and does not
-check it. The outcome for content that does not conform, such as an element the
-definitions do not describe or a value whose JSON type contradicts the type
-that the definitions give the element, is undefined: it may be left out, stored
-as a null or a wrong value, or fail the encoding. Input that is not valid JSON
-or XML at all fails.
+Encoding does not validate its input, but it checks the schema it reads the
+input with against the FHIR definitions before it stores anything. A value whose
+JSON type contradicts the type that the definitions give its element, such as
+`"multipleBirthInteger": "5"`, fails the encoding with an error naming the
+resource type, the path and the types. An element that the definitions do not
+describe is dropped. Input that is not valid JSON or XML at all fails. What is
+stored for other content that does not conform is described under
+[Conformance](./schema.md#conformance).
 
 ### Java and Scala: typed datasets
 

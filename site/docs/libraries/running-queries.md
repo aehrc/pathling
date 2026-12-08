@@ -187,3 +187,24 @@ column of that type whether or not the data carries the element. A column that
 declares no type takes its type from the FHIR definitions of the element, so it
 also has the same type whether or not the element is present in the data.
 Declaring column types is still good practice, and is what shareable views do.
+
+## Column values
+
+A column gives the FHIRPath value of each item that its expression selects. An
+item that has no value is left out: a `date`, `dateTime`, `instant`, `time` or
+`decimal` whose stored text is not valid for its type, a decimal with more than
+30 integer digits, and a primitive element that has only an id or extensions. A singular column over such an item
+is null, and a collection column leaves it out, so a collection column over the
+decimals `1.5` and `abc` gives `["1.5"]`. A `forEach`, `forEachOrNull` or
+`repeat` still gives a row for every item, so that a nested column can read its
+id and extensions.
+
+A column with no declared SQL type gives a stored date, time or decimal as its
+stored text. A decimal read from JSON is stored as the text of the number Spark
+parsed, so `1.50` in the source gives `1.5`; a decimal written as `1.50` by
+another producer gives `1.50`. A decimal computed by the view, such as a
+constant, gives its number. A column that selects `toString()` gives the
+FHIRPath string of the value, so a stored decimal `1.50` gives `1.5` there.
+
+See [Conformance](./io/schema.md#conformance) for how Pathling reads data that
+does not conform to the FHIR definitions.

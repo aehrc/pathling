@@ -474,7 +474,7 @@ by metadata is an item exactly where the metadata is stored.
 - [x] T044 [US2] Test that a `dateTime` and an `instant` with a time but no timezone are stored
       unchanged and compared as today, in `fhirpath/…/test/NonConformantQueryTest.java` (US2 scenario 1,
       FR-001).
-- [ ] T045 [US2] Rewrite the "Conformance" section of `site/docs/libraries/io/schema.md`: the rule; the
+- [x] T045 [US2] Rewrite the "Conformance" section of `site/docs/libraries/io/schema.md`: the rule; the
       closed exceptions, with primitive metadata when it is not stored (FR-002); the schema check, with
       one example per case of data-model.md; selecting the FHIR columns of a table written by another
       tool (FR-006); a defined schema that is not a PoF schema refused, contrasted with the silent drop of
