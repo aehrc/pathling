@@ -259,8 +259,8 @@ class CachingTerminologyServiceTest {
       // Assert that the result equals the expected result.
       assertEquals(parameters.expectedResult(), result);
 
-      if (!parameters.badRequest()) {
-        // Wait until the 1-second max age has passed.
+      if (i == 0 && !parameters.badRequest()) {
+        // Wait until the 1-second max age has passed, before the second request only.
         Thread.sleep(2_000);
       }
     }
