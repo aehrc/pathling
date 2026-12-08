@@ -101,9 +101,12 @@ final class ResourceTransformer {
   @Nonnull
   private static final String MARKED_DECIMAL = "\\{\"\\$decimal\\$\":\"(-?[0-9][0-9.eE+-]*)\"\\}";
 
-  /** A JSON number, which a decimal's text is written as where it is one. */
+  /**
+   * A JSON number, which a decimal's text is written as where it is one. It is anchored at the very
+   * start and end of the text, as {@code $} would also match before a final line terminator.
+   */
   @Nonnull
-  private static final String JSON_NUMBER = "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?$";
+  private static final String JSON_NUMBER = "\\A-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?\\z";
 
   /** The element of a Reference that holds the reference itself. */
   @Nonnull private static final String REFERENCE = "reference";
@@ -852,7 +855,7 @@ final class ResourceTransformer {
     final Column read =
         functions.regexp_replace(
             DecimalNumericKind.annotate(text).cast(DataTypes.StringType),
-            "(\\.[0-9]*[1-9])0+$|\\.0+$",
+            "(\\.[0-9]*[1-9])0+\\z|\\.0+\\z",
             "$1");
     final Column number = functions.when(text.rlike(JSON_NUMBER), text).otherwise(read);
     return functions.when(number.isNotNull(), functions.struct(number.alias(DECIMAL_MARKER)));

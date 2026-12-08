@@ -381,8 +381,8 @@ class NonConformantIngestTest {
    */
   @Test
   void aStoredDecimalIsWrittenToJsonByOneRule() {
-    // Each stored text, in the order of its trimmed form, and the latitude written for it, where
-    // one is written.
+    // Each stored text, and the latitude written for it, where one is written. Each resource's id
+    // is its position in the list, so that the written resources come out in the same order.
     final List<String> stored =
         List.of(
             "+-1",
@@ -392,12 +392,15 @@ class NonConformantIngestTest {
             "007.123456789012345678",
             "1.",
             " 1.5",
+            "1.5\n",
+            "1.5\r\n",
             "1.50",
             "1d",
             "1e400",
             "abc");
     final List<String> written =
-        List.of("", "0.5", "1", "7", "7.12345679", "1", "1.5", "1.50", "", "1e400", "");
+        List.of(
+            "", "0.5", "1", "7", "7.12345679", "1", "1.5", "1.5", "1.5", "1.50", "", "1e400", "");
     final Dataset<Row> locations =
         TransformFixtures.spark()
             .read()
@@ -408,14 +411,17 @@ class NonConformantIngestTest {
             .json(
                 TransformFixtures.spark()
                     .createDataset(
-                        stored.stream()
-                            .map(
-                                text ->
+                        IntStream.range(0, stored.size())
+                            .mapToObj(
+                                index ->
                                     "{\"resourceType\": \"Location\", \"id\": \""
-                                        + text.trim()
+                                        + id(index)
                                         + "\", \"position\": {\"longitude\": \"0\", \"latitude\":"
                                         + " \""
-                                        + text
+                                        + stored
+                                            .get(index)
+                                            .replace("\n", "\\n")
+                                            .replace("\r", "\\r")
                                         + "\"}}")
                             .toList(),
                         Encoders.STRING()))
@@ -434,7 +440,7 @@ class NonConformantIngestTest {
             .mapToObj(
                 index ->
                     "{\"resourceType\":\"Location\",\"id\":\""
-                        + stored.get(index).trim()
+                        + id(index)
                         + "\",\"position\":"
                         + positions.get(index)
                         + "}")
@@ -558,6 +564,12 @@ class NonConformantIngestTest {
 
     assertEquals("abc", patient.get(0));
     assertNull(patient.get(1));
+  }
+
+  /** The id of the resource at a position, which sorts in the order of the positions. */
+  @Nonnull
+  private static String id(final int index) {
+    return "d%02d".formatted(index);
   }
 
   /** Reads a file of the corpus without a defined schema, as JSON or XML by its extension. */
