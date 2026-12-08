@@ -35,7 +35,7 @@ import org.springframework.test.web.reactive.server.WebTestClient.ResponseSpec;
  *
  * @author John Grimes
  */
-final class McpTestClient {
+public final class McpTestClient {
 
   static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -47,7 +47,7 @@ final class McpTestClient {
 
   private final AtomicInteger nextId = new AtomicInteger(1);
 
-  McpTestClient(
+  public McpTestClient(
       @Nonnull final WebTestClient client, final int port, @Nullable final String bearerToken) {
     this.client =
         client
@@ -96,7 +96,7 @@ final class McpTestClient {
    * @return the {@code result} member of the response
    */
   @Nonnull
-  JsonNode request(@Nonnull final String method, @Nonnull final Map<String, Object> params) {
+  public JsonNode request(@Nonnull final String method, @Nonnull final Map<String, Object> params) {
     final byte[] body =
         post(method, params).expectStatus().isOk().expectBody().returnResult().getResponseBody();
     try {
@@ -118,7 +118,8 @@ final class McpTestClient {
    * @return the tool result, which may be an error result
    */
   @Nonnull
-  ToolResult callTool(@Nonnull final String name, @Nonnull final Map<String, Object> arguments) {
+  public ToolResult callTool(
+      @Nonnull final String name, @Nonnull final Map<String, Object> arguments) {
     final JsonNode result = request("tools/call", Map.of("name", name, "arguments", arguments));
     return new ToolResult(
         result.path("isError").asBoolean(false),
@@ -131,7 +132,7 @@ final class McpTestClient {
    * @param isError whether the tool reported an error
    * @param text the text content of the result
    */
-  record ToolResult(boolean isError, @Nonnull String text) {
+  public record ToolResult(boolean isError, @Nonnull String text) {
 
     /**
      * Parses the text as JSON.
@@ -139,7 +140,7 @@ final class McpTestClient {
      * @return the parsed JSON
      */
     @Nonnull
-    JsonNode json() {
+    public JsonNode json() {
       try {
         return MAPPER.readTree(text);
       } catch (final java.io.IOException e) {
