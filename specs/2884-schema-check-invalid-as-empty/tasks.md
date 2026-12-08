@@ -363,7 +363,7 @@ primitive metadata stored and not stored (R31).
       JSON and XML under both ANSI settings, and test that no write fails. Test US3 scenario 9: stored
       decimals with the text `abc`, `+1`, ` 1.5` and `1.50` are written to JSON, as whole resources and
       as elements, as `"abc"`, `1`, `1.5` and `1.50` (FR-008 to FR-010a, FR-018, SC-005).
-- [ ] T035 [US3] Test that a fixed set of expressions (existence, counting, comparison, arithmetic,
+- [x] T035 [US3] Test that a fixed set of expressions (existence, counting, comparison, arithmetic,
       conversion, search and a view) succeeds over every stored corpus table, in
       `fhirpath/…/test/NonConformantQueryTest.java` (FR-009, SC-003).
 - [ ] T036 [US4] Test US4 scenarios 1 to 4 and 6 over ingested and directly written data, in

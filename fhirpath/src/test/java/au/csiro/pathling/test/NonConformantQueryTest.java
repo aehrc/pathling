@@ -20,15 +20,31 @@ package au.csiro.pathling.test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import au.csiro.pathling.definition.fhir.FhirDefinitionContext;
 import au.csiro.pathling.encoders.FhirEncoders;
 import au.csiro.pathling.fhirpath.evaluation.DatasetEvaluatorBuilder;
 import au.csiro.pathling.fhirpath.parser.Parser;
+import au.csiro.pathling.io.FhirReader;
 import au.csiro.pathling.io.NonConformantParquetFixtures;
+import au.csiro.pathling.schema.SchemaConfiguration;
+import au.csiro.pathling.search.SearchColumnBuilder;
+import au.csiro.pathling.test.datasource.DatasetDataSource;
 import au.csiro.pathling.test.datasource.PrunedSchemaReader;
+import au.csiro.pathling.views.FhirView;
+import au.csiro.pathling.views.FhirViewExecutor;
+import com.google.gson.Gson;
 import jakarta.annotation.Nonnull;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BiFunction;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
@@ -62,6 +78,8 @@ class NonConformantQueryTest {
   @Autowired SparkSession spark;
 
   @Autowired FhirEncoders fhirEncoders;
+
+  @Autowired Gson gson;
 
   @TempDir static Path tempDir;
 
@@ -100,6 +118,77 @@ class NonConformantQueryTest {
                 + " [{\"valueTime\": \"23:59:59\"}, {\"valueTime\": \"23:59:60\"}]}",
             "{\"resourceType\": \"Observation\", \"id\": \"r2\", \"component\":"
                 + " [{\"valueTime\": \"abc\"}, {\"valueTime\": \"10:00:00\"}]}");
+  }
+
+  /**
+   * FR-009, SC-003: a fixed set of expressions, a search and a view succeed over every stored table
+   * of the corpus: the tables written directly, with and without annotations and metadata, and the
+   * corpus files as ingest stores them, with primitive metadata stored and not stored.
+   */
+  @Test
+  @SuppressWarnings("unchecked")
+  void queriesSucceedOverEveryStoredCorpusTable() {
+    final List<Object[]> tables = new ArrayList<>();
+    for (final boolean option : List.of(false, true)) {
+      tables.add(
+          new Object[] {
+            "invalidPatients",
+            "Patient",
+            NonConformantParquetFixtures.invalidPatients(spark, option)
+          });
+      tables.add(
+          new Object[] {
+            "invalidObservations",
+            "Observation",
+            NonConformantParquetFixtures.invalidObservations(spark, option)
+          });
+      tables.add(
+          new Object[] {
+            "nullPositions", "Patient", NonConformantParquetFixtures.nullPositions(spark, option)
+          });
+      tables.add(
+          new Object[] {
+            "dateArrays", "Observation", NonConformantParquetFixtures.dateArrays(spark, option)
+          });
+      for (final String[] file : INGESTED) {
+        tables.add(new Object[] {file[0], file[1], ingested(file[0], file[1], option)});
+      }
+    }
+    tables.add(
+        new Object[] {
+          "annotationsAtOdds", "Patient", NonConformantParquetFixtures.annotationsAtOdds(spark)
+        });
+
+    final List<String> failures = new ArrayList<>();
+    for (int i = 0; i < tables.size(); i++) {
+      final String name = (String) tables.get(i)[0];
+      final String resourceType = (String) tables.get(i)[1];
+      final Dataset<Row> stored = store("corpus" + i, (Dataset<Row>) tables.get(i)[2]);
+      final ResourceType type = ResourceType.fromCode(resourceType);
+      for (final String expression : CORPUS_EXPRESSIONS.get(resourceType)) {
+        attempt(failures, name + ": " + expression, () -> rows(stored, type, expression));
+      }
+      attempt(
+          failures,
+          name + ": search",
+          () ->
+              stored
+                  .filter(
+                      SearchColumnBuilder.withDefaultRegistry(fhirEncoders.getContext())
+                          .fromQueryString(type, CORPUS_SEARCHES.get(resourceType)))
+                  .collectAsList());
+      attempt(
+          failures,
+          name + ": view",
+          () ->
+              new FhirViewExecutor(
+                      fhirEncoders.getContext(),
+                      new DatasetDataSource(Map.of(resourceType, stored)))
+                  .buildQuery(gson.fromJson(CORPUS_VIEWS.get(resourceType), FhirView.class))
+                  .collectAsList());
+    }
+
+    assertThat(failures).isEmpty();
   }
 
   /** US5 scenario 1: an invalid date exists, is counted, and is a date. */
@@ -549,6 +638,150 @@ class NonConformantQueryTest {
     assertObservations("value.ofType(Quantity).value.is(decimal)", "o2=true");
     assertObservations("(value.ofType(Quantity).value as decimal).exists()", "o2=true");
     assertObservations("value.ofType(time).is(time)", "o1=true");
+  }
+
+  /** The corpus files that a read without a defined schema stores, with their types. */
+  private static final List<String[]> INGESTED =
+      List.of(
+          new String[] {"values/complex-null-positions.ndjson", "Patient"},
+          new String[] {"values/date-array-invalid.ndjson", "Observation"},
+          new String[] {"values/decimal-not-number.xml", "Patient"},
+          new String[] {"values/empty-object-beside-content.ndjson", "Patient"},
+          new String[] {"values/empty-strings-only.ndjson", "Patient"},
+          new String[] {"values/empty-strings.ndjson", "Patient"},
+          new String[] {"values/family-string-and-array.ndjson", "Patient"},
+          new String[] {"values/given-more-groups.ndjson", "Patient"},
+          new String[] {"values/given-null-position.ndjson", "Patient"},
+          new String[] {"values/given-null-with-extension.ndjson", "Patient"},
+          new String[] {"values/integer-beyond-int.ndjson", "Observation"},
+          new String[] {"values/integer-not-number.xml", "Patient"},
+          new String[] {"values/invalid-birth-date.ndjson", "Patient"},
+          new String[] {"values/null-beside-content.ndjson", "Patient"},
+          new String[] {"values/timezone-less.ndjson", "Observation"},
+          new String[] {"values/two-choice-values.ndjson", "Observation"},
+          new String[] {"values/xml-number-forms.xml", "Patient"},
+          new String[] {"parity/observation.ndjson", "Observation"},
+          new String[] {"parity/observation.xml", "Observation"},
+          new String[] {"parity/patient.ndjson", "Patient"},
+          new String[] {"parity/patient.xml", "Patient"},
+          new String[] {"empty/roc-score-null-with-extension.ndjson", "MolecularSequence"});
+
+  /**
+   * The expressions evaluated over every corpus table of each type: existence, counting,
+   * comparison, arithmetic and conversion.
+   */
+  private static final Map<String, List<String>> CORPUS_EXPRESSIONS =
+      Map.of(
+          "Patient",
+          List.of(
+              "birthDate.exists()",
+              "name.given.count()",
+              "name.given.where($this = 'Bob').exists()",
+              "birthDate > @2000-01-01",
+              "multipleBirth.ofType(integer) + 1",
+              "extension.value.ofType(decimal).select($this * 2)",
+              "birthDate.toString()",
+              "extension.value.ofType(decimal).select($this.toString())",
+              "active.toString()"),
+          "Observation",
+          List.of(
+              "value.ofType(Quantity).exists()",
+              "effective.ofType(Timing).event.count()",
+              "effective.ofType(dateTime) > @2000",
+              "issued < @2030-01-01T00:00:00Z",
+              "value.ofType(Quantity).value + 1",
+              "value.ofType(integer) * 2",
+              "effective.ofType(Timing).event.select($this.toString())",
+              "value.ofType(Quantity).toString()",
+              "value.ofType(time).toString()"),
+          "MolecularSequence",
+          List.of(
+              "quality.roc.score.exists()",
+              "quality.roc.score.count()",
+              "quality.roc.score.select($this > 1)",
+              "quality.roc.score.select($this + 1)",
+              "quality.roc.score.select($this.toString())"));
+
+  /** The search run over every corpus table of each type. */
+  private static final Map<String, String> CORPUS_SEARCHES =
+      Map.of(
+          "Patient", "birthdate=ge2000",
+          "Observation", "date=ge2000",
+          "MolecularSequence", "type=dna");
+
+  /** The view run over every corpus table of each type. */
+  private static final Map<String, String> CORPUS_VIEWS =
+      Map.of(
+          "Patient",
+          view(
+              "Patient",
+              "{\"column\": [{\"name\": \"id\", \"path\": \"id\"}, {\"name\": \"born\","
+                  + " \"path\": \"birthDate\"}, {\"name\": \"weight\", \"path\":"
+                  + " \"extension.value.ofType(decimal)\", \"collection\": true}]},"
+                  + " {\"forEachOrNull\": \"name.given\", \"column\": [{\"name\": \"given\","
+                  + " \"path\": \"$this\"}]}"),
+          "Observation",
+          view(
+              "Observation",
+              "{\"column\": [{\"name\": \"id\", \"path\": \"id\"}, {\"name\": \"value\","
+                  + " \"path\": \"value.ofType(Quantity).value\"}, {\"name\": \"issued\","
+                  + " \"path\": \"issued\"}]}, {\"forEachOrNull\":"
+                  + " \"effective.ofType(Timing).event\", \"column\": [{\"name\": \"event\","
+                  + " \"path\": \"$this\"}]}"),
+          "MolecularSequence",
+          view(
+              "MolecularSequence",
+              "{\"column\": [{\"name\": \"id\", \"path\": \"id\"}, {\"name\":"
+                  + " \"scores\", \"path\": \"quality.roc.score\", \"collection\": true}]}"));
+
+  /** A view of a type with the given selects. */
+  @Nonnull
+  private static String view(@Nonnull final String resourceType, @Nonnull final String selects) {
+    return "{\"resourceType\": \"ViewDefinition\", \"status\": \"active\", \"resource\": \""
+        + resourceType
+        + "\", \"select\": ["
+        + selects
+        + "]}";
+  }
+
+  /** Runs an action, recording its failure under a name. */
+  private static void attempt(
+      @Nonnull final List<String> failures,
+      @Nonnull final String name,
+      @Nonnull final Runnable action) {
+    try {
+      action.run();
+    } catch (final RuntimeException e) {
+      failures.add(name + ": " + e.getMessage());
+    }
+  }
+
+  /**
+   * A file of the shared corpus as ingest stores it, read as JSON or XML by its extension, with
+   * every annotation and with primitive metadata stored or not.
+   */
+  @Nonnull
+  private Dataset<Row> ingested(
+      @Nonnull final String file, @Nonnull final String resourceType, final boolean metadata) {
+    final List<String> documents;
+    try (final InputStream stream =
+            Objects.requireNonNull(
+                NonConformantQueryTest.class.getResourceAsStream("/nonconformant/" + file), file);
+        final BufferedReader reader =
+            new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+      documents = reader.lines().filter(line -> !line.isBlank()).toList();
+    } catch (final IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    final FhirReader reader =
+        FhirReader.of(
+            spark,
+            FhirDefinitionContext.of(fhirEncoders.getContext()),
+            SchemaConfiguration.builder().storePrimitiveMetadata(metadata).build());
+    final Dataset<String> text = spark.createDataset(documents, Encoders.STRING());
+    return file.endsWith(".xml")
+        ? reader.xml().read(resourceType, text)
+        : reader.json().read(resourceType, text);
   }
 
   /** The expression over the events of each observation's timing. */
