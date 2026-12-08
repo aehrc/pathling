@@ -40,18 +40,15 @@ final class PrimitiveConverters {
    * range of a long, inference gives a decimal of scale zero instead. A dataset built with an
    * explicit schema may carry a narrower integral type too, because an integer is an exact decimal
    * (decision 70). It is stored as the text of that number, so it is numerically equal to the
-   * source but not necessarily textually identical to it, and returned as a double so that the JSON
-   * writer emits a bare number.
+   * source but not necessarily textually identical to it. The JSON writer writes the stored text by
+   * FR-010a's rule, which {@link ResourceTransformer} applies to every decimal.
    *
    * <p>Text is stored unchanged. That is how XML carries a decimal, so XML keeps a decimal's
    * lexical form while JSON passes it through a double (owner, 2026-10-22).
    */
   @Nonnull
   private static final PrimitiveConverter DECIMAL =
-      PrimitiveConverter.of(
-          DataTypes.StringType,
-          value -> value.try_cast(DataTypes.StringType),
-          value -> value.cast(DataTypes.DoubleType));
+      PrimitiveConverter.casting(DataTypes.StringType);
 
   /**
    * A base64Binary value is stored as the bytes it encodes, which is the Parquet on FHIR mapping.

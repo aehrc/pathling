@@ -18,6 +18,7 @@
 package au.csiro.pathling.io;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.annotation.Nonnull;
 import java.nio.charset.StandardCharsets;
@@ -175,15 +176,14 @@ class StructFixtureTransformTest {
   }
 
   @Test
-  void returnsADecimalAsTheDoubleItWasGiven() {
+  void writesADecimalAsTheNumberItWasGiven() {
     final Dataset<Row> source = observation(DataTypes.DoubleType, 1.5);
 
     final Dataset<Row> stored = toLayout("Observation", source);
-    final Dataset<Row> shaped = TransformFixtures.transformer().toJsonShape("Observation", stored);
+    final String document = TransformFixtures.writer().write("Observation", stored).first();
 
     assertEquals("1.5", stored.select("valueQuantity.value").first().getString(0));
-    assertEquals(DataTypes.DoubleType, valueQuantity(shaped.schema()).apply("value").dataType());
-    assertEquals(source.collectAsList(), shaped.collectAsList());
+    assertTrue(document.contains("\"value\":1.5"), document);
   }
 
   /** Returns an observation whose quantity carries a value of the given column type. */
@@ -205,11 +205,6 @@ class StructFixtureTransformTest {
   private static Dataset<Row> toLayout(
       @Nonnull final String resourceType, @Nonnull final Dataset<Row> source) {
     return TransformFixtures.transformer().toLayout(resourceType, source);
-  }
-
-  @Nonnull
-  private static StructType valueQuantity(@Nonnull final StructType schema) {
-    return (StructType) schema.apply("valueQuantity").dataType();
   }
 
   @Nonnull

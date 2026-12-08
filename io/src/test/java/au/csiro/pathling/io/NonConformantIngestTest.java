@@ -17,26 +17,353 @@
 package au.csiro.pathling.io;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import au.csiro.pathling.schema.SchemaConfiguration;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import jakarta.annotation.Nonnull;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
+import org.apache.spark.sql.Column;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
+import org.apache.spark.sql.functions;
+import org.apache.spark.sql.types.StructType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.slf4j.LoggerFactory;
 
 /**
  * Tests what ingest stores for non-conformant values whose schema complies, over the shared
- * non-conformant corpus (US3, FR-016).
+ * non-conformant corpus, and that what it stores is written back without failing (US3, FR-008 to
+ * FR-010a, FR-016, FR-018, SC-005).
  */
 class NonConformantIngestTest {
+
+  /** The files of the corpus that a read without a defined schema stores, with their types. */
+  static Stream<Arguments> stored() {
+    return Stream.of(
+        Arguments.of("values/complex-null-positions.ndjson", "Patient"),
+        Arguments.of("values/date-array-invalid.ndjson", "Observation"),
+        Arguments.of("values/decimal-not-number.xml", "Patient"),
+        Arguments.of("values/empty-object-beside-content.ndjson", "Patient"),
+        Arguments.of("values/empty-strings-only.ndjson", "Patient"),
+        Arguments.of("values/empty-strings.ndjson", "Patient"),
+        Arguments.of("values/family-string-and-array.ndjson", "Patient"),
+        Arguments.of("values/given-more-groups.ndjson", "Patient"),
+        Arguments.of("values/given-null-position.ndjson", "Patient"),
+        Arguments.of("values/given-null-with-extension.ndjson", "Patient"),
+        Arguments.of("values/integer-beyond-int.ndjson", "Observation"),
+        Arguments.of("values/integer-not-number.xml", "Patient"),
+        Arguments.of("values/invalid-birth-date.ndjson", "Patient"),
+        Arguments.of("values/null-beside-content.ndjson", "Patient"),
+        Arguments.of("values/timezone-less.ndjson", "Observation"),
+        Arguments.of("values/two-choice-values.ndjson", "Observation"),
+        Arguments.of("values/xml-number-forms.xml", "Patient"),
+        Arguments.of("parity/observation.ndjson", "Observation"),
+        Arguments.of("parity/observation.xml", "Observation"),
+        Arguments.of("parity/patient.ndjson", "Patient"),
+        Arguments.of("parity/patient.xml", "Patient"));
+  }
+
+  /**
+   * US3 scenario 1: an integer inferred as a long beyond the range of its field is absent, and the
+   * load succeeds.
+   */
+  @Test
+  void anIntegerBeyondItsFieldIsAbsent() throws Exception {
+    final Row observation =
+        ingest("values/integer-beyond-int.ndjson", "Observation")
+            .selectExpr("id", "valueInteger")
+            .first();
+
+    assertEquals("o1", observation.get(0));
+    assertNull(observation.get(1));
+  }
+
+  /** US3 scenario 2: an XML integer that is not a number is absent, and the load succeeds. */
+  @Test
+  void anXmlIntegerThatIsNotANumberIsAbsent() throws Exception {
+    final Row patient =
+        ingest("values/integer-not-number.xml", "Patient")
+            .selectExpr("id", "multipleBirthInteger")
+            .first();
+
+    assertEquals("p1", patient.get(0));
+    assertNull(patient.get(1));
+  }
+
+  /**
+   * US3 scenario 4: an empty string is stored as received beside string content, and a field
+   * holding only empty strings across the batch is absent.
+   */
+  @Test
+  void anEmptyStringIsStoredBesideStringContentAndAbsentAlone() throws Exception {
+    assertEquals(
+        List.of(
+            "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"name\":[{\"family\":\"\"}],"
+                + "\"birthDate\":\"\"}",
+            "{\"resourceType\":\"Patient\",\"id\":\"p2\",\"name\":[{\"family\":\"Smith\"}],"
+                + "\"birthDate\":\"1980-05-17\"}"),
+        ingest("values/empty-strings.ndjson", "Patient").orderBy("id").toJSON().collectAsList());
+    assertEquals(
+        List.of(
+            "{\"resourceType\":\"Patient\",\"id\":\"p1\"}",
+            "{\"resourceType\":\"Patient\",\"id\":\"p2\"}"),
+        ingest("values/empty-strings-only.ndjson", "Patient")
+            .orderBy("id")
+            .toJSON()
+            .collectAsList());
+  }
+
+  /**
+   * US3 scenario 4: an empty string beside numbers, for an element that accepts the inferred type,
+   * passes the check and fails the read while it runs (R36).
+   */
+  @Test
+  void anEmptyStringBesideNumbersFailsTheReadWhileItRuns() {
+    final Exception error =
+        assertThrows(
+            Exception.class,
+            () -> ingest("values/empty-string-beside-integer.ndjson", "Patient").collectAsList());
+
+    // Spark reports the malformed record, with the empty value as its cause.
+    assertTrue(
+        Stream.iterate((Throwable) error, Objects::nonNull, Throwable::getCause)
+            .anyMatch(
+                cause -> String.valueOf(cause.getMessage()).contains("EMPTY_JSON_FIELD_VALUE")),
+        error::toString);
+  }
+
+  /** US3 scenario 5: a resource that is not well-formed fails the read, in JSON and in XML. */
+  @Test
+  void aMalformedResourceFailsTheRead() {
+    assertThrows(
+        Exception.class, () -> ingest("values/malformed.ndjson", "Patient").collectAsList());
+    assertThrows(Exception.class, () -> ingest("values/malformed.xml", "Patient").collectAsList());
+  }
+
+  /**
+   * US3 scenario 6: under a defined schema, an integer given as a string, as a decimal or beyond
+   * its field fails the read, as Spark's fail-fast parse does.
+   */
+  @Test
+  void aWrongIntegerFailsAReadWithADefinedSchema() {
+    final StructType schema =
+        StructType.fromDDL("resourceType STRING, id STRING, multipleBirthInteger INT");
+    for (final String file :
+        List.of(
+            "values/defined-schema-integer-string.ndjson",
+            "values/defined-schema-integer-decimal.ndjson",
+            "values/defined-schema-integer-beyond-int.ndjson")) {
+      assertThrows(
+          Exception.class,
+          () ->
+              TransformFixtures.fhirReader()
+                  .json()
+                  .read("Patient", corpus(file), schema)
+                  .collectAsList(),
+          file);
+    }
+  }
+
+  /**
+   * US3 scenario 7: under a defined schema, an array where a singular string is declared is stored
+   * as its JSON text.
+   */
+  @Test
+  void anArrayInASingularStringIsStoredAsItsTextWithADefinedSchema() throws Exception {
+    final List<Row> families =
+        TransformFixtures.fhirReader()
+            .json()
+            .read(
+                "Patient",
+                corpus("values/family-string-and-array.ndjson"),
+                StructType.fromDDL(
+                    "resourceType STRING, id STRING, name ARRAY<STRUCT<family: STRING>>"))
+            .orderBy("id")
+            .selectExpr("name[0].family")
+            .collectAsList();
+
+    assertEquals("Smith", families.get(0).getString(0));
+    assertEquals("[\"A\",\"B\"]", families.get(1).getString(0));
+  }
+
+  /**
+   * US3 scenario 8: the same conformant content stores equal data from JSON and from XML, with
+   * decimals equal in value rather than in text.
+   */
+  @Test
+  void jsonAndXmlStoreEqualData() throws Exception {
+    for (final String resourceType : List.of("Patient", "Observation")) {
+      final String file = "parity/" + resourceType.toLowerCase();
+      final Dataset<Row> fromJson = byValue(ingest(file + ".ndjson", resourceType));
+      final Dataset<Row> fromXml = byValue(ingest(file + ".xml", resourceType));
+
+      assertEquals(fromJson.schema(), fromXml.schema(), resourceType);
+      assertEquals(fromJson.collectAsList(), fromXml.collectAsList(), resourceType);
+    }
+  }
+
+  /**
+   * XML integers with surrounding whitespace or a sign are read as integers, and XML decimals the
+   * safe cast reads are stored as received with the number they read (FR-010, FR-022).
+   */
+  @Test
+  void xmlNumberFormsTheSafeCastReadsAreNumbers() throws Exception {
+    final List<Row> patients =
+        annotated("Patient", ingest("values/xml-number-forms.xml", "Patient"))
+            .orderBy("id")
+            .selectExpr(
+                "multipleBirthInteger",
+                "extension[0].valueDecimal",
+                "extension[0]._valueDecimal.__numeric")
+            .collectAsList();
+
+    assertEquals(2, patients.get(0).get(0));
+    assertEquals(2, patients.get(1).get(0));
+    assertEquals(" 1.5", patients.get(2).get(1));
+    assertEquals(0, new BigDecimal("1.5").compareTo(patients.get(2).getDecimal(2)));
+    assertEquals("+1", patients.get(3).get(1));
+    assertEquals(0, BigDecimal.ONE.compareTo(patients.get(3).getDecimal(2)));
+    assertEquals("1.", patients.get(4).get(1));
+    assertEquals(0, BigDecimal.ONE.compareTo(patients.get(4).getDecimal(2)));
+  }
+
+  /** An empty object beside content in other rows is stored as a structure, so it exists. */
+  @Test
+  void anEmptyObjectBesideContentIsStoredAsAStructure() throws Exception {
+    final List<Row> patients =
+        ingest("values/empty-object-beside-content.ndjson", "Patient")
+            .orderBy("id")
+            .selectExpr("maritalStatus")
+            .collectAsList();
+
+    assertNotNull(patients.get(0).get(0));
+    assertNotNull(patients.get(1).get(0));
+  }
+
+  /** FR-018: ingesting the corpus logs nothing about its content. */
+  @Test
+  void ingestLogsNothingAboutTheContent() {
+    final Logger logger = (Logger) LoggerFactory.getLogger("au.csiro.pathling");
+    final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    final Level previous = logger.getLevel();
+    logger.setLevel(Level.TRACE);
+    logger.addAppender(appender);
+    try {
+      stored()
+          .forEach(
+              arguments -> {
+                final Object[] values = arguments.get();
+                annotatedWithMetadata((String) values[1], (String) values[0]).collectAsList();
+              });
+    } finally {
+      logger.detachAppender(appender);
+      logger.setLevel(previous);
+    }
+
+    assertEquals(
+        List.of(), appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList());
+  }
+
+  /**
+   * FR-009, FR-010: what ingest stores from the corpus, with annotations and primitive metadata, is
+   * written back to JSON and to XML without failing.
+   */
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("stored")
+  void theStoredCorpusIsWrittenBackWithoutFailing(
+      @Nonnull final String file, @Nonnull final String resourceType) {
+    final Dataset<Row> stored = annotatedWithMetadata(resourceType, file);
+
+    assertEquals(
+        stored.count(),
+        TransformFixtures.fhirWriter().json().write(resourceType, stored).collectAsList().size());
+    assertEquals(
+        stored.count(),
+        TransformFixtures.fhirWriter().xml().write(resourceType, stored).collectAsList().size());
+  }
+
+  /**
+   * US3 scenario 9, FR-010a: a stored decimal is written to JSON by one rule, as a whole resource
+   * and as an element: text the safe cast reads as a JSON number, as stored where it is already a
+   * legal one and as the number read otherwise, and other text as a JSON string holding it.
+   */
+  @Test
+  void aStoredDecimalIsWrittenToJsonByOneRule() {
+    final Dataset<Row> locations =
+        TransformFixtures.spark()
+            .read()
+            .schema(
+                StructType.fromDDL(
+                    "resourceType STRING, id STRING, position STRUCT<longitude: STRING, latitude:"
+                        + " STRING>"))
+            .json(
+                TransformFixtures.spark()
+                    .createDataset(
+                        Stream.of("abc", "+1", " 1.5", "1.50")
+                            .map(
+                                text ->
+                                    "{\"resourceType\": \"Location\", \"id\": \""
+                                        + text.trim()
+                                        + "\", \"position\": {\"longitude\": \"0\", \"latitude\":"
+                                        + " \""
+                                        + text
+                                        + "\"}}")
+                            .toList(),
+                        Encoders.STRING()))
+            .orderBy("id");
+
+    assertEquals(
+        List.of(
+            "{\"resourceType\":\"Location\",\"id\":\"+1\","
+                + "\"position\":{\"longitude\":0,\"latitude\":1}}",
+            "{\"resourceType\":\"Location\",\"id\":\"1.5\","
+                + "\"position\":{\"longitude\":0,\"latitude\":1.5}}",
+            "{\"resourceType\":\"Location\",\"id\":\"1.50\","
+                + "\"position\":{\"longitude\":0,\"latitude\":1.50}}",
+            "{\"resourceType\":\"Location\",\"id\":\"abc\","
+                + "\"position\":{\"longitude\":0,\"latitude\":\"abc\"}}"),
+        TransformFixtures.writer().write("Location", locations).collectAsList());
+    final Column position = functions.col("position");
+    assertEquals(
+        List.of(
+            "{\"longitude\":0,\"latitude\":1}",
+            "{\"longitude\":0,\"latitude\":1.5}",
+            "{\"longitude\":0,\"latitude\":1.50}",
+            "{\"longitude\":0,\"latitude\":\"abc\"}"),
+        locations
+            .select(
+                TransformFixtures.writer()
+                    .writeElement(
+                        TransformFixtures.DEFINITIONS
+                            .findResourceDefinition("Location")
+                            .getChildElement("position")
+                            .orElseThrow(),
+                        position,
+                        locations.select(position).schema().fields()[0].dataType()))
+            .collectAsList()
+            .stream()
+            .map(row -> row.getString(0))
+            .toList());
+  }
 
   /**
    * US3 scenario 3: an invalid date is stored as received, with null range annotations, and the
@@ -74,6 +401,55 @@ class NonConformantIngestTest {
 
     assertEquals("abc", patient.get(0));
     assertNull(patient.get(1));
+  }
+
+  /** Reads a file of the corpus without a defined schema, as JSON or XML by its extension. */
+  @Nonnull
+  private static Dataset<Row> ingest(@Nonnull final String file, @Nonnull final String resourceType)
+      throws IOException, URISyntaxException {
+    return ingest(TransformFixtures.fhirReader(), file, resourceType);
+  }
+
+  @Nonnull
+  private static Dataset<Row> ingest(
+      @Nonnull final FhirReader reader,
+      @Nonnull final String file,
+      @Nonnull final String resourceType)
+      throws IOException, URISyntaxException {
+    return file.endsWith(".xml")
+        ? reader.xml().read(resourceType, corpus(file))
+        : reader.json().read(resourceType, corpus(file));
+  }
+
+  /** A file of the corpus as ingest stores it with primitive metadata and every annotation. */
+  @Nonnull
+  private static Dataset<Row> annotatedWithMetadata(
+      @Nonnull final String resourceType, @Nonnull final String file) {
+    try {
+      return annotated(
+          resourceType, ingest(TransformFixtures.metadataReader(), file, resourceType));
+    } catch (final IOException | URISyntaxException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** The stored resources with each decimal of the parity corpus read as its value. */
+  @Nonnull
+  private static Dataset<Row> byValue(@Nonnull final Dataset<Row> stored) {
+    final String decimal = "decimal(38,8)";
+    return "Patient".equals(stored.first().getAs("resourceType"))
+        ? stored.withColumn(
+            "extension",
+            functions.transform(
+                functions.col("extension"),
+                extension ->
+                    extension.withField(
+                        "valueDecimal", extension.getField("valueDecimal").cast(decimal))))
+        : stored.withColumn(
+            "valueQuantity",
+            functions
+                .col("valueQuantity")
+                .withField("value", functions.col("valueQuantity.value").cast(decimal)));
   }
 
   /** Annotates resources with every annotation, as ingest does with annotations enabled. */

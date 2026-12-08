@@ -356,7 +356,7 @@ primitive metadata stored and not stored (R31).
 
 ### Tests ⚠️ write first, confirm failing
 
-- [ ] T034 [US3] Test US3 scenarios 1, 2 and 4 to 8 over `nonconformant/values/` and
+- [x] T034 [US3] Test US3 scenarios 1, 2 and 4 to 8 over `nonconformant/values/` and
       `nonconformant/parity/` in `io/…/io/NonConformantIngestTest.java`, including XML integers `" 2"`
       and `"+2"`, decimals `" 1.5"`, `"+1"` and `"1."`, and `{}` stored as a structure, with a Logback
       `ListAppender` showing that nothing is logged about the content. Write the stored corpus back to
@@ -403,7 +403,7 @@ primitive metadata stored and not stored (R31).
 
 ### Implementation
 
-- [ ] T040 [US3] Replace any plain cast that T034 or T035 shows can fail with its safe form, at ingest and
+- [x] T040 [US3] Replace any plain cast that T034 or T035 shows can fail with its safe form, at ingest and
       when writing, in `io/…/io/PrimitiveConverters.java` (the decimal's egress `cast(DataTypes.DoubleType)`
       at `:54` among them), `XmlIngestShape.java`, `ResourceTransformer.java`, `FhirJsonWriter.java`,
       `FhirXmlWriter.java` and `XmlEgressShape.java` (FR-010). Write a stored decimal to JSON by the rule
