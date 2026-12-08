@@ -285,7 +285,7 @@ class AnnotationLevelsTest {
     assertThat(viewRows(overAnnotated)).containsExactlyInAnyOrderElementsOf(expected);
     // The range decides whether the date is valid, so it is computed where it is not stored.
     assertThat(plan(overRead)).containsAnyOf("date_start", "date_end");
-    assertThat(plan(overAnnotated)).doesNotContain(COMPUTATIONS);
+    assertThat(plan(overAnnotated)).doesNotContain(COMPUTATIONS).doesNotContain("try_cast(");
   }
 
   @Nonnull
@@ -312,7 +312,7 @@ class AnnotationLevelsTest {
     assertThat(viewRows(overRead)).containsExactlyInAnyOrderElementsOf(expected);
     assertThat(viewRows(overAnnotated)).containsExactlyInAnyOrderElementsOf(expected);
     assertThat(plan(overRead)).doesNotContain(COMPUTATIONS);
-    assertThat(plan(overAnnotated)).doesNotContain(COMPUTATIONS);
+    assertThat(plan(overAnnotated)).doesNotContain(COMPUTATIONS).doesNotContain("try_cast(");
   }
 
   @Nonnull
