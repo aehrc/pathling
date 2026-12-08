@@ -497,6 +497,8 @@ Regenerating the plan against the code raised these points.
 
 ## R34. JSON egress of a stored decimal (owner, 2026-12-03)
 
+Superseded by R39 for text the cast does not read, and for text that is a JSON number only once trimmed.
+
 - **Finding**: Writing a whole resource to JSON passes each decimal through its converter's egress
   (`ResourceTransformer.java:822-825`, with `forElement` false at `:356`), which is
   `cast(DataTypes.DoubleType)` (`PrimitiveConverters.java:54`): the precision of the stored text is
@@ -588,3 +590,23 @@ Regenerating the plan against the code raised these points.
 - **Alternatives considered**: keeping the converted value as a counted element in both forms, which needs
   a singular collection to carry a null item; and keeping a combination with a computed value stored,
   which amends decision 147.
+
+## R39. JSON output leaves out a decimal the cast does not read (owner, 2026-12-08)
+
+- **Finding**: R34 wrote a decimal the safe cast does not read, such as `abc`, as a JSON string. FHIR
+  JSON requires a decimal to be a JSON number, and Pathling's own reader rejects a JSON string for a
+  decimal when it infers the schema (FR-004), so Pathling could not read back what it wrote. R34 also
+  decided "readable" with a double cast, which accepts Java suffixes such as `1d` and loses precision.
+- **Decision**: a stored decimal is written to JSON by three rules (FR-010a). Text that is a JSON number
+  exactly as stored is written as stored (`1.50`, `1e400`). Other text that `try_cast` to
+  `DECIMAL(38,8)` reads, the cast that computes the numeric annotation and that the engine uses, is
+  written as that number without trailing zeros (`+1`, ` 1.5`, `1.`, `007` and `+.5` give `1`, `1.5`,
+  `1`, `7` and `0.5`). Any other text (`+-1`, `1d`, `abc`) is left out: Spark's `to_json` omits the
+  field, the `_` element with the id and extensions is still written, and in an array the position is
+  written as `null`, aligned with the `_` array, which a read drops (FR-013).
+- **Rationale**: Pathling must not write what FHIR JSON forbids and what its own reader rejects. Output
+  may be illegal only where the input was, and a value is never changed. The FHIR and FHIRPath
+  specifications say nothing about writing an invalid stored value, so this is Pathling's choice.
+- **Alternatives considered**: (A) accepting a JSON string for a decimal at inference, which would let
+  the round trip work but accept input FHIR JSON forbids; (C) writing a string and documenting that the
+  round trip needs a defined schema, which keeps writing output that FHIR JSON forbids.

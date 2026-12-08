@@ -17,6 +17,7 @@
 package au.csiro.pathling.io;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -37,6 +38,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.apache.spark.sql.Column;
 import org.apache.spark.sql.Dataset;
@@ -56,6 +58,9 @@ import org.slf4j.LoggerFactory;
  * FR-010a, FR-016, FR-018, SC-005).
  */
 class NonConformantIngestTest {
+
+  /** The extension the decimal fixtures put on an invalid value, as JSON. */
+  private static final String NOTE = "{\"url\":\"http://example.org/note\",\"valueString\":\"n\"}";
 
   /** The files of the corpus that a read without a defined schema stores, with their types. */
   static Stream<Arguments> stored() {
@@ -371,11 +376,28 @@ class NonConformantIngestTest {
 
   /**
    * US3 scenario 9, FR-010a: a stored decimal is written to JSON by one rule, as a whole resource
-   * and as an element: text the safe cast reads as a JSON number, as stored where it is already a
-   * legal one and as the number read otherwise, and other text as a JSON string holding it.
+   * and as an element. Text that is a JSON number is written as stored; other text the safe cast
+   * reads is written as the number it reads, without trailing zeros; any other text is left out.
    */
   @Test
   void aStoredDecimalIsWrittenToJsonByOneRule() {
+    // Each stored text, in the order of its trimmed form, and the latitude written for it, where
+    // one is written.
+    final List<String> stored =
+        List.of(
+            "+-1",
+            "+.5",
+            "+1",
+            "007",
+            "007.123456789012345678",
+            "1.",
+            " 1.5",
+            "1.50",
+            "1d",
+            "1e400",
+            "abc");
+    final List<String> written =
+        List.of("", "0.5", "1", "7", "7.12345679", "1", "1.5", "1.50", "", "1e400", "");
     final Dataset<Row> locations =
         TransformFixtures.spark()
             .read()
@@ -386,7 +408,7 @@ class NonConformantIngestTest {
             .json(
                 TransformFixtures.spark()
                     .createDataset(
-                        Stream.of("abc", "+1", " 1.5", "1.50", "1d", "007.123456789012345678")
+                        stored.stream()
                             .map(
                                 text ->
                                     "{\"resourceType\": \"Location\", \"id\": \""
@@ -398,31 +420,29 @@ class NonConformantIngestTest {
                             .toList(),
                         Encoders.STRING()))
             .orderBy("id");
+    final List<String> positions =
+        written.stream()
+            .map(
+                latitude ->
+                    "{\"longitude\":0"
+                        + (latitude.isEmpty() ? "" : ",\"latitude\":" + latitude)
+                        + "}")
+            .toList();
 
     assertEquals(
-        List.of(
-            "{\"resourceType\":\"Location\",\"id\":\"+1\","
-                + "\"position\":{\"longitude\":0,\"latitude\":1}}",
-            "{\"resourceType\":\"Location\",\"id\":\"007.123456789012345678\","
-                + "\"position\":{\"longitude\":0,\"latitude\":7.12345679}}",
-            "{\"resourceType\":\"Location\",\"id\":\"1.5\","
-                + "\"position\":{\"longitude\":0,\"latitude\":1.5}}",
-            "{\"resourceType\":\"Location\",\"id\":\"1.50\","
-                + "\"position\":{\"longitude\":0,\"latitude\":1.50}}",
-            "{\"resourceType\":\"Location\",\"id\":\"1d\","
-                + "\"position\":{\"longitude\":0,\"latitude\":\"1d\"}}",
-            "{\"resourceType\":\"Location\",\"id\":\"abc\","
-                + "\"position\":{\"longitude\":0,\"latitude\":\"abc\"}}"),
+        IntStream.range(0, stored.size())
+            .mapToObj(
+                index ->
+                    "{\"resourceType\":\"Location\",\"id\":\""
+                        + stored.get(index).trim()
+                        + "\",\"position\":"
+                        + positions.get(index)
+                        + "}")
+            .toList(),
         TransformFixtures.writer().write("Location", locations).collectAsList());
     final Column position = functions.col("position");
     assertEquals(
-        List.of(
-            "{\"longitude\":0,\"latitude\":1}",
-            "{\"longitude\":0,\"latitude\":7.12345679}",
-            "{\"longitude\":0,\"latitude\":1.5}",
-            "{\"longitude\":0,\"latitude\":1.50}",
-            "{\"longitude\":0,\"latitude\":\"1d\"}",
-            "{\"longitude\":0,\"latitude\":\"abc\"}"),
+        positions,
         locations
             .select(
                 TransformFixtures.writer()
@@ -437,6 +457,69 @@ class NonConformantIngestTest {
             .stream()
             .map(row -> row.getString(0))
             .toList());
+  }
+
+  /**
+   * FR-010a: a decimal the cast does not read is left out of JSON while its id and extensions are
+   * written, and Pathling reads the written resource back with the extension and no value.
+   */
+  @Test
+  void anInvalidDecimalIsLeftOutAndItsExtensionIsKept() throws Exception {
+    final Dataset<Row> stored =
+        TransformFixtures.metadataReader()
+            .xml()
+            .read("Location", corpus("values/decimal-invalid-with-extension.xml"));
+
+    final String written = TransformFixtures.writer().write("Location", stored).first();
+    assertTrue(written.contains("\"position\":{\"longitude\":0,"), written);
+    assertTrue(written.contains("\"_latitude\":{\"extension\":[" + NOTE + "]}"), written);
+    assertFalse(written.contains("\"latitude\""), written);
+    final Row read =
+        TransformFixtures.metadataReader()
+            .json()
+            .read(
+                "Location",
+                TransformFixtures.spark().createDataset(List.of(written), Encoders.STRING()))
+            .selectExpr("position.latitude", "position._latitude.extension[0].valueString")
+            .first();
+    assertNull(read.get(0));
+    assertEquals("n", read.get(1));
+  }
+
+  /**
+   * FR-010a: in a repeating decimal, a value the cast does not read is written as a null position,
+   * which keeps the values aligned with their metadata when Pathling reads the written resource
+   * back, and which a query drops (FR-013).
+   */
+  @Test
+  void anInvalidDecimalInAnArrayIsANullPosition() throws Exception {
+    for (final boolean metadata : List.of(true, false)) {
+      final FhirReader reader =
+          metadata ? TransformFixtures.metadataReader() : TransformFixtures.fhirReader();
+      final Dataset<Row> stored =
+          reader.xml().read("MolecularSequence", corpus("values/decimal-array-invalid.xml"));
+
+      final String written = TransformFixtures.writer().write("MolecularSequence", stored).first();
+      assertTrue(written.contains("\"precision\":[0.5,null,1]"), written);
+      assertEquals(
+          metadata,
+          written.contains("\"_precision\":[null,{\"extension\":[" + NOTE + "]},null]"),
+          written);
+      final Row read =
+          reader
+              .json()
+              .read(
+                  "MolecularSequence",
+                  TransformFixtures.spark().createDataset(List.of(written), Encoders.STRING()))
+              .selectExpr(
+                  "size(quality[0].roc.precision)",
+                  "quality[0].roc.precision[1]",
+                  metadata ? "quality[0].roc._precision[1].extension[0].valueString" : "'n'")
+              .first();
+      assertEquals(3, read.getInt(0));
+      assertNull(read.get(1));
+      assertEquals("n", read.get(2));
+    }
   }
 
   /**

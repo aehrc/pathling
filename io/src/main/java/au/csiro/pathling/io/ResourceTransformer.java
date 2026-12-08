@@ -97,19 +97,9 @@ final class ResourceTransformer {
   /** The name of the field a decimal is marked with, which no FHIR name can be. */
   @Nonnull private static final String DECIMAL_MARKER = "$decimal$";
 
-  /**
-   * The name of the field the text of a decimal that is not a number is marked with, which no FHIR
-   * name can be.
-   */
-  @Nonnull private static final String TEXT_MARKER = "$text$";
-
   /** A marked decimal as the JSON writer writes it, capturing the number's text. */
   @Nonnull
   private static final String MARKED_DECIMAL = "\\{\"\\$decimal\\$\":\"(-?[0-9][0-9.eE+-]*)\"\\}";
-
-  /** A marked text as the JSON writer writes it, capturing the JSON string that holds the text. */
-  @Nonnull
-  private static final String MARKED_TEXT = "\\{\"\\$text\\$\":(\"(?:[^\"\\\\]|\\\\.)*\")\\}";
 
   /** A JSON number, which a decimal's text is written as where it is one. */
   @Nonnull
@@ -849,42 +839,37 @@ final class ResourceTransformer {
   }
 
   /**
-   * Marks a decimal for {@link #unmarkDecimals} by FR-010a's rule: a structure whose fields have
-   * names no FHIR element or extension can have, one of them null, which the JSON writer leaves
-   * out. Text that is already a JSON number once its surrounding spaces and a leading {@code +} are
-   * taken off is marked as a number, as stored. Other text the safe decimal cast reads, the one
-   * that computes the numeric annotation, is marked as the number it reads. Any other text is
-   * marked as text. A null decimal stays null.
+   * Marks a decimal for {@link #unmarkDecimals} by FR-010a's rule, as a structure whose one field
+   * has a name no FHIR element or extension can have. Text that is a JSON number is marked as
+   * stored. Other text the safe decimal cast reads, the one that computes the numeric annotation,
+   * is marked as the number it reads, without trailing zeros. Any other decimal is null, which the
+   * JSON writer leaves out, or writes as a null position in an array, so that the decimal's id and
+   * extensions are written without a value.
    */
   @Nonnull
   private static Column markedDecimal(@Nonnull final Column stored) {
     final Column text = stored.cast(DataTypes.StringType);
-    final Column unsigned = functions.regexp_replace(functions.trim(text), "^\\+", "");
-    final Column number = DecimalNumericKind.annotate(text);
-    final Column numberText =
-        functions
-            .when(unsigned.rlike(JSON_NUMBER), unsigned)
-            .when(number.isNotNull(), number.cast(DataTypes.StringType));
-    return functions.when(
-        stored.isNotNull(),
-        functions.struct(
-            numberText.alias(DECIMAL_MARKER),
-            functions.when(numberText.isNull(), text).alias(TEXT_MARKER)));
+    final Column read =
+        functions.regexp_replace(
+            DecimalNumericKind.annotate(text).cast(DataTypes.StringType),
+            "(\\.[0-9]*[1-9])0+$|\\.0+$",
+            "$1");
+    final Column number = functions.when(text.rlike(JSON_NUMBER), text).otherwise(read);
+    return functions.when(number.isNotNull(), functions.struct(number.alias(DECIMAL_MARKER)));
   }
 
   /**
-   * Replaces each marked decimal in JSON text with what FR-010a writes for it: a bare number of the
-   * marked number's text, or the JSON string holding the marked text (T100j). The match needs the
-   * quotes and braces the JSON writer puts around the marker's structure, which the text of a
-   * string value cannot contain unescaped, so no other content of the document can match it.
+   * Replaces each marked decimal in JSON text with the bare number of its marked text (FR-010a).
+   * The match needs the quotes and braces the JSON writer puts around the marker's structure, which
+   * the text of a string value cannot contain unescaped, so no other content of the document can
+   * match it.
    *
    * @param json the JSON text, as the JSON writer wrote it
-   * @return the JSON text, with every marked decimal a bare number or a string
+   * @return the JSON text, with every marked decimal a bare number
    */
   @Nonnull
   static Column unmarkDecimals(@Nonnull final Column json) {
-    return functions.regexp_replace(
-        functions.regexp_replace(json, MARKED_DECIMAL, "$1"), MARKED_TEXT, "$1");
+    return functions.regexp_replace(json, MARKED_DECIMAL, "$1");
   }
 
   @Nonnull

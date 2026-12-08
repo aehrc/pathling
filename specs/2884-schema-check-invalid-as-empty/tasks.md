@@ -361,8 +361,10 @@ primitive metadata stored and not stored (R31).
       and `"+2"`, decimals `" 1.5"`, `"+1"` and `"1."`, and `{}` stored as a structure, with a Logback
       `ListAppender` showing that nothing is logged about the content. Write the stored corpus back to
       JSON and XML under both ANSI settings, and test that no write fails. Test US3 scenario 9: stored
-      decimals with the text `abc`, `+1`, ` 1.5` and `1.50` are written to JSON, as whole resources and
-      as elements, as `"abc"`, `1`, `1.5` and `1.50` (FR-008 to FR-010a, FR-018, SC-005).
+      decimals with the text `1.50`, `1e400`, `+1`, ` 1.5`, `1.`, `007`, `+.5`, `+-1`, `1d` and `abc` are
+      written to JSON, as whole resources and as elements, as `1.50`, `1e400`, `1`, `1.5`, `1`, `7` and
+      `0.5`, the last three left out with their ids and extensions kept (FR-008 to FR-010a, FR-018,
+      SC-005, R39).
 - [x] T035 [US3] Test that a fixed set of expressions (existence, counting, comparison, arithmetic,
       conversion, search and a view) succeeds over every stored corpus table, in
       `fhirpath/…/test/NonConformantQueryTest.java` (FR-009, SC-003).
@@ -407,10 +409,10 @@ primitive metadata stored and not stored (R31).
       when writing, in `io/…/io/PrimitiveConverters.java` (the decimal's egress `cast(DataTypes.DoubleType)`
       at `:54` among them), `XmlIngestShape.java`, `ResourceTransformer.java`, `FhirJsonWriter.java`,
       `FhirXmlWriter.java` and `XmlEgressShape.java` (FR-010). Write a stored decimal to JSON by the rule
-      of FR-010a, for whole resources and elements alike (R34): text the safe cast reads as a JSON number,
-      as stored where it is already a legal JSON number (`1.50`) and as the number read otherwise (`+1`
-      as `1`, ` 1.5` as `1.5`); other text as a JSON string holding it (`"valueDecimal": "abc"`), as XML
-      writes `value="abc"`. Today a whole resource is written through the converter's egress
+      of FR-010a, for whole resources and elements alike (R34, amended by R39): a JSON number exactly as
+      stored is written as stored (`1.50`); other text the safe decimal cast reads is written as the
+      number it reads without trailing zeros (`+1` as `1`, ` 1.5` as `1.5`); any other text is left out,
+      with its id and extensions kept. Today a whole resource is written through the converter's egress
       (`ResourceTransformer.java:822-825`, `forElement` false at `:356`), a plain
       `cast(DataTypes.DoubleType)`, and only element writing marks the text; the `MARKED_DECIMAL` pattern
       (`ResourceTransformer.java:100`), `-?[0-9][0-9.eE+-]*`, misses `+1`, ` 1.5` and `abc`, leaving the

@@ -170,9 +170,10 @@ and check the stored data; repeat with a defined schema and check that it fails 
    **When** it is read, **Then** `family` is stored as the text `["A","B"]` (a documented divergence).
 8. **Given** the same conformant content in JSON and in XML, **When** each is ingested, **Then** the stored
    data is equal, with decimals equal in value rather than in text.
-9. **Given** stored decimals with the text `abc`, `+1`, ` 1.5` and `1.50`, **When** the resources, or the
-   elements, are written to JSON, **Then** no write fails, and they are written as the JSON string
-   `"abc"` and the JSON numbers `1`, `1.5` and `1.50` (FR-010a).
+9. **Given** stored decimals with the text `1.50`, `1e400`, `+1`, ` 1.5`, `1.`, `007`, `+.5`, `+-1`, `1d`
+   and `abc`, **When** the resources, or the elements, are written to JSON, **Then** no write fails, the
+   first seven are written as the JSON numbers `1.50`, `1e400`, `1`, `1.5`, `1`, `7` and `0.5`, and the
+   last three are left out, while their ids and extensions are written (FR-010a).
 
 ---
 
@@ -305,7 +306,8 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   with a defined or stored schema holding them fails the check. Canonicalising first is how a user removes
   them from a defined schema.
 - **Decimals under a defined schema** are parsed as text, so the JSON string `"abc"` is stored as an invalid
-  value where an inferred read fails the check (FR-004). On every route `library-api` uses, a JSON number
+  value where an inferred read fails the check (FR-004). The string is accepted there today but must
+  fail, as FHIR JSON requires a decimal to be a JSON number; that is tracked in #3099. On every route `library-api` uses, a JSON number
   is still rendered from its parsed value, so `1.50` is stored as `1.5` under a defined schema too. The
   exception is `io`'s read of a file path under a defined schema, which keeps `1.50` (FR-017, R28).
 - **Legacy-layout data read with layout detection off** fails the check with its generic message rather
@@ -400,11 +402,19 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   defined schema, a native value out of range for its Spark type, such as `99999999999` for an integer,
   MUST be absent.
 - **FR-010a**: A stored decimal MUST be written to JSON by one rule, when a whole resource is written
-  and when an element is written. Text the safe cast of FR-010 reads MUST be written as a JSON number:
-  text that is already a legal JSON number as stored, so `1.50` stays `1.50`, and other text as the
-  number the cast reads, so `+1` gives `1` and ` 1.5` gives `1.5`. Text the cast does not read MUST be
-  written as a JSON string holding the text, so `abc` gives `"valueDecimal": "abc"`, as XML writes
-  `value="abc"`. No write MUST fail on a stored decimal (R34).
+  and when an element is written, and MUST NOT be written as a JSON string (R39):
+    - text that is a JSON number exactly as stored, with no spaces or sign to take off, MUST be written as
+      stored, so `1.50` stays `1.50` and `1e400` stays `1e400`;
+    - other text that the safe cast of FR-010 to `DECIMAL(38,8)` reads, the cast that computes the numeric
+      annotation, MUST be written as the number it reads without trailing zeros, so `+1`, ` 1.5`, `1.`,
+      `007` and `+.5` give `1`, `1.5`, `1`, `7` and `0.5`;
+    - any other text, such as `+-1`, `1d` or `abc`, MUST be left out. Its id and extensions are still
+      written in the `_` element, and in an array its position is written as `null`, which keeps the
+      array aligned with the `_` array and which a read drops (FR-013).
+
+    Output is illegal only where the input was, and no value is changed. No write MUST fail on a stored
+    decimal.
+
 - **FR-011**: Dates, dateTimes and instants MUST be parsed with Pathling's own grammar (`FhirDateTime`), by
   ingest and the engine alike, and times with Pathling's time grammar (`FhirPathTime`), by the engine only,
   as ingest computes no annotation for a time. Both keep the precision of partial values. A value that does not parse MUST give null and MUST NOT throw. Decimals MUST

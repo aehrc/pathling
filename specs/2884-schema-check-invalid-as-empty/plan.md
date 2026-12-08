@@ -219,3 +219,5 @@ are documented as edge cases. The points below were left open; the first two are
    (`PathlingContext.java:831`), and the stored check in `DatasetSource.dataset` reaches the server's
    `SnapshotDeltaSource` and `DynamicDeltaSource`. The server builds against library 10.0.0, so it is not
    built against this change (T048).
+5. **Primitives with no value and cardinality.** A primitive with no value but with metadata is an item,
+   yet some operators and conversions do not count it towards cardinality. This is open, tracked in #3100.
