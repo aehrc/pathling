@@ -39,6 +39,10 @@ public class TestHelpers {
         .appName("testing")
         // Delta rebuilds a table's state over 50 partitions by default, on every read of its log.
         .config("spark.databricks.delta.snapshotPartitions", "2")
+        // The test data is a few rows, which the default partitioning would spread over a task for
+        // each core, and 200 tasks after each shuffle.
+        .config("spark.default.parallelism", "1")
+        .config("spark.sql.shuffle.partitions", "1")
         .config("spark.ui.enabled", "false")
         .config("spark.driver.bindAddress", "localhost")
         .config("spark.driver.host", "localhost")
