@@ -68,6 +68,75 @@
           }
         }
       ]
+    },
+    {
+      "id": "48023359374",
+      "date": "2026-12-08T09:28:33Z",
+      "commit": "d710dbf08075d522c47f8acc11c1ac87dd21b279",
+      "version": "11.0.0-SNAPSHOT",
+      "reference": "9.1.0",
+      "results": [
+        {
+          "benchmark": "PathlingBenchmark.encodeCondition",
+          "mode": "sample",
+          "params": "",
+          "score": 240.97638803149607,
+          "scoreError": 13.766950330637858,
+          "scoreUnit": "ms/op",
+          "relative": {
+            "score": 0.7039512011399139,
+            "scoreError": 0.08183370146470254
+          }
+        },
+        {
+          "benchmark": "PathlingBenchmark.encodeEncounter",
+          "mode": "sample",
+          "params": "",
+          "score": 491.3479679999999,
+          "scoreError": 43.56360120865825,
+          "scoreUnit": "ms/op",
+          "relative": {
+            "score": 0.7052768475316074,
+            "scoreError": 0.13697430696905818
+          }
+        },
+        {
+          "benchmark": "PathlingBenchmark.encodeObservation",
+          "mode": "sample",
+          "params": "",
+          "score": 2024.8002559999998,
+          "scoreError": 258.7266133552318,
+          "scoreUnit": "ms/op",
+          "relative": {
+            "score": 0.809575716921013,
+            "scoreError": 0.16450699323264312
+          }
+        },
+        {
+          "benchmark": "PathlingBenchmark.encodePatient",
+          "mode": "sample",
+          "params": "",
+          "score": 115.57448696183206,
+          "scoreError": 5.227150520157415,
+          "scoreUnit": "ms/op",
+          "relative": {
+            "score": 0.7112191031422529,
+            "scoreError": 0.04853102719822412
+          }
+        },
+        {
+          "benchmark": "PathlingBenchmark.encodeQuestionnaireResponse",
+          "mode": "sample",
+          "params": "",
+          "score": 386.2513840987653,
+          "scoreError": 21.467005829204556,
+          "scoreUnit": "ms/op",
+          "relative": {
+            "score": 0.5123877935032466,
+            "scoreError": 0.08160830982402159
+          }
+        }
+      ]
     }
   ]
 }
