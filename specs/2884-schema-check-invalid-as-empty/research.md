@@ -6,6 +6,8 @@ that followed are R17 to R26, and decisions on the plan are R27 to R30. R31 (202
 and R32 (2026-12-03) settles column values. The owner's decisions on the readiness review of 2026-12-03
 reverse R21 and amend R26 and R28, each marked "(owner, 2026-12-03)". R33 was confirmed by the owner on
 the same review. The owner's decisions on the second review of 2026-12-03 amend R29 and add R34 and R35.
+R36 to R40 are the owner's decisions of 2026-12-04 to 2026-12-09: R39 supersedes R34 for JSON output, and
+R40 reverses the part of R8 that dropped an undescribed element from an inferred schema.
 
 ## R0. One behaviour, no modes
 
@@ -92,6 +94,7 @@ the same review. The owner's decisions on the second review of 2026-12-03 amend 
       decision as first taken; R18 reverses that.
     - Inferred from XML: structure only, every value being text. A repeating element seen once passes.
     - Undescribed elements: dropped from inferred loads, as today; a defined or stored schema with one fails.
+      R40 (owner, 2026-12-09) reverses the first half: an inferred load with one fails too.
     - Stored: each primitive has exactly the layout's type. A known annotation of the wrong type fails; an
       unknown `__` field is ignored. Defined schemas' annotation fields are ignored (#2881 FR-007). R17 makes
       a defined schema follow the stored rule.
@@ -618,3 +621,34 @@ Superseded by R39 for text the cast does not read, and for text that is a JSON n
 - **Alternatives considered**: (A) accepting a JSON string for a decimal at inference, which would let
   the round trip work but accept input FHIR JSON forbids; (C) writing a string and documenting that the
   round trip needs a defined schema, which keeps writing output that FHIR JSON forbids.
+
+## R40. An undescribed element fails an inferred schema too (owner, 2026-12-09)
+
+- **Finding**: a JSON key that differs only in case from an element, such as `Gender` beside `gender`,
+  was undescribed and so dropped from the inferred schema, and the read then failed with Spark's
+  `AMBIGUOUS_REFERENCE` rather than an error naming the field. More generally, dropping an undescribed
+  element loses content without a word.
+- **Decision**: an inferred schema is treated like a defined schema. An element the definitions do not
+  describe fails the check of a schema inferred from JSON or XML, as it fails a defined or stored schema
+  (FR-006), naming the field: `Patient: Gender: expected no field (not described by the definitions),
+found bigint`. In XML, an unknown element and an unknown attribute fail. Excepted:
+    - the exceptions of FR-002 that the layout does not store, `contained` and an inline resource beneath
+      an element declared as the abstract `Resource`, which are conformant and stay dropped;
+    - XML-level content: namespace declarations, attributes in another namespace such as
+      `xsi:schemaLocation`, comments and whitespace;
+    - a field whose name starts with `__`, as in the layout rule;
+    - a JSON read with a defined schema, where Spark never sees keys the schema lacks, so they stay
+      dropped. Detecting them is [#3099](https://github.com/aehrc/pathling/issues/3099)'s.
+- **Rationale**: an unknown field is an error, not something to lose silently. A key that differs only in
+  case is the plainest case: it is almost certainly a mistake for the element, and it now fails with an
+  error that names it.
+- **Consequence**: a breaking change. Data that read before, with fields FHIR does not define, now fails
+  the read of its resource type, and the documentation says so. Read from files, a top-level key that
+  differs only in case from another fails first with Spark's own `COLUMN_ALREADY_EXISTS`, because Spark's
+  file sources refuse such columns while inferring the schema. A nested key differing only in case from an
+  element in another resource of the batch is merged with it by Spark 4.1's JSON inference, named as in
+  the resource read first, so the check sees one field: where the element's spelling comes first the other
+  values are lost without an error (probed 2026-12-09, Spark 4.1.1). Within one object both reach the
+  check, which fails.
+- **Alternatives considered**: keeping the drop and documenting `AMBIGUOUS_REFERENCE` for case-differing
+  keys; failing only case-differing keys. Both rejected.

@@ -12,7 +12,8 @@ job runs beyond the inference the read already makes. There are three rules, in 
 - **Inferred from JSON**: each field's type must be one that correctly encoded FHIR gives it (the
   accepted types in [data-model.md](data-model.md)), and an array must appear exactly where the
   definitions give one. Inference sets `dropFieldIfAllNull`, so a field that holds only `null`, `[]` or
-  `{}` has no column. An undescribed field is dropped, as today.
+  `{}` has no column. An undescribed field fails, as in the layout rule, except `contained` and an inline
+  resource beneath an abstract `Resource`, which are dropped (FR-006, R40).
 - **Inferred from XML**: structure only. A repeating element seen once passes, and a singular element
   seen more than once, or text where the definitions give a structure, fails (R33).
 - **Layout** (stored Parquet, Delta, catalog tables and datasets, and every defined schema): each
@@ -166,9 +167,9 @@ test-jar. No new module.
 
 ## Phase 0: Research
 
-Recorded in [research.md](research.md), R0 to R35 (R3 dropped, R27 superseded by R31, R21 reversed and
+Recorded in [research.md](research.md), R0 to R40 (R3 dropped, R27 superseded by R31, R21 reversed and
 R26, R28 and R29 amended by the owner on 2026-12-03, R33 confirmed by the owner, R34 and R35 added by
-the owner),
+the owner, R36 to R40 added by the owner from 2026-12-04 to 2026-12-09, R39 superseding R34),
 with the Spark facts in
 `evidence/spark-json-probe.md`. Nothing is left to measure before building, apart from the benchmark of
 SC-006, which runs last.

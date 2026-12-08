@@ -69,9 +69,9 @@ import org.apache.spark.sql.types.StructType;
  * its place, and a structure in which nothing changes is passed through as it is, so resources the
  * step has nothing to do for are returned unchanged.
  *
- * <p>Whether an annotation is stored is decided from the schema, never per row. Nothing about the
- * input is checked, and what is stored for a value that does not conform is undefined, as
- * everything else about such a value is.
+ * <p>Whether an annotation is stored is decided from the schema, never per row. The step checks
+ * nothing itself: encoding checks the schema before it runs (FR-003). A value its kind cannot read,
+ * such as an invalid date or decimal, is given null annotations (FR-016).
  */
 public final class Annotator {
 

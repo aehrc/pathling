@@ -142,6 +142,11 @@ Where a component fails on non-conformant input, it fails **before commit** (no 
 **located** (naming the resource, the path and the value) and, in a validation run, reporting **every** error
 rather than the first.
 
+This page defines the property; it does not claim that Pathling meets it in full. Pathling's schema check
+fails before anything is written, but a read that fails while it runs, as its resource type is written, can
+leave the resource types written before it committed (spec 2884, R23). The storage layout documentation
+describes this under "Partial output from sinks".
+
 ### Same input, same outcome
 
 The outcome for a value depends only on that value, not on the format it arrived in, on the other rows in its

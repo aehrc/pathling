@@ -631,8 +631,9 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
 - **FR-046**: The engine MUST read only the PoF layout. Legacy-layout data MUST
   NOT be readable as though it were the PoF layout.
 - **FR-053**: _Withdrawn by decision 132._ The engine makes no check for the
-  legacy layout beyond detection (FR-037 to FR-040). Data that bypasses
-  detection is unsupported, and the result of evaluating over it is undefined.
+  legacy layout beyond detection (FR-037 to FR-040). _Amended by spec 2884_:
+  data that bypasses detection is refused by the stored schema check, which
+  names a field the definitions do not describe (spec 2884, FR-007, R30).
 - **FR-064**: A legacy export MUST convert a legacy-layout Parquet or Delta table
   to FHIR NDJSON, as a reusable component and as a command-line tool, outside
   `library-runtime` and the language bindings. Its losses MUST be documented.

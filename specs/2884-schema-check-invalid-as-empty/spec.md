@@ -6,7 +6,8 @@
 conversions; then the decisions on the critical review and the plan, research.md R17 to R30); 2026-12-03
 (null positions are dropped on traversal, R31, reversing R27; column values, R32; then the owner's
 decisions on the readiness review, reversing R21, amending R26 and R28, and R33; then the owner's
-decisions on the second review, amending R29 and adding R34 and R35)
+decisions on the second review, amending R29 and adding R34 and R35); 2026-12-04 to 2026-12-08 (R36 to
+R39); 2026-12-09 (an element the definitions do not describe fails an inferred schema too, R40)
 **Status**: Ready
 **Rescopes**: [#2921](https://github.com/aehrc/pathling/issues/2921) (Run the engine in trust mode so
 conformant data gives correct answers) and [#2884](https://github.com/aehrc/pathling/issues/2884) (Handle
@@ -90,8 +91,10 @@ no Spark job beyond inference runs before the failure.
    is kept as an item with no value and its extension (FR-013); without it, the field is absent.
 7. **Given** XML where a repeating element occurs once, a singular element occurs twice, or a complex
    element holds only text, **When** it is read, **Then** the first passes and the other two fail (R33).
-8. **Given** a JSON batch with an element the definitions do not describe, **When** it is read without a
-   defined schema, **Then** the element is dropped and the read passes, as today.
+8. **Given** a JSON batch, or XML, with an element the definitions do not describe, or a JSON key that
+   differs only in case from an element's (`Gender` beside `gender`), **When** it is read without a
+   defined schema, **Then** it fails, naming the field: `Patient: Gender: expected no field (not described
+by the definitions), found bigint` (FR-006, R40).
 9. **Given** a defined schema with a field the definitions do not describe, or with
    `multipleBirthInteger` as `long` where the layout stores `int`, **When** it is used for any read,
    `encodeWithSchema` or `encodeBundleWithSchema`, **Then** it fails with no Spark job.
@@ -321,7 +324,10 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
 - **Null positions and the metadata option.** A null value backed by metadata is an item only where the
   metadata is stored, so `given[0]` names a different value with the option on and off for
   `given: [null, "Bob"]` beside `_given: [{"extension": [...]}, null]` (FR-013, FR-021).
-- An element the definitions do not describe is dropped from an inferred load, as today.
+- An element the definitions do not describe fails an inferred load, as it fails a defined or stored
+  schema (R40). This is a breaking change: such an element was dropped before. A JSON read with a defined
+  schema still drops keys the schema has no field for, because Spark never sees them; detecting them is
+  [#3099](https://github.com/aehrc/pathling/issues/3099)'s.
 - `contained` and `Bundle` are exceptions, not non-conformant content (FR-002).
 - A decimal beyond `DECIMAL(38,8)` is valid FHIR but cannot be held by the System decimal, as FR-035 of spec
   001 records. Like an invalid value, it is an element: it exists and is counted, and it is empty wherever
@@ -368,17 +374,27 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
 - **FR-005**: A schema inferred from XML MUST be checked for structure only, every value being text. A
   repeating element MUST pass whether it occurs once or more, and a singular element that occurs more than
   once MUST fail, as MUST text where the definitions give a structure, like any other structural mismatch
-  (R33). A read of XML with a defined schema is checked by FR-007 and otherwise handled as a read
-  of XML without one.
-- **FR-006**: An element the definitions do not describe MUST be dropped from a schema inferred from JSON
-  or XML, with no error, as today. In a defined schema or a stored schema it MUST fail the check, until
-  #2925 decides the place of such fields. This includes columns other tools add to stored tables, and a
-  stored `contained` column; the documentation MUST say so and show how to select the FHIR columns.
+  (R33), and an element or an attribute the definitions do not describe (FR-006). XML-level content MUST
+  be dropped with no error: namespace declarations, attributes in another namespace such as
+  `xsi:schemaLocation`, comments and whitespace. A read of XML with a defined schema is checked by FR-007
+  and otherwise handled as a read of XML without one.
+- **FR-006**: An element the definitions do not describe MUST fail the check, in a schema inferred from
+  JSON or XML as in a defined schema or a stored schema, until #2925 decides the place of such fields
+  (R40). This includes a JSON key that differs only in case from an element's, columns other tools add to
+  stored tables, and a stored `contained` column; the documentation MUST say so and show how to select
+  the FHIR columns. In an inferred schema the exceptions of FR-002 that the layout does not store,
+  `contained` and an inline resource held by an element declared as the abstract `Resource`, MUST be
+  dropped with no error. A JSON read with a defined schema drops keys the schema has no field for,
+  because Spark never sees them, until [#3099](https://github.com/aehrc/pathling/issues/3099) detects
+  them. This is a breaking change from earlier releases, which dropped such an element from an inferred
+  schema, and the documentation MUST say so.
 - **FR-007**: A stored schema (Parquet, Delta, catalog tables and datasets) and a defined schema MUST give
   each primitive exactly the Spark data type the layout stores, ignoring nullability and field metadata,
   and each element the layout's cardinality and structure; any other type fails, including one that a cast
-  could read. Either MAY hold any subset of the fields the layout defines; a field it omits is absent. In a
-  stored schema, a known annotation field of the wrong type MUST fail, except a `__numeric` at the legacy
+  could read. Either MAY hold any subset of the fields the layout defines; a field it omits is absent. A
+  stored schema MUST also accept `bigint` for `unsignedInt` and `positiveInt`, the type Spark reads the
+  unsigned logical type `INT(32, false)` as, which the Parquet on FHIR specification requires a consumer
+  to accept; another producer may write it. In a stored schema, a known annotation field of the wrong type MUST fail, except a `__numeric` at the legacy
   `DECIMAL(38,6)`, which is accepted and widened (R35), and a field whose name starts with
   `__` but that no annotation defines MUST be ignored. A defined schema's annotation fields MUST be ignored,
   as #2881's FR-007 requires; a stored source read with a defined schema checks its stored schema as a read
@@ -416,7 +432,9 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
 
     Output is illegal only where the input was. A number that is not written as stored is the one the
     cast reads, at the annotation's scale of 8 fractional digits with trailing zeros stripped, so
-    `007.123456789012345678` gives `7.12345679`. No write MUST fail on a stored decimal.
+    `007.123456789012345678` gives `7.12345679`. No write MUST fail on a stored decimal. A decimal read from
+    JSON passes through a double (FR-002's precision losses), so `1e400` read from JSON is stored as
+    `Infinity`, which is then left out by the third rule, and `1e-400` is stored as `0.0`.
 
 - **FR-011**: Dates, dateTimes and instants MUST be parsed with Pathling's own grammar (`FhirDateTime`), by
   ingest and the engine alike, and times with Pathling's time grammar (`FhirPathTime`), by the engine only,
