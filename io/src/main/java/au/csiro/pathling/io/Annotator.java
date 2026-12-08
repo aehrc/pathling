@@ -342,7 +342,8 @@ public final class Annotator {
 
   /**
    * Returns the group of a repeating primitive, built position by position from the value and the
-   * group at each position.
+   * group at each position, over the longer of the values and the groups (FR-014). A group beyond
+   * the last value is built as a primitive without a value, which the engine pairs it with.
    *
    * @param values the values of the primitive, where the input carries them
    * @param groups the groups beside them, where the input carries them
@@ -363,10 +364,22 @@ public final class Annotator {
         .map(
             stored -> {
               final Column fromValues =
-                  functions.transform(
-                      stored,
-                      (value, index) ->
-                          at.apply(value, groups.map(group -> functions.get(group, index))));
+                  groups
+                      .map(
+                          group ->
+                              functions.transform(
+                                  functions.array_repeat(
+                                      functions.lit(0),
+                                      functions.greatest(
+                                          functions.size(stored), functions.size(group))),
+                                  (unused, index) ->
+                                      at.apply(
+                                          functions.get(stored, index),
+                                          Optional.of(functions.get(group, index)))))
+                      .orElseGet(
+                          () ->
+                              functions.transform(
+                                  stored, value -> at.apply(value, Optional.empty())));
               return fromGroups
                   .map(rebuilt -> functions.when(stored.isNotNull(), fromValues).otherwise(rebuilt))
                   .orElse(fromValues);

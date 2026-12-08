@@ -356,17 +356,19 @@ primitive metadata stored and not stored (R31).
 
 ### Tests ⚠️ write first, confirm failing
 
-- [ ] T034 [US3] Test US3 scenarios 1, 2 and 4 to 8 over `nonconformant/values/` and
+- [x] T034 [US3] Test US3 scenarios 1, 2 and 4 to 8 over `nonconformant/values/` and
       `nonconformant/parity/` in `io/…/io/NonConformantIngestTest.java`, including XML integers `" 2"`
       and `"+2"`, decimals `" 1.5"`, `"+1"` and `"1."`, and `{}` stored as a structure, with a Logback
       `ListAppender` showing that nothing is logged about the content. Write the stored corpus back to
       JSON and XML under both ANSI settings, and test that no write fails. Test US3 scenario 9: stored
-      decimals with the text `abc`, `+1`, ` 1.5` and `1.50` are written to JSON, as whole resources and
-      as elements, as `"abc"`, `1`, `1.5` and `1.50` (FR-008 to FR-010a, FR-018, SC-005).
-- [ ] T035 [US3] Test that a fixed set of expressions (existence, counting, comparison, arithmetic,
+      decimals with the text `1.50`, `1e400`, `+1`, ` 1.5`, `1.`, `007`, `+.5`, `+-1`, `1d` and `abc` are
+      written to JSON, as whole resources and as elements, as `1.50`, `1e400`, `1`, `1.5`, `1`, `7` and
+      `0.5`, the last three left out with their ids and extensions kept (FR-008 to FR-010a, FR-018,
+      SC-005, R39).
+- [x] T035 [US3] Test that a fixed set of expressions (existence, counting, comparison, arithmetic,
       conversion, search and a view) succeeds over every stored corpus table, in
       `fhirpath/…/test/NonConformantQueryTest.java` (FR-009, SC-003).
-- [ ] T036 [US4] Test US4 scenarios 1 to 4 and 6 over ingested and directly written data, in
+- [x] T036 [US4] Test US4 scenarios 1 to 4 and 6 over ingested and directly written data, in
       `fhirpath/…/test/NonConformantQueryTest.java`, each with primitive metadata stored and not stored.
       Ingested data is built with `PofDatasets.fromJson`
       (`fhirpath/src/test/java/au/csiro/pathling/test/layout/PofDatasets.java`), which ingests with
@@ -383,7 +385,7 @@ primitive metadata stored and not stored (R31).
       extensions with a null item, and a choice over a repeating parent where one parent holds none of the
       selected types (`extension.value.ofType(System.String).count()` over one string and one boolean
       extension is 1) (FR-013; owner approval).
-- [ ] T037 [P] [US4] Test US4 scenario 7, and `forEachOrNull` and `repeat` over the same arrays, in
+- [x] T037 [P] [US4] Test US4 scenario 7, and `forEachOrNull` and `repeat` over the same arrays, in
       `fhirpath/…/projection/NullPositionViewTest.java`: a dropped null gives no row, and a null value
       backed by stored metadata gives a row with a null value column and its id: `forEach: "name.given"`
       with columns `id`, `$this` and `%rowIndex` over `given: [null, "Bob"]` and
@@ -391,7 +393,7 @@ primitive metadata stored and not stored (R31).
       `("g1", "Bob", 1)`, while a `collection: true` column over `name.given` gives `["Bob"]` and a column
       over `name.given.count()` gives 2, all as today. With metadata not stored, the same `forEach` gives
       one row, `(NULL, "Bob", 0)`. The data is built as in T036 (FR-013, FR-017a; owner approval).
-- [ ] T038 [US4] Test that ingest stores null positions of primitive and complex arrays as received,
+- [x] T038 [US4] Test that ingest stores null positions of primitive and complex arrays as received,
       for the engine to drop, US4 scenario 5, and US1 scenario 6 (an item with no value and its extension
       with metadata stored, absent without), in `io/…/io/NonConformantIngestTest.java` and
       `io/…/io/AnnotatorTest.java` (FR-013, FR-014).
@@ -403,23 +405,23 @@ primitive metadata stored and not stored (R31).
 
 ### Implementation
 
-- [ ] T040 [US3] Replace any plain cast that T034 or T035 shows can fail with its safe form, at ingest and
+- [x] T040 [US3] Replace any plain cast that T034 or T035 shows can fail with its safe form, at ingest and
       when writing, in `io/…/io/PrimitiveConverters.java` (the decimal's egress `cast(DataTypes.DoubleType)`
       at `:54` among them), `XmlIngestShape.java`, `ResourceTransformer.java`, `FhirJsonWriter.java`,
       `FhirXmlWriter.java` and `XmlEgressShape.java` (FR-010). Write a stored decimal to JSON by the rule
-      of FR-010a, for whole resources and elements alike (R34): text the safe cast reads as a JSON number,
-      as stored where it is already a legal JSON number (`1.50`) and as the number read otherwise (`+1`
-      as `1`, ` 1.5` as `1.5`); other text as a JSON string holding it (`"valueDecimal": "abc"`), as XML
-      writes `value="abc"`. Today a whole resource is written through the converter's egress
+      of FR-010a, for whole resources and elements alike (R34, amended by R39): a JSON number exactly as
+      stored is written as stored (`1.50`); other text the safe decimal cast reads is written as the
+      number it reads without trailing zeros (`+1` as `1`, ` 1.5` as `1.5`); any other text is left out,
+      with its id and extensions kept. Today a whole resource is written through the converter's egress
       (`ResourceTransformer.java:822-825`, `forElement` false at `:356`), a plain
       `cast(DataTypes.DoubleType)`, and only element writing marks the text; the `MARKED_DECIMAL` pattern
       (`ResourceTransformer.java:100`), `-?[0-9][0-9.eE+-]*`, misses `+1`, ` 1.5` and `abc`, leaving the
       `{"$decimal$": "…"}` marker in the output.
-- [ ] T041 [US4] Pair over the longer of the values and the groups in `Annotator.repeatingGroup`
+- [x] T041 [US4] Pair over the longer of the values and the groups in `Annotator.repeatingGroup`
       (`io/…/io/Annotator.java`) (FR-014). Ingest does not pad the stored value array beside longer
       groups: the engine already pairs over the longer of the two, `arrays_zip` padding the values with
       nulls (`encoders/src/main/scala/au/csiro/pathling/sql/ResolveOrNone.scala:41` and `:88`).
-- [ ] T042 [US4] Make dropping consistent at every level (R31). In `DefaultRepresentation.traverse`
+- [x] T042 [US4] Make dropping consistent at every level (R31). In `DefaultRepresentation.traverse`
       (`fhirpath/…/fhirpath/column/DefaultRepresentation.java:162`) and
       `ColumnRepresentation.traverseExtension` (`ColumnRepresentation.java:261`), remove the null
       items of a repeating child after flattening as well as the null per-parent arrays before it, so
@@ -434,7 +436,7 @@ primitive metadata stored and not stored (R31).
       its `isElement` filter, so make it drop the nulls itself before T043 removes the filter. List the
       expectations that counted null items under a repeating parent for the owner, then update them
       (FR-013; owner approval).
-- [ ] T043 [US4] Remove the null that `ColumnRepresentation.traverseChoice`
+- [x] T043 [US4] Remove the null that `ColumnRepresentation.traverseChoice`
       (`ColumnRepresentation.java:852-864`) gives for a parent holding none of the selected types, so
       that it is not counted as an item, confirmed first by T036's choice case. Keep a primitive whose
       value is null and whose stored metadata holds an id or extensions as an item with no value, at every
@@ -451,7 +453,7 @@ primitive metadata stored and not stored (R31).
       extension-backed null gives 2 (FR-013, R31). `UnnestingSelection` and `RepeatSelection` need no
       change.
 
-- [ ] T056 [US5] Deduplicate by equality (R26, FR-015.3; owner, 2026-12-08): remove the stored-text
+- [x] T056 [US5] Deduplicate by equality (R26, FR-015.3; owner, 2026-12-08): remove the stored-text
       fallback from `TemporalComparator.dateKey` and `StoredDecimalComparator.deduplicationKey`, and the
       shared key of null values backed by metadata, so that a deduplication key is used only where it
       agrees with `=`, and an item that compares as empty is never a duplicate. Change the expectations

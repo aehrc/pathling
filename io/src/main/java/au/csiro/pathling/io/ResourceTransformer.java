@@ -27,6 +27,7 @@ import au.csiro.pathling.definition.ResourceDefinition;
 import au.csiro.pathling.schema.DefinitionCanonicalStructure;
 import au.csiro.pathling.schema.LayoutEntry;
 import au.csiro.pathling.schema.LayoutFields;
+import au.csiro.pathling.schema.annotation.kinds.DecimalNumericKind;
 import au.csiro.pathling.utilities.AnnotationNames;
 import jakarta.annotation.Nonnull;
 import java.util.ArrayList;
@@ -93,12 +94,19 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
  */
 final class ResourceTransformer {
 
-  /** The name of the field a decimal of an element is marked with, which no FHIR name can be. */
+  /** The name of the field a decimal is marked with, which no FHIR name can be. */
   @Nonnull private static final String DECIMAL_MARKER = "$decimal$";
 
-  /** A marked decimal as the JSON writer writes it, capturing the decimal's text. */
+  /** A marked decimal as the JSON writer writes it, capturing the number's text. */
   @Nonnull
   private static final String MARKED_DECIMAL = "\\{\"\\$decimal\\$\":\"(-?[0-9][0-9.eE+-]*)\"\\}";
+
+  /**
+   * A JSON number, which a decimal's text is written as where it is one. It is anchored at the very
+   * start and end of the text, as {@code $} would also match before a final line terminator.
+   */
+  @Nonnull
+  private static final String JSON_NUMBER = "\\A-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?\\z";
 
   /** The element of a Reference that holds the reference itself. */
   @Nonnull private static final String REFERENCE = "reference";
@@ -336,9 +344,9 @@ final class ResourceTransformer {
    * is written as it stands (decision 71). Leaving out the fields that are null is the writer's
    * part.
    *
-   * <p>The result is for serialising and not for storing. A decimal is returned as a double, which
-   * is what the JSON writer emits as a bare number (decision 68), so a copy written to Parquet
-   * would hold it at a double's precision.
+   * <p>The result is for serialising and not for storing. A decimal is returned marked, for {@link
+   * #unmarkDecimals} to write it by FR-010a's rule, so a copy written to Parquet would hold the
+   * marker.
    *
    * <p>Annotations are left out, because they are this layout's own material and no part of FHIR. A
    * metadata group is written as the id and extensions it holds, without its annotations, and is
@@ -367,8 +375,8 @@ final class ResourceTransformer {
    * field the definition does not describe is left out rather than refused, because a value
    * computed by a query can carry fields of its own beside the elements: the scale and canonical
    * form of a quantity the engine builds, or a field identifier of the previous layout. Which
-   * fields are written is decided by the definition, never by a field's name. A decimal is marked
-   * rather than given as a double, for {@link #unmarkDecimals} to write it with its text.
+   * fields are written is decided by the definition, never by a field's name. A decimal is marked,
+   * as a resource's is, for {@link #unmarkDecimals} to write it.
    *
    * @param element the definition of the element
    * @param stored the values
@@ -817,14 +825,14 @@ final class ResourceTransformer {
           stored, element -> egressValue(node, entry, element, array.elementType(), forElement));
     }
     final Optional<FHIRDefinedType> primitive = entry.primitiveType();
-    if (forElement && primitive.filter(FHIRDefinedType.DECIMAL::equals).isPresent()) {
-      // A decimal of an element leaves as its text, marked, so that it is written as a number with
-      // that text rather than through a double.
+    if (primitive.filter(FHIRDefinedType.DECIMAL::equals).isPresent()) {
+      // A decimal leaves marked, so that it is written by one rule for resources and elements
+      // alike (FR-010a).
       return markedDecimal(stored);
     }
     if (primitive.isPresent()) {
-      // The converter that stored the value says what the JSON writer is given for it: a decimal
-      // as a double so that it is written as a bare number, and base64Binary encoded again.
+      // The converter that stored the value says what the JSON writer is given for it, such as
+      // base64Binary encoded again.
       return converter(primitive.orElseThrow()).egress(stored);
     }
     final DefinitionCanonicalStructure child = node.elementStructure(entry).orElseThrow();
@@ -834,22 +842,30 @@ final class ResourceTransformer {
   }
 
   /**
-   * Marks the text of a decimal for {@link #unmarkDecimals}: a structure with one field, whose name
-   * no FHIR element or extension can have, holding the text. A null decimal stays null.
+   * Marks a decimal for {@link #unmarkDecimals} by FR-010a's rule, as a structure whose one field
+   * has a name no FHIR element or extension can have. Text that is a JSON number is marked as
+   * stored. Other text the safe decimal cast reads, the one that computes the numeric annotation,
+   * is marked as the number it reads, without trailing zeros. Any other decimal is null, which the
+   * JSON writer leaves out, or writes as a null position in an array, so that the decimal's id and
+   * extensions are written without a value.
    */
   @Nonnull
   private static Column markedDecimal(@Nonnull final Column stored) {
-    return functions.when(
-        stored.isNotNull(),
-        functions.struct(stored.cast(DataTypes.StringType).alias(DECIMAL_MARKER)));
+    final Column text = stored.cast(DataTypes.StringType);
+    final Column read =
+        functions.regexp_replace(
+            DecimalNumericKind.annotate(text).cast(DataTypes.StringType),
+            "(\\.[0-9]*[1-9])0+\\z|\\.0+\\z",
+            "$1");
+    final Column number = functions.when(text.rlike(JSON_NUMBER), text).otherwise(read);
+    return functions.when(number.isNotNull(), functions.struct(number.alias(DECIMAL_MARKER)));
   }
 
   /**
-   * Replaces each marked decimal in JSON text with a bare number of the decimal's text, so that a
-   * decimal of an element is written with the text it is stored as (T100j). The match needs the
-   * quotes and braces the JSON writer puts around the marker's structure, which the text of a
-   * string value cannot contain unescaped, and a number's characters, so no other content of the
-   * document can match it.
+   * Replaces each marked decimal in JSON text with the bare number of its marked text (FR-010a).
+   * The match needs the quotes and braces the JSON writer puts around the marker's structure, which
+   * the text of a string value cannot contain unescaped, so no other content of the document can
+   * match it.
    *
    * @param json the JSON text, as the JSON writer wrote it
    * @return the JSON text, with every marked decimal a bare number

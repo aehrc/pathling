@@ -123,9 +123,8 @@ public class TemporalComparator implements ColumnComparator, ElementWiseEquality
    * collide. A date without a time part never has the range of one with a time part, so this loses
    * no equality.
    *
-   * <p>A timed date whose range is null, an invalid value, is keyed by its text instead, so that
-   * invalid values with the same text are one value and those with different texts are not (R26).
-   * Its text has a time part, so it never collides with the key of an untimed date.
+   * <p>A date whose range is null, an invalid value or one without a value, compares as empty, so
+   * it has no key and is never a duplicate (R26).
    */
   @Nonnull
   private static Column dateKey(@Nonnull final Column date) {
@@ -134,27 +133,23 @@ public class TemporalComparator implements ColumnComparator, ElementWiseEquality
     return SqlFunctions.let(
         date,
         d -> {
-          final Column ranged = timed(d).and(SystemDateTime.lowerBound(d).isNotNull());
+          final Column timed = timed(d);
           return functions.when(
-              d.isNotNull(),
+              SystemDateTime.lowerBound(d).isNotNull(),
               functions.struct(
                   functions
-                      .when(ranged, functions.lit(null))
+                      .when(timed, functions.lit(null))
                       .otherwise(SystemDateTime.text(d))
                       .alias("text"),
-                  functions.when(ranged, SystemDateTime.lowerBound(d)).alias("start"),
-                  functions.when(ranged, SystemDateTime.upperBound(d)).alias("end")));
+                  functions.when(timed, SystemDateTime.lowerBound(d)).alias("start"),
+                  functions.when(timed, SystemDateTime.upperBound(d)).alias("end")));
         });
   }
 
   /**
    * The deduplication key of a time: two times are equal exactly where their ranges are, so a valid
-   * time's key is its range, as for a timed date. A time whose range is null, an invalid value, is
-   * keyed by its text instead, so that invalid values with the same text are one value and those
-   * with different texts are not (R26). The text and the range are separate fields of the key,
-   * exactly one of them set, so the two kinds never collide. A time without a value, an element
-   * backed by its metadata, has a key with no field set, so all of them are kept once, as they are
-   * where times are compared.
+   * time's key is its range, as for a timed date. A time whose range is null, an invalid value or
+   * one without a value, compares as empty, so it has no key and is never a duplicate (R26).
    */
   @Nonnull
   private static Column timeKey(@Nonnull final Column time) {
@@ -165,15 +160,14 @@ public class TemporalComparator implements ColumnComparator, ElementWiseEquality
         t ->
             SqlFunctions.let(
                 functions.callUDF(LowBoundaryForTime.FUNCTION_NAME, t),
-                low -> {
-                  final Column ranged = low.isNotNull();
-                  return functions.struct(
-                      functions.when(ranged, functions.lit(null)).otherwise(t).alias("text"),
-                      functions.when(ranged, low).alias("start"),
-                      functions
-                          .when(ranged, functions.callUDF(HighBoundaryForTime.FUNCTION_NAME, t))
-                          .alias("end"));
-                }));
+                low ->
+                    functions.when(
+                        low.isNotNull(),
+                        functions.struct(
+                            low.alias("start"),
+                            functions
+                                .callUDF(HighBoundaryForTime.FUNCTION_NAME, t)
+                                .alias("end")))));
   }
 
   /** Whether a date has a time part. */

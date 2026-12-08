@@ -42,8 +42,10 @@ import org.apache.spark.sql.Row;
  */
 final class NdjsonSink implements DataSink {
 
-  /** The extension the JSON writer gives the files of each partition. */
-  @Nonnull private static final String JSON_EXTENSION = "json";
+  /**
+   * The extension the FHIR JSON writer gives the files of each partition, which it writes as text.
+   */
+  @Nonnull private static final String PARTITION_EXTENSION = "txt";
 
   /** The extension of the files this sink writes. */
   @Nonnull private static final String NDJSON_EXTENSION = "ndjson";
@@ -167,7 +169,7 @@ final class NdjsonSink implements DataSink {
       // names of an earlier write's files. See TypeFiles.renameKeepingWriteId for
       // the names of a partition Spark splits into several files.
       final List<String> renamed =
-          TypeFiles.renameKeepingWriteId(context.getSpark(), resultUrl, JSON_EXTENSION);
+          TypeFiles.renameKeepingWriteId(context.getSpark(), resultUrl, PARTITION_EXTENSION);
       if (saveMode == SaveMode.OVERWRITE) {
         TypeFiles.deleteReplaced(context.getSpark(), path, replaced, resultUrl);
       }

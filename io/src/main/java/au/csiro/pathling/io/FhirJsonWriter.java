@@ -62,15 +62,17 @@ public final class FhirJsonWriter implements FhirFormatWriter {
       @Nonnull final String resourceType, @Nonnull final Dataset<Row> stored) {
     final Dataset<Row> shaped = transformer.toJsonShape(resourceType, stored);
     final Column document =
-        functions.to_json(
-            functions.struct(Stream.of(shaped.columns()).map(shaped::col).toArray(Column[]::new)),
-            WRITE_OPTIONS);
+        ResourceTransformer.unmarkDecimals(
+            functions.to_json(
+                functions.struct(
+                    Stream.of(shaped.columns()).map(shaped::col).toArray(Column[]::new)),
+                WRITE_OPTIONS));
     return shaped.select(document.alias(DOCUMENT)).as(Encoders.STRING());
   }
 
   /**
-   * Writes one FHIR JSON document per stored resource to files of newline-delimited JSON. The
-   * documents are written by the JSON writer directly, with no dataset of text between.
+   * Writes one FHIR JSON document per stored resource to files of newline-delimited JSON, each
+   * document as {@link #write(String, Dataset)} returns it.
    *
    * @param resourceType the type of the resources the dataset carries
    * @param stored the resources, in this layout
@@ -82,12 +84,7 @@ public final class FhirJsonWriter implements FhirFormatWriter {
       @Nonnull final Dataset<Row> stored,
       @Nonnull final String path,
       @Nonnull final SaveMode mode) {
-    transformer
-        .toJsonShape(resourceType, stored)
-        .write()
-        .options(WRITE_OPTIONS)
-        .mode(mode)
-        .json(path);
+    write(resourceType, stored).write().mode(mode).text(path);
   }
 
   /**
@@ -96,10 +93,9 @@ public final class FhirJsonWriter implements FhirFormatWriter {
    *
    * <p>The values are a structure, or an array of them, of the type the definition describes, and
    * each is written as one JSON object, as a resource's elements are by {@link #write(String,
-   * Dataset)}, with a null field left out. A decimal is written as a bare number with the text it
-   * is stored as, rather than through a double as a resource's is. A field the definition does not
-   * describe is left out too, rather than refused, because a value a query computes can carry
-   * fields of its own beside the elements of its type.
+   * Dataset)}, with a null field left out, and a decimal written by the same rule. A field the
+   * definition does not describe is left out too, rather than refused, because a value a query
+   * computes can carry fields of its own beside the elements of its type.
    *
    * @param element the definition of the element
    * @param stored the values

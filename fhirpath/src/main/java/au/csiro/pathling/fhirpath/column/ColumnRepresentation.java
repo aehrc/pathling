@@ -252,13 +252,16 @@ public abstract class ColumnRepresentation {
   /**
    * Returns a new {@link ColumnRepresentation} that represents the extensions of the elements in
    * this representation, which are their inline {@code extension} fields (decision 75). The result
-   * is flattened.
+   * is flattened, and a null position is no item, at every level (FR-013).
    *
    * @return A new {@link ColumnRepresentation} representing the extensions
    */
   @Nonnull
   public ColumnRepresentation traverseExtension() {
-    return copyOf(ColumnFunctions.traverseExtension(getValue())).removeNulls().flatten();
+    return copyOf(ColumnFunctions.traverseExtension(getValue()))
+        .removeNulls()
+        .flatten()
+        .removeNulls();
   }
 
   /**
@@ -842,7 +845,8 @@ public abstract class ColumnRepresentation {
    * returns a new {@link ColumnRepresentation} that is the result of the traversal.
    *
    * <p>The variants are coalesced, so they must share a type. The whole ordered list of variants is
-   * passed to the unification, rather than folded a pair at a time.
+   * passed to the unification, rather than folded a pair at a time. A parent holding none of the
+   * selected variants gives no item (FR-013).
    *
    * @param unify the unification of the variants' columns, which returns them in the same order
    * @param definitions The definitions to traverse to
@@ -853,13 +857,14 @@ public abstract class ColumnRepresentation {
       @Nonnull final UnaryOperator<List<Column>> unify,
       @Nonnull final ElementDefinition... definitions) {
     return transform(
-        c ->
-            coalesce(
-                unify
-                    .apply(
-                        Stream.of(definitions)
-                            .map(ed -> this.copyOf(c).traverse(ed).getValue())
-                            .toList())
-                    .toArray(Column[]::new)));
+            c ->
+                coalesce(
+                    unify
+                        .apply(
+                            Stream.of(definitions)
+                                .map(ed -> this.copyOf(c).traverse(ed).getValue())
+                                .toList())
+                        .toArray(Column[]::new)))
+        .removeNulls();
   }
 }

@@ -75,7 +75,7 @@ A value of a parsed-text type that does not parse (FR-012). Dates, dateTimes and
 | `distinct()`, `isDistinct()`, `union`                    | Never a duplicate: compares as empty, and items are deduplicated by `=` (R26)                                |
 | SQL on FHIR column, no `sqlType`                         | NULL where singular; left out of a `collection: true` column (FR-017a)                                       |
 | SQL on FHIR column with an `sqlType`                     | NULL (`try_cast`)                                                                                            |
-| Written to JSON                                          | A decimal: a JSON string holding its text, such as `"abc"` (FR-010a)                                         |
+| Written to JSON                                          | A decimal: left out, with its id and extensions still written (FR-010a, R39)                                 |
 
 A native value that its Spark type holds, such as a `positiveInt` of `0`, is an ordinary value. One its
 Spark type cannot hold, such as `99999999999` for an integer, is absent (FR-010). Text-only types are
