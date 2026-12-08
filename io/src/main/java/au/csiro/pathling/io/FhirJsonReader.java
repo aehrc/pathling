@@ -42,16 +42,18 @@ import org.apache.spark.sql.types.StructType;
  * decides only which elements are present (FR-008, FR-012). Text that is not JSON at all fails the
  * read. A read without a schema checks the schema Spark infers against the definitions before any
  * row is stored, and fails where it does not comply (FR-004); a field that holds only {@code null},
- * {@code []} or {@code {}} in every row is left out of it, and so is absent (R18). Beyond that, the
- * input is assumed to conform to the definitions: where it does not, the outcome is undefined, and
- * the read may fail, a value may become null or wrong, or an element may be stored in a shape the
- * definitions do not declare (ingest in {@code trust}, FR-063).
+ * {@code []}, {@code {}} or {@code ""} in every row is left out of it, and so is absent (R18, R36).
+ * A read with a defined schema checks that schema instead, and parses in Spark's fail-fast mode, so
+ * a value of the wrong JSON type or shape fails it while it runs (FR-008). Beyond that, no value
+ * fails the read: each is converted with a safe cast, a value its stored type cannot hold is
+ * absent, and an invalid value of a parsed-text type is stored as received (FR-009, FR-010,
+ * FR-012). Nothing is reported about the content (FR-018).
  *
  * <p>Every resource read in one call is of that one type. This is not checked: a document of
- * another type is read as though it were of the named type, which is non-conformant input with the
- * outcomes above. A caller holding documents of several types selects those of one type first.
- * Bundles are the exception, because the resources of the type asked for are selected from them
- * before anything is inferred.
+ * another type is read as though it were of the named type, so its schema is checked, and its
+ * values read, as that type's. A caller holding documents of several types selects those of one
+ * type first. Bundles are the exception, because the resources of the type asked for are selected
+ * from them before anything is inferred.
  *
  * <p>A primitive's id and extensions are stored in its metadata group where the reader was asked to
  * store them (FR-003), and are otherwise left out without a report (FR-016's exception 3).

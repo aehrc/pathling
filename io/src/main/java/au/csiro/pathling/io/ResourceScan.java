@@ -39,10 +39,10 @@ import javax.xml.stream.XMLStreamReader;
  * every namespace it uses, and written back as the {@code value} attribute of an empty {@code div}.
  * That includes a narrative of a section, which is stored, and one of a contained resource, which
  * is not but is read all the same. Every other FHIR element is written unprefixed, in the FHIR
- * namespace declared once on the root. What FHIR does not read is left out without a finding, as
- * ingest in {@code trust} may (owner, 2026-10-22): an element in another namespace, which must
- * never be read as FHIR because its name matches, a {@code div} that is not XHTML, text, comments,
- * processing instructions and attributes in a namespace.
+ * namespace declared once on the root. What FHIR does not read is left out without a finding
+ * (FR-018): an element in another namespace, which must never be read as FHIR because its name
+ * matches, a {@code div} that is not XHTML, text, comments, processing instructions and attributes
+ * in a namespace.
  *
  * <p>A scan is used once, on one thread.
  */

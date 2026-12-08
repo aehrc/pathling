@@ -58,10 +58,10 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
  * true} or {@code false}, and an integer is read as a long. A decimal is stored as the text it is,
  * so XML keeps a decimal's lexical form where JSON passes it through a double (owner, 2026-10-22).
  *
- * <p>What the definitions do not describe is left out without a finding, as ingest in {@code trust}
- * may (owner, 2026-10-22): an element, an attribute, text inside an element, and an attribute in a
- * namespace such as {@code xsi:schemaLocation}. So is {@code contained}, which is valid FHIR that
- * the layout does not store (FR-006).
+ * <p>What the definitions do not describe is left out without a finding (FR-006, FR-018): an
+ * element, an attribute, text inside an element, and an attribute in a namespace such as {@code
+ * xsi:schemaLocation}. So is {@code contained}, which is valid FHIR that the layout does not store
+ * (FR-006).
  */
 final class XmlIngestShape {
 

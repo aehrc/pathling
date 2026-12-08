@@ -61,14 +61,12 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
  * <p>The input to {@link #toLayout} is in the JSON data model: every element under its FHIR JSON
  * name, a structure as a structure, a repeating element as an array, and each primitive in the type
  * Spark's JSON reader infers for it or a lossless widening of that type (see {@link
- * PrimitiveConverters}). The input is assumed to conform to the definitions, and nothing here
- * checks that it does, which is ingest in {@code trust} (decision 133's addendum of 2026-10-22).
- * Each declared element is cast or extracted from what the source carries as though it conformed.
- * Where it does not, the outcome is undefined (FR-063): the read may fail, with Spark's error or
- * with an exception while it is planned, a value may become null or be stored wrong, and an element
- * may be stored in a shape other than the one the definitions declare. Nothing is added to handle
- * any of these. Content the definitions do not describe has no column in the layout, and is left
- * out.
+ * PrimitiveConverters}). The reader has checked that schema against the definitions before it
+ * reaches {@link #toLayout} (FR-003), so each declared element has a type and a shape the
+ * definitions allow, and nothing here checks it again. Each primitive is converted with a safe
+ * cast, so a value its stored type cannot hold becomes null, and a value of a parsed-text type is
+ * stored as received, valid or not (FR-010, FR-012). Content the definitions do not describe has no
+ * column in the layout, and is left out.
  *
  * <p>A primitive's id and extensions are stored in the metadata group beside it only where the
  * transformer is asked to store them (FR-003, ticket 17), and are otherwise left out, silently
@@ -525,7 +523,7 @@ final class ResourceTransformer {
    * Plans the stored metadata group of a primitive, or returns empty where the source carried none
    * in the shape FHIR gives it, or carried one holding neither an id nor extensions.
    *
-   * <p>What the group holds is checked against its own shape, and nothing is reported (FR-063): an
+   * <p>What the group holds is checked against its own shape, and nothing is reported (FR-018): an
    * {@code id}, stored as text, and an {@code extension}, stored as the Extension type is wherever
    * it occurs, references within it resolved as any other's are. Anything else the source's group
    * holds is not stored. The annotations of the group are the annotation step's, which adds them

@@ -501,7 +501,7 @@ by metadata is an item exactly where the metadata is stored.
       mark `specs/001-parquet-on-fhir/issues/31-engine-trust-mode.md` as superseded by this
       specification; note the supersession of modes in
       `specs/001-parquet-on-fhir/evidence/ingress-strictness/README.md` (FR-020).
-- [ ] T047 [US2] Rewrite the class comments that describe ingest in `trust` or FR-063, in
+- [x] T047 [US2] Rewrite the class comments that describe ingest in `trust` or FR-063, in
       `ResourceTransformer`, `PrimitiveConverter`, `XmlIngestShape`, `FhirJsonReader`, `FhirXmlReader`,
       `ResourceScan` and `XmlDocuments` (`io/…/io/`), and in `PrimitiveMetadataTransformTest`.
 
