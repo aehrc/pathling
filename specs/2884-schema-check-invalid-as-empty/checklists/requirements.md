@@ -6,8 +6,8 @@
 owner's decisions R27 to R30, on 2026-12-03 after R31 superseded R27, and again on 2026-12-03 after the
 owner's decisions on the readiness review (R21 reversed, R26 and R28 amended) and R33, and again after
 the owner's decisions on the second review (R29 amended, R34 and R35 added), and again on 2026-12-09
-after R36 to R40 (R39 superseding R34 for JSON output, R40 making an undescribed element fail an inferred
-schema).
+after R36 to R40 (R39 superseding R34 for JSON output, R40 dropping an undescribed element from an
+inferred schema with a warning and failing a name that differs only in case from an element's).
 **Feature**: [spec.md](../spec.md)
 
 ## Content quality

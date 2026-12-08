@@ -237,8 +237,9 @@ Spark dataset using the corresponding resource encoder.
 
 The schema of each resource type is checked against the FHIR definitions before
 it is read, as described under [The schema check](./schema.md#the-schema-check).
-A field that the definitions do not describe fails the read of its resource type.
-Earlier releases dropped such a field.
+A field that the definitions do not describe is dropped, with one warning for
+the resource type naming what was dropped, and a field whose name differs only
+in case from an element's fails the read of its resource type.
 
 The tag can be any string, and is used to accommodate multiple different files
 that contain the same resource type. For example, you might have one file called
@@ -631,8 +632,8 @@ the set must comply with the FHIR definitions, or the read of its resource type
 fails, as described under [The schema check](./schema.md#the-schema-check).
 Content that a schema has no field for is dropped with no error, so a schema set is best taken
 from data that Pathling has read, as in the examples below. This differs from a
-read without a schema, where a JSON or XML field that the FHIR definitions do
-not describe fails the read of its resource type: detecting such a field under a
+read without a schema, which warns of a JSON or XML field that the FHIR
+definitions do not describe as it drops it: detecting such a field under a
 defined schema is tracked by [#3099](https://github.com/aehrc/pathling/issues/3099). What a read with a
 schema set gives, and how to choose the schemas, is described under
 [Defined schemas](./schema.md#defined-schemas).

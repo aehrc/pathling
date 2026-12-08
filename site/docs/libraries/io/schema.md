@@ -89,8 +89,8 @@ FHIR definitions give it, by the rule for its kind:
 
 | Schema                                                                 | Rule                                                                    | A field the definitions do not describe | Annotation fields                                           |
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------- |
-| Inferred from JSON                                                     | Each field has a type that correctly encoded FHIR JSON would give it    | Fails                                   | Not expected                                                |
-| Inferred from XML                                                      | Structure only                                                          | Fails                                   | Not expected                                                |
+| Inferred from JSON                                                     | Each field has a type that correctly encoded FHIR JSON would give it    | Dropped, with a warning                 | Not expected                                                |
+| Inferred from XML                                                      | Structure only                                                          | Dropped, with a warning                 | Not expected                                                |
 | [Defined](#defined-schemas), for a read or an encode                   | Each primitive has exactly the [type it is stored as](#primitive-types) | Fails                                   | Ignored                                                     |
 | Stored: Parquet files, Delta tables, catalog tables and Spark datasets | Each primitive has exactly the [type it is stored as](#primitive-types) | Fails                                   | A known annotation must have its type; any other is ignored |
 
@@ -99,16 +99,25 @@ type, and an array exactly where they give a repeating element, except the rule
 for inferred XML, under which a repeating element that occurs once passes. A schema may leave out any
 element, which is then absent.
 
-A field that the definitions do not describe fails every rule, including a JSON
-key that differs only in case from an element's, such as `Gender` beside
-`gender`. This is a breaking change: earlier releases dropped such a field from
-a schema inferred from JSON or XML and read the rest. The exceptions are
-conformant content that is not stored: `contained` and a resource held inline
-by an element whose type is `Resource` are dropped from an inferred schema, as
-listed under [Exceptions](#exceptions). A field whose name begins with `__` is
-ignored. A read of JSON with a [defined schema](#defined-schemas) is different:
-Spark never sees a key that the schema has no field for, so such a key is
-dropped with no error. Detecting it is tracked by
+A field that the definitions do not describe is dropped from a schema inferred
+from JSON or XML, and the rest is read. One warning is logged for each resource
+type in each read, naming every path dropped, so that the loss is visible:
+
+```
+Patient: dropped fields not defined by FHIR R4: favouriteColour, name.nickname
+```
+
+Pathling is not a FHIR validator: otherwise valid data can be used for its known
+fields now, without editing it first.
+A field whose name differs only in case from an element's, such as `Gender` or
+`name.Family`, fails instead, as described below, because Spark cannot hold the
+two spellings apart. Conformant content that is not stored is dropped without a
+warning: `contained` and a resource held inline by an element whose type is
+`Resource`, as listed under [Exceptions](#exceptions). A field whose name begins
+with `__` is ignored. A stored or defined schema with a field the definitions do
+not describe fails. A read of JSON with a [defined schema](#defined-schemas) is
+different again: Spark never sees a key that the schema has no field for, so
+such a key is dropped without a warning. Detecting it is tracked by
 [#3099](https://github.com/aehrc/pathling/issues/3099).
 
 The check is made when the dataset of a resource type is built, from the
@@ -142,40 +151,35 @@ however many rows are right. A field that holds only `null`, only `[]`, only
 `{}` or only `""` in every row of the batch is left out of the inferred schema,
 and is absent.
 
-A key that is not FHIR fails, naming it:
+A key whose name differs only in case from an element's at its level, at any
+depth, fails, naming it, whether the element's own spelling is beside it, in
+another resource of the batch, or absent:
 
 ```
-Patient: favouriteColour: expected no field (not described by the definitions), found string
-Patient: Gender: expected no field (not described by the definitions), found bigint
+Patient: Gender: expected no field (differs only in case from gender), found bigint
+Patient: name.Family: expected no field (differs only in case from family), found string
 ```
 
-Read from files, a key that differs only in case from another in the same
-structure, at any depth, fails first with Spark's own `COLUMN_ALREADY_EXISTS`
-error, because Spark refuses such fields while it infers the schema of files.
-
-Spark's JSON inference cannot always show the check a nested key that differs
-only in case. Within one object, such as `"name": [{"family": "Smith",
-"Family": "Jones"}]`, both keys reach the check and `name.Family` fails. In
-different resources of a batch, Spark merges the two into one field, named as
-in the resource it reads first, and the values under the other spelling are
-lost. If `Family` is read first, the check fails on it; if `family` is, the
-read passes and the `Family` values are absent. This is a limitation of Spark's
-inference that the check cannot see past.
+Pathling infers the schema with case-sensitive names, so that Spark keeps both
+spellings apart for the check, rather than merging them and losing the values of
+one.
 
 **Inferred from XML.** XML carries every value as text, so only the structure is
 checked. A repeating element that occurs once passes. A singular element that
 occurs more than once fails, as does a complex element that holds only text or
 nothing at all in every resource of the batch, such as `<maritalStatus/>`, and
-an element or an attribute that the definitions do not describe:
+an element or an attribute whose name differs only in case from one the
+definitions give there:
 
 ```
 Patient: gender: expected code, found an array of structures
 Patient: maritalStatus: expected CodeableConcept, found text
-Patient: favouriteColour: expected no field (not described by the definitions), found a structure
-Patient: gender.colour: expected no field (not described by the definitions), found text
+Patient: Gender: expected no field (differs only in case from gender), found a structure
 ```
 
-Content that belongs to XML rather than to FHIR is dropped with no error:
+An element, including one in another namespace, or an attribute that the
+definitions do not describe is dropped with the warning described above.
+Content that belongs to XML rather than to FHIR is dropped without a warning:
 namespace declarations, attributes in another namespace such as
 `xsi:schemaLocation`, comments and whitespace.
 
@@ -768,8 +772,8 @@ schema runs on every load.
   that names only some elements therefore loses the others without warning. To
   keep everything your data might carry, give a wide schema: one that names
   every element the data could populate. This includes a JSON key that the FHIR
-  definitions do not describe, which fails a read without a schema: detecting it
-  under a defined schema is tracked by
+  definitions do not describe, of which a read without a schema warns: detecting
+  it under a defined schema is tracked by
   [#3099](https://github.com/aehrc/pathling/issues/3099).
 - The nullability of the given schema is ignored, and the data's own nullability
   passes through, including inside structures that the read rebuilds to drop,
@@ -823,8 +827,8 @@ to load with Spark's own `COLUMN_ALREADY_EXISTS` error, with or without a schema
 set.
 
 A read of JSON or XML without a schema refuses a key or an element whose name
-differs only in case from an element's, as described under
-[Inferred from JSON](#the-schema-check).
+differs only in case from an element's, at any depth and across the resources
+of a batch, naming it, as described under [The schema check](#the-schema-check).
 
 A read of Parquet files, Delta tables, catalog tables or datasets, with or
 without a schema, refuses data that has a field whose name differs only in case

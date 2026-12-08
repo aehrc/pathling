@@ -7,7 +7,8 @@ and R32 (2026-12-03) settles column values. The owner's decisions on the readine
 reverse R21 and amend R26 and R28, each marked "(owner, 2026-12-03)". R33 was confirmed by the owner on
 the same review. The owner's decisions on the second review of 2026-12-03 amend R29 and add R34 and R35.
 R36 to R40 are the owner's decisions of 2026-12-04 to 2026-12-09: R39 supersedes R34 for JSON output, and
-R40 reverses the part of R8 that dropped an undescribed element from an inferred schema.
+R40 keeps R8's drop of an undescribed element from an inferred schema, adds a warning, and fails a name
+that differs only in case from an element's.
 
 ## R0. One behaviour, no modes
 
@@ -94,7 +95,8 @@ R40 reverses the part of R8 that dropped an undescribed element from an inferred
       decision as first taken; R18 reverses that.
     - Inferred from XML: structure only, every value being text. A repeating element seen once passes.
     - Undescribed elements: dropped from inferred loads, as today; a defined or stored schema with one fails.
-      R40 (owner, 2026-12-09) reverses the first half: an inferred load with one fails too.
+      R40 (owner, 2026-12-09) adds one warning per resource type naming what is dropped, and fails a
+      field whose name differs only in case from an element's.
     - Stored: each primitive has exactly the layout's type. A known annotation of the wrong type fails; an
       unknown `__` field is ignored. Defined schemas' annotation fields are ignored (#2881 FR-007). R17 makes
       a defined schema follow the stored rule.
@@ -622,29 +624,51 @@ Superseded by R39 for text the cast does not read, and for text that is a JSON n
   the round trip work but accept input FHIR JSON forbids; (C) writing a string and documenting that the
   round trip needs a defined schema, which keeps writing output that FHIR JSON forbids.
 
-## R40. An undescribed element fails an inferred schema too (owner, 2026-12-09)
+## R40. Undescribed fields are dropped with a warning; a case collision fails (owner, 2026-12-09)
 
 - **Finding**: a JSON key that differs only in case from an element, such as `Gender` beside `gender`,
   was undescribed and so dropped from the inferred schema, and the read then failed with Spark's
-  `AMBIGUOUS_REFERENCE` rather than an error naming the field. More generally, dropping an undescribed
-  element loses content without a word.
-- **Decision**: an inferred schema is treated like a defined schema. An element the definitions do not
-  describe fails the check of a schema inferred from JSON or XML, as it fails a defined or stored schema
-  (FR-006), naming the field: `Patient: Gender: expected no field (not described by the definitions),
-found bigint`. In XML, an unknown element and an unknown attribute fail. Excepted: - the exceptions of FR-002 that the layout does not store, `contained` and an inline resource beneath
-  an element declared as the abstract `Resource`, which are conformant and stay dropped; - XML-level content: namespace declarations, attributes in another namespace such as
-  `xsi:schemaLocation`, comments and whitespace; - a field whose name starts with `__`, as in the layout rule; - a JSON read with a defined schema, where Spark never sees keys the schema lacks, so they stay
-  dropped. Detecting them is [#3099](https://github.com/aehrc/pathling/issues/3099)'s.
-- **Rationale**: an unknown field is an error, not something to lose silently. A key that differs only in
-  case is the plainest case: it is almost certainly a mistake for the element, and it now fails with an
-  error that names it.
-- **Consequence**: a breaking change. Data that read before, with fields FHIR does not define, now fails
-  the read of its resource type, and the documentation says so. Read from files, a key that differs
-  only in case from another in the same structure, at any depth, fails first with Spark's own `COLUMN_ALREADY_EXISTS`, because Spark's
-  file sources refuse such columns while inferring the schema. A nested key differing only in case from an
-  element in another resource of the batch is merged with it by Spark 4.1's JSON inference, named as in
-  the resource read first, so the check sees one field: where the element's spelling comes first the other
-  values are lost without an error (probed 2026-12-09, Spark 4.1.1). Within one object both reach the
-  check, which fails.
-- **Alternatives considered**: keeping the drop and documenting `AMBIGUOUS_REFERENCE` for case-differing
-  keys; failing only case-differing keys. Both rejected.
+  `AMBIGUOUS_REFERENCE` rather than an error naming the field. Under Spark's default case-insensitive
+  analysis, its JSON inference also merges a nested key such as `name.Family` in one resource into
+  `name.family` in another, and its XML inference merges such elements at any depth, keeping one
+  spelling and losing the other's values without an error; its file sources refuse such keys within one
+  structure with `COLUMN_ALREADY_EXISTS`. And dropping an undescribed element lost content without a
+  word.
+- **Decision**: a schema inferred from JSON or XML drops a field the definitions do not describe, and one
+  warning is logged (WARN) for each resource type in each read, naming the paths dropped:
+  `Patient: dropped fields not defined by FHIR R4: favouriteColour, name.nickname`. An unknown XML
+  element, including one in another namespace, and an unknown attribute are dropped with the warning. A
+  field whose name equals, ignoring case but not exactly, a name the definitions give at its level
+  collides with it, at any depth, and fails the check, naming it:
+  `Patient: Gender: expected no field (differs only in case from gender), found bigint`. Spark infers the
+  schema with `spark.sql.caseSensitive` set to true for the inference alone, so that both spellings reach
+  the check whether they are in one structure, in different resources of the batch, or the defined one is
+  absent. Dropped without a warning, as conformant content:
+    - the exceptions of FR-002 that the layout does not store, `contained` and an inline resource beneath
+      an element declared as the abstract `Resource`;
+    - XML-level content: namespace declarations, attributes in another namespace such as
+      `xsi:schemaLocation`, comments and whitespace;
+    - a field whose name starts with `__`, taken as an annotation's.
+- **Unchanged**: stored and defined schemas, where an undescribed column fails (FR-006, FR-007), until
+  #2925. A JSON read with a defined schema drops keys the schema lacks without a warning, because Spark
+  never sees them; detecting them is [#3099](https://github.com/aehrc/pathling/issues/3099)'s.
+
+- **Rationale**: Pathling is not a FHIR JSON validator
+  ([ADR 0010](../../docs/adr/0010-pathling-is-not-a-fhir-validator.md)). Data that is otherwise valid
+  should be usable now for its known fields, and fully once #2925 supports such fields; requiring users to
+  edit their source data first is a hindrance. The warning keeps the loss visible, as the single exception
+  to FR-018. A collision fails because Spark cannot hold both spellings apart, and a guess could read the
+  wrong value.
+- **Upstream**: Spark's `JsonInferSchema` compares field names exactly when it merges the schemas of
+  records; SPARK-32431 (fixed in 3.1.0) made the file sources check for duplicate column names at every
+  depth, case-insensitively unless `spark.sql.caseSensitive` is true, which is the `COLUMN_ALREADY_EXISTS`
+  above. Neither documents the merge of nested keys under case-insensitive analysis that the probe shows.
+  Probed on 2026-12-09 with Spark 4.1.0: with the setting true for the inference, JSON documents, JSON
+  files and XML documents each keep both spellings as separate fields at the top level and nested, in one
+  structure or across records; with it false, the nested and XML spellings are merged. Plans built from
+  the schema are then analysed with the session's own setting.
+- **Alternatives considered**: (A) failing every undescribed field in an inferred schema, as in a defined
+  one, which the owner took first on 2026-12-09 and then rejected: HL7's own fhirpath.js test resources
+  carry four kinds of undescribed content, so conformance data itself would fail to read; (B) keeping the
+  silent drop and documenting `AMBIGUOUS_REFERENCE` for case-differing keys, which loses data without a
+  word.

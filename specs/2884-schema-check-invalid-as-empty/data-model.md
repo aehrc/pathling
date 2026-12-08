@@ -12,8 +12,8 @@ type only, with an error naming the resource type, the path, the type expected a
 
 | Schema                                                           | Rule                    | Undescribed field | Annotation fields                                   |
 | ---------------------------------------------------------------- | ----------------------- | ----------------- | --------------------------------------------------- |
-| Inferred from JSON                                               | Inferred JSON (FR-004)  | Fails (R40)       | Not expected; dropped                               |
-| Inferred from XML                                                | Structure only (FR-005) | Fails (R40)       | Not expected; dropped                               |
+| Inferred from JSON                                               | Inferred JSON (FR-004)  | Dropped, warned   | Not expected; dropped                               |
+| Inferred from XML                                                | Structure only (FR-005) | Dropped, warned   | Not expected; dropped                               |
 | Defined (any read, `encodeWithSchema`, `encodeBundleWithSchema`) | Layout (FR-007)         | Fails             | Ignored                                             |
 | Stored (Parquet, Delta, tables, datasets)                        | Layout (FR-007)         | Fails             | Known: checked by type. Unknown `__` field: ignored |
 
@@ -23,13 +23,17 @@ reader gives an element seen once as a single value, and refuses text where the 
 complex type (R33), including a complex element with content in no row, which Spark infers as text. A
 field omitted from any schema is absent.
 
-An undescribed field fails every rule (FR-006, R40), with three exceptions. In an inferred schema,
-`contained` and an inline resource held by an element declared as the abstract `Resource` are dropped,
-being exceptions of FR-002 that the layout does not store. In XML, namespace declarations, attributes in
-another namespace, comments and whitespace are XML-level content and are dropped. In a stored schema, a
-field whose name starts with `__` but that no annotation defines is ignored, and the same is true of the
-other rules, which take the name as an annotation's. A JSON read with a defined schema drops keys the
-schema has no field for, because Spark never sees them (#3099).
+An undescribed field fails the layout rule (FR-006). An inferred rule drops it and records its path,
+and the check logs one warning for the read naming every path recorded (FR-018's single exception,
+R40). Under an inferred rule, a field whose name differs only in case from a name the definitions give
+at its level, such as `Gender` or `name.Family`, collides with it and fails:
+`Patient: Gender: expected no field (differs only in case from gender), found bigint`. Spark infers the
+schema with case-sensitive names, so both spellings reach the check. Dropped without a record: in an
+inferred schema, `contained` and an inline resource held by an element declared as the abstract
+`Resource`, being exceptions of FR-002 that the layout does not store; in XML, namespace declarations,
+attributes in another namespace, comments and whitespace, which are XML-level content; and under every
+rule, a field whose name starts with `__`, taken as an annotation's. A JSON read with a defined schema
+drops keys the schema has no field for without a warning, because Spark never sees them (#3099).
 
 ### Types of each primitive
 

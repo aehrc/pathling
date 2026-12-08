@@ -136,6 +136,12 @@ path and the value), **machine-readable** (a pipeline can act on it without pars
 without being asked for** (at least a summary reaches the caller). A behaviour that accepts silent loss must
 say so, as Spark's non-ANSI casts do when they turn invalid text into null.
 
+Pathling is not a FHIR validator ([ADR 0010](adr/0010-pathling-is-not-a-fhir-validator.md)). It checks the
+schema a resource type is read with, once per read, and reads an invalid value as empty. Content the FHIR
+definitions do not describe is dropped from a read that infers its schema, with one warning per resource type
+naming the paths dropped, and fails only where its name differs only in case from a defined name (spec 2884,
+R40). The warning makes that loss visible and attributable to a path, though not machine-readable.
+
 ### Fail early
 
 Where a component fails on non-conformant input, it fails **before commit** (no partial output survives),
