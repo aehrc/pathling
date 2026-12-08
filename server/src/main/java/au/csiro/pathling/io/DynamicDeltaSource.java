@@ -27,6 +27,7 @@ import jakarta.annotation.Nullable;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -64,6 +65,11 @@ public class DynamicDeltaSource extends DelegatingSource {
   // delegate cannot be asked to drop a type, so these are kept from being read through it.
   @Nonnull private final Set<String> deletedTypes = ConcurrentHashMap.newKeySet();
 
+  // The dataset most recently cached for each type. Refresh unpersists from here rather than by
+  // reading the type, as the delegate loads a type on its first read and fails if the table has
+  // been deleted.
+  @Nonnull private final Map<String, Dataset<Row>> cachedDatasets = new ConcurrentHashMap<>();
+
   /**
    * Constructs a new DynamicDeltaSource.
    *
@@ -92,12 +98,12 @@ public class DynamicDeltaSource extends DelegatingSource {
 
     // If delegate knows about this type, use it.
     if (delegateServes(resourceCode)) {
-      return cacheIfEnabled(delegate.read(resourceCode));
+      return cacheIfEnabled(resourceCode, delegate.read(resourceCode));
     }
 
     // If we've already discovered this type dynamically, read from Delta.
     if (dynamicallyDiscoveredTypes.contains(resourceCode)) {
-      return cacheIfEnabled(readFromDelta(resourceCode));
+      return cacheIfEnabled(resourceCode, readFromDelta(resourceCode));
     }
 
     // Try to discover the Delta table.
@@ -107,7 +113,7 @@ public class DynamicDeltaSource extends DelegatingSource {
       // is checked again rather than served on the next read.
       final Dataset<Row> table = readFromDelta(resourceCode);
       dynamicallyDiscoveredTypes.add(resourceCode);
-      return cacheIfEnabled(table);
+      return cacheIfEnabled(resourceCode, table);
     }
 
     // No data found - return an empty dataset.
@@ -118,8 +124,7 @@ public class DynamicDeltaSource extends DelegatingSource {
   /**
    * Re-loads the Delta table for the given resource type and replaces the dataset served for it, so
    * that all consumers observe the table's current schema. Intended to be called after a
-   * schema-evolving write. When dataset caching is enabled, the stale cached dataset is
-   * unpersisted.
+   * schema-evolving write. The stale dataset is unpersisted, if this source has cached it.
    *
    * <p>If the table no longer exists, the dataset that was loaded from it is no longer served, and
    * the type is read as empty and left out of {@link #getResourceTypes} until a table is created
@@ -130,9 +135,7 @@ public class DynamicDeltaSource extends DelegatingSource {
   public void refresh(@Nonnull final String resourceCode) {
     // Unpersist the stale cached dataset before replacing or dropping it, so the cached plan for
     // the old snapshot does not linger in the Spark cache.
-    if (cacheDatasets && delegateServes(resourceCode)) {
-      delegate.read(resourceCode).unpersist();
-    }
+    Optional.ofNullable(cachedDatasets.remove(resourceCode)).ifPresent(Dataset::unpersist);
 
     if (!store.exists(resourceCode)) {
       // A dataset loaded from a deleted table fails when it is queried, so stop serving it.
@@ -250,9 +253,12 @@ public class DynamicDeltaSource extends DelegatingSource {
   }
 
   @Nonnull
-  private Dataset<Row> cacheIfEnabled(@Nonnull final Dataset<Row> dataset) {
+  private Dataset<Row> cacheIfEnabled(
+      @Nonnull final String resourceCode, @Nonnull final Dataset<Row> dataset) {
     if (cacheDatasets) {
-      return dataset.cache();
+      final Dataset<Row> cached = dataset.cache();
+      cachedDatasets.put(resourceCode, cached);
+      return cached;
     }
     return dataset;
   }

@@ -201,6 +201,71 @@ class DynamicDeltaSourceTest {
     assertThat(source.getResourceTypes()).isEmpty();
   }
 
+  // Verifies the same when nothing has read the type since the source was built. The delegate loads
+  // a type on its first read, so a refresh that read the type in order to unpersist it would try to
+  // load the deleted table and fail.
+  @Test
+  void refreshForgetsNeverReadTypeWhoseTableWasDeleted(@TempDir final Path tempDir)
+      throws IOException {
+    // Arrange: a cached source over a Patient table that is deleted before anything reads it.
+    final String databasePath = tempDir.toAbsolutePath().toString();
+    writePatientTable(databasePath, "id");
+    final DynamicDeltaSource source = newTempDirSource(databasePath, true);
+    deleteTable(databasePath, "Patient");
+
+    // Act: refresh the type.
+    source.refresh("Patient");
+
+    // Assert: the type is served as empty and is no longer enumerated.
+    assertThat(source.read("Patient").count()).isZero();
+    assertThat(source.getResourceTypes()).isEmpty();
+  }
+
+  // Verifies that a never-read type whose table was deleted does not stop refreshAll() from
+  // refreshing the other types.
+  @Test
+  void refreshAllContinuesPastNeverReadTypeWhoseTableWasDeleted(@TempDir final Path tempDir)
+      throws IOException {
+    // Arrange: a cached source over two tables, neither of which has been read.
+    final String databasePath = tempDir.toAbsolutePath().toString();
+    writePatientTable(databasePath, "id");
+    writeTable(databasePath, "Condition", "id");
+    final DynamicDeltaSource source = newTempDirSource(databasePath, true);
+
+    // Act: delete one table, then refresh everything.
+    deleteTable(databasePath, "Patient");
+    source.refreshAll();
+
+    // Assert: the deleted type is forgotten and the remaining type is still served.
+    assertThat(source.getResourceTypes()).containsExactly("Condition");
+    final Dataset<Row> condition = source.read("Condition");
+    try {
+      assertThat(condition.count()).isEqualTo(1);
+    } finally {
+      condition.unpersist();
+    }
+  }
+
+  // Verifies that refresh() also releases the cached dataset of a type that was discovered on read
+  // after the source was built, which the delegate does not hold.
+  @Test
+  void refreshUnpersistsCachedDatasetOfDiscoveredType(@TempDir final Path tempDir)
+      throws IOException {
+    // Arrange: a cached source, with a Condition table created after construction and read.
+    final String databasePath = tempDir.toAbsolutePath().toString();
+    final DynamicDeltaSource source = newTempDirSource(databasePath, true);
+    writeTable(databasePath, "Condition", "id");
+    final Dataset<Row> stale = source.read("Condition");
+    assertThat(stale.storageLevel()).isEqualTo(StorageLevel.MEMORY_AND_DISK());
+
+    // Act: delete the table, then refresh.
+    deleteTable(databasePath, "Condition");
+    source.refresh("Condition");
+
+    // Assert: the stale cached dataset is released.
+    assertThat(stale.storageLevel()).isEqualTo(StorageLevel.NONE());
+  }
+
   // Verifies the same for a type that was discovered on read after the source was built, which is
   // served through dynamic discovery rather than through the delegate.
   @Test
