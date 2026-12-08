@@ -471,7 +471,7 @@ by metadata is an item exactly where the metadata is stored.
 
 **Goal**: FR-001, FR-002, FR-020 to FR-022. **PR 4.**
 
-- [ ] T044 [US2] Test that a `dateTime` and an `instant` with a time but no timezone are stored
+- [x] T044 [US2] Test that a `dateTime` and an `instant` with a time but no timezone are stored
       unchanged and compared as today, in `fhirpath/…/test/NonConformantQueryTest.java` (US2 scenario 1,
       FR-001).
 - [ ] T045 [US2] Rewrite the "Conformance" section of `site/docs/libraries/io/schema.md`: the rule; the

@@ -814,6 +814,42 @@ class NonConformantQueryTest {
     assertObservations("value.ofType(time).is(time)", "o1=true");
   }
 
+  /**
+   * US2 scenario 1, FR-001: a dateTime and an instant with a time but no timezone are valid. Ingest
+   * stores them unchanged, and the engine compares them as it does today, taking the missing
+   * timezone as UTC.
+   */
+  @Test
+  void aDateTimeOrInstantWithoutATimezoneIsStoredUnchangedAndCompared() {
+    final String text = "2020-01-01T10:00:00";
+    for (final boolean metadata : List.of(false, true)) {
+      final Dataset<Row> stored =
+          store(
+              "timezoneLess" + metadata,
+              ingested("values/timezone-less.ndjson", "Observation", metadata));
+      final Row values = stored.select("effectiveDateTime", "issued").first();
+      assertThat(values.getString(0)).isEqualTo(text);
+      assertThat(values.getString(1)).isEqualTo(text);
+      for (final String[] check :
+          new String[][] {
+            {"effective.ofType(dateTime).toString()", text},
+            {"issued.toString()", text},
+            {"effective.ofType(dateTime).convertsToDateTime()", "true"},
+            {"effective.ofType(dateTime) = @2020-01-01T10:00:00", "true"},
+            {"effective.ofType(dateTime) = @2020-01-01T10:00:00Z", "true"},
+            {"effective.ofType(dateTime) > @2020-01-01T09:59:59Z", "true"},
+            {"effective.ofType(dateTime) < @2020-01-01T10:00:00+01:00", "false"},
+            {"issued = @2020-01-01T10:00:00Z", "true"},
+            {"issued > @2020-01-01T10:00:00+01:00", "true"},
+            {"issued < @2020-01-01T10:00:01Z", "true"}
+          }) {
+        assertThat(rows(stored, ResourceType.OBSERVATION, check[0]))
+            .as(check[0] + " metadata=" + metadata)
+            .isEqualTo("o1=" + check[1]);
+      }
+    }
+  }
+
   /** The corpus files that a read without a defined schema stores, with their types. */
   private static final List<String[]> INGESTED =
       List.of(
