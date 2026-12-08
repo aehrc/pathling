@@ -41,9 +41,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests how a traversed decimal reads the numeric annotations of its metadata groups. A numeric
- * annotation stored at a type other than the engine's System.Decimal is refused by the stored check
- * (FR-007, R35), so it is not read here. No R4 element is a repeating decimal, so the data is
- * synthetic.
+ * annotation stored at a type other than the engine's System.Decimal, or the legacy type that
+ * {@code DecimalNumericKindTest} covers, is refused by the stored check (FR-007, R35), so it is not
+ * read here. No R4 element is a repeating decimal, so the data is synthetic.
  */
 @SpringBootUnitTest
 class StoredNumericAnnotationTest {

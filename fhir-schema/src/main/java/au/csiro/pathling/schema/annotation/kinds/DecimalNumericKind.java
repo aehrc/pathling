@@ -26,7 +26,10 @@ import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 import org.apache.spark.sql.Column;
+import org.apache.spark.sql.types.DataType;
+import org.apache.spark.sql.types.DataTypes;
 import org.apache.spark.sql.types.DecimalType;
 import org.apache.spark.sql.types.StructType;
 
@@ -56,6 +59,12 @@ public final class DecimalNumericKind extends AnnotationKind {
   /** The type of the annotation, {@code DECIMAL(38,8)}. */
   @Nonnull public static final DecimalType TYPE = SystemDecimal.TYPE;
 
+  /**
+   * The type at which pre-release builds of 11.0.0 stored the annotation, {@code DECIMAL(38,6)},
+   * which is still accepted and widened to {@link #TYPE} when read (owner, 2026-12-08, R35).
+   */
+  @Nonnull public static final DecimalType LEGACY_TYPE = DataTypes.createDecimalType(38, 6);
+
   /** The kind. The set of kinds is closed, so there is only the one. */
   @Nonnull public static final DecimalNumericKind INSTANCE = new DecimalNumericKind();
 
@@ -75,6 +84,35 @@ public final class DecimalNumericKind extends AnnotationKind {
   public Column compute(@Nonnull final String field, @Nonnull final Column value) {
     requireField(field);
     return annotate(value);
+  }
+
+  /**
+   * Returns the types a stored annotation may have: {@link #TYPE}, and {@link #LEGACY_TYPE}, at
+   * which pre-release builds stored it.
+   *
+   * @param field the annotation, {@code __numeric}
+   * @return the accepted types, {@link #TYPE} first
+   */
+  @Override
+  @Nonnull
+  public List<DataType> getAcceptedStoredTypes(@Nonnull final String field) {
+    requireField(field);
+    return List.of(TYPE, LEGACY_TYPE);
+  }
+
+  /**
+   * Takes a numeric annotation as the engine reads it: at the engine's System.Decimal type, which
+   * is the annotation's type, cast safely from the legacy type where it was stored at that. A
+   * legacy value with more integer digits than System.Decimal holds becomes null, as one written at
+   * the annotation's type would have been (R29).
+   *
+   * @param resolved the resolved annotation
+   * @return the annotation, typed as {@link SystemDecimal#TYPE}
+   */
+  @Override
+  @Nonnull
+  public Column read(@Nonnull final Column resolved) {
+    return annotate(resolved);
   }
 
   /**

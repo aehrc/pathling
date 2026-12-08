@@ -45,7 +45,8 @@ import org.junit.jupiter.api.Timeout.ThreadMode;
 /**
  * Tests that the numeric annotation of a decimal is its text rounded half up to eight fractional
  * digits, and that the engine's System.Decimal is the annotation's type, so that a decimal's text
- * is decoded to its annotation and a stored annotation is read unchanged.
+ * is decoded to its annotation and a stored annotation is read at it, widened where a pre-release
+ * build stored it at {@code DECIMAL(38,6)}.
  */
 class DecimalNumericKindTest {
 
@@ -171,12 +172,30 @@ class DecimalNumericKindTest {
   }
 
   @Test
-  void aStoredAnnotationIsReadAsStored() {
-    // The stored check refuses a numeric annotation stored at any type but the engine's decimal, so
-    // a stored one is not decoded again (R35).
+  void aStoredAnnotationIsReadByCastingItSafelyToTheEnginesDecimal() {
     final Column resolved = col("resolved");
-    assertEquals(resolved, DecimalNumericKind.INSTANCE.read(resolved));
-    assertEquals(resolved.try_cast(SystemDecimal.TYPE), DecimalNumericKind.annotate(resolved));
+    assertEquals(resolved.try_cast(SystemDecimal.TYPE), DecimalNumericKind.INSTANCE.read(resolved));
+  }
+
+  @Test
+  void aStoredAnnotationOfEitherDecimalTypeIsReadAtEightPlaces() {
+    // An annotation at the layout's type, and one at the legacy type, as a pre-release build wrote
+    // it (R35).
+    final Dataset<Row> read =
+        Objects.requireNonNull(spark)
+            .sql(
+                "SELECT CAST('0.12345650' AS DECIMAL(38,8)) AS eight,"
+                    + " CAST('-0.12345650' AS DECIMAL(38,8)) AS negative,"
+                    + " CAST('0.123457' AS DECIMAL(38,6)) AS six")
+            .select(
+                DecimalNumericKind.INSTANCE.read(col("eight")),
+                DecimalNumericKind.INSTANCE.read(col("negative")),
+                DecimalNumericKind.INSTANCE.read(col("six")));
+
+    final Row row = read.first();
+    assertEquals(new BigDecimal("0.12345650"), row.getDecimal(0));
+    assertEquals(new BigDecimal("-0.12345650"), row.getDecimal(1));
+    assertEquals(new BigDecimal("0.12345700"), row.getDecimal(2));
   }
 
   @Test

@@ -48,6 +48,7 @@ import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
 import org.apache.spark.sql.functions;
 import org.apache.spark.sql.types.DataTypes;
+import org.apache.spark.sql.types.DecimalType;
 import org.hl7.fhir.r4.model.Enumerations.ResourceType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.TestInstance;
@@ -86,6 +87,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 class DecimalCollectionTest {
 
   private static final Parser PARSER = new Parser();
+
+  /** The type at which pre-release builds stored the numeric annotation. */
+  private static final DecimalType LEGACY = DataTypes.createDecimalType(38, 6);
 
   private static final List<String> LOCATIONS =
       List.of(
@@ -253,6 +257,82 @@ class DecimalCollectionTest {
       @Nonnull final List<String> expected) {
     assertThat(evaluate(annotated.get(resourceType), resourceType, expression))
         .containsExactlyInAnyOrderElementsOf(expected);
+  }
+
+  @Nonnull
+  Stream<Arguments> legacyAnnotationCases() {
+    return Stream.of(
+        arguments(
+            "Location",
+            "position.latitude",
+            // An annotation stored at six places has lost the seventh digit.
+            List.of("l1=1.50000000", "l2=9.50000000", "l3=0.12345700")),
+        arguments(
+            "RiskAssessment",
+            "prediction.probability.ofType(decimal).first()",
+            List.of("r1=0.25000000", "r2=0.50000000")),
+        arguments(
+            "ChargeItem",
+            "factorOverride",
+            List.of("c1=12345678901234567890.00000000", "c2=3.00000000")));
+  }
+
+  /**
+   * A numeric annotation stored at {@code DECIMAL(38,6)}, as pre-release builds stored it, is
+   * widened to the engine's System.Decimal, so the decimal has the type and value it would have had
+   * from the annotation those builds computed (R35).
+   */
+  @ParameterizedTest(name = "{1}")
+  @MethodSource("legacyAnnotationCases")
+  void anAnnotationStoredAtTheLegacyTypeIsWidenedToSystemDecimal(
+      @Nonnull final String resourceType,
+      @Nonnull final String expression,
+      @Nonnull final List<String> expected) {
+    final Dataset<Row> legacy = withLegacyAnnotation(resourceType, annotated.get(resourceType));
+    assertThat(legacy.schema().simpleString()).contains("__numeric:" + LEGACY.simpleString());
+
+    assertThat(select(legacy, resourceType, expression).schema().apply("x").dataType())
+        .isIn(SystemDecimal.TYPE, DataTypes.createArrayType(SystemDecimal.TYPE));
+    assertThat(evaluate(legacy, resourceType, expression))
+        .containsExactlyInAnyOrderElementsOf(expected);
+  }
+
+  /** Stores each numeric annotation of a fixture at {@link #LEGACY} rather than as encoded. */
+  @Nonnull
+  private Dataset<Row> withLegacyAnnotation(
+      @Nonnull final String resourceType, @Nonnull final Dataset<Row> resources) {
+    final Dataset<Row> legacy =
+        switch (resourceType) {
+          case "Location" ->
+              resources.withColumn(
+                  "position",
+                  functions
+                      .col("position")
+                      .withField(
+                          "_latitude.__numeric",
+                          functions.col("position._latitude.__numeric").cast(LEGACY)));
+          case "RiskAssessment" ->
+              resources.withColumn(
+                  "prediction",
+                  functions.transform(
+                      functions.col("prediction"),
+                      p ->
+                          p.withField(
+                              "_probabilityDecimal.__numeric",
+                              p.getField("_probabilityDecimal")
+                                  .getField("__numeric")
+                                  .cast(LEGACY))));
+          default ->
+              resources.withColumn(
+                  "_factorOverride",
+                  functions
+                      .col("_factorOverride")
+                      .withField(
+                          "__numeric", functions.col("_factorOverride.__numeric").cast(LEGACY)));
+        };
+    final String directory = tempDir.resolve("legacy-annotation-" + resourceType).toString();
+    legacy.write().parquet(directory);
+    return spark.read().parquet(directory);
   }
 
   /**

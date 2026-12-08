@@ -374,7 +374,8 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   each primitive exactly the Spark data type the layout stores, ignoring nullability and field metadata,
   and each element the layout's cardinality and structure; any other type fails, including one that a cast
   could read. Either MAY hold any subset of the fields the layout defines; a field it omits is absent. In a
-  stored schema, a known annotation field of the wrong type MUST fail, and a field whose name starts with
+  stored schema, a known annotation field of the wrong type MUST fail, except a `__numeric` at the legacy
+  `DECIMAL(38,6)`, which is accepted and widened (R35), and a field whose name starts with
   `__` but that no annotation defines MUST be ignored. A defined schema's annotation fields MUST be ignored,
   as #2881's FR-007 requires; a stored source read with a defined schema checks its stored schema as a read
   without one does.

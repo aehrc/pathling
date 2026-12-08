@@ -122,7 +122,7 @@ fhir-schema/src/main/java/au/csiro/pathling/schema/annotation/
 ├── AnnotationKind.java                # The stored type of each annotation field.
 ├── kinds/                             # Each kind's stored type (T010).
 ├── kinds/DateRangeKind.java           # Bounds null on text that does not parse.
-└── kinds/DecimalNumericKind.java      # read() no longer decodes other stored types (T054, R35).
+└── kinds/DecimalNumericKind.java      # read() widens only a legacy DECIMAL(38,6) annotation (T054, R35).
 
 io/src/main/java/au/csiro/pathling/io/
 ├── SchemaCheck.java                   # New, public: the inferred-JSON, inferred-XML and layout rules.

@@ -366,9 +366,9 @@ final class SchemaWalk {
   }
 
   /**
-   * Checks an annotation at the type its kind stores it at, where this walk checks annotations, and
-   * orders the fields of one that is a structure, or of each structure in an array of them, in the
-   * order of its type, where a structure is given.
+   * Checks an annotation at a type its kind accepts, where this walk checks annotations, and orders
+   * the fields of one that is a structure, or of each structure in an array of them, in the order
+   * of its type, where a structure is given.
    */
   @Nonnull
   private DataType annotation(
@@ -377,11 +377,17 @@ final class SchemaWalk {
       @Nullable final CanonicalStructure structure,
       @Nonnull final String path) {
     if (checkAnnotations) {
-      final Optional<DataType> stored =
-          annotations.kindFor(entry).map(kind -> kind.getStoredType(entry.getName()));
-      if (stored.isPresent() && !sameFields(stored.get(), given, path)) {
+      final Optional<List<DataType>> accepted =
+          annotations.kindFor(entry).map(kind -> kind.getAcceptedStoredTypes(entry.getName()));
+      if (accepted.isPresent()
+          && accepted.get().stream().noneMatch(stored -> sameFields(stored, given, path))) {
         throw new NonConformantSchemaException(
-            message(path, stored.get().simpleString(), given.simpleString()));
+            message(
+                path,
+                accepted.get().stream()
+                    .map(DataType::simpleString)
+                    .collect(Collectors.joining(" or ")),
+                given.simpleString()));
       }
     }
     if (structure == null) {

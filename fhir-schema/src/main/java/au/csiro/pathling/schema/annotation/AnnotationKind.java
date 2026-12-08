@@ -92,6 +92,21 @@ public abstract class AnnotationKind {
   }
 
   /**
+   * Returns the types a stored schema may give a field of this kind (FR-007): the type it is stored
+   * at, and any type an earlier build stored it at that {@link #read} still widens to it.
+   *
+   * <p>By default only the stored type is accepted.
+   *
+   * @param field the field, one of {@link #getFields()}
+   * @return the accepted types, the stored type first
+   * @throws IllegalArgumentException if the field is not one of this kind's
+   */
+  @Nonnull
+  public List<DataType> getAcceptedStoredTypes(@Nonnull final String field) {
+    return List.of(getStoredType(field));
+  }
+
+  /**
    * Computes one annotation of this kind from one stored value of the element it annotates.
    *
    * <p>Every kind is a function of the value alone. A kind derived from a primitive's extensions
@@ -203,12 +218,12 @@ public abstract class AnnotationKind {
   /**
    * Takes an annotation, as applying the kind resolved it, as the engine reads it.
    *
-   * <p>The stored schema check refuses a known annotation stored at a type other than its kind's
-   * (FR-007), so a stored annotation reaches the engine at its kind's type, as a computed one does.
-   * No built-in kind converts it here. The engine applies this wherever it resolves the annotation,
-   * for one value and for all the values of a repeating element alike, so every reader of the kind
-   * sees the same type. The annotation step does not apply it, so that what it keeps is stored as
-   * it was found.
+   * <p>The stored schema check refuses a known annotation stored at a type its kind does not accept
+   * (FR-007), so a stored annotation reaches the engine at its kind's type, as a computed one does,
+   * or at a type an earlier build stored it at, which the kind widens here (R35). The engine
+   * applies this wherever it resolves the annotation, for one value and for all the values of a
+   * repeating element alike, so every reader of the kind sees the same type. The annotation step
+   * does not apply it, so that what it keeps is stored as it was found.
    *
    * <p>By default the annotation is taken as it was resolved.
    *

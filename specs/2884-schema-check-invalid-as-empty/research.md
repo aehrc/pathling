@@ -522,6 +522,12 @@ Regenerating the plan against the code raised these points.
   columns either: the engine assumed the encoders' schema, and Spark's coercion decided what happened.
   No production table carries annotations at another type. Detecting and refusing data that 10.x
   encoded is its own issue, #2922 (Identify the Parquet on FHIR layout with a versioned layout column).
+- **Exception** (owner, 2026-12-08): a stored annotation is trusted as stored, except a legacy
+  `__numeric` at `DECIMAL(38,6)`, which pre-release 11.0.0 builds wrote and internal test environments
+  still hold. The stored check accepts it beside `DECIMAL(38,8)`, naming both in its message, and
+  `DecimalNumericKind.read` widens it to `DECIMAL(38,8)`, null where it has more than 30 integer digits
+  (R29). `DecimalCollectionTest.anAnnotationStoredAtTheLegacyTypeIsWidenedToSystemDecimal` pins this. A
+  versioned layout marker (#2922) could later restrict it to data that marks itself as pre-release.
 
 ## R36. A field holding only `""` across a batch is absent (owner, 2026-12-04)
 

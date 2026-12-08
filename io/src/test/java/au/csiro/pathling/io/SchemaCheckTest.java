@@ -264,11 +264,17 @@ class SchemaCheckTest {
   @Test
   void storedSchemaChecksKnownAnnotationsAndIgnoresUnknownOnes() {
     assertLayoutPasses("Observation", StructType.fromDDL(ANNOTATED_OBSERVATION), true);
+    // A numeric annotation at the type pre-release builds stored it at is accepted (R35).
+    assertLayoutPasses(
+        "Observation",
+        StructType.fromDDL(ANNOTATED_OBSERVATION.replace("DECIMAL(38,8)", "DECIMAL(38,6)")),
+        true);
     assertLayoutFails(
         "Observation",
         NonConformantParquetFixtures.numericAnnotationAsString(TransformFixtures.spark()).schema(),
         true,
-        "Observation: valueQuantity._value.__numeric: expected decimal(38,8), found string");
+        "Observation: valueQuantity._value.__numeric: expected decimal(38,8) or decimal(38,6),"
+            + " found string");
     assertLayoutPasses(
         "Observation",
         NonConformantParquetFixtures.unknownAnnotation(TransformFixtures.spark()).schema(),
