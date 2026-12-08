@@ -451,7 +451,7 @@ primitive metadata stored and not stored (R31).
       extension-backed null gives 2 (FR-013, R31). `UnnestingSelection` and `RepeatSelection` need no
       change.
 
-- [ ] T056 [US5] Deduplicate by equality (R26, FR-015.3; owner, 2026-12-08): remove the stored-text
+- [x] T056 [US5] Deduplicate by equality (R26, FR-015.3; owner, 2026-12-08): remove the stored-text
       fallback from `TemporalComparator.dateKey` and `StoredDecimalComparator.deduplicationKey`, and the
       shared key of null values backed by metadata, so that a deduplication key is used only where it
       agrees with `=`, and an item that compares as empty is never a duplicate. Change the expectations

@@ -17,12 +17,10 @@
 package au.csiro.pathling.fhirpath.comparison;
 
 import au.csiro.pathling.fhirpath.column.StoredDecimal;
-import au.csiro.pathling.sql.SqlFunctions;
 import jakarta.annotation.Nonnull;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import org.apache.spark.sql.Column;
-import org.apache.spark.sql.functions;
 
 /**
  * The comparator of stored decimals, which are held as their text and numeric annotation (see
@@ -40,8 +38,7 @@ public final class StoredDecimalComparator implements ColumnComparator, ElementW
   private StoredDecimalComparator() {}
 
   /**
-   * Gets the singleton instance. The decimals without a value share one deduplication key, so that
-   * a deduplication keeps one of them, as it keeps one of every other primitive without a value.
+   * Gets the singleton instance.
    *
    * @return the instance
    */
@@ -83,25 +80,13 @@ public final class StoredDecimalComparator implements ColumnComparator, ElementW
   /**
    * {@inheritDoc}
    *
-   * <p>A decimal is keyed by its number. One whose number is null, an invalid value or one the
-   * System.Decimal cannot hold, is keyed by its stored text instead, in a field of its own, so that
-   * it never shares the key of a valid value (R26).
+   * <p>A decimal is keyed by its number. One whose number is null, an invalid value, one the
+   * System.Decimal cannot hold or one without a value, compares as empty, so it has no key and is
+   * never a duplicate (R26).
    */
   @Override
   @Nonnull
   public Optional<UnaryOperator<Column>> deduplicationKey() {
-    return Optional.of(
-        stored ->
-            SqlFunctions.let(
-                stored,
-                decimal ->
-                    SqlFunctions.let(
-                        StoredDecimal.number(decimal),
-                        number ->
-                            functions.struct(
-                                number.alias("number"),
-                                functions
-                                    .when(number.isNull(), StoredDecimal.text(decimal))
-                                    .alias("text")))));
+    return Optional.of(StoredDecimal::number);
   }
 }

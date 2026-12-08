@@ -24,7 +24,6 @@ import java.util.function.UnaryOperator;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import org.apache.spark.sql.Column;
-import org.apache.spark.sql.functions;
 
 /**
  * The comparator of primitives held with their id and extensions (see {@link StoredPrimitive}).
@@ -53,13 +52,9 @@ public final class StoredPrimitiveComparator implements ColumnComparator, Elemen
   @Override
   @Nonnull
   public Column equalsTo(@Nonnull final Column left, @Nonnull final Column right) {
-    // Two elements without a value are taken as equal, so that a deduplication by comparison keeps
-    // one of them, as a deduplication by key does. An operator compares System values, never these.
-    return functions
-        .when(
-            StoredPrimitive.valueOf(left).isNull().and(StoredPrimitive.valueOf(right).isNull()),
-            functions.lit(true))
-        .otherwise(system.equalsTo(StoredPrimitive.valueOf(left), StoredPrimitive.valueOf(right)));
+    // An element without a value compares as empty, so a deduplication never takes it as a
+    // duplicate (R26).
+    return system.equalsTo(StoredPrimitive.valueOf(left), StoredPrimitive.valueOf(right));
   }
 
   @Override
@@ -90,11 +85,10 @@ public final class StoredPrimitiveComparator implements ColumnComparator, Elemen
   @Nonnull
   public Optional<UnaryOperator<Column>> deduplicationKey() {
     // The key is the System comparator's key of the value, or the value itself where the System
-    // comparator uses SQL equality, held in a structure so that the elements without a value share
-    // one key and are kept once, as FHIRPath implementations keep them. Otherwise there is no key,
-    // and the values are compared.
+    // comparator uses SQL equality. An element without a value has no key, so it is never a
+    // duplicate (R26). Otherwise there is no key, and the values are compared.
     if (system.usesDefaultSqlEquality()) {
-      return Optional.of(primitive -> functions.struct(StoredPrimitive.valueOf(primitive)));
+      return Optional.of(StoredPrimitive::valueOf);
     }
     return system
         .deduplicationKey()

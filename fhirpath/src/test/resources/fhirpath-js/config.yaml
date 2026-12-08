@@ -173,6 +173,20 @@ excludeSet:
           repeat() in the filtering and projection exclusions.
         any:
           - "(1 year).combine(12 months).distinct()"
+      - title: "Expectations from fhirpath.js 3.16.4 for items with no value"
+        type: feature
+        id: "#2956"
+        outcome: failure
+        comment: |
+          The copied expectations come from fhirpath.js 3.16.4, which compared the values of
+          primitives only, so the given names with no value deduplicated to one. Pathling gives
+          the fhirpath.js 5.1.0 results, for a different reason: in 5.1.0 the two items differ in
+          their id and extensions, while in Pathling an item with no value compares as empty, so
+          it is never a duplicate. Whether a primitive's id and extensions should take part in
+          equality, as they do in fhirpath.js, is tracked in #2898.
+        any:
+          - "(Patient.name.given[0]).combine(Patient.name.given[3]).isDistinct()"
+          - "Patient.name.given.distinct().count()"
   - title: Filtering and projection exclusions
     glob: "fhirpath-js/cases/5.2_filtering_and_projection.yaml"
     exclude:
@@ -497,6 +511,20 @@ excludeSet:
           both values since the equality comparison returns NULL for incomparable quantities.
         any:
           - "(1 year | 12 months)"
+      - title: "Expectations from fhirpath.js 3.16.4 for items with no value"
+        type: feature
+        id: "#2956"
+        outcome: failure
+        comment: |
+          The copied expectations come from fhirpath.js 3.16.4, which compared the values of
+          primitives only, so the given names with no value deduplicated to one. Pathling gives
+          the fhirpath.js 5.1.0 results, for a different reason: in 5.1.0 the two items differ in
+          their id and extensions, while in Pathling an item with no value compares as empty, so
+          it is never a duplicate. Whether a primitive's id and extensions should take part in
+          equality, as they do in fhirpath.js, is tracked in #2898.
+        any:
+          - "(Patient.name.given[0] | Patient.name.given[3]).count()"
+          - "Patient.name.given[0].union(Patient.name.given[3]).count()"
   - title: FHIR R4 Exclusions
     glob: "fhirpath-js/cases/fhir-r4.yaml"
     exclude:

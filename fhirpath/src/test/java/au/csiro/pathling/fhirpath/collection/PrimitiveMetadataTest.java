@@ -370,7 +370,7 @@ class PrimitiveMetadataTest {
 
   /**
    * A repeating date, time and decimal without a value are elements too: they are counted, a
-   * deduplication keeps one of them, and they are output as nothing.
+   * deduplication keeps each of them, and they are output as nothing.
    */
   @Test
   void aRepeatingDateTimeOrDecimalWithoutAValue() {
@@ -380,17 +380,19 @@ class PrimitiveMetadataTest {
       assertThat(rows(data, request, "dosageInstruction.timing.event"))
           .isEqualTo("m1=ArraySeq(2020-01-01)");
       assertThat(rows(data, request, "dosageInstruction.timing.event.count()")).isEqualTo("m1=3");
+      // Items with no value compare as empty, so they are never duplicates. Comparing their
+      // metadata (#2898) would make items with matching metadata equal again.
       assertThat(rows(data, request, "dosageInstruction.timing.event.distinct().count()"))
-          .isEqualTo("m1=2");
+          .isEqualTo("m1=3");
       assertThat(rows(data, request, "dosageInstruction.timing.event.id"))
           .isEqualTo("m1=ArraySeq(a, b)");
       assertThat(
               rows(data, request, "dosageInstruction.timing.repeat.timeOfDay.distinct().count()"))
-          .isEqualTo("m1=2");
+          .isEqualTo("m1=3");
       assertThat(rows(data, sequence, "quality.roc.precision")).isEqualTo("s1=ArraySeq(0.5)");
       assertThat(rows(data, sequence, "quality.roc.precision.count()")).isEqualTo("s1=3");
       assertThat(rows(data, sequence, "quality.roc.precision.distinct().count()"))
-          .isEqualTo("s1=2");
+          .isEqualTo("s1=3");
       assertThat(rows(data, sequence, "(quality.roc.precision | 1.0).count()")).isEqualTo("s1=2");
     }
   }
@@ -580,9 +582,11 @@ class PrimitiveMetadataTest {
                 + NICKNAME
                 + ",true,null])], [Jo,n3,null],"
                 + " [Sue,null,null])");
-    // The elements without a value are kept once by a deduplication.
+    // Items with no value compare as empty, so they are never duplicates. Comparing their
+    // metadata (#2898) would make items with matching metadata equal again.
     assertThat(rows(unannotated, ResourceType.PATIENT, "(name.given | name.given).id"))
-        .isEqualTo("p1=ArraySeq(n2, n3) p2=ArraySeq(orphan) p3=ArraySeq() p4=ArraySeq(first)");
+        .isEqualTo(
+            "p1=ArraySeq(n2, n3) p2=ArraySeq(orphan, orphan) p3=ArraySeq() p4=ArraySeq(first)");
     assertThat(rows(unannotated, ResourceType.PATIENT, "name.given.distinct().id"))
         .isEqualTo("p1=ArraySeq(n2, n3) p2=ArraySeq(orphan) p3=ArraySeq() p4=ArraySeq(first)");
   }

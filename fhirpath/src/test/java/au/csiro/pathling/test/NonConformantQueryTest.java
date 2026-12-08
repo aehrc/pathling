@@ -469,33 +469,33 @@ class NonConformantQueryTest {
   }
 
   /**
-   * FR-015.3: deduplication keys an invalid value by its stored text, apart from the key of a valid
-   * value, and every null value backed by metadata by one shared key. Without the metadata the
-   * nulls are dropped.
+   * FR-015.3: deduplication is by equality, so an item that compares as empty, an invalid value or
+   * a null value backed by metadata, is never a duplicate, not even of an identical one. Without
+   * the metadata the nulls are dropped.
    */
   @Test
-  void deduplicationKeysAnInvalidValueByItsText() {
+  void deduplicationIsByEqualitySoAnInvalidValueIsNeverADuplicate() {
     assertThat(rows(dateArrays.get(true), ResourceType.OBSERVATION, events("distinct().count()")))
-        .startsWith("d1=4 ");
+        .startsWith("d1=6 ");
     assertThat(rows(dateArrays.get(false), ResourceType.OBSERVATION, events("distinct().count()")))
-        .startsWith("d1=3 ");
+        .startsWith("d1=4 ");
     for (final Dataset<Row> dates : dateArrays.values()) {
       assertThat(rows(dates, ResourceType.OBSERVATION, events("isDistinct()")))
-          .isEqualTo("d1=false d2=true d3=false");
+          .isEqualTo("d1=true d2=true d3=true");
       assertThat(rows(dates, ResourceType.OBSERVATION, events("distinct().count()")))
-          .endsWith(" d2=2 d3=2");
+          .endsWith(" d2=2 d3=3");
     }
     assertThat(
             rows(
                 dateArrays.get(true),
                 ResourceType.OBSERVATION,
                 "(effective.ofType(Timing).event | effective.ofType(Timing).event).count()"))
-        .isEqualTo("d1=4 d2=2 d3=2");
+        .isEqualTo("d1=11 d2=3 d3=5");
     assertObservations("component.value.ofType(Quantity).value.distinct().count()", "o5=2");
     assertObservations("component.value.ofType(Quantity).value.isDistinct()", "o5=true");
     assertObservations(
         "(component.value.ofType(Quantity).value | component.value.ofType(Quantity).value).count()",
-        "o5=2");
+        "o5=3");
     final Dataset<Row> times =
         table(
             "times",
@@ -506,65 +506,80 @@ class NonConformantQueryTest {
     assertThat(
             rows(
                 times, ResourceType.OBSERVATION, "component.value.ofType(time).distinct().count()"))
-        .isEqualTo("t1=3");
+        .isEqualTo("t1=4");
     assertThat(rows(times, ResourceType.OBSERVATION, "component.value.ofType(time).isDistinct()"))
-        .isEqualTo("t1=false");
+        .isEqualTo("t1=true");
     assertThat(
             rows(
                 times,
                 ResourceType.OBSERVATION,
                 "(component.value.ofType(time) | component.value.ofType(time)).count()"))
-        .isEqualTo("t1=3");
+        .isEqualTo("t1=7");
   }
 
   /**
-   * FR-015.3: invalid decimals with the same text are one value, and those with different texts are
-   * not, in an array and where a singular one is combined with another.
+   * FR-015.3: invalid decimals are never duplicates, whatever their texts, in an array and where a
+   * singular one is combined with another, with annotations and without them.
    */
   @Test
-  void deduplicationKeysAnInvalidDecimalByItsText() {
-    final Dataset<Row> decimals =
-        table(
-            "decimalTexts",
-            "valueQuantity STRUCT<value: STRING>, component ARRAY<STRUCT<valueQuantity:"
-                + " STRUCT<value: STRING>>>",
-            "{\"resourceType\": \"Observation\", \"id\": \"x1\", \"valueQuantity\": {\"value\":"
-                + " \"abc\"}, \"component\": [{\"valueQuantity\": {\"value\": \"abc\"}},"
-                + " {\"valueQuantity\": {\"value\": \"abc\"}}, {\"valueQuantity\": {\"value\":"
-                + " \"xyz\"}}, {\"valueQuantity\": {\"value\": \"1.5\"}}]}");
-    final String components = "component.value.ofType(Quantity).value";
-    assertThat(rows(decimals, ResourceType.OBSERVATION, components + ".distinct().count()"))
-        .isEqualTo("x1=3");
-    assertThat(rows(decimals, ResourceType.OBSERVATION, components + ".isDistinct()"))
-        .isEqualTo("x1=false");
-    assertThat(
-            rows(
-                decimals,
-                ResourceType.OBSERVATION,
-                "(" + components + " | " + components + ").count()"))
-        .isEqualTo("x1=3");
-    assertThat(
-            rows(
-                decimals,
-                ResourceType.OBSERVATION,
-                "(value.ofType(Quantity).value |"
-                    + " component[2].value.ofType(Quantity).value).count()"))
-        .isEqualTo("x1=2");
-    assertThat(
-            rows(
-                decimals,
-                ResourceType.OBSERVATION,
-                "(value.ofType(Quantity).value |"
-                    + " component[0].value.ofType(Quantity).value).count()"))
-        .isEqualTo("x1=1");
+  void anInvalidDecimalIsNeverADuplicate() {
+    for (final boolean annotated : List.of(false, true)) {
+      final String value =
+          annotated
+              ? "STRUCT<value: STRING, _value: STRUCT<__numeric: DECIMAL(38,8)>>"
+              : "STRUCT<value: STRING>";
+      final Dataset<Row> decimals =
+          table(
+              "decimalTexts" + annotated,
+              "valueQuantity " + value + ", component ARRAY<STRUCT<valueQuantity: " + value + ">>",
+              "{\"resourceType\": \"Observation\", \"id\": \"x1\", \"valueQuantity\": {\"value\":"
+                  + " \"abc\"}, \"component\": [{\"valueQuantity\": {\"value\": \"abc\"}},"
+                  + " {\"valueQuantity\": {\"value\": \"abc\"}}, {\"valueQuantity\": {\"value\":"
+                  + " \"xyz\"}}, {\"valueQuantity\": {\"value\": \"1.5\", \"_value\":"
+                  + " {\"__numeric\": 1.5}}}]}",
+              "{\"resourceType\": \"Observation\", \"id\": \"x2\", \"component\":"
+                  + " [{\"valueQuantity\": {\"value\": \"abc\"}}, {\"valueQuantity\":"
+                  + " {\"value\": \"abc\"}}]}");
+      final String components = "component.value.ofType(Quantity).value";
+      final String variant = "annotated=" + annotated;
+      assertThat(rows(decimals, ResourceType.OBSERVATION, components + ".distinct().count()"))
+          .as(variant)
+          .isEqualTo("x1=4 x2=2");
+      assertThat(rows(decimals, ResourceType.OBSERVATION, components + ".isDistinct()"))
+          .as(variant)
+          .isEqualTo("x1=true x2=true");
+      assertThat(
+              rows(
+                  decimals,
+                  ResourceType.OBSERVATION,
+                  "(" + components + " | " + components + ").count()"))
+          .as(variant)
+          .isEqualTo("x1=7 x2=4");
+      assertThat(
+              rows(
+                  decimals,
+                  ResourceType.OBSERVATION,
+                  "(value.ofType(Quantity).value |"
+                      + " component[2].value.ofType(Quantity).value).count()"))
+          .as(variant)
+          .isEqualTo("x1=2 x2=0");
+      assertThat(
+              rows(
+                  decimals,
+                  ResourceType.OBSERVATION,
+                  "(value.ofType(Quantity).value |"
+                      + " component[0].value.ofType(Quantity).value).count()"))
+          .as(variant)
+          .isEqualTo("x1=2 x2=1");
+    }
   }
 
   /**
-   * FR-015.3: invalid timed dates with different texts are different values, in an array and where
-   * a singular one is combined with another, and neither shares the key of a valid timed date.
+   * FR-015.3: invalid timed dates are never duplicates, whatever their texts, in an array and where
+   * a singular one is combined with another, and a valid timed date is kept once.
    */
   @Test
-  void deduplicationKeysAnInvalidTimedDateByItsText() {
+  void anInvalidTimedDateIsNeverADuplicate() {
     final Dataset<Row> dates =
         table(
             "timedDateTexts",
@@ -583,7 +598,7 @@ class NonConformantQueryTest {
                 dates,
                 ResourceType.OBSERVATION,
                 "(" + components + " | " + components + ").count()"))
-        .isEqualTo("x1=3");
+        .isEqualTo("x1=5");
     assertThat(
             rows(
                 dates,
@@ -595,7 +610,7 @@ class NonConformantQueryTest {
                 dates,
                 ResourceType.OBSERVATION,
                 "(effective.ofType(dateTime) | component[0].value.ofType(dateTime)).count()"))
-        .isEqualTo("x1=1");
+        .isEqualTo("x1=2");
   }
 
   /**
