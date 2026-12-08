@@ -224,6 +224,37 @@ class AnnotatorTest {
         annotated.selectExpr("effectiveTiming._event." + START).first().<String>getList(0));
   }
 
+  /**
+   * FR-014: a repeating primitive is paired with its groups over the longer of the two, so a group
+   * beyond the last value is kept, with the annotations of a primitive without a value.
+   */
+  @Test
+  void pairsTheValuesWithTheGroupsOverTheLongerOfThem() {
+    final Dataset<Row> annotated =
+        annotate(
+            "Observation",
+            TransformFixtures.metadataReader()
+                .json()
+                .read(
+                    "Observation",
+                    TransformFixtures.spark()
+                        .createDataset(
+                            List.of(
+                                "{\"resourceType\":\"Observation\",\"id\":\"o1\","
+                                    + "\"status\":\"final\",\"code\":{\"text\":\"x\"},"
+                                    + "\"effectiveTiming\":{\"event\":[\"2020\"],"
+                                    + "\"_event\":[null,{\"id\":\"e1\"}]}}"),
+                            Encoders.STRING())),
+            SchemaConfiguration.builder().build());
+
+    final Row groups =
+        annotated
+            .selectExpr("effectiveTiming._event.id", "effectiveTiming._event." + START)
+            .first();
+    assertEquals(Arrays.asList(null, "e1"), groups.getList(0));
+    assertEquals(Arrays.asList("2020<", null), groups.getList(1));
+  }
+
   @Test
   void readsAPresentAnnotationAndComputesAnAbsentOneWhenFilling() {
     final Dataset<Row> stored = storedRange(read("Observation", OBSERVATION));

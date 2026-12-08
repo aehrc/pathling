@@ -391,7 +391,7 @@ primitive metadata stored and not stored (R31).
       `("g1", "Bob", 1)`, while a `collection: true` column over `name.given` gives `["Bob"]` and a column
       over `name.given.count()` gives 2, all as today. With metadata not stored, the same `forEach` gives
       one row, `(NULL, "Bob", 0)`. The data is built as in T036 (FR-013, FR-017a; owner approval).
-- [ ] T038 [US4] Test that ingest stores null positions of primitive and complex arrays as received,
+- [x] T038 [US4] Test that ingest stores null positions of primitive and complex arrays as received,
       for the engine to drop, US4 scenario 5, and US1 scenario 6 (an item with no value and its extension
       with metadata stored, absent without), in `io/…/io/NonConformantIngestTest.java` and
       `io/…/io/AnnotatorTest.java` (FR-013, FR-014).
@@ -415,7 +415,7 @@ primitive metadata stored and not stored (R31).
       `cast(DataTypes.DoubleType)`, and only element writing marks the text; the `MARKED_DECIMAL` pattern
       (`ResourceTransformer.java:100`), `-?[0-9][0-9.eE+-]*`, misses `+1`, ` 1.5` and `abc`, leaving the
       `{"$decimal$": "…"}` marker in the output.
-- [ ] T041 [US4] Pair over the longer of the values and the groups in `Annotator.repeatingGroup`
+- [x] T041 [US4] Pair over the longer of the values and the groups in `Annotator.repeatingGroup`
       (`io/…/io/Annotator.java`) (FR-014). Ingest does not pad the stored value array beside longer
       groups: the engine already pairs over the longer of the two, `arrays_zip` padding the values with
       nulls (`encoders/src/main/scala/au/csiro/pathling/sql/ResolveOrNone.scala:41` and `:88`).

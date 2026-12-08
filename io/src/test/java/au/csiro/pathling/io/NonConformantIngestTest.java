@@ -33,6 +33,8 @@ import java.math.BigDecimal;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
@@ -258,6 +260,72 @@ class NonConformantIngestTest {
     assertNotNull(patients.get(1).get(0));
   }
 
+  /**
+   * FR-013: ingest stores the null positions of primitive and complex arrays as received, for the
+   * engine to drop.
+   */
+  @Test
+  void nullPositionsAreStoredAsReceived() throws Exception {
+    final Row complex =
+        ingest("values/complex-null-positions.ndjson", "Patient")
+            .selectExpr("name", "maritalStatus.coding", "contact[0].telecom")
+            .first();
+    final Row primitive =
+        ingest("values/given-null-position.ndjson", "Patient").selectExpr("name[0].given").first();
+
+    assertEquals(2, complex.getList(0).size());
+    assertNull(complex.getList(0).get(1));
+    assertEquals(2, complex.getList(1).size());
+    assertNull(complex.getList(1).get(1));
+    assertEquals(2, complex.getList(2).size());
+    assertNull(complex.getList(2).get(1));
+    assertEquals(Arrays.asList("Ann", null, "Peter"), primitive.getList(0));
+  }
+
+  /**
+   * US4 scenario 5: with primitive metadata stored, every group holding an id or extensions is kept
+   * at its position, where there are more groups than values and where there are no values.
+   */
+  @Test
+  void everyGroupWithContentIsKeptBesideFewerValues() {
+    final List<Row> names =
+        annotatedWithMetadata("Patient", "values/given-more-groups.ndjson")
+            .orderBy("id")
+            .selectExpr(
+                "name[0]._given.id",
+                "transform(name[0]._given, group -> group.extension[0].valueString)")
+            .collectAsList();
+
+    assertEquals(Arrays.asList(null, "g1", null), names.get(0).getList(0));
+    assertEquals(Arrays.asList(null, null, "withheld"), names.get(0).getList(1));
+    assertEquals(List.of("g0"), names.get(1).getList(0));
+  }
+
+  /**
+   * US1 scenario 6: a score that is only null beside its extension is kept as an item with no value
+   * and its extension where primitive metadata is stored, and is absent where it is not.
+   */
+  @Test
+  void aNullScoreBesideItsExtensionIsKeptOnlyWithMetadata() {
+    final Row withMetadata =
+        annotatedWithMetadata("MolecularSequence", "empty/roc-score-null-with-extension.ndjson")
+            .orderBy("id")
+            .selectExpr("quality[0].roc.score", "quality[0].roc._score[0].extension[0].valueString")
+            .first();
+    final Dataset<Row> without =
+        annotated(
+            "MolecularSequence",
+            ingestUnchecked("empty/roc-score-null-with-extension.ndjson", "MolecularSequence"));
+
+    assertEquals(Collections.singletonList(null), withMetadata.getList(0));
+    assertEquals("withheld", withMetadata.getString(1));
+    assertEquals(
+        List.of(
+            "{\"resourceType\":\"MolecularSequence\",\"id\":\"m1\",\"coordinateSystem\":0,"
+                + "\"quality\":[{\"type\":\"snp\",\"roc\":{}}]}"),
+        without.orderBy("id").limit(1).toJSON().collectAsList());
+  }
+
   /** FR-018: ingesting the corpus logs nothing about its content. */
   @Test
   void ingestLogsNothingAboutTheContent() {
@@ -419,6 +487,17 @@ class NonConformantIngestTest {
     return file.endsWith(".xml")
         ? reader.xml().read(resourceType, corpus(file))
         : reader.json().read(resourceType, corpus(file));
+  }
+
+  /** Reads a file of the corpus without a defined schema or primitive metadata. */
+  @Nonnull
+  private static Dataset<Row> ingestUnchecked(
+      @Nonnull final String file, @Nonnull final String resourceType) {
+    try {
+      return ingest(file, resourceType);
+    } catch (final IOException | URISyntaxException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   /** A file of the corpus as ingest stores it with primitive metadata and every annotation. */
