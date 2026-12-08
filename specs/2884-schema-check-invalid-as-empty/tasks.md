@@ -18,7 +18,7 @@ expectations need owner approval before they are committed; those tasks say "own
 | 1a  | Setup, foundation, and US1's `SchemaCheck` from schemas | T002–T006, T010, T011, T051     | —          |
 | 1b  | US1: the check in every reader and source               | T007–T009, T012–T016, T052–T055 | PR 1a      |
 | 2   | US5 (invalid values are elements)                       | T017–T024, T026–T031, T033      | PR 1b      |
-| 3   | US3 and US4 (values and null positions)                 | T034–T038, T040–T043            | PR 2       |
+| 3   | US3 and US4 (values and null positions)                 | T034–T038, T040–T043, T056      | PR 2       |
 | 4   | US2 (documentation) and the final phase                 | T044–T050                       | PR 3       |
 
 Each PR targets `release/11.0.0` from a branch off `issue/2884`. A PR is split if it would change more
@@ -256,7 +256,7 @@ of its T024 and T025, and its moved lines of T049.
       `convertsToDateTime()` of an invalid date, `toInteger()` and `toQuantity()` of an invalid decimal,
       and the rest of the `toX()` family. Assert also the answer a stored annotation that is null beside a
       valid date, or that disagrees with it, implies (FR-012, FR-015, FR-016, SC-004; owner approval).
-- [x] T022 [US5] Test `distinct()`, `isDistinct()` and `union` (invalid values keyed by stored text, and
+- [x] T022 [US5] _(Its deduplication expectations change in T056.)_ Test `distinct()`, `isDistinct()` and `union` (invalid values keyed by stored text, and
       null values backed by metadata by one key: `distinct().count()` of the stored values
       `2020-13-45`, `2020-13-45`, `abc`, null, null and `2020-01-01` is 4 where both nulls carry
       extensions and metadata is stored, and 3 without the metadata), `intersect` and `exclude` (an
@@ -322,7 +322,7 @@ of its T024 and T025, and its moved lines of T049.
       `ValidationLogic.java`, and `DecimalCollection.java`, `DateCollection.java`,
       `DateTimeCollection.java` and `TimeCollection.java` in `fhirpath/…/fhirpath/collection/`
       (FR-015.1).
-- [x] T030 [US5] Key an invalid value by its stored text in deduplication (R26): a timed date whose bounds
+- [x] T030 [US5] _(Superseded by T056.)_ Key an invalid value by its stored text in deduplication (R26): a timed date whose bounds
       are null falls back to its text in `TemporalComparator.dateKey` (an untimed date is keyed by text
       already), and a decimal whose number is null falls back to its text in
       `StoredDecimalComparator.deduplicationKey`, each kept apart from a valid value's key, in
@@ -451,6 +451,15 @@ primitive metadata stored and not stored (R31).
       extension-backed null gives 2 (FR-013, R31). `UnnestingSelection` and `RepeatSelection` need no
       change.
 
+- [ ] T056 [US5] Deduplicate by equality (R26, FR-015.3; owner, 2026-12-08): remove the stored-text
+      fallback from `TemporalComparator.dateKey` and `StoredDecimalComparator.deduplicationKey`, and the
+      shared key of null values backed by metadata, so that a deduplication key is used only where it
+      agrees with `=`, and an item that compares as empty is never a duplicate. Change the expectations
+      T022 set: `distinct().count()` of the stored values `2020-13-45`, `2020-13-45`, `abc`, null, null and
+      `2020-01-01` is 6 with metadata stored and 4 without, and `[abc, abc]` gives `distinct().count()` 2
+      and `isDistinct()` true, over unannotated and annotated data (owner approval given). Supersedes T030.
+      Closes #3087 as intended behaviour.
+
 **Checkpoint**: US3 and US4 complete. Null positions are dropped at every level, and a null value backed
 by metadata is an item exactly where the metadata is stored.
 
@@ -469,7 +478,9 @@ by metadata is an item exactly where the metadata is stored.
       tool (FR-006); a defined schema that is not a PoF schema refused, contrasted with the silent drop of
       content a defined schema has no field for (#2881's moved T049 lines); canonicalising to remove
       undescribed fields; decimals under a defined schema; invalid values and decimals beyond
-      `DECIMAL(38,6)`; null positions, by the three rules of FR-013 with the worked examples FR-021
+      `DECIMAL(38,6)`, including that they count towards cardinality before a single item converts
+      (FR-012), are left out where combined with a computed value (R38), and are never duplicates
+      (FR-015.3); null positions, by the three rules of FR-013 with the worked examples FR-021
       lists, including that positions depend on whether the stored data carries the metadata; SQL on
       FHIR columns, which leave out invalid values and decimals beyond `DECIMAL(38,6)` (R29) and give any
       other valid stored decimal as its stored text, including the text JSON ingest stores through a

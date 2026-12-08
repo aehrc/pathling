@@ -140,7 +140,7 @@ fhirpath/src/main/java/au/csiro/pathling/
 ├── fhirpath/column/ResourceRepresentation.java  # traverseStored drops the nulls isElement filtered.
 ├── fhirpath/column/ColumnRepresentation.java  # traverseExtension and traverseChoice drop their nulls.
 ├── fhirpath/column/SystemDateTime.java  # tryFromText moves to the merged bounds (T026).
-├── fhirpath/comparison/TemporalComparator.java, StoredDecimalComparator.java  # Invalid values keyed by text.
+├── fhirpath/comparison/TemporalComparator.java, StoredDecimalComparator.java  # Deduplication by equality (R26).
 ├── fhirpath/function/provider/ConversionLogic.java, ValidationLogic.java
 ├── fhirpath/collection/DecimalCollection.java    # toString and SQL on FHIR output.
 ├── fhirpath/collection/DateCollection.java, DateTimeCollection.java, TimeCollection.java  # toString of an invalid value.
