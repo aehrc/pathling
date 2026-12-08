@@ -429,26 +429,36 @@ class SchemaCheckTest {
   }
 
   @Test
-  void inferredJsonFailsAFieldTheDefinitionsDoNotDescribe() {
-    assertInferredJsonFails(
-        "Patient",
-        "resourceType STRING, nickname BIGINT",
-        "Patient: nickname: expected no field (not described by the definitions), found bigint");
-    assertInferredJsonFails(
-        "Patient",
-        "resourceType STRING, name ARRAY<STRUCT<family: STRING, note: STRUCT<text: BIGINT>>>",
-        "Patient: name.note: expected no field (not described by the definitions), found a"
-            + " structure");
-    assertInferredJsonFails(
-        "Patient",
-        "resourceType STRING, _birthDate STRUCT<id: STRING, note: STRING>",
-        "Patient: _birthDate.note: expected no field (not described by the definitions), found"
-            + " string");
-    // A key differing only in case from an element is not the element.
+  void inferredJsonDropsFieldsTheDefinitionsDoNotDescribe() {
+    final SchemaWalk walk = SchemaWalk.inferredJson(resource("Patient"));
+
+    walk.walk(
+        StructType.fromDDL(
+            "resourceType STRING, nickname BIGINT, _rescued_data STRING,"
+                + " contained ARRAY<STRUCT<resourceType: STRING>>,"
+                + " name ARRAY<STRUCT<family: STRING, note: STRUCT<text: BIGINT>>>,"
+                + " _birthDate STRUCT<id: STRING, __start: BIGINT, note: STRING>"));
+
+    // Contained resources and annotations are dropped without a record.
+    assertEquals(
+        List.of("nickname", "_rescued_data", "name.note", "_birthDate.note"), walk.dropped());
+  }
+
+  @Test
+  void inferredJsonFailsAFieldWhoseNameDiffersOnlyInCaseFromAnElement() {
     assertInferredJsonFails(
         "Patient",
         "resourceType STRING, Gender BIGINT, gender STRING",
-        "Patient: Gender: expected no field (not described by the definitions), found bigint");
+        "Patient: Gender: expected no field (differs only in case from gender), found bigint");
+    assertInferredJsonFails(
+        "Patient",
+        "resourceType STRING, name ARRAY<STRUCT<Family: STRING>>",
+        "Patient: name.Family: expected no field (differs only in case from family), found"
+            + " string");
+    assertInferredJsonFails(
+        "Patient",
+        "resourceType STRING, _birthDate STRUCT<ID: STRING>",
+        "Patient: _birthDate.ID: expected no field (differs only in case from id), found string");
   }
 
   @Test
@@ -492,25 +502,38 @@ class SchemaCheckTest {
   }
 
   @Test
-  void inferredXmlFailsAnElementOrAttributeTheDefinitionsDoNotDescribe() {
+  void inferredXmlDropsElementsAndAttributesTheDefinitionsDoNotDescribe() {
+    assertEquals(
+        List.of("favouriteColour", "name.family.baz", "name.nickname", "name.bar", "gender.foo"),
+        SchemaWalk.walkXml(
+            resource("Patient"),
+            StructType.fromDDL(
+                "_xmlns STRING, favouriteColour STRUCT<_value: STRING>,"
+                    + " name STRUCT<family: STRUCT<_value: STRING, baz: STRING>,"
+                    + " nickname STRUCT<_value: STRING>, _bar: STRING>,"
+                    + " gender STRUCT<_value: STRING, _foo: STRING>")));
+  }
+
+  @Test
+  void inferredXmlFailsAnElementOrAttributeWhoseNameDiffersOnlyInCaseFromOneDefined() {
     assertInferredXmlFails(
         "Patient",
-        "_xmlns STRING, favouriteColour STRUCT<_value: STRING>",
-        "Patient: favouriteColour: expected no field (not described by the definitions), found"
-            + " a structure");
-    assertInferredXmlFails(
-        "Patient",
-        "name STRUCT<family: STRUCT<_value: STRING>, nickname STRUCT<_value: STRING>>",
-        "Patient: name.nickname: expected no field (not described by the definitions), found a"
+        "Gender STRUCT<_value: STRING>",
+        "Patient: Gender: expected no field (differs only in case from gender), found a"
             + " structure");
     assertInferredXmlFails(
         "Patient",
-        "gender STRUCT<_value: STRING, _foo: STRING>",
-        "Patient: gender.foo: expected no field (not described by the definitions), found text");
+        "name STRUCT<Family: STRUCT<_value: STRING>>",
+        "Patient: name.Family: expected no field (differs only in case from family), found a"
+            + " structure");
     assertInferredXmlFails(
         "Patient",
-        "name STRUCT<_foo: STRING, family: STRUCT<_value: STRING>>",
-        "Patient: name.foo: expected no field (not described by the definitions), found text");
+        "gender STRUCT<_Value: STRING>",
+        "Patient: gender.Value: expected no field (differs only in case from value), found text");
+    assertInferredXmlFails(
+        "Patient",
+        "name STRUCT<_ID: STRING>",
+        "Patient: name.ID: expected no field (differs only in case from id), found text");
   }
 
   @Test

@@ -176,36 +176,54 @@ class PrimitiveMetadataTransformTest {
   }
 
   /**
-   * A group's content is checked against its own shape before anything is stored: a field that is
-   * neither an id nor an extension fails the schema check (FR-006, R40), as does an id the source
-   * typed as a number (FR-004).
+   * A group's content is checked against its own shape, without a finding (FR-018): what is not an
+   * id or an extension is not stored. An id the source typed as a number fails the schema check
+   * before anything is stored (FR-004).
    */
   @Test
   void storesOnlyTheIdAndExtensionsOfAGroup(@TempDir @Nonnull final Path directory) {
-    final NonConformantSchemaException bogus =
-        assertThrows(
-            NonConformantSchemaException.class,
-            () ->
-                storing(
-                    "Patient",
-                    directory.resolve("bogus"),
-                    "{\"resourceType\":\"Patient\",\"id\":\"1\",\"_birthDate\":{\"bogus\":1}}"));
-    final NonConformantSchemaException numeric =
-        assertThrows(
-            NonConformantSchemaException.class,
-            () ->
-                storing(
-                    "Patient",
-                    directory.resolve("numeric"),
-                    "{\"resourceType\":\"Patient\",\"id\":\"1\",\"_birthDate\":{\"id\":5}}"));
+    final Dataset<Row> bogus =
+        storing(
+            "Patient",
+            directory.resolve("bogus"),
+            "{\"resourceType\":\"Patient\",\"id\":\"1\",\"_birthDate\":{\"bogus\":1}}");
+    final Path numeric = directory.resolve("numeric");
 
-    assertEquals(
-        "Patient: _birthDate.bogus: expected no field (not described by the definitions), found"
-            + " bigint",
-        bogus.getMessage());
+    assertTrue(groups(bogus.schema()).isEmpty(), "a group holding neither is not stored");
+    assertTrue(
+        bogus.selectExpr("birthDate is null").first().getBoolean(0),
+        "the primitive is stored as a typed null all the same");
+    final NonConformantSchemaException error =
+        assertThrows(
+            NonConformantSchemaException.class,
+            () ->
+                storing(
+                    "Patient",
+                    numeric,
+                    "{\"resourceType\":\"Patient\",\"id\":\"1\",\"_birthDate\":{\"id\":5,\"bogus\":1}}"));
     assertEquals(
         "Patient: _birthDate.id: expected string (inferred as string), found bigint",
-        numeric.getMessage());
+        error.getMessage());
+  }
+
+  /**
+   * Groups of a repeating primitive holding neither an id nor extensions are not stored, and the
+   * primitive takes no positional nulls for them, so nothing of it is written (FR-019).
+   */
+  @Test
+  void storesNoPositionalNullsForGroupsHoldingNeither(@TempDir @Nonnull final Path directory) {
+    final Dataset<Row> stored =
+        storing(
+            "Patient",
+            directory,
+            "{\"resourceType\":\"Patient\",\"id\":\"1\","
+                + "\"name\":[{\"family\":\"Smith\",\"_given\":[{\"fhir_comments\":\"x\"}]}]}");
+
+    assertTrue(groups(stored.schema()).isEmpty(), "a group holding neither is not stored");
+    assertTrue(stored.selectExpr("name[0].given is null").first().getBoolean(0));
+    assertJsonEquals(
+        "{\"resourceType\":\"Patient\",\"id\":\"1\",\"name\":[{\"family\":\"Smith\"}]}",
+        json("Patient", stored));
   }
 
   /**
