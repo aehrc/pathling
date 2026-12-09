@@ -47,6 +47,11 @@ write_if_changed() {
   fi
 }
 
+# Spark's Ivy needs both its cache and its jars directory to exist: without the jars directory it
+# fails to retrieve some packages from the local repository, and the Python and R tests end with
+# JAVA_GATEWAY_EXITED.
+mkdir -p "$state/ivy/cache" "$state/ivy/jars"
+
 # The configuration that Spark would otherwise use, if one is set. A directory that does not exist
 # is ignored, as Spark ignores it, and so is this script's own, which a nested run would see.
 mkdir -p "$conf"
