@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(/fhirpath/src/test/resources/fhirpath-js/cases/**)",
+      "Edit(/fhirpath/src/test/resources/fhirpath-js/resources/**)",
+      "Edit(/sql-on-fhir/**)"
+    ]
+  }
+}

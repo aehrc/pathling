@@ -129,6 +129,43 @@ jobs:
           echo "affected=${affected[*]}" >> "${GITHUB_OUTPUT}"
           cat "${GITHUB_OUTPUT}"
 
+  # Checks the pull request against .github/protected-paths.yml, read from the base branch so that a
+  # pull request cannot loosen the rules that judge it. Frozen changes fail; the others are listed
+  # for review. It runs on every pull request, so it does not depend on detect-changes.
+  protected-paths:
+    name: Check protected paths
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check protected paths
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          config=$(git show "origin/${BASE_REF}:.github/protected-paths.yml" 2>/dev/null) || {
+            echo "No .github/protected-paths.yml on ${BASE_REF}; nothing to check." >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          }
+          status=0
+          for level in frozen ask-first review-at-merge; do
+            mapfile -t patterns < <(yq ".\"${level}\"[]" <<< "${config}")
+            [ ${#patterns[@]} -eq 0 ] && continue
+            changed=$(git diff --name-only "origin/${BASE_REF}...HEAD" -- "${patterns[@]/#/:(glob)}")
+            [ -z "${changed}" ] && continue
+            { echo "### ${level}"; echo '```'; echo "${changed}"; echo '```'; } >> "${GITHUB_STEP_SUMMARY}"
+            if [ "${level}" = frozen ]; then
+              echo "::error::Frozen paths changed; see .github/protected-paths.yml."
+              echo "${changed}"
+              status=1
+            fi
+          done
+          exit "${status}"
+
   # The suites are selected from a module graph that is read from the POMs without Maven. This
   # checks the selection against Maven, alongside the suites rather than ahead of them, so that it
   # adds nothing to the time that they take.
