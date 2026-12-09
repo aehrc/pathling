@@ -1,0 +1,25 @@
+# Which files may change, and how. CI checks every pull request against the copy of this file on
+# the base branch (see the "Check protected paths" job in workflows/test.yml), and
+# .claude/CLAUDE.md and CONTRIBUTING.md ("Protected test files") refer to it.
+#
+# The frozen paths are repeated as deny rules in .claude/settings.json. Keep the two in step.
+
+# Never change these. Change how a conformance case is treated with an exclusion instead (see the
+# pathling-yaml-exclusions skill), and ask the owner if that is not enough. They change only through
+# an upstream sync.
+frozen:
+  - fhirpath/src/test/resources/fhirpath-js/cases/**
+  - fhirpath/src/test/resources/fhirpath-js/resources/**
+  - sql-on-fhir
+
+# Get the owner's approval for the specific change before making it.
+ask-first:
+  - fhirpath/src/test/resources/fhirpath-js/config.yaml
+  - fhirpath/src/test/resources/fhirpath-ptl/**
+  - fhirpath/src/test/resources/viewTests/**
+  - .github/**
+  - .claude/settings.json
+
+# Change freely, but list modified or deleted tests in the pull request description.
+review-at-merge:
+  - fhirpath/src/test/java/**
