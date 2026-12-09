@@ -48,7 +48,7 @@ on any route and whatever the session's `spark.sql.caseSensitive`. A JSON read
 with a defined schema drops keys the schema lacks without a warning, until
 [#3099](https://github.com/aehrc/pathling/issues/3099) detects them.
 
-Pathling's output is valid FHIR JSON wherever it reads: an invalid value is
+Pathling's output is valid FHIR JSON whatever it reads: an invalid value is
 written as absent, never as invalid JSON, so Pathling can read back what it
 writes. A stored decimal whose text is not a valid number is left out of the
 JSON written, its `_x` id and extensions kept and its position in an array
