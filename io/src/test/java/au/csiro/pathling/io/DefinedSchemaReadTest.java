@@ -427,18 +427,13 @@ class DefinedSchemaReadTest {
     final int jobs =
         JobCountingListener.jobsRunBy(
             TransformFixtures.spark().sparkContext(),
-            () ->
-                error[0] =
-                    assertThrows(
-                        NonConformantSchemaException.class,
-                        () ->
-                            read(
-                                route,
-                                TransformFixtures.fhirReader(),
-                                "Patient",
-                                PATIENT_JSON,
-                                PATIENT_XML,
-                                schema)));
+            () -> {
+              final FhirReader reader = TransformFixtures.fhirReader();
+              error[0] =
+                  assertThrows(
+                      NonConformantSchemaException.class,
+                      () -> read(route, reader, "Patient", PATIENT_JSON, PATIENT_XML, schema));
+            });
 
     assertEquals(message, error[0].getMessage());
     assertEquals(0, jobs);

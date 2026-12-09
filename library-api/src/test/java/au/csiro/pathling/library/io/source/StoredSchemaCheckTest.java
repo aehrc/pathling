@@ -124,10 +124,11 @@ class StoredSchemaCheckTest {
       final boolean schemaSet,
       @Nonnull final Function<SparkSession, Dataset<Row>> stored,
       @Nonnull final String message) {
+    final Dataset<Row> patients = stored.apply(spark);
+
     final NonConformantSchemaException error =
         assertThrows(
-            NonConformantSchemaException.class,
-            () -> read(kind, schemaSet, PATIENT, stored.apply(spark)));
+            NonConformantSchemaException.class, () -> read(kind, schemaSet, PATIENT, patients));
 
     assertEquals(message, error.getMessage());
   }
@@ -348,7 +349,7 @@ class StoredSchemaCheckTest {
 
     assertEquals(1, source.read(OBSERVATION).count());
     final NonConformantSchemaException error =
-        assertThrows(NonConformantSchemaException.class, () -> source.read(PATIENT).count());
+        assertThrows(NonConformantSchemaException.class, () -> source.read(PATIENT));
     assertEquals(
         "Patient: multipleBirthInteger: expected integer (inferred as bigint), found string",
         error.getMessage());
