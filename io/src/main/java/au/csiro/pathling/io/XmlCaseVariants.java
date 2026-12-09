@@ -191,14 +191,14 @@ final class XmlCaseVariants implements Serializable {
   @Nonnull
   private Map<QualifiedAttribute, String> keptAttributes(
       @Nonnull final Map<QualifiedAttribute, String> attributes) {
-    final Map<QualifiedAttribute, String> kept = new LinkedHashMap<>();
+    final Map<QualifiedAttribute, String> retained = new LinkedHashMap<>();
     attributes.forEach(
         (attribute, value) -> {
           if (!isVariant(XmlIngestShape.ATTRIBUTE + attribute.qualifiedName())) {
-            kept.put(attribute, value);
+            retained.put(attribute, value);
           }
         });
-    return kept;
+    return retained;
   }
 
   /** Copies text to a writer where it is within the root; text outside it is not content. */
