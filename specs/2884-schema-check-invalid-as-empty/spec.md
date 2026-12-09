@@ -440,11 +440,8 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
       annotation, MUST be written as the number it reads without trailing zeros, so `+1`, ` 1.5`, `1.`,
       `007` and `+.5` give `1`, `1.5`, `1`, `7` and `0.5`;
     - any other text, such as `+-1`, `1d` or `abc`, MUST be left out. Its id and extensions are still
-      written in the `_` element. In an array its position MUST be written as `null` only where the `_`
-      array has an entry with content, an id or extensions, at that position, which keeps the two
-      arrays aligned and which a read drops (FR-013). Elsewhere the position MUST be left out of both
-      arrays, since FHIR JSON allows a `null` only where the `_` array has content: `[0.5, abc, 1.]` is
-      written as `"precision": [0.5, 1]`, and with an extension on `abc` as
+      written in the `_` element, and in an array its position is written by FR-010b: `[0.5, abc, 1.]`
+      is written as `"precision": [0.5, 1]`, and with an extension on `abc` as
       `"precision": [0.5, null, 1]` beside `"_precision": [null, {"extension": [...]}, null]`.
 
     Output is illegal only where the input was. A number that is not written as stored is the one the
@@ -452,6 +449,17 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
     `007.123456789012345678` gives `7.12345679`. No write MUST fail on a stored decimal. A decimal read from
     JSON passes through a double (FR-002's precision losses), so `1e400` read from JSON is stored as
     `Infinity`, which is then left out by the third rule, and `1e-400` is stored as `0.0`.
+
+- **FR-010b**: Where a repeating primitive of any type is written to JSON, when a whole resource is written
+  and when an element is written, a position with no value MUST be written as `null` only where the `_`
+  array has an entry with content, an id or extensions, at that position, which keeps the two arrays
+  aligned and which a read drops (FR-013). Elsewhere the position MUST be left out of both arrays
+  together, since FHIR JSON allows a `null` only where the `_` array has content, and an array this leaves
+  empty MUST be left out. This covers a null Pathling stored, such as an integer out of range or an invalid
+  `base64Binary` that the safe conversion of FR-010 stored as null, and a decimal that FR-010a leaves out.
+  So `"score": [1, 99999999999, 2]` is written as `"score": [1, 2]`, and with an extension on the second
+  item as `"score": [1, null, 2]` beside `"_score": [null, {"extension": [...]}, null]` where the metadata
+  is stored. Queries are unaffected, because a read drops such a position anyway (FR-013).
 
 - **FR-011**: Dates, dateTimes and instants MUST be parsed with Pathling's own grammar (`FhirDateTime`), by
   ingest and the engine alike, and times with Pathling's time grammar (`FhirPathTime`), by the engine only,

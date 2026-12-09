@@ -533,69 +533,111 @@ class NonConformantIngestTest {
   }
 
   /**
-   * FR-010a: in a repeating decimal, a value the cast does not read is written as a null position
-   * only where its id or extensions are written beside it, which keeps the values aligned with
-   * their metadata. Elsewhere it is left out, its empty metadata position with it, because FHIR
-   * JSON allows a null in the array only where the {@code _} array has content at that position.
+   * FR-010a and FR-010b: in a repeating primitive, a value that is not written, a decimal the cast
+   * does not read or an integer that ingest stored as null, is written as a null position only
+   * where its id or extensions are written beside it, which keeps the values aligned with their
+   * metadata. Elsewhere it is left out, its empty metadata position with it, because FHIR JSON
+   * allows a null in the array only where the {@code _} array has content at that position.
    * Pathling reads the written resource back with the positions written.
    */
   @ParameterizedTest
-  @MethodSource("invalidDecimalsInArrays")
-  void anInvalidDecimalInAnArrayIsANullPositionOnlyBesideMetadata(
+  @MethodSource("invalidValuesInArrays")
+  void anInvalidValueInAnArrayIsANullPositionOnlyBesideMetadata(
       @Nonnull final String file,
       final boolean metadata,
+      @Nonnull final String element,
       @Nonnull final String values,
       @Nonnull final Optional<String> groups,
       @Nonnull final List<Double> readBack)
       throws Exception {
     final FhirReader reader =
         metadata ? TransformFixtures.metadataReader() : TransformFixtures.fhirReader();
-    final Dataset<Row> stored = reader.xml().read("MolecularSequence", corpus(file));
+    final FhirFormatReader format = file.endsWith(".xml") ? reader.xml() : reader.json();
+    final Dataset<Row> stored = format.read("MolecularSequence", corpus(file));
 
     final String written = TransformFixtures.writer().write("MolecularSequence", stored).first();
-    assertTrue(written.contains("\"precision\":" + values), written);
+    assertTrue(written.contains("\"" + element + "\":" + values), written);
     groups.ifPresentOrElse(
-        group -> assertTrue(written.contains("\"_precision\":" + group), written),
-        () -> assertFalse(written.contains("\"_precision\""), written));
+        group -> assertTrue(written.contains("\"_" + element + "\":" + group), written),
+        () -> assertFalse(written.contains("\"_" + element + "\""), written));
     final Row read =
         reader
             .json()
             .read(
                 "MolecularSequence",
                 TransformFixtures.spark().createDataset(List.of(written), Encoders.STRING()))
-            .selectExpr("transform(quality[0].roc.precision, value -> cast(value as double))")
+            .selectExpr("transform(quality[0].roc." + element + ", value -> cast(value as double))")
             .first();
     assertEquals(readBack, read.getList(0));
   }
 
   @Nonnull
-  static Stream<Arguments> invalidDecimalsInArrays() {
+  static Stream<Arguments> invalidValuesInArrays() {
     final String note = "{\"extension\":[" + NOTE + "]}";
+    final List<Double> decimals = List.of(0.5, 1.0);
+    final List<Double> integers = List.of(1.0, 2.0);
+    final Stream<Arguments> decimalCases =
+        Stream.of(
+            Arguments.of(
+                "values/decimal-array-invalid.xml",
+                true,
+                "precision",
+                "[0.5,null,1]",
+                Optional.of("[null," + note + ",null]"),
+                Arrays.asList(0.5, null, 1.0)),
+            Arguments.of(
+                "values/decimal-array-invalid.xml",
+                false,
+                "precision",
+                "[0.5,1]",
+                Optional.empty(),
+                decimals),
+            Arguments.of(
+                "values/decimal-array-invalid-bare.xml",
+                true,
+                "precision",
+                "[0.5,1]",
+                Optional.of("[" + note + ",null]"),
+                decimals),
+            Arguments.of(
+                "values/decimal-array-invalid-bare.xml",
+                false,
+                "precision",
+                "[0.5,1]",
+                Optional.empty(),
+                decimals));
     return Stream.of(
-        Arguments.of(
-            "values/decimal-array-invalid.xml",
-            true,
-            "[0.5,null,1]",
-            Optional.of("[null," + note + ",null]"),
-            Arrays.asList(0.5, null, 1.0)),
-        Arguments.of(
-            "values/decimal-array-invalid.xml",
-            false,
-            "[0.5,1]",
-            Optional.empty(),
-            List.of(0.5, 1.0)),
-        Arguments.of(
-            "values/decimal-array-invalid-bare.xml",
-            true,
-            "[0.5,1]",
-            Optional.of("[" + note + ",null]"),
-            List.of(0.5, 1.0)),
-        Arguments.of(
-            "values/decimal-array-invalid-bare.xml",
-            false,
-            "[0.5,1]",
-            Optional.empty(),
-            List.of(0.5, 1.0)));
+            decimalCases,
+            Stream.of(
+                    "values/integer-array-out-of-range.ndjson", "values/integer-array-invalid.xml")
+                .flatMap(
+                    file ->
+                        Stream.of(true, false)
+                            .map(
+                                metadata ->
+                                    Arguments.of(
+                                        file,
+                                        metadata,
+                                        "score",
+                                        "[1,2]",
+                                        Optional.empty(),
+                                        integers))),
+            Stream.of(
+                    "values/integer-array-out-of-range-with-extension.ndjson",
+                    "values/integer-array-invalid-with-extension.xml")
+                .flatMap(
+                    file ->
+                        Stream.of(
+                            Arguments.of(
+                                file,
+                                true,
+                                "score",
+                                "[1,null,2]",
+                                Optional.of("[null," + note + ",null]"),
+                                Arrays.asList(1.0, null, 2.0)),
+                            Arguments.of(
+                                file, false, "score", "[1,2]", Optional.empty(), integers))))
+        .flatMap(cases -> cases);
   }
 
   /**

@@ -623,6 +623,11 @@ Superseded by R39 for text the cast does not read, and for text that is a JSON n
   without primitive metadata or an invalid value with no id or extensions produced, broke ADR 0010's
   promise that Pathling's output is valid FHIR JSON whatever it reads. The position is now left out of
   the value array and the `_` array together, so that they stay aligned.
+  The same day the owner generalised the rule to every repeating primitive (FR-010b): a null position
+  that no `_` entry with content backs is left out on write whatever its type, including a null that
+  ingest's safe conversion stored for an invalid integer, positiveInt, unsignedInt, integer64, boolean or
+  base64Binary, so that ADR 0010's promise holds for all types. Reads already drop such a position
+  (FR-013), so query results do not change.
 - **Rationale**: Pathling must not write what FHIR JSON forbids and what its own reader rejects. Output
   may be illegal only where the input was. A number that is not written as stored is the one the cast
   reads, at the annotation's scale of 8 fractional digits with trailing zeros stripped, which is the

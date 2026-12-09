@@ -102,7 +102,9 @@ A Parquet on FHIR row conforms at level 2 when its mapping to JSON is FHIR JSON 
 mapping needs three rules:
 
 - a field whose name starts with `__` is layout, not content, and is left out;
-- a null field in a structure is omitted, and a null in an array is written as `null`;
+- a null field in a structure is omitted, and a null in an array is written as `null`, except in a
+  primitive's array, where a null is written only where the `_` array has an id or extensions at that
+  position and is otherwise left out of both arrays, since FHIR JSON allows a `null` only there;
 - `resourceType` is stored at the root, so that the row carries it.
 
 Level 2 needs no definitions, so these rules decide it on their own. The JSON type of a value, such as a
