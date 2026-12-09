@@ -230,6 +230,14 @@ When gated, stop implementation and follow `references/design-gate.md`. It cover
 design into the issue's specification, the approval hold, the `--unattended` abort point, and a
 worked example distinguishing gated from non-gated issues.
 
+### Protected changes
+
+`.github/protected-paths.yml` lists files that are frozen, ask-first or review-at-merge (see the
+rule in `.claude/CLAUDE.md`). Whatever is presented for approval — the design at the gate above, or
+the test matrix in Step 6 — lists each ask-first change expected, such as an exclusion to add or
+remove, so that one approval covers them. A change the plan did not foresee stops the work until the
+owner approves it; collect such changes and ask once.
+
 ## Step 5 — Implement
 
 Write the implementation. Tests are designed and written separately, in Step 6.

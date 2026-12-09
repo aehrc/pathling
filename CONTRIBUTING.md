@@ -590,6 +590,22 @@ to `main` or to a `release/` branch. GitHub only closes linked issues
 automatically when a pull request is merged to `main`, so issues resolved by a
 merge to a release branch need to be closed manually.
 
+## Protected test files
+
+Some files are protected, and `.github/protected-paths.yml` lists them at three levels:
+
+- **frozen** files are never changed by hand. The fhirpath.js conformance cases and resources are
+  copied from the upstream project, and the `sql-on-fhir` submodule points at an upstream commit.
+  To change how a conformance case is treated, add an exclusion to its `config.yaml` instead. An
+  upstream sync is the only change to these files, and it is a pull request of its own.
+- **ask-first** files, such as the exclusion baselines and the workflows, change only with a
+  maintainer's agreement to the specific change, which should be reached before the work is done.
+- **review-at-merge** files, the existing Java tests, can change freely, but list any test you
+  modify or delete in the pull request description.
+
+A CI check reads the list from the base branch, fails a pull request that changes a frozen file,
+and lists the ask-first and review-at-merge changes in its summary.
+
 ## Code of conduct
 
 Before making a contribution, please read the
