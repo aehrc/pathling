@@ -5,7 +5,9 @@
 **Revised**: 2026-12-02, re-run against the specification as revised on that date, then again after the
 owner's decisions R27 to R30, on 2026-12-03 after R31 superseded R27, and again on 2026-12-03 after the
 owner's decisions on the readiness review (R21 reversed, R26 and R28 amended) and R33, and again after
-the owner's decisions on the second review (R29 amended, R34 and R35 added).
+the owner's decisions on the second review (R29 amended, R34 and R35 added), and again on 2026-12-09
+after R36 to R40 (R39 superseding R34 for JSON output, R40 dropping an undescribed element from an
+inferred schema with a warning, a name that matches an element's only when case is ignored included).
 **Feature**: [spec.md](../spec.md)
 
 ## Content quality
@@ -27,10 +29,10 @@ the owner's decisions on the second review (R29 amended, R34 and R35 added).
       2026-12-02 (research.md R10, R13, R8), the plan's first review by R27 to R30 (R27 since superseded by
       R31), the readiness review of 2026-12-03 by the owner's reversal of R21, amendments to R26 and R28,
       and R33, which the owner confirmed, and the second review of the same day by the amendment to R29
-      and by R34 and R35.
+      and by R34 and R35. R36 to R40 followed, each settled by the owner.
 - [x] CHK005 Requirements are testable and unambiguous. FR-016a and US5 scenario 9 are dropped (R21),
       FR-017 states the output for valid and invalid decimals and for decimals beyond `DECIMAL(38,8)`
-      (R29), FR-010a states how a stored decimal is written to JSON (R34), and FR-015.3 states membership
+      (R29), FR-010a states how a stored decimal is written to JSON (R39, which supersedes R34), and FR-015.3 states membership
       by side. US4 no longer
       evaluates `hasValue()`, which Pathling does not provide (plan.md, open point 2, resolved by R31).
 - [x] CHK006 Success criteria are measurable. SC-006 is measured against the benchmark's own noise.

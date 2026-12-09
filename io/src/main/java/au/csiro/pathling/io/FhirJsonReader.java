@@ -40,16 +40,25 @@ import org.apache.spark.sql.types.StructType;
  *
  * <p>Types, cardinality and field order come from the definitions, and what the text carries
  * decides only which elements are present (FR-008, FR-012). Text that is not JSON at all fails the
- * read. A read without a schema checks the schema Spark infers against the definitions before any
- * row is stored, and fails where it does not comply (FR-004); a field that holds only {@code null},
- * {@code []}, {@code {}} or {@code ""} in every row is left out of it, and so is absent (R18, R36).
- * A read with a defined schema checks that schema instead. Every read parses in Spark's fail-fast
- * mode. Under a defined schema, a value of the wrong JSON type or shape for a field that is not
- * stored as text fails the read while it runs, while a field stored as text keeps any JSON value as
- * its JSON text (FR-008). Without one, {@code ""} beside numeric or boolean content fails it while
- * it runs (R36). Beyond that, no value fails the read: each is converted with a safe cast, a value
- * its stored type cannot hold is absent, and an invalid value of a parsed-text type is stored as
- * received (FR-009, FR-010, FR-012). Nothing is reported about the content (FR-018).
+ * read, as does text that Spark's JSON reader accepts only leniently by default: a single-quoted
+ * name or string, and a {@code NaN} or {@code Infinity} number. A read without a schema checks the
+ * schema Spark infers against the definitions before any row is stored, and fails where it does not
+ * comply (FR-004); a field that holds only {@code null}, {@code []}, {@code {}} or {@code ""} in
+ * every row is left out of it, and so is absent (R18, R36). A read with a defined schema checks
+ * that schema instead. Every read parses in Spark's fail-fast mode. Under a defined schema, a value
+ * of the wrong JSON type or shape for a field that is not stored as text fails the read while it
+ * runs, while a field stored as text keeps any JSON value as its JSON text (FR-008). Without one,
+ * {@code ""} beside numeric or boolean content fails it while it runs (R36). Beyond that, no value
+ * fails the read: each is converted with a safe cast, a value its stored type cannot hold is
+ * absent, and an invalid value of a parsed-text type is stored as received (FR-009, FR-010,
+ * FR-012). Nothing is reported about the content (FR-018), with one exception: a read without a
+ * schema drops a field the definitions do not describe, and logs one warning naming every path it
+ * dropped (FR-006, R40). FHIR names are case-sensitive, so a key that matches a defined name only
+ * when case is ignored, such as {@code Gender}, is such a field. The schema is inferred with
+ * case-sensitive names, in a session of its own, so that such a key is not merged with the element,
+ * and the resources are then read in the caller's session with the schema the check keeps, which
+ * Spark's JSON parser matches to keys by their exact names. A read with a defined schema never sees
+ * a key the schema lacks, and drops it without a warning (#3099).
  *
  * <p>Every resource read in one call is of that one type. This is not checked: a document of
  * another type is read as though it were of the named type, so its schema is checked, and its
@@ -72,11 +81,20 @@ public final class FhirJsonReader implements FhirFormatReader {
   @Nonnull private static final String READ_MODE = "mode";
 
   /**
-   * Content that is not JSON at all fails the read, unlike content the definitions do not describe,
-   * which is ignored. Reading it leniently would yield a row of nulls in place of a resource, which
-   * is a silent truncation rather than an ignored field.
+   * Content that is not JSON at all fails the read. Reading it leniently would yield a row of nulls
+   * in place of a resource, which is a silent truncation.
    */
   @Nonnull private static final String FAIL_FAST = "FAILFAST";
+
+  /**
+   * The options every parse of JSON is made with: fail-fast, and strict where Spark's JSON reader
+   * is lenient by default, so that single quotes and the non-numeric numbers {@code NaN} and {@code
+   * Infinity}, which JSON does not allow, fail the read. Spark's other lenient options, such as
+   * comments, unquoted field names, leading zeros and backslash escapes, are off by default.
+   */
+  @Nonnull
+  private static final Map<String, String> PARSE_OPTIONS =
+      Map.of(READ_MODE, FAIL_FAST, "allowSingleQuotes", "false", "allowNonNumericNumbers", "false");
 
   /**
    * The reader option that leaves out of an inferred schema a field holding only {@code null},
@@ -135,7 +153,11 @@ public final class FhirJsonReader implements FhirFormatReader {
   @Nonnull
   public Dataset<Row> read(@Nonnull final String resourceType, @Nonnull final String path) {
     final ResourceDefinition resource = transformer.requireStorable(resourceType);
-    return transformer.toLayout(resourceType, conforming(resource, json(spark).json(path)));
+    final StructType inferred =
+        conforming(
+            resource,
+            CaseSensitiveInference.infer(spark, isolated -> json(isolated).json(path).schema()));
+    return transformer.toLayout(resourceType, json(spark).schema(inferred).json(path));
   }
 
   /**
@@ -166,8 +188,17 @@ public final class FhirJsonReader implements FhirFormatReader {
   public Dataset<Row> read(
       @Nonnull final String resourceType, @Nonnull final Dataset<String> documents) {
     final ResourceDefinition resource = transformer.requireStorable(resourceType);
-    return transformer.toLayout(
-        resourceType, conforming(resource, json(documents.sparkSession()).json(documents)));
+    final SparkSession session = documents.sparkSession();
+    final StructType inferred =
+        conforming(
+            resource,
+            CaseSensitiveInference.infer(
+                session,
+                isolated ->
+                    json(isolated)
+                        .json(CaseSensitiveInference.documentsIn(isolated, documents))
+                        .schema()));
+    return transformer.toLayout(resourceType, json(session).schema(inferred).json(documents));
   }
 
   /**
@@ -228,10 +259,19 @@ public final class FhirJsonReader implements FhirFormatReader {
     final ResourceDefinition resource = transformer.requireStorable(resourceType);
     final Dataset<Row> resources = BundleResource.resources(bundles, SPLIT, resourceType);
     final StructType observed =
-        json(bundles.sparkSession())
-            .json(resources.select(BundleResource.DOCUMENT_COLUMN).as(Encoders.STRING()))
-            .schema();
-    SchemaCheck.inferredJson(resource, observed);
+        conforming(
+            resource,
+            CaseSensitiveInference.infer(
+                bundles.sparkSession(),
+                isolated ->
+                    json(isolated)
+                        .json(
+                            CaseSensitiveInference.documentsIn(
+                                isolated,
+                                resources
+                                    .select(BundleResource.DOCUMENT_COLUMN)
+                                    .as(Encoders.STRING())))
+                        .schema()));
     return stored(resourceType, resources, observed, transformer);
   }
 
@@ -295,7 +335,7 @@ public final class FhirJsonReader implements FhirFormatReader {
     if (observed.fields().length > 0) {
       return documents;
     }
-    final Column parsed = functions.from_json(text, CHECKED, Map.of(READ_MODE, FAIL_FAST));
+    final Column parsed = functions.from_json(text, CHECKED, PARSE_OPTIONS);
     return documents.filter(parsed.isNull().or(parsed.isNotNull()));
   }
 
@@ -304,22 +344,23 @@ public final class FhirJsonReader implements FhirFormatReader {
   private static Column parse(@Nonnull final Column text, @Nonnull final StructType observed) {
     return observed.fields().length == 0
         ? functions.struct()
-        : functions.from_json(text, observed, Map.of(READ_MODE, FAIL_FAST));
+        : functions.from_json(text, observed, PARSE_OPTIONS);
   }
 
   /**
    * Checks the schema Spark inferred from resources of a type against the definitions, before any
-   * row is stored (FR-004), returning the resources.
+   * row is stored (FR-004), returning it without the fields the check drops. The resources are then
+   * read in the caller's session with that schema, which holds no two names that differ only in
+   * case, so that the caller's case-insensitive default has nothing to merge (R40).
    */
   @Nonnull
-  private static Dataset<Row> conforming(
-      @Nonnull final ResourceDefinition resource, @Nonnull final Dataset<Row> inferred) {
-    SchemaCheck.inferredJson(resource, inferred.schema());
-    return inferred;
+  private static StructType conforming(
+      @Nonnull final ResourceDefinition resource, @Nonnull final StructType inferred) {
+    return SchemaCheck.inferredJson(resource, inferred);
   }
 
   @Nonnull
   private static DataFrameReader json(@Nonnull final SparkSession session) {
-    return session.read().option(READ_MODE, FAIL_FAST).option(DROP_FIELD_IF_ALL_NULL, true);
+    return session.read().options(PARSE_OPTIONS).option(DROP_FIELD_IF_ALL_NULL, true);
   }
 }

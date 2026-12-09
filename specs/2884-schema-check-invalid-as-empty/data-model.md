@@ -12,8 +12,8 @@ type only, with an error naming the resource type, the path, the type expected a
 
 | Schema                                                           | Rule                    | Undescribed field | Annotation fields                                   |
 | ---------------------------------------------------------------- | ----------------------- | ----------------- | --------------------------------------------------- |
-| Inferred from JSON                                               | Inferred JSON (FR-004)  | Dropped           | Not expected; an undescribed field, dropped         |
-| Inferred from XML                                                | Structure only (FR-005) | Dropped           | Not expected; an undescribed field, dropped         |
+| Inferred from JSON                                               | Inferred JSON (FR-004)  | Dropped, warned   | Not expected; dropped                               |
+| Inferred from XML                                                | Structure only (FR-005) | Dropped, warned   | Not expected; dropped                               |
 | Defined (any read, `encodeWithSchema`, `encodeBundleWithSchema`) | Layout (FR-007)         | Fails             | Ignored                                             |
 | Stored (Parquet, Delta, tables, datasets)                        | Layout (FR-007)         | Fails             | Known: checked by type. Unknown `__` field: ignored |
 
@@ -23,11 +23,25 @@ reader gives an element seen once as a single value, and refuses text where the 
 complex type (R33), including a complex element with content in no row, which Spark infers as text. A
 field omitted from any schema is absent.
 
+An undescribed field fails the layout rule (FR-006). An inferred rule drops it and records its path,
+and the check logs one warning for the read naming every path recorded (FR-018's single exception,
+R40). FHIR names are case-sensitive, so a field whose name matches a defined name only when case is
+ignored, such as `Gender` or `name.Family`, is such a field, dropped and named, and the defined element
+keeps exactly its own value. Spark infers the schema with case-sensitive names, so both spellings reach
+the check, and the data is read with the schema the check keeps; an XML document is first rid of the
+case variants of the names that schema keeps, as Spark's XML parse would match them otherwise. Dropped without a record: in an
+inferred schema, `contained` and an inline resource held by an element declared as the abstract
+`Resource`, being exceptions of FR-002 that the layout does not store; in XML, namespace declarations,
+attributes in another namespace, comments and whitespace, which are XML-level content; and under every
+rule, a field whose name starts with `__`, taken as an annotation's. A JSON read with a defined schema
+drops keys the schema has no field for without a warning, because Spark never sees them (#3099).
+
 ### Types of each primitive
 
 The stored type is read from `fhir-schema`'s `PrimitiveTypes`. The accepted inferred types are those
-Spark's JSON inference gives correctly encoded FHIR, with `FhirJsonReader`'s options (`FAILFAST`, and
-`dropFieldIfAllNull` once T012 lands), as `evidence/spark-json-probe.md` records.
+Spark's JSON inference gives correctly encoded FHIR, with `FhirJsonReader`'s options (`FAILFAST`,
+`dropFieldIfAllNull`, and `allowSingleQuotes` and `allowNonNumericNumbers` off, so that JSON Spark accepts
+only leniently fails as malformed), as `evidence/spark-json-probe.md` records.
 
 | FHIR primitive                                                                        | Stored type (FR-007)                                                               | Accepted inferred JSON type (FR-004)    |
 | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------- |
@@ -45,6 +59,10 @@ Every other inferred type fails, including Spark's widening: `string` for an int
 for a string (`123`), `double` for an integer (`1.0`), `decimal(p,0)` for an integer beyond `long`, and
 `string` for a decimal (`"abc"`). Where a string is declared, Spark's widening of clashing primitives to
 `string` cannot be seen (FR-022).
+
+A stored schema also accepts `bigint` for `unsignedInt` and `positiveInt`, which is how Spark reads the
+unsigned logical type `INT(32, false)` that the Parquet on FHIR specification requires a consumer to
+accept (FR-007). A defined schema does not.
 
 ### Stored types of the annotations
 

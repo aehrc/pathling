@@ -6,6 +6,9 @@ that followed are R17 to R26, and decisions on the plan are R27 to R30. R31 (202
 and R32 (2026-12-03) settles column values. The owner's decisions on the readiness review of 2026-12-03
 reverse R21 and amend R26 and R28, each marked "(owner, 2026-12-03)". R33 was confirmed by the owner on
 the same review. The owner's decisions on the second review of 2026-12-03 amend R29 and add R34 and R35.
+R36 to R40 are the owner's decisions of 2026-12-04 to 2026-12-09: R39 supersedes R34 for JSON output, and
+R40 keeps R8's drop of an undescribed element from an inferred schema and adds a warning; a name that
+matches an element's only when case is ignored is such an element.
 
 ## R0. One behaviour, no modes
 
@@ -92,6 +95,8 @@ the same review. The owner's decisions on the second review of 2026-12-03 amend 
       decision as first taken; R18 reverses that.
     - Inferred from XML: structure only, every value being text. A repeating element seen once passes.
     - Undescribed elements: dropped from inferred loads, as today; a defined or stored schema with one fails.
+      R40 (owner, 2026-12-09) adds one warning per resource type naming what is dropped, a field whose
+      name matches an element's only when case is ignored included.
     - Stored: each primitive has exactly the layout's type. A known annotation of the wrong type fails; an
       unknown `__` field is ignored. Defined schemas' annotation fields are ignored (#2881 FR-007). R17 makes
       a defined schema follow the stored rule.
@@ -618,3 +623,103 @@ Superseded by R39 for text the cast does not read, and for text that is a JSON n
 - **Alternatives considered**: (A) accepting a JSON string for a decimal at inference, which would let
   the round trip work but accept input FHIR JSON forbids; (C) writing a string and documenting that the
   round trip needs a defined schema, which keeps writing output that FHIR JSON forbids.
+
+## R40. Undescribed fields, case variants included, are dropped with a warning (owner, 2026-12-09)
+
+- **Finding**: a JSON key that differs only in case from an element, such as `Gender` beside `gender`,
+  was undescribed and so dropped from the inferred schema, and the read then failed with Spark's
+  `AMBIGUOUS_REFERENCE` rather than an error naming the field. Under Spark's default case-insensitive
+  analysis, its JSON inference also merges a nested key such as `name.Family` in one resource into
+  `name.family` in another, and its XML inference merges such elements at any depth, keeping one
+  spelling and losing the other's values without an error; its file sources refuse such keys within one
+  structure with `COLUMN_ALREADY_EXISTS`. And dropping an undescribed element lost content without a
+  word.
+- **Decision**: a schema inferred from JSON or XML drops a field the definitions do not describe, and one
+  warning is logged (WARN) for each resource type in each read, naming the paths dropped:
+  `Patient: dropped fields not defined by FHIR R4: favouriteColour, name.nickname`. An unknown XML
+  element, including one in another namespace, and an unknown attribute are dropped with the warning; an
+  element in another namespace is named with its prefix, or with `ns` where it has none, and its content is
+  never read. FHIR names are case-sensitive in JSON and in XML, whatever the session's
+  `spark.sql.caseSensitive`, and Pathling does not guess: a field whose name matches a defined name only
+  when case is ignored, such as `Gender`, `name.Family` or `Contained`, is an undescribed field like any
+  other, dropped and named in the warning, at any depth, and the defined element holds exactly its own
+  value, whether the variant is alone, before it or after it. Two undescribed names that differ only in
+  case from each other, such as `color` and `Color`, are both dropped and named. Spark infers the
+  schema with `spark.sql.caseSensitive` true, in a session of its own made from the caller's
+  (`newSession`, with every runtime setting of the caller copied, file system settings included) and made the inferring thread's active session for the
+  inference alone, so that both spellings reach the check whether they are in one structure, in different
+  resources of the batch, or the defined one is absent. The caller's session is never changed; the data is
+  then read in it with the schema the check keeps, without the fields it drops. Spark's JSON parser
+  matches a key to a field of that schema by its exact name, so JSON needs nothing more. Spark's XML
+  parser matches names case-insensitively unless `spark.sql.caseSensitive` is true, so each XML
+  document is passed, before it is parsed, through one streaming pass that checks each element and
+  attribute against the names its parent holds in the parse schema, as Spark matches it, and takes out
+  one that is not exactly one of those names but equals one when case is ignored, with its content
+  (owner, 2026-12-09). It uses the parse schema alone, not the definitions. Every other element,
+  attribute and text is kept, and the root, which is the resource, is never taken out. The inference
+  reads the documents before that pass, so the warning still names every variant. Dropped without a warning, as conformant content:
+    - the exceptions of FR-002 that the layout does not store, `contained` and an inline resource beneath
+      an element declared as the abstract `Resource`;
+    - XML-level content: namespace declarations, attributes in another namespace such as
+      `xsi:schemaLocation`, comments and whitespace;
+    - a field whose name starts with `__`, taken as an annotation's.
+- **Unchanged**: stored and defined schemas, where an undescribed column fails (FR-006, FR-007), until
+  #2925. A JSON read with a defined schema drops keys the schema lacks without a warning, because Spark
+  never sees them; detecting them is [#3099](https://github.com/aehrc/pathling/issues/3099)'s.
+- **Rationale**: Pathling is not a FHIR JSON validator
+  ([ADR 0010](../../docs/adr/0010-pathling-is-not-a-fhir-validator.md)). Data that is otherwise valid
+  should be usable now for its known fields, and fully once #2925 supports such fields; requiring users to
+  edit their source data first is a hindrance. The warning keeps the loss visible, as the single exception
+  to FR-018. FHIR names are case-sensitive, so a case variant is not the element, and reading it as the
+  element would be a guess that can store the wrong value; failing the read for it would refuse data
+  whose known fields are usable.
+- **Upstream**: Spark's `JsonInferSchema` compares field names exactly when it merges the schemas of
+  records; SPARK-32431 (fixed in 3.1.0) made the file sources check for duplicate column names at every
+  depth, case-insensitively unless `spark.sql.caseSensitive` is true, which is the `COLUMN_ALREADY_EXISTS`
+  above. Neither documents the merge of nested keys under case-insensitive analysis that the probe shows.
+  Probed on 2026-12-09 with Spark 4.1.0: with the setting true for the inference, JSON documents, JSON
+  files and XML documents each keep both spellings as separate fields at the top level and nested, in one
+  structure or across records; with it false, the nested and XML spellings are merged. On per-session
+  settings, Spark's `SparkSession.newSession` is documented to return a session with separate SQLConf,
+  temporary views and UDFs, sharing the SparkContext and table cache; it starts from the context's
+  configuration, not the caller's, so the caller's settings are copied: every entry of the caller's
+  runtime configuration (`spark.conf().getAll`) that the new session does not already hold with the same
+  value. That includes entries Spark does not register, such as `fs.s3a.*`, `fs.azure.account.key.*` and
+  `fs.<scheme>.impl`: Spark's `SessionState.newHadoopConf` builds the Hadoop configuration of a file read
+  from the context's Hadoop configuration with every SQLConf entry (`getAllConfs`) set over it, so a
+  file system setting made with `spark.conf().set` reaches the read, and must reach the inference over
+  the same path. Copying only the entries `isModifiable` accepts, which are the registered non-static
+  SQL settings, left these out, and an inference over a path on such a file system failed. The entries a
+  session refuses to set (static SQL settings and Spark core settings, rejected by
+  `RuntimeConfig.requireNonStaticConf`) cannot differ between sessions of one context, so the
+  same-value test skips them. Which session Spark takes the
+  setting for inference from is not documented: probed, an inference made through the isolated session's
+  reader over a dataset of the caller's session still merges nested JSON and XML spellings, and an XML
+  inference over a dataset of the isolated session merges them unless that session is also active on the
+  thread (`XmlInferSchema` receives the setting as a constructor argument). So documents are re-created in
+  the isolated session, and that session is made active on the inferring thread, which Spark holds per
+  thread. No per-read case-sensitivity option exists for
+  the JSON or XML source: the JSON source documentation lists none, and SPARK-45346 (fixed in 3.5.1 and
+  4.0.0) concerns Parquet schema merging honouring the session setting. On the parse, Spark's
+  `JacksonParser` looks a key up in the schema by its exact name, while `StaxXmlParser` has looked names up
+  case-insensitively unless `spark.sql.caseSensitive` is true since SPARK-45844 (4.0.0); probed on
+  2026-12-09 with Spark 4.1.0, the JSON reader, `from_json` and the JSON file source each read the exact
+  key with the kept schema in a case-insensitive session, and `from_xml` and the XML reader read a case
+  variant as the defined element unless the session is case-sensitive. SPARK-32431's duplicate check
+  applies to the schema a read is given, which holds no two names that differ only in case once the
+  dropped fields are left out, so the JSON files route reads `color` beside `Color`.
+- **Alternatives considered**: (A) failing every undescribed field in an inferred schema, as in a defined
+  one, which the owner took first on 2026-12-09 and then rejected: HL7's own fhirpath.js test resources
+  carry four kinds of undescribed content, so conformance data itself would fail to read; (B) keeping the
+  silent drop and documenting `AMBIGUOUS_REFERENCE` for case-differing keys, which loses data without a
+  word; (C) failing the read where a name matches a defined name only when case is ignored, taken on
+  2026-12-09 and reversed by the owner the same day: FHIR names are case-sensitive, so such a field is an
+  ordinary undescribed one; (D) taking the names the parse schema keeps together across levels in the
+  XML pass, which the owner chose first on 2026-12-09 and rejected the same day: FHIR R4 defines names
+  that differ only in case within one resource type, `ClaimResponse.addItem.subdetailSequence` beside
+  `ClaimResponse.error.subDetailSequence`, and `Contract.term.asset.subtype` beside `Contract.subType`
+  and `Contract.term.subType`, so a spelling defined in one place is kept where it is a variant. Probed
+  on 2026-12-09, a misplaced `error.subdetailSequence` was named in the warning and still read as
+  `error.subDetailSequence` in a case-insensitive session. The only other names in R4 that differ from
+  another only in case are resource types, the wrappers of contained and inline resources, which the
+  parse schema never holds (FR-002), and pairs that never meet within one resource type.

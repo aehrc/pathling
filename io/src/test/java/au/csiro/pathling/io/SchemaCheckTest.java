@@ -429,13 +429,53 @@ class SchemaCheckTest {
   }
 
   @Test
-  void inferredJsonPassesFieldsTheDefinitionsDoNotDescribe() {
+  void inferredJsonDropsFieldsTheDefinitionsDoNotDescribe() {
+    final SchemaWalk walk = SchemaWalk.inferredJson(resource("Patient"));
+
+    walk.walk(
+        StructType.fromDDL(
+            "resourceType STRING, nickname BIGINT, _rescued_data STRING,"
+                + " contained ARRAY<STRUCT<resourceType: STRING>>,"
+                + " name ARRAY<STRUCT<family: STRING, note: STRUCT<text: BIGINT>>>,"
+                + " _birthDate STRUCT<id: STRING, __start: BIGINT, note: STRING>"));
+
+    // Contained resources and annotations are dropped without a record.
+    assertEquals(
+        List.of("nickname", "_rescued_data", "name.note", "_birthDate.note"), walk.dropped());
+  }
+
+  @Test
+  void inferredJsonDropsAFieldWhoseNameMatchesAnElementOnlyIgnoringCase() {
+    final SchemaWalk walk = SchemaWalk.inferredJson(resource("Patient"));
+
+    final StructType kept =
+        walk.walk(
+            StructType.fromDDL(
+                "resourceType STRING, Gender BIGINT, gender STRING,"
+                    + " name ARRAY<STRUCT<Family: STRING, family: STRING>>,"
+                    + " _birthDate STRUCT<ID: STRING>,"
+                    + " Contained ARRAY<STRUCT<resourceType: STRING>>"));
+
+    // FHIR names are case-sensitive, so each variant is an undescribed field, and the defined name
+    // beside it is kept.
+    assertEquals(List.of("Gender", "name.Family", "_birthDate.ID", "Contained"), walk.dropped());
+    assertEquals(
+        StructType.fromDDL(
+            "resourceType STRING, name ARRAY<STRUCT<family: STRING>>, gender STRING,"
+                + " _birthDate STRUCT<>"),
+        kept);
+  }
+
+  @Test
+  void inferredJsonPassesContainedAndInlineResources() {
     assertInferredJsonPasses(
         "Patient",
-        "resourceType STRING, nickname BIGINT, _rescued_data STRING,"
-            + " contained ARRAY<STRUCT<resourceType: STRING>>,"
-            + " name ARRAY<STRUCT<family: STRING, note: STRUCT<text: BIGINT>>>,"
+        "resourceType STRING, contained ARRAY<STRUCT<resourceType: STRING>>,"
             + " _birthDate STRUCT<id: STRING, __start: BIGINT>");
+    assertInferredJsonPasses(
+        "Parameters",
+        "resourceType STRING, parameter ARRAY<STRUCT<name: STRING,"
+            + " resource: STRUCT<resourceType: STRING, id: STRING>>>");
   }
 
   // The inferred-XML rule (FR-005), on schemas shaped as Spark's XML inference gives them.
@@ -464,5 +504,40 @@ class SchemaCheckTest {
         "Patient",
         "birthDate STRUCT<_value: STRING, extension: STRING>",
         "Patient: birthDate.extension: expected Extension, found text");
+  }
+
+  @Test
+  void inferredXmlDropsElementsAndAttributesTheDefinitionsDoNotDescribe() {
+    assertEquals(
+        List.of("favouriteColour", "name.family.baz", "name.nickname", "name.bar", "gender.foo"),
+        SchemaWalk.walkXml(
+            resource("Patient"),
+            StructType.fromDDL(
+                "_xmlns STRING, favouriteColour STRUCT<_value: STRING>,"
+                    + " name STRUCT<family: STRUCT<_value: STRING, baz: STRING>,"
+                    + " nickname STRUCT<_value: STRING>, _bar: STRING>,"
+                    + " gender STRUCT<_value: STRING, _foo: STRING>")));
+  }
+
+  @Test
+  void inferredXmlDropsAnElementOrAttributeWhoseNameMatchesOneDefinedOnlyIgnoringCase() {
+    assertEquals(
+        List.of("Gender", "name.Family", "name.ID", "gender.Value", "Contained"),
+        SchemaWalk.walkXml(
+            resource("Patient"),
+            StructType.fromDDL(
+                "Gender STRUCT<_value: STRING>,"
+                    + " name STRUCT<Family: STRUCT<_value: STRING>, _ID: STRING>,"
+                    + " gender STRUCT<_Value: STRING, _value: STRING>,"
+                    + " Contained STRUCT<Organization: STRUCT<id: STRUCT<_value: STRING>>>")));
+  }
+
+  @Test
+  void inferredXmlPassesNamespaceDeclarationsAndContainedResources() {
+    assertInferredXmlPasses(
+        "Patient",
+        "_xmlns STRING, `_xmlns:xsi` STRING, `_xsi:schemaLocation` STRING,"
+            + " contained STRUCT<Patient: STRUCT<id: STRUCT<_value: STRING>>>,"
+            + " name STRUCT<_id: STRING, family: STRUCT<_value: STRING, _id: STRING>>");
   }
 }

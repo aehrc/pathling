@@ -58,10 +58,12 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
  * true} or {@code false}, and an integer is read as a long. A decimal is stored as the text it is,
  * so XML keeps a decimal's lexical form where JSON passes it through a double (owner, 2026-10-22).
  *
- * <p>What the definitions do not describe is left out without a finding (FR-006, FR-018): an
- * element, an attribute, text inside an element, and an attribute in a namespace such as {@code
- * xsi:schemaLocation}. So is {@code contained}, which is valid FHIR that the layout does not store
- * (FR-006).
+ * <p>An element or an attribute the definitions do not describe is left out, and the structural
+ * check warns of it once for the read, naming its path (FR-006, R40), a name that matches a defined
+ * one only when case is ignored included, as FHIR names are case-sensitive. XML-level content is
+ * left out without a finding (FR-018): a namespace declaration, an attribute in a namespace such as
+ * {@code xsi:schemaLocation}, comments and whitespace. So is {@code contained}, which is valid FHIR
+ * that the layout does not store (FR-002).
  */
 final class XmlIngestShape {
 
@@ -536,6 +538,17 @@ final class XmlIngestShape {
     return node.entry(name)
         .filter(LayoutEntry::isElement)
         .filter(entry -> !isAttribute(nodeType, isResource, name));
+  }
+
+  /**
+   * Returns whether a field of a primitive, as Spark's XML reader reads it, is one of the
+   * attributes a primitive carries: its value or its id.
+   *
+   * @param name the name of the field
+   * @return whether the field is the primitive's value or id
+   */
+  static boolean isPrimitiveAttribute(@Nonnull final String name) {
+    return VALUE.equals(name) || ID.equals(name);
   }
 
   /**

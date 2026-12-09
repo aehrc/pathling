@@ -147,11 +147,12 @@ mode is not a setting because there is nothing to set it to.
 
 ### Strictness switch
 
-_Withdrawn by decision 68._ There is no setting and no failing mode. Ingest
-runs in `trust` and checks and reports nothing: what it stores for content
-outside the definition set is undefined, and `contained` resources are dropped
-silently (FR-006, FR-063, ticket 37). Restoring a failing mode, and validation
-of values against their declared types, is a named follow-up (T134g).
+_Withdrawn by decision 68._ There is no setting and no failing mode.
+_Superseded by spec 2884_, which replaces `trust` with one behaviour: the
+schema a resource type is read with is checked against the definitions before
+anything is stored, and content outside the definition set fails the read of
+its type (FR-063 as rewritten). `contained` resources are dropped silently
+(FR-006). Nothing else is reported.
 
 ## Type mapping
 
@@ -256,8 +257,8 @@ Excluded in both modes, and none of it reported (FR-016, ticket 37):
   only content, the structure keeps its place and is written as an empty object,
   because the primitive is stored as a null of its declared type, where the
   metadata group has the outer shape FHIR gives it (decision 72). A group in
-  another shape, or a batch holding one, is not conformant input, and the
-  outcome is undefined (FR-063).
+  another shape, or a batch holding one, is not conformant input, and fails
+  the schema check (spec 2884, FR-004).
   A repeating primitive's positional nulls are written without the `_x` array
   they align with (decision 71's addendum).
 - Decimal lexical form — trailing zeros, exponent notation as written, and
@@ -271,5 +272,5 @@ Excluded in both modes, and none of it reported (FR-016, ticket 37):
 
 Content the definition set does not describe, or whose JSON encoding type
 contradicts it, is not conformant input, so it is outside the guarantee rather
-than excluded from it, and what ingest stores for it, and for the other
-documents read in the same batch, is undefined (FR-063).
+than excluded from it. Its schema fails the check of spec 2884 before anything
+is stored (FR-063 as rewritten).

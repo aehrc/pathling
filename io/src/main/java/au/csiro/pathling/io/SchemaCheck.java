@@ -19,6 +19,8 @@ package au.csiro.pathling.io;
 
 import au.csiro.pathling.definition.ResourceDefinition;
 import jakarta.annotation.Nonnull;
+import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.spark.sql.types.StructType;
 
 /**
@@ -31,18 +33,25 @@ import org.apache.spark.sql.types.StructType;
  *
  * <ul>
  *   <li>the layout rule, for stored and defined schemas: each primitive exactly at the type the
- *       layout stores it at, each element with the layout's cardinality and structure, and no field
- *       the definitions do not describe (FR-006, FR-007);
+ *       layout stores it at, each element with the layout's cardinality and structure (FR-007);
  *   <li>the inferred-JSON rule: each primitive at a type Spark's JSON inference gives correctly
- *       encoded FHIR, each element with the definitions' cardinality and structure, and any field
- *       the definitions do not describe left to be dropped (FR-004);
+ *       encoded FHIR, each element with the definitions' cardinality and structure (FR-004);
  *   <li>the inferred-XML rule: structure only, every value being text (FR-005).
  * </ul>
+ *
+ * <p>A field the definitions do not describe fails the layout rule (FR-006), apart from a field
+ * whose name starts with {@code __}. An inferred rule drops it instead, and one warning is logged
+ * for the read, naming every path dropped (FR-006, FR-018, R40). FHIR names are case-sensitive, so
+ * a name that matches a defined one only when case is ignored is such a field. An inferred schema
+ * drops {@code contained} and an inline resource beneath an element declared as the abstract {@code
+ * Resource}, which are exceptions the layout does not store (FR-002), and an XML schema drops
+ * namespace declarations and other prefixed attributes, all without a warning.
  *
  * <p>Any schema may hold any subset of the fields it may hold. Nullability and field metadata are
  * not checked. The rules share one walk over the definitions with {@link SchemaCanonicalisation},
  * so that both raise the same messages.
  */
+@Slf4j
 public final class SchemaCheck {
 
   private SchemaCheck() {}
@@ -71,22 +80,31 @@ public final class SchemaCheck {
   }
 
   /**
-   * Checks a schema Spark inferred from FHIR JSON by the inferred-JSON rule (FR-004).
+   * Checks a schema Spark inferred from FHIR JSON by the inferred-JSON rule (FR-004), warning once
+   * of the fields it drops because the definitions do not describe them.
    *
    * @param resource the definition of the resource type the schema describes
    * @param inferred the inferred schema
+   * @return the schema without the fields the rule drops, so that a read with it holds only what
+   *     the definitions describe, each matched by its exact name
    * @throws NonConformantSchemaException if the schema does not comply
    */
-  public static void inferredJson(
+  @Nonnull
+  public static StructType inferredJson(
       @Nonnull final ResourceDefinition resource, @Nonnull final StructType inferred) {
-    SchemaWalk.inferredJson(resource).walk(inferred);
+    final SchemaWalk walk = SchemaWalk.inferredJson(resource);
+    final StructType kept = walk.walk(inferred);
+    warnOfDropped(resource, walk.dropped());
+    return kept;
   }
 
   /**
    * Checks a schema Spark's XML reader inferred from FHIR XML by the inferred-XML rule, for
    * structure only: a singular element that occurs more than once fails, as does text where the
    * definitions give a complex type, while a repeating element that occurs once passes (FR-005,
-   * R33).
+   * R33). An element or an attribute the definitions do not describe, a name that matches a defined
+   * one only when case is ignored included, is dropped, with one warning naming every path dropped
+   * (R40).
    *
    * @param resource the definition of the resource type the schema describes
    * @param inferred the inferred schema, in the shape of Spark's XML reader
@@ -94,6 +112,21 @@ public final class SchemaCheck {
    */
   public static void inferredXml(
       @Nonnull final ResourceDefinition resource, @Nonnull final StructType inferred) {
-    SchemaWalk.walkXml(resource, inferred);
+    warnOfDropped(resource, SchemaWalk.walkXml(resource, inferred));
+  }
+
+  /**
+   * Logs one warning naming the paths of the fields dropped from an inferred schema because the
+   * definitions do not describe them, which is the single exception to FR-018, so that the loss is
+   * visible (R40).
+   */
+  private static void warnOfDropped(
+      @Nonnull final ResourceDefinition resource, @Nonnull final List<String> dropped) {
+    if (!dropped.isEmpty()) {
+      log.warn(
+          "{}: dropped fields not defined by FHIR R4: {}",
+          resource.getResourceCode(),
+          String.join(", ", dropped));
+    }
   }
 }

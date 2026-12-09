@@ -40,7 +40,10 @@ library API carries no legacy-layout surface.
   decision 132 (2026-10-15)_: the engine makes no such check. Data that bypasses
   detection is unsupported and the result is undefined; detection is made exact
   instead, by a versioned layout column
-  ([ADR-0006](0006-layout-identified-by-a-versioned-column.md)).
+  ([ADR-0006](0006-layout-identified-by-a-versioned-column.md)). _Amended by
+  spec 2884 (2026-12-02)_: every stored source checks the stored schema against
+  the layout before reading, so data that bypasses detection is refused with an
+  error naming a field the definitions do not describe (R30).
 - The before-and-after oracle the legacy-layout test arm provided is gone.
   Expected values are literals or come from the conformance suites.
 - The server's existing startup migration (additive schema drift against the

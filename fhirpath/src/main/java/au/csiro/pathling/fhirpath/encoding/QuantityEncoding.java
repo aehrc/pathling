@@ -472,11 +472,12 @@ public final class QuantityEncoding {
    * _value.__numeric}, where the schema carries it, and the decoding of its text by {@link
    * DecimalNumericKind} otherwise, decided once for the schema (FR-023).
    *
-   * <p>The value is not tested for presence. A stored annotation is taken as given (ticket 31), and
-   * the annotation step computes it as null wherever the text is null, so it is null wherever the
-   * value is absent. The annotation is read as the kind reads it, at the engine's System.Decimal
-   * type, widened from {@code DECIMAL(38,6)} where a pre-release build stored it at that (R35).
-   * Text is decoded through the annotation's eight fractional digits, so both give the same value.
+   * <p>The value is not tested for presence. A stored annotation is taken as given (spec 2884,
+   * R12), and the annotation step computes it as null wherever the text is null, so it is null
+   * wherever the value is absent. The annotation is read as the kind reads it, at the engine's
+   * System.Decimal type, widened from {@code DECIMAL(38,6)} where a pre-release build stored it at
+   * that (R35). Text is decoded through the annotation's eight fractional digits, so both give the
+   * same value.
    *
    * @param quantity a stored quantity, or a System quantity
    * @return the value, typed as {@link SystemDecimal#TYPE}

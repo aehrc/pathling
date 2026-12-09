@@ -23,6 +23,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import au.csiro.pathling.test.JobCountingListener;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import jakarta.annotation.Nonnull;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -40,11 +43,13 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.slf4j.LoggerFactory;
 
 /**
  * Tests the schema check of reads without a defined schema, over the shared non-conformant corpus,
  * for JSON files, documents and bundles, and for XML documents and bundles (T007, US1 scenarios 1
- * to 8, FR-003 to FR-006, R33).
+ * to 8, FR-003 to FR-006, R33, R40). Case variants of defined names, US1 scenario 14, are tested by
+ * {@link CaseVariantReadTest}.
  */
 class SchemaCheckReadTest {
 
@@ -161,7 +166,7 @@ class SchemaCheckReadTest {
                         + "\"quality\":[{\"type\":\"snp\",\"roc\":{}}]}",
                     "{\"resourceType\":\"MolecularSequence\",\"id\":\"m2\",\"coordinateSystem\":0,"
                         + "\"quality\":[{\"type\":\"snp\",\"roc\":{}}]}")),
-            // US1 scenario 8: an element the definitions do not describe is dropped.
+            // US1 scenario 8: an element the definitions do not describe is dropped (R40).
             arguments(
                 "passing/undescribed-element.ndjson",
                 "Patient",
@@ -169,6 +174,15 @@ class SchemaCheckReadTest {
                 List.of(
                     "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"gender\":\"female\"}",
                     "{\"resourceType\":\"Patient\",\"id\":\"p2\",\"gender\":\"male\"}")));
+    // Undescribed keys that differ only in case from each other are dropped, on every route.
+    final Arguments casePair =
+        arguments(
+            "passing/undescribed-case-pair.ndjson",
+            "Patient",
+            false,
+            List.of(
+                "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"gender\":\"female\"}",
+                "{\"resourceType\":\"Patient\",\"id\":\"p2\",\"gender\":\"male\"}"));
     final Stream<Arguments> xml =
         Stream.of(
             // US1 scenario 7: a repeating element that occurs once passes.
@@ -178,10 +192,28 @@ class SchemaCheckReadTest {
                 false,
                 List.of(
                     "{\"resourceType\":\"Patient\",\"id\":\"p1\","
-                        + "\"name\":[{\"family\":\"Smith\",\"given\":[\"Ann\"]}]}")));
-    return Stream.concat(
-        json.flatMap(c -> JSON_ROUTES.stream().map(route -> withRoute(route, c))),
-        xml.flatMap(c -> XML_ROUTES.stream().map(route -> withRoute(route, c))));
+                        + "\"name\":[{\"family\":\"Smith\",\"given\":[\"Ann\"]}]}")),
+            // Namespace declarations, an attribute in another namespace, a comment and whitespace
+            // are XML-level content, which is dropped (R40).
+            arguments(
+                "passing/xml-level-content.xml",
+                "Patient",
+                false,
+                List.of("{\"resourceType\":\"Patient\",\"id\":\"p1\",\"gender\":\"female\"}")),
+            // Elements and attributes the definitions do not describe are dropped, as are elements
+            // in another namespace, whose content is never read as FHIR (R40).
+            arguments(
+                "passing/undescribed-fields.xml",
+                "Patient",
+                false,
+                List.of(
+                    "{\"resourceType\":\"Patient\",\"id\":\"p1\","
+                        + "\"name\":[{\"family\":\"Smith\"}],\"gender\":\"female\"}")));
+    return Stream.of(
+            json.flatMap(c -> JSON_ROUTES.stream().map(route -> withRoute(route, c))),
+            JSON_ROUTES.stream().map(route -> withRoute(route, casePair)),
+            xml.flatMap(c -> XML_ROUTES.stream().map(route -> withRoute(route, c))))
+        .flatMap(cases -> cases);
   }
 
   /** The routes a JSON case is read by. */
@@ -230,6 +262,56 @@ class SchemaCheckReadTest {
     final Dataset<Row> result = read(route, reader, resourceType, corpus(file));
 
     assertEquals(expected, result.orderBy("id").toJSON().collectAsList());
+  }
+
+  /**
+   * Fields the definitions do not describe are dropped from an inferred read with one warning,
+   * naming each path dropped, while {@code contained} and XML-level content are dropped without one
+   * (FR-006, FR-018, R40).
+   */
+  @ParameterizedTest(name = "{0} {1}")
+  @MethodSource("undescribed")
+  void undescribedFieldsAreDroppedWithOneWarning(
+      @Nonnull final String route, @Nonnull final String file, @Nonnull final String warning)
+      throws IOException, URISyntaxException {
+    final List<String> documents = corpus(file);
+    final FhirReader reader = TransformFixtures.fhirReader();
+    final Logger logger = (Logger) LoggerFactory.getLogger(SchemaCheck.class);
+    final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    logger.addAppender(appender);
+    try {
+      read(route, reader, "Patient", documents).collectAsList();
+    } finally {
+      logger.detachAppender(appender);
+    }
+
+    assertEquals(
+        List.of("WARN " + warning),
+        appender.list.stream()
+            .map(event -> event.getLevel() + " " + event.getFormattedMessage())
+            .toList());
+  }
+
+  static Stream<Arguments> undescribed() {
+    return Stream.concat(
+        JSON_ROUTES.stream()
+            .map(
+                route ->
+                    arguments(
+                        route,
+                        "passing/undescribed-fields.ndjson",
+                        "Patient: dropped fields not defined by FHIR R4: _birthDate.bogus,"
+                            + " favouriteColour, name.nickname")),
+        XML_ROUTES.stream()
+            .map(
+                route ->
+                    arguments(
+                        route,
+                        "passing/undescribed-fields.xml",
+                        "Patient: dropped fields not defined by FHIR R4: favouriteColour,"
+                            + " name.family.colour, name.nickname, name.o:alias, ns:extra,"
+                            + " o:favourite")));
   }
 
   /** US1 scenario 5: a batch where name is [] in some rows passes, and those rows have no name. */
@@ -319,28 +401,34 @@ class SchemaCheckReadTest {
     };
   }
 
-  /** Infers the schema of documents as Spark's readers alone infer it, for the job count. */
+  /**
+   * Infers the schema of documents as Spark's readers alone infer it, with case-sensitive names as
+   * the readers infer them, for the job count.
+   */
   private void inferredSchema(
       @Nonnull final String route,
       @Nonnull final String resourceType,
       @Nonnull final List<String> documents) {
-    final var json =
-        TransformFixtures.spark()
-            .read()
-            .option("mode", "FAILFAST")
-            .option("dropFieldIfAllNull", "true");
-    switch (route) {
-      case JSON_FILES -> json.json(file(documents)).schema();
-      case JSON_DOCUMENTS, JSON_BUNDLES -> json.json(strings(documents)).schema();
-      case XML_DOCUMENTS, XML_BUNDLES ->
-          TransformFixtures.spark()
-              .read()
-              .option("inferSchema", "false")
-              .option("rowTag", resourceType)
-              .xml(strings(documents))
-              .schema();
-      default -> throw new IllegalArgumentException(route);
-    }
+    CaseSensitiveInference.infer(
+        TransformFixtures.spark(),
+        isolated -> {
+          final var json =
+              isolated.read().option("mode", "FAILFAST").option("dropFieldIfAllNull", "true");
+          return switch (route) {
+            case JSON_FILES -> json.json(file(documents)).schema();
+            case JSON_DOCUMENTS, JSON_BUNDLES ->
+                json.json(CaseSensitiveInference.documentsIn(isolated, strings(documents)))
+                    .schema();
+            case XML_DOCUMENTS, XML_BUNDLES ->
+                isolated
+                    .read()
+                    .option("inferSchema", "false")
+                    .option("rowTag", resourceType)
+                    .xml(CaseSensitiveInference.documentsIn(isolated, strings(documents)))
+                    .schema();
+            default -> throw new IllegalArgumentException(route);
+          };
+        });
   }
 
   @Nonnull
