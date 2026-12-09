@@ -709,9 +709,7 @@ final class ResourceTransformer {
     return Stream.of(schema.fields())
         .filter(field -> !AnnotationNames.isAnnotation(field.name()))
         .filter(field -> !forElement || node.entry(field.name()).isPresent())
-        .flatMap(
-            field ->
-                egressField(node, schema, field, source.apply(field.name()), forElement).stream())
+        .flatMap(field -> egressField(node, schema, field, source, forElement).stream())
         .toArray(Column[]::new);
   }
 
@@ -721,20 +719,29 @@ final class ResourceTransformer {
       @Nonnull final DefinitionCanonicalStructure node,
       @Nonnull final StructType schema,
       @Nonnull final StructField field,
-      @Nonnull final Column stored,
+      @Nonnull final Function<String, Column> source,
       final boolean forElement) {
     final LayoutEntry entry = storedEntry(node, field);
+    final Column stored = source.apply(field.name());
     if (entry.isResourceType()) {
       return Optional.of(stored.alias(field.name()));
     }
     if (entry.isMetadataGroup()) {
+      final String primitive = field.name().substring(LayoutFields.METADATA_GROUP_PREFIX.length());
       return egressGroup(node, stored, field.dataType(), forElement)
+          .map(group -> writtenDecimalPositions(node, schema, primitive, source, group))
           .map(group -> group.alias(field.name()));
     }
     if (!entry.isElement()) {
       return Optional.empty();
     }
-    final Column value = egressValue(node, entry, stored, field.dataType(), forElement);
+    final Column value =
+        writtenDecimalPositions(
+            node,
+            schema,
+            field.name(),
+            source,
+            egressValue(node, entry, stored, field.dataType(), forElement));
     // A value array beside groups that hold metadata is left out where it holds only nulls, which
     // is what a source carrying the primitive only as its groups had (decision 72).
     final boolean besideGroups =
@@ -746,6 +753,53 @@ final class ResourceTransformer {
     return Optional.of(
         (besideGroups ? functions.when(functions.exists(value, Column::isNotNull), value) : value)
             .alias(field.name()));
+  }
+
+  /**
+   * Leaves out of an array of a repeating decimal, or of the array of its metadata groups, each
+   * position where a stored decimal is not written and no group with content is written beside it
+   * (FR-010a). FHIR JSON allows a null in a primitive's array only where its {@code _} array has
+   * content at that position, and the two arrays lose the position together, so that they stay
+   * aligned. A stored null is left as it is, because it is not one the decimal's writing made. The
+   * array of any other field is returned as it is.
+   */
+  @Nonnull
+  private static Column writtenDecimalPositions(
+      @Nonnull final DefinitionCanonicalStructure node,
+      @Nonnull final StructType schema,
+      @Nonnull final String name,
+      @Nonnull final Function<String, Column> source,
+      @Nonnull final Column array) {
+    final boolean repeatingDecimal =
+        node.entry(name)
+                .filter(LayoutEntry::isRepeating)
+                .flatMap(LayoutEntry::primitiveType)
+                .filter(FHIRDefinedType.DECIMAL::equals)
+                .isPresent()
+            && fieldOf(schema, name).isPresent();
+    if (!repeatingDecimal) {
+      return array;
+    }
+    final Optional<StructType> group =
+        fieldOf(schema, LayoutFields.metadataGroupName(name))
+            .map(StructField::dataType)
+            .filter(type -> type instanceof ArrayType && MetadataGroups.holdsMetadata(type))
+            .map(type -> (StructType) elementTypeOf(type));
+    return functions.filter(
+        array,
+        (unused, index) -> {
+          final Column value = functions.get(source.apply(name), index);
+          final Column kept = value.isNull().or(markedDecimal(value).isNotNull());
+          return group
+              .map(
+                  type ->
+                      kept.or(
+                          MetadataGroups.hasContent(
+                              type,
+                              functions.get(
+                                  source.apply(LayoutFields.metadataGroupName(name)), index))))
+              .orElse(kept);
+        });
   }
 
   /**
@@ -844,8 +898,9 @@ final class ResourceTransformer {
    * has a name no FHIR element or extension can have. Text that is a JSON number is marked as
    * stored. Other text the safe decimal cast reads, the one that computes the numeric annotation,
    * is marked as the number it reads, without trailing zeros. Any other decimal is null, which the
-   * JSON writer leaves out, or writes as a null position in an array, so that the decimal's id and
-   * extensions are written without a value.
+   * JSON writer leaves out, so that the decimal's id and extensions are written without a value. In
+   * an array it is a null position only where a group with content is written beside it, and is
+   * otherwise left out by {@link #writtenDecimalPositions}, its group with it.
    */
   @Nonnull
   private static Column markedDecimal(@Nonnull final Column stored) {

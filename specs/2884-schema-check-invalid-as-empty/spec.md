@@ -440,8 +440,12 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
       annotation, MUST be written as the number it reads without trailing zeros, so `+1`, ` 1.5`, `1.`,
       `007` and `+.5` give `1`, `1.5`, `1`, `7` and `0.5`;
     - any other text, such as `+-1`, `1d` or `abc`, MUST be left out. Its id and extensions are still
-      written in the `_` element, and in an array its position is written as `null`, which keeps the
-      array aligned with the `_` array and which a read drops (FR-013).
+      written in the `_` element. In an array its position MUST be written as `null` only where the `_`
+      array has an entry with content, an id or extensions, at that position, which keeps the two
+      arrays aligned and which a read drops (FR-013). Elsewhere the position MUST be left out of both
+      arrays, since FHIR JSON allows a `null` only where the `_` array has content: `[0.5, abc, 1.]` is
+      written as `"precision": [0.5, 1]`, and with an extension on `abc` as
+      `"precision": [0.5, null, 1]` beside `"_precision": [null, {"extension": [...]}, null]`.
 
     Output is illegal only where the input was. A number that is not written as stored is the one the
     cast reads, at the annotation's scale of 8 fractional digits with trailing zeros stripped, so

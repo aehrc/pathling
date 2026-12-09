@@ -408,9 +408,11 @@ resource is written or a single element:
   `" 1.5"`, `1.`, `007` and `+.5` give `1`, `1.5`, `1`, `7` and `0.5`, and
   `007.123456789012345678` gives `7.12345679`.
 - Any other text, such as `+-1`, `1d` or `abc`, is left out. Its id and
-  extensions are still written in the `_`-prefixed property, and in an array its
-  position is written as `null`, which keeps the array aligned with the
-  `_`-prefixed one.
+  extensions are still written in the `_`-prefixed property. In an array its
+  position is written as `null` where it has an id or extensions, which keeps
+  the array aligned with the `_`-prefixed one. Otherwise the position is left
+  out of both arrays, because FHIR JSON allows a `null` only beside content in
+  the `_`-prefixed array: `0.5`, `abc` and `1.` are written as `[0.5,1]`.
 
 So the output breaks FHIR JSON only where the stored data did, and no write
 fails on a stored decimal.

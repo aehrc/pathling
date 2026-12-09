@@ -1,0 +1,1 @@
+<MolecularSequence xmlns="http://hl7.org/fhir"><id value="m1"/><coordinateSystem value="0"/><quality><type value="snp"/><roc><precision value="0.5"><extension url="http://example.org/note"><valueString value="n"/></extension></precision><precision value="abc"/><precision value="1."/></roc></quality></MolecularSequence>

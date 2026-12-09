@@ -614,7 +614,15 @@ Superseded by R39 for text the cast does not read, and for text that is a JSON n
   written as that number without trailing zeros (`+1`, ` 1.5`, `1.`, `007` and `+.5` give `1`, `1.5`,
   `1`, `7` and `0.5`). Any other text (`+-1`, `1d`, `abc`) is left out: Spark's `to_json` omits the
   field, the `_` element with the id and extensions is still written, and in an array the position is
-  written as `null`, aligned with the `_` array, which a read drops (FR-013).
+  written as `null`, aligned with the `_` array, which a read drops (FR-013). Where no `_` entry with
+  content, an id or extensions, is written at that position, the position is left out of both arrays
+  instead.
+- **Amendment (owner, 2026-12-09)**: after the SonarCloud review of #3109, the owner decided that a null
+  position is written only where the `_` array has content at that position. FHIR JSON allows a `null` in
+  a primitive's array only there, so `"precision": [0.5, null, 1]` with no `_precision`, which a reader
+  without primitive metadata or an invalid value with no id or extensions produced, broke ADR 0010's
+  promise that Pathling's output is valid FHIR JSON whatever it reads. The position is now left out of
+  the value array and the `_` array together, so that they stay aligned.
 - **Rationale**: Pathling must not write what FHIR JSON forbids and what its own reader rejects. Output
   may be illegal only where the input was. A number that is not written as stored is the one the cast
   reads, at the annotation's scale of 8 fractional digits with trailing zeros stripped, which is the

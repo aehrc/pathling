@@ -38,6 +38,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.apache.spark.sql.Column;
@@ -532,39 +533,69 @@ class NonConformantIngestTest {
   }
 
   /**
-   * FR-010a: in a repeating decimal, a value the cast does not read is written as a null position,
-   * which keeps the values aligned with their metadata when Pathling reads the written resource
-   * back, and which a query drops (FR-013).
+   * FR-010a: in a repeating decimal, a value the cast does not read is written as a null position
+   * only where its id or extensions are written beside it, which keeps the values aligned with
+   * their metadata. Elsewhere it is left out, its empty metadata position with it, because FHIR
+   * JSON allows a null in the array only where the {@code _} array has content at that position.
+   * Pathling reads the written resource back with the positions written.
    */
-  @Test
-  void anInvalidDecimalInAnArrayIsANullPosition() throws Exception {
-    for (final boolean metadata : List.of(true, false)) {
-      final FhirReader reader =
-          metadata ? TransformFixtures.metadataReader() : TransformFixtures.fhirReader();
-      final Dataset<Row> stored =
-          reader.xml().read("MolecularSequence", corpus("values/decimal-array-invalid.xml"));
+  @ParameterizedTest
+  @MethodSource("invalidDecimalsInArrays")
+  void anInvalidDecimalInAnArrayIsANullPositionOnlyBesideMetadata(
+      @Nonnull final String file,
+      final boolean metadata,
+      @Nonnull final String values,
+      @Nonnull final Optional<String> groups,
+      @Nonnull final List<Double> readBack)
+      throws Exception {
+    final FhirReader reader =
+        metadata ? TransformFixtures.metadataReader() : TransformFixtures.fhirReader();
+    final Dataset<Row> stored = reader.xml().read("MolecularSequence", corpus(file));
 
-      final String written = TransformFixtures.writer().write("MolecularSequence", stored).first();
-      assertTrue(written.contains("\"precision\":[0.5,null,1]"), written);
-      assertEquals(
-          metadata,
-          written.contains("\"_precision\":[null,{\"extension\":[" + NOTE + "]},null]"),
-          written);
-      final Row read =
-          reader
-              .json()
-              .read(
-                  "MolecularSequence",
-                  TransformFixtures.spark().createDataset(List.of(written), Encoders.STRING()))
-              .selectExpr(
-                  "size(quality[0].roc.precision)",
-                  "quality[0].roc.precision[1]",
-                  metadata ? "quality[0].roc._precision[1].extension[0].valueString" : "'n'")
-              .first();
-      assertEquals(3, read.getInt(0));
-      assertNull(read.get(1));
-      assertEquals("n", read.get(2));
-    }
+    final String written = TransformFixtures.writer().write("MolecularSequence", stored).first();
+    assertTrue(written.contains("\"precision\":" + values), written);
+    groups.ifPresentOrElse(
+        group -> assertTrue(written.contains("\"_precision\":" + group), written),
+        () -> assertFalse(written.contains("\"_precision\""), written));
+    final Row read =
+        reader
+            .json()
+            .read(
+                "MolecularSequence",
+                TransformFixtures.spark().createDataset(List.of(written), Encoders.STRING()))
+            .selectExpr("transform(quality[0].roc.precision, value -> cast(value as double))")
+            .first();
+    assertEquals(readBack, read.getList(0));
+  }
+
+  @Nonnull
+  static Stream<Arguments> invalidDecimalsInArrays() {
+    final String note = "{\"extension\":[" + NOTE + "]}";
+    return Stream.of(
+        Arguments.of(
+            "values/decimal-array-invalid.xml",
+            true,
+            "[0.5,null,1]",
+            Optional.of("[null," + note + ",null]"),
+            Arrays.asList(0.5, null, 1.0)),
+        Arguments.of(
+            "values/decimal-array-invalid.xml",
+            false,
+            "[0.5,1]",
+            Optional.empty(),
+            List.of(0.5, 1.0)),
+        Arguments.of(
+            "values/decimal-array-invalid-bare.xml",
+            true,
+            "[0.5,1]",
+            Optional.of("[" + note + ",null]"),
+            List.of(0.5, 1.0)),
+        Arguments.of(
+            "values/decimal-array-invalid-bare.xml",
+            false,
+            "[0.5,1]",
+            Optional.empty(),
+            List.of(0.5, 1.0)));
   }
 
   /**
