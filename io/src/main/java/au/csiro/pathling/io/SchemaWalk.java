@@ -507,28 +507,40 @@ final class SchemaWalk {
       @Nonnull final StructType schema,
       @Nonnull final String parentPath) {
     for (final StructField field : schema.fields()) {
-      final String name = field.name();
-      if (name.startsWith(LayoutFields.ANNOTATION_PREFIX)) {
-        continue;
+      xmlField(node, nodeType, isResource, field, parentPath);
+    }
+  }
+
+  /**
+   * Walks a field of a structure as Spark's XML reader infers it, dropping an element or an
+   * attribute the definitions do not describe and recording its path.
+   */
+  private void xmlField(
+      @Nonnull final DefinitionCanonicalStructure node,
+      @Nullable final FHIRDefinedType nodeType,
+      final boolean isResource,
+      @Nonnull final StructField field,
+      @Nonnull final String parentPath) {
+    final String name = field.name();
+    if (name.startsWith(LayoutFields.ANNOTATION_PREFIX)) {
+      return;
+    }
+    if (name.startsWith(XmlIngestShape.ATTRIBUTE)) {
+      final String attribute = name.substring(XmlIngestShape.ATTRIBUTE.length());
+      if (!isXmlLevel(attribute) && !XmlIngestShape.isAttribute(nodeType, isResource, attribute)) {
+        dropped.add(path(parentPath, attribute));
       }
-      if (name.startsWith(XmlIngestShape.ATTRIBUTE)) {
-        final String attribute = name.substring(XmlIngestShape.ATTRIBUTE.length());
-        if (!isXmlLevel(attribute)
-            && !XmlIngestShape.isAttribute(nodeType, isResource, attribute)) {
-          dropped.add(path(parentPath, attribute));
-        }
-        continue;
-      }
-      final String path = path(parentPath, name);
-      final Optional<LayoutEntry> element =
-          node.entry(name)
-              .filter(LayoutEntry::isElement)
-              .filter(entry -> !XmlIngestShape.isAttribute(nodeType, isResource, name));
-      if (element.isPresent()) {
-        xmlElement(node, element.get(), field.dataType(), path);
-      } else if (!node.omits(name)) {
-        dropped.add(path);
-      }
+      return;
+    }
+    final String path = path(parentPath, name);
+    final Optional<LayoutEntry> element =
+        node.entry(name)
+            .filter(LayoutEntry::isElement)
+            .filter(entry -> !XmlIngestShape.isAttribute(nodeType, isResource, name));
+    if (element.isPresent()) {
+      xmlElement(node, element.get(), field.dataType(), path);
+    } else if (!node.omits(name)) {
+      dropped.add(path);
     }
   }
 
@@ -565,30 +577,41 @@ final class SchemaWalk {
     }
     // A primitive holds its value and id as attributes, and its extensions, which take the shape of
     // its group's extensions, as elements.
-    final Optional<DefinitionCanonicalStructure> extension =
-        MetadataGroups.extensionStructure(node, entry);
+    final DefinitionCanonicalStructure extension =
+        MetadataGroups.extensionStructure(node, entry).orElse(null);
     for (final StructField field : structure.fields()) {
-      final String name = field.name();
-      if (name.startsWith(LayoutFields.ANNOTATION_PREFIX)
-          || XmlIngestShape.isPrimitiveAttribute(name)) {
-        continue;
+      xmlPrimitiveField(extension, field, path);
+    }
+  }
+
+  /**
+   * Walks a field of a primitive as Spark's XML reader infers it. Its extensions are walked against
+   * the shape of its group's extensions, and an element or an attribute other than its extensions,
+   * value and id is dropped and its path recorded.
+   */
+  private void xmlPrimitiveField(
+      @Nullable final DefinitionCanonicalStructure extension,
+      @Nonnull final StructField field,
+      @Nonnull final String path) {
+    final String name = field.name();
+    if (name.startsWith(LayoutFields.ANNOTATION_PREFIX)
+        || XmlIngestShape.isPrimitiveAttribute(name)) {
+      return;
+    }
+    if (!LayoutFields.METADATA_GROUP_EXTENSION.equals(name)) {
+      if (!name.startsWith(XmlIngestShape.ATTRIBUTE)) {
+        dropped.add(path(path, name));
+      } else if (!isXmlLevel(name.substring(XmlIngestShape.ATTRIBUTE.length()))) {
+        dropped.add(path(path, name.substring(XmlIngestShape.ATTRIBUTE.length())));
       }
-      if (!LayoutFields.METADATA_GROUP_EXTENSION.equals(name)) {
-        if (!name.startsWith(XmlIngestShape.ATTRIBUTE)) {
-          dropped.add(path(path, name));
-        } else if (!isXmlLevel(name.substring(XmlIngestShape.ATTRIBUTE.length()))) {
-          dropped.add(path(path, name.substring(XmlIngestShape.ATTRIBUTE.length())));
-        }
-        continue;
-      }
-      final String extensionPath = path(path, name);
-      if (!(elementTypeOf(field.dataType()) instanceof final StructType content)) {
-        throw xmlContradiction(extensionPath, EXTENSION_TYPE, field.dataType());
-      }
-      extension.ifPresent(
-          extensionNode ->
-              xmlStructure(
-                  extensionNode, FHIRDefinedType.EXTENSION, false, content, extensionPath));
+      return;
+    }
+    final String extensionPath = path(path, name);
+    if (!(elementTypeOf(field.dataType()) instanceof final StructType content)) {
+      throw xmlContradiction(extensionPath, EXTENSION_TYPE, field.dataType());
+    }
+    if (extension != null) {
+      xmlStructure(extension, FHIRDefinedType.EXTENSION, false, content, extensionPath);
     }
   }
 

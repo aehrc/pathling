@@ -265,7 +265,7 @@ class NonConformantQueryTest {
   void anExtensionAfterANullExtensionBacksANullValue() {
     final String extensions = "[null,{\"url\":\"http://example.org/note\",\"valueString\":\"x\"}]";
     for (final boolean metadata : List.of(true, false)) {
-      final Dataset<Row> patients =
+      final Dataset<Row> backedPatients =
           PofDatasets.fromJson(
               spark,
               fhirEncoders.getContext(),
@@ -277,9 +277,9 @@ class NonConformantQueryTest {
                       + extensions
                       + "},null]}]}"),
               metadata);
-      assertThat(rows(patients, ResourceType.PATIENT, "name.given.count()"))
+      assertThat(rows(backedPatients, ResourceType.PATIENT, "name.given.count()"))
           .isEqualTo(metadata ? "a8=2" : "a8=1");
-      assertThat(rows(patients, ResourceType.PATIENT, "birthDate.exists()"))
+      assertThat(rows(backedPatients, ResourceType.PATIENT, "birthDate.exists()"))
           .isEqualTo("a8=" + metadata);
     }
   }
@@ -307,7 +307,7 @@ class NonConformantQueryTest {
   @Test
   void aNullExtensionOfAnElementIsDropped() {
     for (final boolean metadata : List.of(true, false)) {
-      final Dataset<Row> patients =
+      final Dataset<Row> withNullExtension =
           PofDatasets.fromJson(
               spark,
               fhirEncoders.getContext(),
@@ -316,7 +316,7 @@ class NonConformantQueryTest {
                   "{\"resourceType\":\"Patient\",\"id\":\"a9\",\"name\":[{\"family\":\"A\","
                       + "\"extension\":[{\"url\":\"u\",\"valueString\":\"s\"},null]}]}"),
               metadata);
-      assertThat(rows(patients, ResourceType.PATIENT, "name.extension.count()"))
+      assertThat(rows(withNullExtension, ResourceType.PATIENT, "name.extension.count()"))
           .as("metadata=" + metadata)
           .isEqualTo("a9=1");
     }
@@ -330,7 +330,7 @@ class NonConformantQueryTest {
   void aQuantityWithAnInvalidValueIsNeverADuplicate() {
     final String quantity =
         "{\"value\": \"%s\", \"system\": \"http://unitsofmeasure.org\", \"code\": \"g\"}";
-    final Dataset<Row> observations =
+    final Dataset<Row> quantityObservations =
         table(
             "invalidQuantities",
             "component ARRAY<STRUCT<valueQuantity: STRUCT<value: STRING, system: STRING, code:"
@@ -344,9 +344,11 @@ class NonConformantQueryTest {
                 + quantity.formatted("xyz")
                 + "}]}");
     final String quantities = "component.value.ofType(Quantity)";
-    assertThat(rows(observations, ResourceType.OBSERVATION, quantities + ".distinct().count()"))
+    assertThat(
+            rows(
+                quantityObservations, ResourceType.OBSERVATION, quantities + ".distinct().count()"))
         .isEqualTo("q1=3");
-    assertThat(rows(observations, ResourceType.OBSERVATION, quantities + ".isDistinct()"))
+    assertThat(rows(quantityObservations, ResourceType.OBSERVATION, quantities + ".isDistinct()"))
         .isEqualTo("q1=true");
   }
 

@@ -285,11 +285,9 @@ class FileSourceDetectionTest {
     final QueryableDataSource source = source(kind, true, false);
 
     final NonConformantSchemaException cached =
-        assertThrows(NonConformantSchemaException.class, () -> source.cache().read("Patient"));
+        assertThrows(NonConformantSchemaException.class, () -> readThroughCache(source));
     final NonConformantSchemaException filtered =
-        assertThrows(
-            NonConformantSchemaException.class,
-            () -> source.filterByResourceType("Patient"::equals).read("Patient"));
+        assertThrows(NonConformantSchemaException.class, () -> readThroughFilter(source));
 
     assertEquals(PREVIOUS_LAYOUT_CHECK_FAILURE, cached.getMessage());
     assertEquals(PREVIOUS_LAYOUT_CHECK_FAILURE, filtered.getMessage());
@@ -355,6 +353,16 @@ class FileSourceDetectionTest {
   @Nonnull
   private static Dataset<Row> readThroughCache(@Nonnull final QueryableDataSource source) {
     return source.cache().read("Patient");
+  }
+
+  /**
+   * Filters a source to the patients and reads them from it. A file source resolves the types it
+   * keeps as it is filtered, and a catalog source as the type is read, so either call may be
+   * refused.
+   */
+  @Nonnull
+  private static Dataset<Row> readThroughFilter(@Nonnull final QueryableDataSource source) {
+    return source.filterByResourceType("Patient"::equals).read("Patient");
   }
 
   /** Writes the data where a detecting source of the given kind reads it, and reads it back. */
