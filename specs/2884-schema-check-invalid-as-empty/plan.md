@@ -13,9 +13,10 @@ job runs beyond the inference the read already makes. There are three rules, in 
   accepted types in [data-model.md](data-model.md)), and an array must appear exactly where the
   definitions give one. Inference sets `dropFieldIfAllNull`, so a field that holds only `null`, `[]` or
   `{}` has no column. An undescribed field is dropped with one warning for the read, naming its path,
-  and fails where its name differs only in case from an element's at its level; `contained` and an inline
+  a name that matches an element's only when case is ignored included; `contained` and an inline
   resource beneath an abstract `Resource` are dropped without a warning (FR-006, R40). The schema is
-  inferred with case-sensitive names, so that Spark does not merge such a field into the element.
+  inferred with case-sensitive names, so that Spark does not merge such a field into the element, and
+  read with the schema the check keeps; XML documents are first rid of case variants of its names.
 - **Inferred from XML**: structure only. A repeating element seen once passes, and a singular element
   seen more than once, or text where the definitions give a structure, fails (R33).
 - **Layout** (stored Parquet, Delta, catalog tables and datasets, and every defined schema): each

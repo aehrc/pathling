@@ -238,8 +238,8 @@ Spark dataset using the corresponding resource encoder.
 The schema of each resource type is checked against the FHIR definitions before
 it is read, as described under [The schema check](./schema.md#the-schema-check).
 A field that the definitions do not describe is dropped, with one warning for
-the resource type naming what was dropped, and a field whose name differs only
-in case from an element's fails the read of its resource type.
+the resource type naming what was dropped. FHIR names are case-sensitive, so a
+field whose name matches an element's only when case is ignored is dropped too.
 
 The tag can be any string, and is used to accommodate multiple different files
 that contain the same resource type. For example, you might have one file called

@@ -8,7 +8,7 @@ conversions; then the decisions on the critical review and the plan, research.md
 decisions on the readiness review, reversing R21, amending R26 and R28, and R33; then the owner's
 decisions on the second review, amending R29 and adding R34 and R35); 2026-12-04 to 2026-12-08 (R36 to
 R39); 2026-12-09 (an element the definitions do not describe is dropped from an inferred schema with a
-warning, and one whose name differs only in case from an element's fails, R40)
+warning, a name that matches an element's only when case is ignored included, R40)
 **Status**: Ready
 **Rescopes**: [#2921](https://github.com/aehrc/pathling/issues/2921) (Run the engine in trust mode so
 conformant data gives correct answers) and [#2884](https://github.com/aehrc/pathling/issues/2884) (Handle
@@ -108,10 +108,12 @@ no Spark job beyond inference runs before the failure.
     **When** each is read, **Then** the first fails and the second passes, `__foo` being ignored.
 13. **Given** an NDJSON source holding Patient and Observation where only Patient's schema fails, **When**
     Observation is read, **Then** it succeeds.
-14. **Given** a JSON batch, or XML, with a field whose name differs only in case from an element's
-    (`Gender` beside or instead of `gender`, or `name.Family`), in the same resource or in another,
-    **When** it is read without a defined schema, **Then** it fails, naming the field:
-    `Patient: Gender: expected no field (differs only in case from gender), found bigint` (FR-006, R40).
+14. **Given** a JSON batch, or XML, with a field whose name matches an element's only when case is ignored
+    (`Gender` beside or instead of `gender`, before or after it, or `name.Family`), in the same resource or
+    in another, **When** it is read without a defined schema, from files, documents or bundles, whatever
+    the session's `spark.sql.caseSensitive`, **Then** the read succeeds, the variant is dropped and named
+    in the warning, and `gender` and `name.family` hold exactly their own values, absent where only the
+    variant is present (FR-006, R40).
 
 ---
 
@@ -330,8 +332,8 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   metadata is stored, so `given[0]` names a different value with the option on and off for
   `given: [null, "Bob"]` beside `_given: [{"extension": [...]}, null]` (FR-013, FR-021).
 - An element the definitions do not describe is dropped from an inferred load, with one warning for the
-  resource type naming the paths dropped (R40). One whose name differs only in case from an element's
-  fails. A JSON read with a defined schema drops keys the schema has no field for without a warning,
+  resource type naming the paths dropped (R40). FHIR names are case-sensitive, so one whose name matches
+  an element's only when case is ignored is such an element. A JSON read with a defined schema drops keys the schema has no field for without a warning,
   because Spark never sees them; detecting them is [#3099](https://github.com/aehrc/pathling/issues/3099)'s.
 - `contained` and `Bundle` are exceptions, not non-conformant content (FR-002).
 - A decimal beyond `DECIMAL(38,8)` is valid FHIR but cannot be held by the System decimal, as FR-035 of spec
@@ -379,17 +381,18 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
 - **FR-005**: A schema inferred from XML MUST be checked for structure only, every value being text. A
   repeating element MUST pass whether it occurs once or more, and a singular element that occurs more than
   once MUST fail, as MUST text where the definitions give a structure, like any other structural mismatch
-  (R33), and an element or an attribute whose name differs only in case from one the definitions give
-  there (FR-006). An element, including one in another namespace, or an attribute the definitions do not
+  (R33). An element, including one in another namespace, or an attribute the definitions do not
   describe MUST be dropped with the warning of FR-006. XML-level content MUST be dropped with no error and
   no warning: namespace declarations, attributes in another namespace such as `xsi:schemaLocation`,
   comments and whitespace. A read of XML with a defined schema is checked by FR-007 and otherwise handled
   as a read of XML without one.
 - **FR-006**: An element the definitions do not describe MUST be dropped from a schema inferred from JSON
   or XML, and one warning MUST be logged for each resource type in each read, naming the paths dropped
-  (R40, [ADR 0010](../../docs/adr/0010-pathling-is-not-a-fhir-validator.md)). A field whose name equals, ignoring case but not exactly, a name the definitions
-  give at its level, at any depth, collides with it and MUST fail the check, naming the field, whether
-  the defined spelling is beside it, in another resource of the batch, or absent. In an inferred schema
+  (R40, [ADR 0010](../../docs/adr/0010-pathling-is-not-a-fhir-validator.md)). FHIR names are
+  case-sensitive in JSON and XML, whatever the session's `spark.sql.caseSensitive`: a field whose name
+  matches a defined name only when case is ignored is such an element, at any depth, and MUST be dropped
+  and named in the warning, and the defined element MUST hold exactly its own value, whether the variant
+  is beside it, in another resource of the batch, or alone. In an inferred schema
   the exceptions of FR-002 that the layout does not store, `contained` and an inline resource held by an
   element declared as the abstract `Resource`, and XML-level content (FR-005), MUST be dropped with no
   error and no warning. In a defined schema or a stored schema an undescribed field MUST fail the check,

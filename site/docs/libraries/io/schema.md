@@ -109,9 +109,10 @@ Patient: dropped fields not defined by FHIR R4: favouriteColour, name.nickname
 
 Pathling is not a FHIR validator: otherwise valid data can be used for its known
 fields now, without editing it first.
-A field whose name differs only in case from an element's, such as `Gender` or
-`name.Family`, fails instead, as described below, because Spark cannot hold the
-two spellings apart. Conformant content that is not stored is dropped without a
+FHIR names are case-sensitive, so a field whose name matches an element's only
+when case is ignored, such as `Gender` or `name.Family`, is such a field: it is
+dropped and named in the warning, and the element keeps exactly its own value,
+as described below. Conformant content that is not stored is dropped without a
 warning: `contained` and a resource held inline by an element whose type is
 `Resource`, as listed under [Exceptions](#exceptions). A field whose name begins
 with `__` is ignored. A stored or defined schema with a field the definitions do
@@ -151,39 +152,45 @@ however many rows are right. A field that holds only `null`, only `[]`, only
 `{}` or only `""` in every row of the batch is left out of the inferred schema,
 and is absent.
 
-A key whose name differs only in case from an element's at its level, at any
-depth, fails, naming it, whether the element's own spelling is beside it, in
-another resource of the batch, or absent:
+A key whose name matches an element's only when case is ignored, such as
+`Gender` or `name.Family`, at any depth, is dropped and named in the warning,
+whether the element's own spelling is beside it, in another resource of the
+batch, or absent, and the element holds exactly its own value:
 
 ```
-Patient: Gender: expected no field (differs only in case from gender), found bigint
-Patient: name.Family: expected no field (differs only in case from family), found string
+Patient: dropped fields not defined by FHIR R4: Gender, name.Family
 ```
 
-This includes a key that differs only in case from `contained`, which the
-definitions give though it is not stored. Pathling infers the schema with
-case-sensitive names, so that Spark keeps both spellings apart for the check,
-rather than merging them and losing the values of one. The inference runs in a
-Spark session of its own, so the setting of your session is never changed.
-
-Read from files, two keys that the definitions do not describe and that differ
-only in case from each other, such as `colour` in one resource and `Colour` in
-another, fail the read with Spark's own `COLUMN_ALREADY_EXISTS` error, because
-Spark's file source refuses such columns. Read from a dataset of documents or
-of bundles, both are dropped with the warning.
+This holds whatever your session's `spark.sql.caseSensitive` is. Pathling infers
+the schema with case-sensitive names, so that Spark keeps both spellings apart
+for the check rather than merging them, and then reads the data with the schema
+the check keeps, whose names Spark's JSON parser matches exactly. The inference
+runs in a Spark session of its own, so the setting of your session is never
+changed. Two keys that the definitions do not describe and that differ only in
+case from each other, such as `colour` and `Colour`, are both dropped with the
+warning, read from files, documents or bundles.
 
 **Inferred from XML.** XML carries every value as text, so only the structure is
 checked. A repeating element that occurs once passes. A singular element that
 occurs more than once fails, as does a complex element that holds only text or
-nothing at all in every resource of the batch, such as `<maritalStatus/>`, and
-an element or an attribute whose name differs only in case from one the
-definitions give there:
+nothing at all in every resource of the batch, such as `<maritalStatus/>`:
 
 ```
 Patient: gender: expected code, found an array of structures
 Patient: maritalStatus: expected CodeableConcept, found text
-Patient: Gender: expected no field (differs only in case from gender), found a structure
 ```
+
+An element or an attribute whose name matches one the definitions give only
+when case is ignored, such as `<Gender>` or `<birthDate Value="...">`, is
+dropped and named in the warning, as in JSON. Spark's XML parser matches names
+case-insensitively unless `spark.sql.caseSensitive` is true, so Pathling takes
+such elements and attributes out of each document before Spark parses it. A
+name that FHIR defines in one place of a resource type and that matches a name
+defined in another place only when case is ignored is not taken out, so in a
+case-insensitive session it can be read in the other's place: in R4 that is
+`ClaimResponse.addItem.subdetailSequence` and
+`ClaimResponse.error.subDetailSequence`, and `Contract.term.asset.subtype` and
+`Contract.subType`.
 
 An element, including one in another namespace, or an attribute that the
 definitions do not describe is dropped with the warning described above. An
@@ -837,9 +844,10 @@ A Parquet or Delta file holding columns whose names differ only in case fails
 to load with Spark's own `COLUMN_ALREADY_EXISTS` error, with or without a schema
 set.
 
-A read of JSON or XML without a schema refuses a key or an element whose name
-differs only in case from an element's, at any depth and across the resources
-of a batch, naming it, as described under [The schema check](#the-schema-check).
+A read of JSON or XML without a schema drops a key or an element whose name
+matches an element's only when case is ignored, at any depth and across the
+resources of a batch, naming it in the warning, as described under
+[The schema check](#the-schema-check).
 
 A read of Parquet files, Delta tables, catalog tables or datasets, with or
 without a schema, refuses data that has a field whose name differs only in case

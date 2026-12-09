@@ -25,10 +25,11 @@ field omitted from any schema is absent.
 
 An undescribed field fails the layout rule (FR-006). An inferred rule drops it and records its path,
 and the check logs one warning for the read naming every path recorded (FR-018's single exception,
-R40). Under an inferred rule, a field whose name differs only in case from a name the definitions give
-at its level, such as `Gender` or `name.Family`, collides with it and fails:
-`Patient: Gender: expected no field (differs only in case from gender), found bigint`. Spark infers the
-schema with case-sensitive names, so both spellings reach the check. Dropped without a record: in an
+R40). FHIR names are case-sensitive, so a field whose name matches a defined name only when case is
+ignored, such as `Gender` or `name.Family`, is such a field, dropped and named, and the defined element
+keeps exactly its own value. Spark infers the schema with case-sensitive names, so both spellings reach
+the check, and the data is read with the schema the check keeps; an XML document is first rid of the
+case variants of the names that schema keeps, as Spark's XML parse would match them otherwise. Dropped without a record: in an
 inferred schema, `contained` and an inline resource held by an element declared as the abstract
 `Resource`, being exceptions of FR-002 that the layout does not store; in XML, namespace declarations,
 attributes in another namespace, comments and whitespace, which are XML-level content; and under every
