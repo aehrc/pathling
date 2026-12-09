@@ -184,13 +184,11 @@ An element or an attribute whose name matches one the definitions give only
 when case is ignored, such as `<Gender>` or `<birthDate Value="...">`, is
 dropped and named in the warning, as in JSON. Spark's XML parser matches names
 case-insensitively unless `spark.sql.caseSensitive` is true, so Pathling takes
-such elements and attributes out of each document before Spark parses it. A
-name that FHIR defines in one place of a resource type and that matches a name
-defined in another place only when case is ignored is not taken out, so in a
-case-insensitive session it can be read in the other's place: in R4 that is
-`ClaimResponse.addItem.subdetailSequence` and
-`ClaimResponse.error.subDetailSequence`, and `Contract.term.asset.subtype` and
-`Contract.subType`.
+such elements and attributes out of each document before Spark parses it,
+checking each against the names defined where it stands. So a name that FHIR
+defines in one place and that is a case variant in another, such as
+`ClaimResponse.addItem.subdetailSequence` beside
+`ClaimResponse.error.subDetailSequence`, is read only where it is defined.
 
 An element, including one in another namespace, or an attribute that the
 definitions do not describe is dropped with the warning described above. An

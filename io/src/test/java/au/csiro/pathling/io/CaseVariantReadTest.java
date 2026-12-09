@@ -131,6 +131,99 @@ class CaseVariantReadTest {
             .toList());
   }
 
+  static Stream<Arguments> xmlRoutes() {
+    return Stream.of("xmlDocuments", "xmlBundles")
+        .flatMap(route -> Stream.of(arguments(route, false), arguments(route, true)));
+  }
+
+  /**
+   * FHIR R4 defines {@code ClaimResponse.addItem.subdetailSequence} beside {@code
+   * ClaimResponse.error.subDetailSequence}, so each spelling is a case variant where the other is
+   * defined. Each element holds only the spelling defined at its own level, even where the batch
+   * holds both spellings correctly placed.
+   */
+  @ParameterizedTest(name = "{0} caseSensitive={1}")
+  @MethodSource("xmlRoutes")
+  void spellingDefinedElsewhereInTheResourceIsACaseVariantWhereItIsNot(
+      @Nonnull final String route, final boolean caseSensitive) {
+    final List<String> claims =
+        List.of(
+            "<ClaimResponse xmlns=\"http://hl7.org/fhir\"><id value=\"c1\"/>"
+                + "<addItem><subdetailSequence value=\"1\"/></addItem>"
+                + "<error><subDetailSequence value=\"5\"/><code><text value=\"e\"/></code></error>"
+                + "</ClaimResponse>",
+            "<ClaimResponse xmlns=\"http://hl7.org/fhir\"><id value=\"c2\"/>"
+                + "<addItem><itemSequence value=\"2\"/><subDetailSequence value=\"7\"/></addItem>"
+                + "<error><subdetailSequence value=\"9\"/><code><text value=\"e\"/></code></error>"
+                + "</ClaimResponse>");
+
+    final List<String> read =
+        inSession(caseSensitive, () -> readXml(route, "ClaimResponse", claims));
+
+    assertEquals(
+        List.of(
+            "{\"resourceType\":\"ClaimResponse\",\"id\":\"c1\","
+                + "\"addItem\":[{\"subdetailSequence\":[1]}],"
+                + "\"error\":[{\"subDetailSequence\":5,\"code\":{\"text\":\"e\"}}]}",
+            "{\"resourceType\":\"ClaimResponse\",\"id\":\"c2\","
+                + "\"addItem\":[{\"itemSequence\":[2]}],"
+                + "\"error\":[{\"code\":{\"text\":\"e\"}}]}"),
+        read);
+  }
+
+  /**
+   * FHIR R4 defines {@code Contract.subType} and {@code Contract.term.subType} beside {@code
+   * Contract.term.asset.subtype}. Each element holds only the spelling defined at its own level.
+   */
+  @ParameterizedTest(name = "{0} caseSensitive={1}")
+  @MethodSource("xmlRoutes")
+  void contractSubtypesHoldOnlyTheSpellingDefinedAtTheirLevel(
+      @Nonnull final String route, final boolean caseSensitive) {
+    final List<String> contracts =
+        List.of(
+            "<Contract xmlns=\"http://hl7.org/fhir\"><id value=\"k1\"/>"
+                + "<subType><text value=\"A\"/></subType>"
+                + "<term><text value=\"t\"/><subType><text value=\"B\"/></subType>"
+                + "<asset><subtype><text value=\"C\"/></subtype><text value=\"a\"/></asset>"
+                + "</term></Contract>",
+            "<Contract xmlns=\"http://hl7.org/fhir\"><id value=\"k2\"/>"
+                + "<subtype><text value=\"W\"/></subtype>"
+                + "<term><text value=\"t\"/><subtype><text value=\"X\"/></subtype>"
+                + "<asset><subType><text value=\"Y\"/></subType><text value=\"a\"/></asset>"
+                + "</term></Contract>");
+
+    final List<String> read = inSession(caseSensitive, () -> readXml(route, "Contract", contracts));
+
+    assertEquals(
+        List.of(
+            "{\"resourceType\":\"Contract\",\"id\":\"k1\","
+                + "\"subType\":[{\"text\":\"A\"}],"
+                + "\"term\":[{\"subType\":{\"text\":\"B\"},\"text\":\"t\","
+                + "\"asset\":[{\"subtype\":[{\"text\":\"C\"}],\"text\":\"a\"}]}]}",
+            "{\"resourceType\":\"Contract\",\"id\":\"k2\","
+                + "\"term\":[{\"text\":\"t\",\"asset\":[{\"text\":\"a\"}]}]}"),
+        read);
+  }
+
+  @Nonnull
+  private static List<String> readXml(
+      @Nonnull final String route,
+      @Nonnull final String resourceType,
+      @Nonnull final List<String> documents) {
+    final FhirReader reader = TransformFixtures.fhirReader();
+    final Dataset<Row> read =
+        "xmlDocuments".equals(route)
+            ? reader.xml().read(resourceType, strings(documents))
+            : reader
+                .xml()
+                .readBundles(
+                    resourceType,
+                    strings(
+                        List.of(
+                            DefinedSchemaReadTest.xmlBundle(documents.toArray(String[]::new)))));
+    return read.orderBy("id").toJSON().collectAsList();
+  }
+
   /**
    * A contained resource is written within a wrapper named by its type, which can match a defined
    * name only when case is ignored, as {@code Patient} matches {@code patient}. It is within

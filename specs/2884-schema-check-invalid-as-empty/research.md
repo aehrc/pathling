@@ -652,12 +652,12 @@ Superseded by R39 for text the cast does not read, and for text that is a JSON n
   then read in it with the schema the check keeps, without the fields it drops. Spark's JSON parser
   matches a key to a field of that schema by its exact name, so JSON needs nothing more. Spark's XML
   parser matches names case-insensitively unless `spark.sql.caseSensitive` is true, so each XML
-  document is passed, before it is parsed, through one streaming pass that takes out every element and
-  attribute whose name is not exactly one of the names the parse schema keeps, at any depth, but equals
-  one of them when case is ignored. The names are taken together across levels (owner, 2026-12-09):
-  Spark matches each at its own level, so an exact name out of place is ignored by it and left, and the
-  root, which is the resource, is never taken out. The inference reads the documents before that pass,
-  so the warning still names every variant. Dropped without a warning, as conformant content:
+  document is passed, before it is parsed, through one streaming pass that checks each element and
+  attribute against the names its parent holds in the parse schema, as Spark matches it, and takes out
+  one that is not exactly one of those names but equals one when case is ignored, with its content
+  (owner, 2026-12-09). It uses the parse schema alone, not the definitions. Every other element,
+  attribute and text is kept, and the root, which is the resource, is never taken out. The inference
+  reads the documents before that pass, so the warning still names every variant. Dropped without a warning, as conformant content:
     - the exceptions of FR-002 that the layout does not store, `contained` and an inline resource beneath
       an element declared as the abstract `Resource`;
     - XML-level content: namespace declarations, attributes in another namespace such as
@@ -666,19 +666,6 @@ Superseded by R39 for text the cast does not read, and for text that is a JSON n
 - **Unchanged**: stored and defined schemas, where an undescribed column fails (FR-006, FR-007), until
   #2925. A JSON read with a defined schema drops keys the schema lacks without a warning, because Spark
   never sees them; detecting them is [#3099](https://github.com/aehrc/pathling/issues/3099)'s.
-- **Limitation**: as the XML pass takes the kept names together across levels, a name that FHIR defines
-  in one place of a resource type and is a case variant of a name kept in another is not taken out. In
-  R4 that is two pairs of names within one resource type: `ClaimResponse.addItem.subdetailSequence`
-  beside `ClaimResponse.error.subDetailSequence`, and `Contract.term.asset.subtype` beside
-  `Contract.subType` and `Contract.term.subType`. Probed on 2026-12-09: where a batch holds both
-  spellings correctly placed, a misplaced `error.subdetailSequence` is named in the warning but read as
-  `error.subDetailSequence` in a case-insensitive session. The only other names in R4 that differ from
-  another only in case are resource types, written as the wrapper of a contained resource or of an
-  inline resource beneath an element of the abstract type `Resource`, which the parse schema never keeps
-  (FR-002), so taking such a wrapper out changes nothing read; and pairs that never meet within one
-  resource type (`bodySite` and `ChargeItem.bodysite`, `routeOfAdministration` and
-  `NutritionOrder.enteralFormula.routeofAdministration`, `subType` and `AuditEvent.subtype`).
-
 - **Rationale**: Pathling is not a FHIR JSON validator
   ([ADR 0010](../../docs/adr/0010-pathling-is-not-a-fhir-validator.md)). Data that is otherwise valid
   should be usable now for its known fields, and fully once #2925 supports such fields; requiring users to
@@ -727,6 +714,12 @@ Superseded by R39 for text the cast does not read, and for text that is a JSON n
   silent drop and documenting `AMBIGUOUS_REFERENCE` for case-differing keys, which loses data without a
   word; (C) failing the read where a name matches a defined name only when case is ignored, taken on
   2026-12-09 and reversed by the owner the same day: FHIR names are case-sensitive, so such a field is an
-  ordinary undescribed one; (D) matching the XML pass per level against the parse schema's structure,
-  which would also take out the misplaced spellings of the limitation above, set aside by the owner for
-  the simpler global set.
+  ordinary undescribed one; (D) taking the names the parse schema keeps together across levels in the
+  XML pass, which the owner chose first on 2026-12-09 and rejected the same day: FHIR R4 defines names
+  that differ only in case within one resource type, `ClaimResponse.addItem.subdetailSequence` beside
+  `ClaimResponse.error.subDetailSequence`, and `Contract.term.asset.subtype` beside `Contract.subType`
+  and `Contract.term.subType`, so a spelling defined in one place is kept where it is a variant. Probed
+  on 2026-12-09, a misplaced `error.subdetailSequence` was named in the warning and still read as
+  `error.subDetailSequence` in a case-insensitive session. The only other names in R4 that differ from
+  another only in case are resource types, the wrappers of contained and inline resources, which the
+  parse schema never holds (FR-002), and pairs that never meet within one resource type.

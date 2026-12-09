@@ -20,7 +20,9 @@ package au.csiro.pathling.io;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.Serializable;
-import java.util.HashSet;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -36,19 +38,20 @@ import org.apache.spark.sql.types.StructType;
 
 /**
  * Takes out of a document, prepared for Spark, every element and attribute whose name matches a
- * name of the parse schema only when case is ignored, so that Spark's parse reads each kept field
- * from its own name alone (R40).
+ * name the parse schema gives at its level only when case is ignored, so that Spark's parse reads
+ * each field from its own name alone (R40).
  *
  * <p>FHIR names are case-sensitive, so {@code Gender} is not {@code gender}, but Spark's XML parser
  * matches names case-insensitively unless {@code spark.sql.caseSensitive} is true (SPARK-45844),
- * and would read the one as the other in the caller's session. The names are those the schema keeps
- * at any depth, taken together: Spark matches each at its own level, so an exact name out of place
- * is ignored by it and is left, and only a case variant of a kept name is taken out, with its
- * content. Every other element, attribute and text is kept as it is, and so is the root, which is
- * the resource. The only FHIR names that differ from another FHIR name only in case are resource
- * types, written as the wrapper of a resource within {@code contained} or an element of the
- * abstract type {@code Resource}, which the parse schema never keeps (FR-002), so taking such a
- * wrapper out changes nothing read.
+ * and would read the one as the other in the caller's session. Each element and attribute is
+ * checked against the names its parent holds in the parse schema, as Spark matches it, and a case
+ * variant of one of them is taken out, with its content. The names are not taken together across
+ * levels, because FHIR R4 defines names that differ only in case within one resource type, such as
+ * {@code ClaimResponse.addItem.subdetailSequence} beside {@code
+ * ClaimResponse.error.subDetailSequence}, so a spelling defined in one place is a case variant in
+ * the other. Every other element, attribute and text is kept as it is, and so is the root, which is
+ * the resource. Below an element the schema does not hold nothing is taken out, as Spark reads
+ * nothing there.
  *
  * <p>The schema inferred from the documents, which the check warns from, is inferred before this,
  * from the documents as prepared, so the warning still names every variant.
@@ -57,15 +60,21 @@ final class XmlCaseVariants implements Serializable {
 
   private static final long serialVersionUID = 1L;
 
-  /** The names of the parse schema, as Spark names elements and attributes, at any depth. */
-  @Nonnull private final Set<String> kept;
+  /** A level with no names, below an element the schema does not hold. */
+  @Nonnull private static final XmlCaseVariants NONE = new XmlCaseVariants(Map.of());
+
+  /**
+   * The names the schema gives at this level, as Spark names elements and attributes, each with the
+   * level beneath it.
+   */
+  @Nonnull private final Map<String, XmlCaseVariants> kept;
 
   /** The same names, in lower case. */
   @Nonnull private final Set<String> folded;
 
-  private XmlCaseVariants(@Nonnull final Set<String> kept) {
+  private XmlCaseVariants(@Nonnull final Map<String, XmlCaseVariants> kept) {
     this.kept = kept;
-    this.folded = kept.stream().map(XmlCaseVariants::fold).collect(Collectors.toSet());
+    this.folded = kept.keySet().stream().map(XmlCaseVariants::fold).collect(Collectors.toSet());
   }
 
   /**
@@ -76,24 +85,28 @@ final class XmlCaseVariants implements Serializable {
    */
   @Nonnull
   static XmlCaseVariants of(@Nonnull final StructType parseSchema) {
-    final Set<String> names = new HashSet<>();
-    collect(parseSchema, names);
+    return level(parseSchema);
+  }
+
+  /** Returns the level a type gives: the names of a structure, or of the structures it repeats. */
+  @Nonnull
+  private static XmlCaseVariants level(@Nonnull final DataType type) {
+    if (type instanceof final ArrayType array) {
+      return level(array.elementType());
+    }
+    if (!(type instanceof final StructType structure)) {
+      return NONE;
+    }
+    final Map<String, XmlCaseVariants> names = new HashMap<>();
+    for (final StructField field : structure.fields()) {
+      names.put(field.name(), level(field.dataType()));
+    }
     return new XmlCaseVariants(names);
   }
 
-  private static void collect(@Nonnull final DataType type, @Nonnull final Set<String> names) {
-    if (type instanceof final ArrayType array) {
-      collect(array.elementType(), names);
-    } else if (type instanceof final StructType structure) {
-      for (final StructField field : structure.fields()) {
-        names.add(field.name());
-        collect(field.dataType(), names);
-      }
-    }
-  }
-
   /**
-   * Returns a document without the case variants of the names kept, or null where it is null.
+   * Returns a document without the case variants of the names the schema gives at each level, or
+   * null where it is null.
    *
    * @param document a document, as {@link XmlDocuments#prepare} returns it
    * @return the document, rewritten where it holds a case variant
@@ -106,19 +119,25 @@ final class XmlCaseVariants implements Serializable {
     try {
       final XMLStreamReader reader = XmlDocuments.reader(document);
       final XmlMarkupWriter writer = new XmlMarkupWriter(false);
+      // The levels of the elements open; the root's is the schema's own.
+      final Deque<XmlCaseVariants> levels = new ArrayDeque<>();
       boolean changed = false;
-      int depth = 0;
       while (reader.hasNext()) {
         switch (reader.next()) {
           case XMLStreamConstants.START_ELEMENT -> {
-            if (depth > 0 && isVariant(sparkName(reader))) {
+            final XmlCaseVariants parent = levels.peek();
+            final String name = sparkName(reader);
+            if (parent != null && parent.isVariant(name)) {
               XmlDocuments.skip(reader);
               changed = true;
             } else {
+              final XmlCaseVariants level =
+                  parent == null ? this : parent.kept.getOrDefault(name, NONE);
               final Map<QualifiedAttribute, String> attributes = new LinkedHashMap<>();
               for (final Map.Entry<QualifiedAttribute, String> attribute :
                   XmlMarkupWriter.attributes(reader).entrySet()) {
-                if (isVariant(XmlIngestShape.ATTRIBUTE + attribute.getKey().qualifiedName())) {
+                if (level.isVariant(
+                    XmlIngestShape.ATTRIBUTE + attribute.getKey().qualifiedName())) {
                   changed = true;
                 } else {
                   attributes.put(attribute.getKey(), attribute.getValue());
@@ -130,17 +149,17 @@ final class XmlCaseVariants implements Serializable {
                   XmlDocuments.namespace(reader),
                   Map.of(),
                   attributes);
-              depth++;
+              levels.push(level);
             }
           }
           case XMLStreamConstants.END_ELEMENT -> {
             writer.end();
-            depth--;
+            levels.pop();
           }
           case XMLStreamConstants.CHARACTERS,
               XMLStreamConstants.CDATA,
               XMLStreamConstants.SPACE -> {
-            if (depth > 0) {
+            if (!levels.isEmpty()) {
               writer.text(reader.getText());
             }
           }
@@ -163,8 +182,9 @@ final class XmlCaseVariants implements Serializable {
     return prefix.isEmpty() ? reader.getLocalName() : prefix + ":" + reader.getLocalName();
   }
 
+  /** Returns whether a name matches one of this level's only when case is ignored. */
   private boolean isVariant(@Nonnull final String name) {
-    return !kept.contains(name) && folded.contains(fold(name));
+    return !kept.containsKey(name) && folded.contains(fold(name));
   }
 
   @Nonnull
