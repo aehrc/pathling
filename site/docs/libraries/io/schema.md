@@ -367,6 +367,14 @@ A view with a `forEach` over `given: ["Ann", null, "Peter"]` gives two rows.
 Over an item with no value, a `forEach` gives a row, while a column leaves the
 item out, as described under [SQL on FHIR columns](#sql-on-fhir-columns).
 
+When data is written to JSON, a null position of a primitive array is written
+as `null` only where the `_`-prefixed array has an id or extensions at that
+position, which keeps the two arrays aligned. Otherwise the position is left
+out of both arrays, because FHIR JSON allows a `null` only there. This includes
+a value that was stored as null because it was invalid, such as an integer out
+of range: `"score": [1, 99999999999, 2]` is written as `"score": [1, 2]`. The
+position would be dropped on reading anyway, so query results do not change.
+
 ### SQL on FHIR columns
 
 A column gives each item its FHIRPath value, and leaves out an item that has
@@ -408,9 +416,9 @@ resource is written or a single element:
   `" 1.5"`, `1.`, `007` and `+.5` give `1`, `1.5`, `1`, `7` and `0.5`, and
   `007.123456789012345678` gives `7.12345679`.
 - Any other text, such as `+-1`, `1d` or `abc`, is left out. Its id and
-  extensions are still written in the `_`-prefixed property, and in an array its
-  position is written as `null`, which keeps the array aligned with the
-  `_`-prefixed one.
+  extensions are still written in the `_`-prefixed property, and in an array
+  its position is written as described under [Null positions](#null-positions):
+  `0.5`, `abc` and `1.` are written as `[0.5,1]`.
 
 So the output breaks FHIR JSON only where the stored data did, and no write
 fails on a stored decimal.

@@ -172,7 +172,11 @@ class PrimitiveMetadataTransformTest {
         withMetadata.schema(),
         "the option off stores the schema the source without its metadata stores");
     assertTrue(groups(withMetadata.schema()).isEmpty());
-    assertJsonEquals(stripped, json("Patient", withMetadata));
+    // The null position has no metadata left beside it, so it is not written (FR-010b).
+    assertJsonEquals(
+        "{\"resourceType\":\"Patient\",\"id\":\"1\",\"birthDate\":\"2000-01-01\","
+            + "\"name\":[{\"given\":[\"Ann\"]}]}",
+        json("Patient", withMetadata));
   }
 
   /**
@@ -229,7 +233,7 @@ class PrimitiveMetadataTransformTest {
   /**
    * A stored group whose id is null and whose extension array is empty, or holds only nulls, has no
    * content, and is written in neither JSON nor XML (FR-019). A repeating primitive's position that
-   * holds no value beside such a group is not written in XML either.
+   * holds no value beside such a group is not written in JSON (FR-010b) or XML either.
    */
   @Test
   void writesNoGroupWhoseExtensionsAreEmptyOrOnlyNulls(@TempDir @Nonnull final Path directory) {
@@ -259,8 +263,8 @@ class PrimitiveMetadataTransformTest {
                         + " 'extension', transform(g.extension, e -> if(false, e, null))), g))))"));
 
     assertJsonEquals(
-        "{\"resourceType\":\"Patient\",\"id\":\"1\",\"name\":[{\"given\":[\"Ann\",null],"
-            + "\"_given\":[{\"id\":\"g1\"},null]}],\"birthDate\":\"2000-01-01\"}",
+        "{\"resourceType\":\"Patient\",\"id\":\"1\",\"name\":[{\"given\":[\"Ann\"],"
+            + "\"_given\":[{\"id\":\"g1\"}]}],\"birthDate\":\"2000-01-01\"}",
         json("Patient", stored));
     assertEquals(
         "<Patient"
@@ -392,7 +396,7 @@ class PrimitiveMetadataTransformTest {
 
     assertTrue(groups(stored.schema()).isEmpty(), "no group is stored with the option off");
     assertJsonEquals(
-        "{\"resourceType\":\"Patient\",\"id\":\"1\",\"name\":[{\"given\":[\"Ann\",null]}],"
+        "{\"resourceType\":\"Patient\",\"id\":\"1\",\"name\":[{\"given\":[\"Ann\"]}],"
             + "\"birthDate\":\"2000-01-01\"}",
         json("Patient", stored));
   }

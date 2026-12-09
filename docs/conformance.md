@@ -110,6 +110,10 @@ decimal stored as text but written as a number, is a level 3 question and comes 
 rules are proposed to the Parquet on FHIR specification ([ticket
 35](../specs/001-parquet-on-fhir/issues/35-pof-spec-json-projection.md)).
 
+These rules define conformance, not how Pathling writes. A primitive's array that holds a `null` where the `_`
+array has no id or extensions, such as one Pathling stores for an invalid value, does not conform at level 2.
+Pathling's JSON writer leaves such a position out of both arrays, so that what it writes is valid FHIR JSON.
+
 ## Properties a component may promise
 
 These are the properties used to state and compare behaviours. A specification says which of them it promises,
