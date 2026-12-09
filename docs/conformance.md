@@ -102,15 +102,17 @@ A Parquet on FHIR row conforms at level 2 when its mapping to JSON is FHIR JSON 
 mapping needs three rules:
 
 - a field whose name starts with `__` is layout, not content, and is left out;
-- a null field in a structure is omitted, and a null in an array is written as `null`, except in a
-  primitive's array, where a null is written only where the `_` array has an id or extensions at that
-  position and is otherwise left out of both arrays, since FHIR JSON allows a `null` only there;
+- a null field in a structure is omitted, and a null in an array is written as `null`;
 - `resourceType` is stored at the root, so that the row carries it.
 
 Level 2 needs no definitions, so these rules decide it on their own. The JSON type of a value, such as a
 decimal stored as text but written as a number, is a level 3 question and comes from the definitions. The
 rules are proposed to the Parquet on FHIR specification ([ticket
 35](../specs/001-parquet-on-fhir/issues/35-pof-spec-json-projection.md)).
+
+These rules define conformance, not how Pathling writes. A primitive's array that holds a `null` where the `_`
+array has no id or extensions, such as one Pathling stores for an invalid value, does not conform at level 2.
+Pathling's JSON writer leaves such a position out of both arrays, so that what it writes is valid FHIR JSON.
 
 ## Properties a component may promise
 
