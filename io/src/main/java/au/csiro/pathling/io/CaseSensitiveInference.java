@@ -39,11 +39,12 @@ import scala.jdk.javaapi.CollectionConverters;
  * differs only in case from one the definitions give fails the check, naming it.
  *
  * <p>The inference runs in a session of its own, which shares the caller's Spark context but has
- * its own SQL configuration: a copy of the caller's, with names resolved case-sensitively. It is
- * made the active session of the inferring thread while the inference runs, which Spark holds per
- * thread. The caller's configuration is never changed, so inferences that overlap, and the caller's
- * other queries, are not affected. Only the schema leaves that session: the caller reads the data
- * in its own session, with the schema inferred.
+ * its own SQL configuration: a copy of every runtime setting of the caller's, file system settings
+ * included, with names resolved case-sensitively. It is made the active session of the inferring
+ * thread while the inference runs, which Spark holds per thread. The caller's configuration is
+ * never changed, so inferences that overlap, and the caller's other queries, are not affected. Only
+ * the schema leaves that session: the caller reads the data in its own session, with the schema
+ * inferred.
  */
 final class CaseSensitiveInference {
 
@@ -53,8 +54,15 @@ final class CaseSensitiveInference {
   private CaseSensitiveInference() {}
 
   /**
-   * Infers a schema with case-sensitive names, in a session of its own that copies the settings of
-   * the caller's session that a session may change.
+   * Infers a schema with case-sensitive names, in a session of its own that holds every setting of
+   * the caller's session.
+   *
+   * <p>Every entry of the caller's configuration is copied where the new session does not already
+   * hold it with the same value, including entries Spark does not register, such as file system
+   * settings ({@code fs.s3a.*}, {@code fs.azure.account.key.*}), which Spark passes into the Hadoop
+   * configuration of a read of files. The new session already holds the static settings and those
+   * of the Spark context, which it shares, and the caller could not have changed them, so nothing
+   * is set that a session refuses.
    *
    * @param session the caller's session, whose configuration is left as it is
    * @param inference the inference, given the session to infer in
@@ -69,7 +77,7 @@ final class CaseSensitiveInference {
     CollectionConverters.asJava(session.conf().getAll())
         .forEach(
             (key, value) -> {
-              if (conf.isModifiable(key)) {
+              if (!conf.getOption(key).contains(value)) {
                 conf.set(key, value);
               }
             });

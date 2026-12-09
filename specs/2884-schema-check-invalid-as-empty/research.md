@@ -644,7 +644,7 @@ Superseded by R39 for text the cast does not read, and for text that is a JSON n
   fails the check, naming it:
   `Patient: Gender: expected no field (differs only in case from gender), found bigint`. Spark infers the
   schema with `spark.sql.caseSensitive` true, in a session of its own made from the caller's
-  (`newSession`, with the caller's settings copied) and made the inferring thread's active session for the
+  (`newSession`, with every runtime setting of the caller copied, file system settings included) and made the inferring thread's active session for the
   inference alone, so that both spellings reach the check whether they are in one structure, in different
   resources of the batch, or the defined one is absent. The caller's session is never changed; the data is
   then read in it with the schema inferred. Dropped without a warning, as conformant content:
@@ -676,7 +676,17 @@ Superseded by R39 for text the cast does not read, and for text that is a JSON n
   structure or across records; with it false, the nested and XML spellings are merged. On per-session
   settings, Spark's `SparkSession.newSession` is documented to return a session with separate SQLConf,
   temporary views and UDFs, sharing the SparkContext and table cache; it starts from the context's
-  configuration, not the caller's, so the caller's settings are copied. Which session Spark takes the
+  configuration, not the caller's, so the caller's settings are copied: every entry of the caller's
+  runtime configuration (`spark.conf().getAll`) that the new session does not already hold with the same
+  value. That includes entries Spark does not register, such as `fs.s3a.*`, `fs.azure.account.key.*` and
+  `fs.<scheme>.impl`: Spark's `SessionState.newHadoopConf` builds the Hadoop configuration of a file read
+  from the context's Hadoop configuration with every SQLConf entry (`getAllConfs`) set over it, so a
+  file system setting made with `spark.conf().set` reaches the read, and must reach the inference over
+  the same path. Copying only the entries `isModifiable` accepts, which are the registered non-static
+  SQL settings, left these out, and an inference over a path on such a file system failed. The entries a
+  session refuses to set (static SQL settings and Spark core settings, rejected by
+  `RuntimeConfig.requireNonStaticConf`) cannot differ between sessions of one context, so the
+  same-value test skips them. Which session Spark takes the
   setting for inference from is not documented: probed, an inference made through the isolated session's
   reader over a dataset of the caller's session still merges nested JSON and XML spellings, and an XML
   inference over a dataset of the isolated session merges them unless that session is also active on the
