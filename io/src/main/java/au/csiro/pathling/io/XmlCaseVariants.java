@@ -123,55 +123,91 @@ final class XmlCaseVariants implements Serializable {
       final Deque<XmlCaseVariants> levels = new ArrayDeque<>();
       boolean changed = false;
       while (reader.hasNext()) {
-        switch (reader.next()) {
-          case XMLStreamConstants.START_ELEMENT -> {
-            final XmlCaseVariants parent = levels.peek();
-            final String name = sparkName(reader);
-            if (parent != null && parent.isVariant(name)) {
-              XmlDocuments.skip(reader);
-              changed = true;
-            } else {
-              final XmlCaseVariants level =
-                  parent == null ? this : parent.kept.getOrDefault(name, NONE);
-              final Map<QualifiedAttribute, String> attributes = new LinkedHashMap<>();
-              for (final Map.Entry<QualifiedAttribute, String> attribute :
-                  XmlMarkupWriter.attributes(reader).entrySet()) {
-                if (level.isVariant(
-                    XmlIngestShape.ATTRIBUTE + attribute.getKey().qualifiedName())) {
-                  changed = true;
-                } else {
-                  attributes.put(attribute.getKey(), attribute.getValue());
-                }
-              }
-              writer.start(
-                  XmlDocuments.prefix(reader),
-                  reader.getLocalName(),
-                  XmlDocuments.namespace(reader),
-                  Map.of(),
-                  attributes);
-              levels.push(level);
-            }
-          }
-          case XMLStreamConstants.END_ELEMENT -> {
-            writer.end();
-            levels.pop();
-          }
-          case XMLStreamConstants.CHARACTERS,
-              XMLStreamConstants.CDATA,
-              XMLStreamConstants.SPACE -> {
-            if (!levels.isEmpty()) {
-              writer.text(reader.getText());
-            }
-          }
-          default -> {
-            // Comments and processing instructions carry nothing Spark reads.
-          }
-        }
+        changed |= copyNext(reader, writer, levels);
       }
       return changed ? writer.markup() : document;
     } catch (final XMLStreamException e) {
       // A prepared document is well-formed, as preparing it checked.
       throw new IllegalStateException(e);
+    }
+  }
+
+  /**
+   * Copies the next event of a document to a writer, taking out a case variant, and returns whether
+   * it took one out.
+   */
+  private boolean copyNext(
+      @Nonnull final XMLStreamReader reader,
+      @Nonnull final XmlMarkupWriter writer,
+      @Nonnull final Deque<XmlCaseVariants> levels)
+      throws XMLStreamException {
+    switch (reader.next()) {
+      case XMLStreamConstants.START_ELEMENT -> {
+        return start(reader, writer, levels);
+      }
+      case XMLStreamConstants.END_ELEMENT -> {
+        writer.end();
+        levels.pop();
+      }
+      case XMLStreamConstants.CHARACTERS, XMLStreamConstants.CDATA, XMLStreamConstants.SPACE ->
+          text(reader, writer, levels);
+      default -> {
+        // Comments and processing instructions carry nothing Spark reads.
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Copies the element a reader is on to a writer, or skips it where it is a case variant of a name
+   * its parent holds, and returns whether it took out the element or one of its attributes.
+   */
+  private boolean start(
+      @Nonnull final XMLStreamReader reader,
+      @Nonnull final XmlMarkupWriter writer,
+      @Nonnull final Deque<XmlCaseVariants> levels)
+      throws XMLStreamException {
+    final XmlCaseVariants parent = levels.peek();
+    final String name = sparkName(reader);
+    if (parent != null && parent.isVariant(name)) {
+      XmlDocuments.skip(reader);
+      return true;
+    }
+    // The root's level is the schema's own.
+    final XmlCaseVariants level = parent == null ? this : parent.kept.getOrDefault(name, NONE);
+    final Map<QualifiedAttribute, String> given = XmlMarkupWriter.attributes(reader);
+    final Map<QualifiedAttribute, String> attributes = level.keptAttributes(given);
+    writer.start(
+        XmlDocuments.prefix(reader),
+        reader.getLocalName(),
+        XmlDocuments.namespace(reader),
+        Map.of(),
+        attributes);
+    levels.push(level);
+    return attributes.size() < given.size();
+  }
+
+  /** Returns the attributes of an element that are not case variants of a name this level holds. */
+  @Nonnull
+  private Map<QualifiedAttribute, String> keptAttributes(
+      @Nonnull final Map<QualifiedAttribute, String> attributes) {
+    final Map<QualifiedAttribute, String> kept = new LinkedHashMap<>();
+    attributes.forEach(
+        (attribute, value) -> {
+          if (!isVariant(XmlIngestShape.ATTRIBUTE + attribute.qualifiedName())) {
+            kept.put(attribute, value);
+          }
+        });
+    return kept;
+  }
+
+  /** Copies text to a writer where it is within the root; text outside it is not content. */
+  private static void text(
+      @Nonnull final XMLStreamReader reader,
+      @Nonnull final XmlMarkupWriter writer,
+      @Nonnull final Deque<XmlCaseVariants> levels) {
+    if (!levels.isEmpty()) {
+      writer.text(reader.getText());
     }
   }
 
