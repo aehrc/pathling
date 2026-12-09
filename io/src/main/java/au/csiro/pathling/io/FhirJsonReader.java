@@ -53,11 +53,12 @@ import org.apache.spark.sql.types.StructType;
  * absent, and an invalid value of a parsed-text type is stored as received (FR-009, FR-010,
  * FR-012). Nothing is reported about the content (FR-018), with one exception: a read without a
  * schema drops a field the definitions do not describe, and logs one warning naming every path it
- * dropped, while one whose name differs only in case from a name the definitions give at its level
- * fails the check (FR-006, R40). The schema is inferred with case-sensitive names, in a session of
- * its own, so that such a field is not merged with the element, and the resources are then read in
- * the caller's session with the schema inferred. A read with a defined schema never sees a key the
- * schema lacks, and drops it without a warning (#3099).
+ * dropped (FR-006, R40). FHIR names are case-sensitive, so a key that matches a defined name only
+ * when case is ignored, such as {@code Gender}, is such a field. The schema is inferred with
+ * case-sensitive names, in a session of its own, so that such a key is not merged with the element,
+ * and the resources are then read in the caller's session with the schema the check keeps, which
+ * Spark's JSON parser matches to keys by their exact names. A read with a defined schema never sees
+ * a key the schema lacks, and drops it without a warning (#3099).
  *
  * <p>Every resource read in one call is of that one type. This is not checked: a document of
  * another type is read as though it were of the named type, so its schema is checked, and its
@@ -348,14 +349,14 @@ public final class FhirJsonReader implements FhirFormatReader {
 
   /**
    * Checks the schema Spark inferred from resources of a type against the definitions, before any
-   * row is stored (FR-004), returning the schema. The resources are then read in the caller's
-   * session with the schema, as it was inferred in a session of its own (R40).
+   * row is stored (FR-004), returning it without the fields the check drops. The resources are then
+   * read in the caller's session with that schema, which holds no two names that differ only in
+   * case, so that the caller's case-insensitive default has nothing to merge (R40).
    */
   @Nonnull
   private static StructType conforming(
       @Nonnull final ResourceDefinition resource, @Nonnull final StructType inferred) {
-    SchemaCheck.inferredJson(resource, inferred);
-    return inferred;
+    return SchemaCheck.inferredJson(resource, inferred);
   }
 
   @Nonnull

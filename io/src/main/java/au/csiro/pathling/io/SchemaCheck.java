@@ -41,11 +41,11 @@ import org.apache.spark.sql.types.StructType;
  *
  * <p>A field the definitions do not describe fails the layout rule (FR-006), apart from a field
  * whose name starts with {@code __}. An inferred rule drops it instead, and one warning is logged
- * for the read, naming every path dropped, unless its name differs only in case from a name the
- * definitions give at its level, which fails (FR-006, FR-018, R40). An inferred schema drops {@code
- * contained} and an inline resource beneath an element declared as the abstract {@code Resource},
- * which are exceptions the layout does not store (FR-002), and an XML schema drops namespace
- * declarations and other prefixed attributes, all without a warning.
+ * for the read, naming every path dropped (FR-006, FR-018, R40). FHIR names are case-sensitive, so
+ * a name that matches a defined one only when case is ignored is such a field. An inferred schema
+ * drops {@code contained} and an inline resource beneath an element declared as the abstract {@code
+ * Resource}, which are exceptions the layout does not store (FR-002), and an XML schema drops
+ * namespace declarations and other prefixed attributes, all without a warning.
  *
  * <p>Any schema may hold any subset of the fields it may hold. Nullability and field metadata are
  * not checked. The rules share one walk over the definitions with {@link SchemaCanonicalisation},
@@ -85,22 +85,26 @@ public final class SchemaCheck {
    *
    * @param resource the definition of the resource type the schema describes
    * @param inferred the inferred schema
+   * @return the schema without the fields the rule drops, so that a read with it holds only what
+   *     the definitions describe, each matched by its exact name
    * @throws NonConformantSchemaException if the schema does not comply
    */
-  public static void inferredJson(
+  @Nonnull
+  public static StructType inferredJson(
       @Nonnull final ResourceDefinition resource, @Nonnull final StructType inferred) {
     final SchemaWalk walk = SchemaWalk.inferredJson(resource);
-    walk.walk(inferred);
+    final StructType kept = walk.walk(inferred);
     warnOfDropped(resource, walk.dropped());
+    return kept;
   }
 
   /**
    * Checks a schema Spark's XML reader inferred from FHIR XML by the inferred-XML rule, for
-   * structure only: a singular element that occurs more than once fails, as do text where the
-   * definitions give a complex type and an element or an attribute whose name differs only in case
-   * from one the definitions give there, while a repeating element that occurs once passes (FR-005,
-   * R33, R40). An element or an attribute the definitions do not describe is dropped, with one
-   * warning naming every path dropped.
+   * structure only: a singular element that occurs more than once fails, as does text where the
+   * definitions give a complex type, while a repeating element that occurs once passes (FR-005,
+   * R33). An element or an attribute the definitions do not describe, a name that matches a defined
+   * one only when case is ignored included, is dropped, with one warning naming every path dropped
+   * (R40).
    *
    * @param resource the definition of the resource type the schema describes
    * @param inferred the inferred schema, in the shape of Spark's XML reader

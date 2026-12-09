@@ -36,11 +36,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
-import org.apache.spark.sql.AnalysisException;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -50,7 +48,8 @@ import org.slf4j.LoggerFactory;
 /**
  * Tests the schema check of reads without a defined schema, over the shared non-conformant corpus,
  * for JSON files, documents and bundles, and for XML documents and bundles (T007, US1 scenarios 1
- * to 8 and 14, FR-003 to FR-006, R33, R40).
+ * to 8, FR-003 to FR-006, R33, R40). Case variants of defined names, US1 scenario 14, are tested by
+ * {@link CaseVariantReadTest}.
  */
 class SchemaCheckReadTest {
 
@@ -106,30 +105,7 @@ class SchemaCheckReadTest {
             arguments(
                 "schema/name-as-object.ndjson",
                 "Patient",
-                "Patient: name: expected an array of HumanName, found a structure"),
-            // A key that differs only in case from an element's name collides with it (R40): in
-            // another resource, beside it in the same structure, or alone.
-            arguments(
-                "schema/case-differing-key.ndjson",
-                "Patient",
-                "Patient: Gender: expected no field (differs only in case from gender), found"
-                    + " bigint"),
-            arguments(
-                "schema/case-differing-nested-key.ndjson",
-                "Patient",
-                "Patient: name.Family: expected no field (differs only in case from family), found"
-                    + " string"),
-            arguments(
-                "schema/case-differing-nested-key-across.ndjson",
-                "Patient",
-                "Patient: name.Family: expected no field (differs only in case from family), found"
-                    + " string"),
-            // So does a key that differs only in case from an element the layout leaves out.
-            arguments(
-                "schema/case-differing-omitted-key.ndjson",
-                "Patient",
-                "Patient: Contained: expected no field (differs only in case from contained), found"
-                    + " an array of structures"));
+                "Patient: name: expected an array of HumanName, found a structure"));
     final Stream<Arguments> xml =
         Stream.of(
             // US1 scenario 7: a singular element twice, and a complex element holding only text.
@@ -145,19 +121,7 @@ class SchemaCheckReadTest {
             arguments(
                 "schema/empty-complex.xml",
                 "Patient",
-                "Patient: maritalStatus: expected CodeableConcept, found text"),
-            // An element whose name differs only in case from an element's collides with it
-            // (R40), alone or in another document.
-            arguments(
-                "schema/case-differing-element.xml",
-                "Patient",
-                "Patient: Gender: expected no field (differs only in case from gender), found a"
-                    + " structure"),
-            arguments(
-                "schema/case-differing-nested-element-across.xml",
-                "Patient",
-                "Patient: name.Family: expected no field (differs only in case from family), found"
-                    + " a structure"));
+                "Patient: maritalStatus: expected CodeableConcept, found text"));
     return Stream.concat(
         json.flatMap(c -> JSON_ROUTES.stream().map(route -> withRoute(route, c))),
         xml.flatMap(c -> XML_ROUTES.stream().map(route -> withRoute(route, c))));
@@ -210,9 +174,7 @@ class SchemaCheckReadTest {
                 List.of(
                     "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"gender\":\"female\"}",
                     "{\"resourceType\":\"Patient\",\"id\":\"p2\",\"gender\":\"male\"}")));
-    // Undescribed keys that differ only in case from each other, but from no element's name,
-    // collide with nothing, and are dropped. Read from files they fail, as
-    // undescribedKeysDifferingOnlyInCaseFailFileReadsWithSparksError shows.
+    // Undescribed keys that differ only in case from each other are dropped, on every route.
     final Arguments casePair =
         arguments(
             "passing/undescribed-case-pair.ndjson",
@@ -249,7 +211,7 @@ class SchemaCheckReadTest {
                         + "\"name\":[{\"family\":\"Smith\"}],\"gender\":\"female\"}")));
     return Stream.of(
             json.flatMap(c -> JSON_ROUTES.stream().map(route -> withRoute(route, c))),
-            Stream.of(JSON_DOCUMENTS, JSON_BUNDLES).map(route -> withRoute(route, casePair)),
+            JSON_ROUTES.stream().map(route -> withRoute(route, casePair)),
             xml.flatMap(c -> XML_ROUTES.stream().map(route -> withRoute(route, c))))
         .flatMap(cases -> cases);
   }
@@ -350,26 +312,6 @@ class SchemaCheckReadTest {
                         "Patient: dropped fields not defined by FHIR R4: favouriteColour,"
                             + " name.family.colour, name.nickname, name.o:alias, ns:extra,"
                             + " o:favourite")));
-  }
-
-  /**
-   * Read from files, undescribed keys that differ only in case from each other pass the check, but
-   * the read then fails with Spark's own error: the files are read in the caller's session with the
-   * schema inferred, and Spark's file source refuses a schema with such fields under its
-   * case-insensitive default.
-   */
-  @Test
-  void undescribedKeysDifferingOnlyInCaseFailFileReadsWithSparksError()
-      throws IOException, URISyntaxException {
-    final List<String> documents = corpus("passing/undescribed-case-pair.ndjson");
-    final FhirReader reader = TransformFixtures.fhirReader();
-
-    final AnalysisException error =
-        assertThrows(
-            AnalysisException.class,
-            () -> read(JSON_FILES, reader, "Patient", documents).collectAsList());
-
-    assertEquals("COLUMN_ALREADY_EXISTS", error.getCondition());
   }
 
   /** US1 scenario 5: a batch where name is [] in some rows passes, and those rows have no name. */

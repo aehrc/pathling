@@ -30,7 +30,6 @@ import au.csiro.pathling.utilities.CanonicalStructure;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -57,11 +56,11 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
  * <p>A walk is made for one rule, which decides the type a primitive must have, whether a field the
  * definitions do not describe fails or is dropped, and whether annotations are checked. The layout
  * rule fails such a field (FR-006, FR-007). An inferred rule drops it and records its path, so that
- * the check can warn of it, unless its name differs only in case from a name the definitions give
- * at that level, which fails (FR-006, R40). Canonicalisation drops it without a record. Every rule
- * requires an array exactly where the definitions give one, a structure where they give a complex
- * type, and a metadata group of the shape FHIR gives it. A failure names the resource type, the
- * path, what was expected and what was found.
+ * the check can warn of it, a name that matches a defined one only when case is ignored included,
+ * as FHIR names are case-sensitive (FR-006, R40). Canonicalisation drops it without a record. Every
+ * rule requires an array exactly where the definitions give one, a structure where they give a
+ * complex type, and a metadata group of the shape FHIR gives it. A failure names the resource type,
+ * the path, what was expected and what was found.
  *
  * <p>Schemas Spark's XML reader infers have a shape of their own, so they are walked separately,
  * for structure only, by {@link #walkXml}.
@@ -83,9 +82,6 @@ final class SchemaWalk {
    * it does a prefixed declaration such as {@code xmlns:xsi}.
    */
   @Nonnull private static final String XMLNS = "xmlns";
-
-  /** The attributes a primitive carries in FHIR XML. */
-  @Nonnull private static final List<String> PRIMITIVE_ATTRIBUTES = List.of("value", "id");
 
   @Nonnull private final ResourceDefinition resource;
 
@@ -151,10 +147,10 @@ final class SchemaWalk {
 
   /**
    * Returns the walk of the inferred-JSON rule (FR-004). A field the definitions do not describe is
-   * dropped and its path recorded (FR-006, R40), unless its name differs only in case from a name
-   * the definitions give at that level, which fails. A field whose name starts with {@code __}, an
-   * annotation, which the rule does not expect, and a field the definitions describe and the layout
-   * does not store, as {@code contained} (FR-002), are dropped without a record.
+   * dropped and its path recorded (FR-006, R40), as is one whose name matches a defined name only
+   * when case is ignored, since FHIR names are case-sensitive. A field whose name starts with
+   * {@code __}, an annotation, which the rule does not expect, and a field the definitions describe
+   * and the layout does not store, as {@code contained} (FR-002), are dropped without a record.
    *
    * @param resource the resource type the schema describes
    * @return the walk
@@ -193,21 +189,20 @@ final class SchemaWalk {
    * primitive's value among them, as fields prefixed with an underscore, which hold text and are
    * not checked; a repeating element that occurs once is a single value; and a primitive is a
    * structure holding its value, id and extensions. An element or an attribute the definitions do
-   * not describe is dropped and its path recorded (FR-006, R40), unless its name differs only in
-   * case from the name of an element or an attribute the definitions give there, which fails.
-   * Dropped without a record are a namespace declaration or another prefixed attribute, which is
-   * XML-level content, a field whose name starts with {@code __}, and an element the definitions
-   * describe and the layout does not store, as {@code contained} (FR-002). The other XML-level
-   * content, comments and whitespace, never reaches Spark's schema. This is the inferred-XML rule
-   * (FR-005), whose walk is made here, so that it cannot be applied with the flags of another rule.
+   * not describe is dropped and its path recorded (FR-006, R40), as is one whose name matches a
+   * defined name only when case is ignored, since FHIR names are case-sensitive. Dropped without a
+   * record are a namespace declaration or another prefixed attribute, which is XML-level content, a
+   * field whose name starts with {@code __}, and an element the definitions describe and the layout
+   * does not store, as {@code contained} (FR-002). The other XML-level content, comments and
+   * whitespace, never reaches Spark's schema. This is the inferred-XML rule (FR-005), whose walk is
+   * made here, so that it cannot be applied with the flags of another rule.
    *
    * @param resource the resource type the schema describes
    * @param schema the inferred schema
    * @return the paths of the elements and attributes dropped because the definitions do not
    *     describe them, in the order they were found
-   * @throws NonConformantSchemaException if a singular element occurs more than once, if text is
-   *     found where the definitions give a complex type, or if the name of an element or an
-   *     attribute differs only in case from one the definitions give there
+   * @throws NonConformantSchemaException if a singular element occurs more than once, or if text is
+   *     found where the definitions give a complex type
    */
   @Nonnull
   static List<String> walkXml(
@@ -235,7 +230,7 @@ final class SchemaWalk {
                 // An element the layout does not store is one of FR-002's exceptions, and is
                 // dropped where the schema was inferred from the content.
                 if (!(inferredJson && node.omits(field.name()))) {
-                  undescribed(definedNames(node), field, path);
+                  undescribed(field, path);
                 }
               });
     }
@@ -401,7 +396,7 @@ final class SchemaWalk {
           kept.put(field.name(), withType(field, annotation(annotation.get(), given, null, path)));
         }
       } else {
-        undescribed(group.fieldOrder(), field, path);
+        undescribed(field, path);
       }
     }
     return ordered(group.fieldOrder(), kept);
@@ -485,15 +480,11 @@ final class SchemaWalk {
   }
 
   /**
-   * Deals with a field the definitions do not describe, among the names they give at its level: a
-   * field whose name starts with {@code __} is dropped; otherwise it fails where this walk fails
-   * such fields, is dropped as {@link #dropOrFail} decides under the inferred-JSON rule, and is
-   * dropped when canonicalising.
+   * Deals with a field the definitions do not describe: a field whose name starts with {@code __}
+   * is dropped; otherwise it fails where this walk fails such fields, is dropped and its path
+   * recorded under the inferred-JSON rule, and is dropped when canonicalising.
    */
-  private void undescribed(
-      @Nonnull final Collection<String> names,
-      @Nonnull final StructField field,
-      @Nonnull final String path) {
+  private void undescribed(@Nonnull final StructField field, @Nonnull final String path) {
     if (field.name().startsWith(LayoutFields.ANNOTATION_PREFIX)) {
       return;
     }
@@ -501,46 +492,13 @@ final class SchemaWalk {
       throw contradiction(path, NO_FIELD, field.dataType());
     }
     if (inferredJson) {
-      dropOrFail(names, field.name(), path, field.dataType(), false);
+      dropped.add(path);
     }
-  }
-
-  /**
-   * Returns the names the definitions give at a node: those of the fields the layout stores there,
-   * and those of the elements it leaves out, such as {@code contained}.
-   */
-  @Nonnull
-  private static List<String> definedNames(@Nonnull final DefinitionCanonicalStructure node) {
-    return Stream.concat(node.fieldOrder().stream(), node.omittedNames().stream()).toList();
-  }
-
-  /**
-   * Drops a field of an inferred schema that the definitions do not describe, recording its path,
-   * unless its name differs only in case from one of the names the definitions give at its level.
-   * That fails, because Spark cannot hold both spellings apart, and could read the field's value as
-   * the defined element's (R40).
-   */
-  private void dropOrFail(
-      @Nonnull final Collection<String> names,
-      @Nonnull final String name,
-      @Nonnull final String path,
-      @Nonnull final DataType found,
-      final boolean xml) {
-    final Optional<String> spelling =
-        names.stream().filter(n -> !n.equals(name) && n.equalsIgnoreCase(name)).findFirst();
-    if (spelling.isPresent()) {
-      throw new NonConformantSchemaException(
-          message(
-              path,
-              "no field (differs only in case from " + spelling.get() + ")",
-              describe(found, xml)));
-    }
-    dropped.add(path);
   }
 
   /**
    * Walks a structure as Spark's XML reader infers it, for structure only, dropping an element or
-   * an attribute the definitions do not describe as {@link #dropOrFail} decides.
+   * an attribute the definitions do not describe and recording its path.
    */
   private void xmlStructure(
       @Nonnull final DefinitionCanonicalStructure node,
@@ -557,14 +515,7 @@ final class SchemaWalk {
         final String attribute = name.substring(XmlIngestShape.ATTRIBUTE.length());
         if (!isXmlLevel(attribute)
             && !XmlIngestShape.isAttribute(nodeType, isResource, attribute)) {
-          dropOrFail(
-              node.fieldOrder().stream()
-                  .filter(n -> XmlIngestShape.isAttribute(nodeType, isResource, n))
-                  .toList(),
-              attribute,
-              path(parentPath, attribute),
-              field.dataType(),
-              true);
+          dropped.add(path(parentPath, attribute));
         }
         continue;
       }
@@ -576,18 +527,7 @@ final class SchemaWalk {
       if (element.isPresent()) {
         xmlElement(node, element.get(), field.dataType(), path);
       } else if (!node.omits(name)) {
-        dropOrFail(
-            Stream.concat(
-                    node.entries().stream()
-                        .filter(LayoutEntry::isElement)
-                        .map(LayoutEntry::getName)
-                        .filter(n -> !XmlIngestShape.isAttribute(nodeType, isResource, n)),
-                    node.omittedNames().stream())
-                .toList(),
-            name,
-            path,
-            field.dataType(),
-            true);
+        dropped.add(path);
       }
     }
   }
@@ -596,8 +536,8 @@ final class SchemaWalk {
    * Walks an element as Spark's XML reader infers it. A repeating element may be a single value.
    * Text is refused where the definitions give a complex type; a primitive holding only text
    * carries nothing the definitions describe, and is left to be dropped. Within a primitive, an
-   * element or an attribute other than its extensions, value and id is dropped as {@link
-   * #dropOrFail} decides.
+   * element or an attribute other than its extensions, value and id is dropped and its path
+   * recorded.
    */
   private void xmlElement(
       @Nonnull final DefinitionCanonicalStructure node,
@@ -635,16 +575,9 @@ final class SchemaWalk {
       }
       if (!LayoutFields.METADATA_GROUP_EXTENSION.equals(name)) {
         if (!name.startsWith(XmlIngestShape.ATTRIBUTE)) {
-          dropOrFail(
-              List.of(LayoutFields.METADATA_GROUP_EXTENSION),
-              name,
-              path(path, name),
-              field.dataType(),
-              true);
+          dropped.add(path(path, name));
         } else if (!isXmlLevel(name.substring(XmlIngestShape.ATTRIBUTE.length()))) {
-          final String attribute = name.substring(XmlIngestShape.ATTRIBUTE.length());
-          dropOrFail(
-              PRIMITIVE_ATTRIBUTES, attribute, path(path, attribute), field.dataType(), true);
+          dropped.add(path(path, name.substring(XmlIngestShape.ATTRIBUTE.length())));
         }
         continue;
       }

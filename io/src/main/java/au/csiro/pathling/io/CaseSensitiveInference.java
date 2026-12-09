@@ -35,8 +35,9 @@ import scala.jdk.javaapi.CollectionConverters;
  * <p>Under Spark's default, case-insensitive analysis, its inference merges a nested key into
  * another of the same name in another case, and its XML inference does so at any depth, keeping one
  * spelling and losing the values of the other; its file sources refuse such keys within one
- * structure. Inferred case-sensitively, both spellings are fields of the schema, so a name that
- * differs only in case from one the definitions give fails the check, naming it.
+ * structure. Inferred case-sensitively, both spellings are fields of the schema, and as FHIR names
+ * are case-sensitive, the one the definitions do not give is dropped by the check and named in its
+ * warning, while the defined one keeps its own values.
  *
  * <p>The inference runs in a session of its own, which shares the caller's Spark context but has
  * its own SQL configuration: a copy of every runtime setting of the caller's, file system settings

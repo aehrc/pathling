@@ -59,11 +59,11 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
  * so XML keeps a decimal's lexical form where JSON passes it through a double (owner, 2026-10-22).
  *
  * <p>An element or an attribute the definitions do not describe is left out, and the structural
- * check warns of it once for the read, naming its path; one whose name differs only in case from a
- * name the definitions give there fails the check (FR-006, R40). XML-level content is left out
- * without a finding (FR-018): a namespace declaration, an attribute in a namespace such as {@code
- * xsi:schemaLocation}, comments and whitespace. So is {@code contained}, which is valid FHIR that
- * the layout does not store (FR-002).
+ * check warns of it once for the read, naming its path (FR-006, R40), a name that matches a defined
+ * one only when case is ignored included, as FHIR names are case-sensitive. XML-level content is
+ * left out without a finding (FR-018): a namespace declaration, an attribute in a namespace such as
+ * {@code xsi:schemaLocation}, comments and whitespace. So is {@code contained}, which is valid FHIR
+ * that the layout does not store (FR-002).
  */
 final class XmlIngestShape {
 

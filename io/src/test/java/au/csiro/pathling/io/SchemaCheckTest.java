@@ -445,26 +445,25 @@ class SchemaCheckTest {
   }
 
   @Test
-  void inferredJsonFailsAFieldWhoseNameDiffersOnlyInCaseFromAnElement() {
-    assertInferredJsonFails(
-        "Patient",
-        "resourceType STRING, Gender BIGINT, gender STRING",
-        "Patient: Gender: expected no field (differs only in case from gender), found bigint");
-    assertInferredJsonFails(
-        "Patient",
-        "resourceType STRING, name ARRAY<STRUCT<Family: STRING>>",
-        "Patient: name.Family: expected no field (differs only in case from family), found"
-            + " string");
-    assertInferredJsonFails(
-        "Patient",
-        "resourceType STRING, _birthDate STRUCT<ID: STRING>",
-        "Patient: _birthDate.ID: expected no field (differs only in case from id), found string");
-    // An element the definitions give and the layout leaves out is a name all the same.
-    assertInferredJsonFails(
-        "Patient",
-        "resourceType STRING, Contained ARRAY<STRUCT<resourceType: STRING>>",
-        "Patient: Contained: expected no field (differs only in case from contained), found an"
-            + " array of structures");
+  void inferredJsonDropsAFieldWhoseNameMatchesAnElementOnlyIgnoringCase() {
+    final SchemaWalk walk = SchemaWalk.inferredJson(resource("Patient"));
+
+    final StructType kept =
+        walk.walk(
+            StructType.fromDDL(
+                "resourceType STRING, Gender BIGINT, gender STRING,"
+                    + " name ARRAY<STRUCT<Family: STRING, family: STRING>>,"
+                    + " _birthDate STRUCT<ID: STRING>,"
+                    + " Contained ARRAY<STRUCT<resourceType: STRING>>"));
+
+    // FHIR names are case-sensitive, so each variant is an undescribed field, and the defined name
+    // beside it is kept.
+    assertEquals(List.of("Gender", "name.Family", "_birthDate.ID", "Contained"), walk.dropped());
+    assertEquals(
+        StructType.fromDDL(
+            "resourceType STRING, name ARRAY<STRUCT<family: STRING>>, gender STRING,"
+                + " _birthDate STRUCT<>"),
+        kept);
   }
 
   @Test
@@ -521,30 +520,16 @@ class SchemaCheckTest {
   }
 
   @Test
-  void inferredXmlFailsAnElementOrAttributeWhoseNameDiffersOnlyInCaseFromOneDefined() {
-    assertInferredXmlFails(
-        "Patient",
-        "Gender STRUCT<_value: STRING>",
-        "Patient: Gender: expected no field (differs only in case from gender), found a"
-            + " structure");
-    assertInferredXmlFails(
-        "Patient",
-        "name STRUCT<Family: STRUCT<_value: STRING>>",
-        "Patient: name.Family: expected no field (differs only in case from family), found a"
-            + " structure");
-    assertInferredXmlFails(
-        "Patient",
-        "gender STRUCT<_Value: STRING>",
-        "Patient: gender.Value: expected no field (differs only in case from value), found text");
-    assertInferredXmlFails(
-        "Patient",
-        "name STRUCT<_ID: STRING>",
-        "Patient: name.ID: expected no field (differs only in case from id), found text");
-    assertInferredXmlFails(
-        "Patient",
-        "Contained STRUCT<Organization: STRUCT<id: STRUCT<_value: STRING>>>",
-        "Patient: Contained: expected no field (differs only in case from contained), found a"
-            + " structure");
+  void inferredXmlDropsAnElementOrAttributeWhoseNameMatchesOneDefinedOnlyIgnoringCase() {
+    assertEquals(
+        List.of("Gender", "name.Family", "name.ID", "gender.Value", "Contained"),
+        SchemaWalk.walkXml(
+            resource("Patient"),
+            StructType.fromDDL(
+                "Gender STRUCT<_value: STRING>,"
+                    + " name STRUCT<Family: STRUCT<_value: STRING>, _ID: STRING>,"
+                    + " gender STRUCT<_Value: STRING, _value: STRING>,"
+                    + " Contained STRUCT<Organization: STRUCT<id: STRUCT<_value: STRING>>>")));
   }
 
   @Test

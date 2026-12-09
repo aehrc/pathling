@@ -220,22 +220,6 @@ public final class DefinitionCanonicalStructure implements CanonicalStructure {
   }
 
   /**
-   * Returns the names of the elements the definitions describe at this node that the layout leaves
-   * out, as {@link #omits} decides them.
-   *
-   * @return the names, in the order the definitions give them
-   */
-  @Nonnull
-  public List<String> omittedNames() {
-    return node.getChildren().stream()
-        .filter(ElementDefinition.class::isInstance)
-        .map(ElementDefinition.class::cast)
-        .filter(this::isOmitted)
-        .map(ElementDefinition::getElementName)
-        .toList();
-  }
-
-  /**
    * Returns the structure beneath an element entry, which is empty where the element is a primitive
    * and therefore has no structure.
    *

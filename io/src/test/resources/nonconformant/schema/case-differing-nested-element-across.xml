@@ -1,2 +1,0 @@
-<Patient xmlns="http://hl7.org/fhir"><id value="p1"/><name><family value="Smith"/></name></Patient>
-<Patient xmlns="http://hl7.org/fhir"><id value="p2"/><name><Family value="Jones"/></name></Patient>
