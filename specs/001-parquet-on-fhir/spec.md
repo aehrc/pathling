@@ -465,11 +465,12 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
   Before any row of a resource type is stored or queried, the schema it is read
   with, inferred, defined or stored, is checked against the definitions, and a
   schema that does not comply fails that resource type with an error naming the
-  resource type, the path and the types expected and found. A read with a
-  defined schema fails fast. Malformed JSON or XML fails the read. JSON `""`
-  beside numeric or boolean content, for an element that takes that type, fails
-  a read without a defined schema while it runs (spec 2884, R36). Otherwise no
-  value fails ingest, and no value ever fails the engine: an invalid value of a
+  resource type, the path and the types expected and found. A batch read with a
+  defined schema checks its input as a read without one does. Malformed JSON or
+  XML fails the read. No value fails ingest, and no value ever fails the engine
+  (amended 2026-12-10 by spec 2884's FR-008 and FR-009; formerly a read with a
+  defined schema failed fast, and JSON `""` beside numeric or boolean content
+  failed a read while it ran, R36): an invalid value of a
   parsed-text type is an element that is empty wherever it is converted to a
   System type, and a native value its Spark type cannot hold is absent. Nothing
   is reported and nothing is validated. FR-016's exception 3 stays: the ingest

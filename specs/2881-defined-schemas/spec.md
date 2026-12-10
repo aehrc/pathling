@@ -199,9 +199,11 @@ with the binding's write and read functions, and pass it to every source.
 - **NDJSON, bundle, XML and streaming input carrying content the defined schema has no field for**
   loses that content silently, with no error, as a read of the same data without a schema loses
   content the definitions do not describe (#2884 FR-006). Content the definitions describe but whose
-  inferred type contradicts them fails a read without a schema (#2884 FR-004), while a read with a
-  defined schema runs no inference and parses fail-fast, so a value of the wrong JSON type or shape
-  fails it while it runs (#2884 FR-008) (FR-006a).
+  inferred type contradicts them fails a read without a schema (#2884 FR-004), while a batch read with a
+  defined schema infers and checks its input as a read without one does, and a stream, which cannot be
+  inferred, reads a value of the wrong JSON type or shape as absent (#2884 FR-008, amended 2026-12-10;
+  formerly a read with a defined schema ran no inference and failed on such a value while it ran)
+  (FR-006a).
 
 ## Requirements _(mandatory)_
 
@@ -234,14 +236,16 @@ Projection:
   (Parquet, Delta, catalog tables and datasets), it MUST log at debug level the paths that the
   defined schema drops. They MUST be found by comparing the stored schema with the defined schema
   alone, with no extra Spark job and no per-row work. NDJSON, bundle and XML reads with a defined
-  schema run no inference, so finding dropped content would need per-row work: they MUST NOT detect
-  it, and log nothing about it.
+  schema MUST NOT detect it, and log nothing about it beyond the warning of #2884 FR-006: a stream runs
+  no inference, so finding it would need per-row work, and a batch infers its input only to check it
+  (#2884 FR-008, amended 2026-12-10).
 - **FR-006b**: A defined schema that is not a PoF schema MUST be refused. A field the definitions do
   not describe, or a field whose type or cardinality contradicts them, MUST fail the read, `encode`
   and `encodeBundle` with an error naming the resource type and the field's path. The check MUST be
   the check of a schema against the uber-schema that #2884 adds, by the exact layout rule it applies
   to stored schemas (#2884 FR-007): each primitive has exactly the layout's type, and any subset of
-  fields is allowed. It is applied to the defined schema alone, with no Spark job.
+  fields is allowed. It is applied to the defined schema alone, with no Spark job; the check of a
+  batch's input, which #2884 FR-008 adds as amended 2026-12-10, is a pass of its own.
   Annotation fields in the given schema MUST NOT be checked (FR-007).
   Delivered by #2884, not by this feature (owner decision, 2026-11-30), as its FR-003, FR-006 and
   FR-007.

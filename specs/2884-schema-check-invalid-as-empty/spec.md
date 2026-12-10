@@ -366,7 +366,10 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   checked against the schema the definitions derive, with no Spark job beyond any inference the read
   already runs. The check runs when the resource type's dataset is built. A schema that fails MUST fail the
   read of that resource type, and only that type, with an error naming the resource type, the path, the
-  type expected and the type found. A sink MUST NOT add a check of its own beyond its existing check of the
+  type expected and the type found. "Only that type" concerns data whose schema fails as it is read. A
+  dataset handed to a source of datasets (`DatasetSource.dataset`, Python `pc.read.datasets`) with a
+  schema that fails MUST fail as it is added, so that the source is not created, because the remedy is to
+  remove or fix that dataset (R8). A sink MUST NOT add a check of its own beyond its existing check of the
   target's layout.
 - **FR-004**: Inference from JSON MUST use Spark's `dropFieldIfAllNull` option, so that a field holding
   only `null`, only `[]`, only `{}` or only `""` (R36) across the batch is left out of the inferred

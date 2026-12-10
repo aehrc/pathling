@@ -220,7 +220,7 @@ annotation's type, and each document names the divergence.
       `specs/001-parquet-on-fhir/data-model.md` with the decoding rule through eight places and the
       30-digit range.
 - [x] T031 [P] [US4] Amend FR-002, FR-035 (half-up arithmetic stated) and FR-059 of
-      `specs/001-parquet-on-fhir/spec.md`, and any `(38,6)` annotation entry in `SPEC_CLARIFICATIONS.md`.
+      `specs/001-parquet-on-fhir/spec.md`, and any `(38,6)` annotation entry in `SPEC_CLARIFICATIONS.md` (now `docs/rulings.md`).
 - [x] T032 [P] [US4] Update `site/docs/libraries/io/schema.md` and
       `docs/adr/0003-annotations-are-optional.md`.
 - [x] T033 [P] [US4] Record the release-notes items in

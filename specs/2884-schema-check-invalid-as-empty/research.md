@@ -109,6 +109,13 @@ matches an element's only when case is ignored is such an element.
   source rather than the one resource type. All rejected.
 - **Consequence**: an inferred load of a million Patients fails when one has `"multipleBirthInteger": "5"`,
   as does one with `1.0` for an integer or the JSON string `"abc"` for a decimal (R20).
+- **Amendment (owner, 2026-12-09)**: "that resource type only" concerns data whose schema fails as it is
+  read. A source of datasets (`DatasetSource.dataset`, Python `pc.read.datasets`) checks each dataset's
+  schema as it is added, so a dataset that fails stops the source being created, and `pc.read.datasets`
+  raises for the whole call. The remedy is to remove or fix that dataset before the source is made, so
+  failing eagerly loses nothing. FR-003 says so.
+- **Alternatives considered (amendment)**: checking in `read(resourceType)`, the smallest change meeting
+  FR-003 as first written; checking as the dataset is added but rethrowing for that type from `read`.
 
 ## R9. A read with a defined schema stays fail-fast (2026-12-02)
 
