@@ -446,6 +446,43 @@ class NonConformantQueryTest {
   }
 
   /**
+   * An invalid date, dateTime, instant or time combined with a computed one has no System value, so
+   * it is left out of the result whether it is singular or repeats, as an invalid decimal is.
+   */
+  @Test
+  void anInvalidDateOrTimeCombinedWithAComputedOneIsLeftOut() {
+    assertPatients("(birthDate | @2020-01-01).count()", "p1=1 p2=2");
+    assertPatients("birthDate.combine(@2020-01-01).count()", "p1=1 p2=2");
+    assertObservations("(effective.ofType(dateTime) | @2020-01-01T10:00:00Z).count()", "o1=1");
+    assertObservations("(issued | @2020-01-01T10:00:00Z).count()", "o1=1");
+    assertObservations("(value.ofType(time) | @T11:00:00).count()", "o1=1");
+    // Only 2020-01-01 of each table's events is valid, and the items with no value that metadata
+    // backs have no System value either.
+    for (final Dataset<Row> dates : dateArrays.values()) {
+      assertThat(
+              rows(
+                  dates,
+                  ResourceType.OBSERVATION,
+                  "(effective.ofType(Timing).event | @2021-01-01).count()"))
+          .isEqualTo("d1=2 d2=2 d3=2");
+      assertThat(rows(dates, ResourceType.OBSERVATION, events("combine(@2021-01-01).count()")))
+          .isEqualTo("d1=2 d2=2 d3=2");
+    }
+    assertThat(
+            rows(
+                repeatingTimes,
+                ResourceType.OBSERVATION,
+                "(" + REPEATING_TIMES + " | @T11:00:00).count()"))
+        .isEqualTo("r1=2 r2=2");
+    assertThat(
+            rows(
+                repeatingTimes,
+                ResourceType.OBSERVATION,
+                REPEATING_TIMES + ".combine(@T11:00:00).count()"))
+        .isEqualTo("r1=3 r2=2");
+  }
+
+  /**
    * An invalid decimal is an element, so it counts towards the cardinality of its collection before
    * the collection is converted to System values: a repeating decimal of {@code abc} and {@code
    * 1.5} is two items to every operation that needs one, and is not equal to {@code 1.5}.
@@ -723,6 +760,28 @@ class NonConformantQueryTest {
     assertObservations("value.ofType(Quantity) in (1.5 'g' | 2 'g')", "o2=null o3=false o4=null");
     assertObservations(
         "(1.5 'g' | 2 'g') contains value.ofType(Quantity)", "o2=null o3=false o4=null");
+  }
+
+  /**
+   * FR-015.3: an invalid time on the item side of membership makes the result empty, singular or
+   * taken from a repeating element.
+   */
+  @Test
+  void membershipOverAnInvalidTimeOnTheItemSideIsEmpty() {
+    assertObservations("value.ofType(time) in (@T10:00 | @T11:00)", "o1=null");
+    assertObservations("(@T10:00 | @T11:00) contains value.ofType(time)", "o1=null");
+    assertThat(
+            rows(
+                repeatingTimes,
+                ResourceType.OBSERVATION,
+                "component[0].value.ofType(time) in (@T10:00 | @T23:59:59)"))
+        .isEqualTo("r1=true r2=null");
+    assertThat(
+            rows(
+                repeatingTimes,
+                ResourceType.OBSERVATION,
+                "(@T10:00 | @T23:59:59) contains component[0].value.ofType(time)"))
+        .isEqualTo("r1=true r2=null");
   }
 
   /**

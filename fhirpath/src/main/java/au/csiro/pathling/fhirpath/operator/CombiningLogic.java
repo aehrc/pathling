@@ -232,8 +232,9 @@ public class CombiningLogic {
   /**
    * Takes the operands in the form the engine computes with, unless every one of them holds stored
    * structures, which are reconciled by name and keep what they stored. A stored value with no
-   * System value, such as an invalid decimal, converts to a null item, and is left out of the
-   * combination, singular or repeating (R38).
+   * System value, such as an invalid decimal or an invalid date, is left out of the combination,
+   * singular or repeating (R38): a decimal converts to a null item, and a date or time, which keeps
+   * its text in the engine's form, is taken as null where it does not parse.
    */
   @Nonnull
   private static List<Collection> alignForm(@Nonnull final List<Collection> operands) {
@@ -241,7 +242,10 @@ public class CombiningLogic {
         ? operands
         : operands.stream()
             .map(Collection::toEngineForm)
-            .map(operand -> operand.copyWith(operand.getColumn().removeNulls()))
+            .map(
+                operand ->
+                    operand.copyWith(
+                        operand.getColumn().transform(operand::validOrNull).removeNulls()))
             .toList();
   }
 

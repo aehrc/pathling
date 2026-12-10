@@ -398,6 +398,51 @@ class PrimitiveMetadataTest {
   }
 
   /**
+   * A stored decimal without a value has no System value, so a conversion check leaves it out: a
+   * singular one gives empty, and beside one decimal with a value the check reads that one alone.
+   */
+  @Test
+  void aConversionCheckLeavesOutADecimalWithoutAValue() {
+    final FhirDefinitionContext definitions = FhirDefinitionContext.of(fhirEncoders.getContext());
+    final Dataset<Row> observations =
+        read(
+            FhirReader.of(
+                spark,
+                definitions,
+                SchemaConfiguration.builder().storePrimitiveMetadata(true).build()),
+            "Observation",
+            List.of(
+                "{\"resourceType\":\"Observation\",\"id\":\"o5\",\"status\":\"final\","
+                    + "\"code\":{\"text\":\"x\"},\"valueQuantity\":{\"_value\":{\"id\":\"v5\"},"
+                    + "\"unit\":\"kg\"}}",
+                "{\"resourceType\":\"Observation\",\"id\":\"o6\",\"status\":\"final\","
+                    + "\"code\":{\"text\":\"x\"},\"valueQuantity\":{\"value\":3,"
+                    + "\"_value\":{\"id\":\"v6\"},\"unit\":\"kg\"}}"));
+    final Annotator annotator = Annotator.of(definitions, SchemaConfiguration.builder().build());
+    for (final Dataset<Row> stored :
+        List.of(
+            store("decimalWithoutValue", observations),
+            store(
+                "decimalWithoutValueAnnotated", annotator.annotate("Observation", observations)))) {
+      final Map<String, Dataset<Row>> data = Map.of("Observation", stored);
+      assertThat(rows(data, ResourceType.OBSERVATION, "valueQuantity.value.exists()"))
+          .isEqualTo("o5=true o6=true");
+      assertThat(rows(data, ResourceType.OBSERVATION, "valueQuantity.value.convertsToDecimal()"))
+          .isEqualTo("o5=null o6=true");
+      assertThat(rows(data, ResourceType.OBSERVATION, "valueQuantity.value.convertsToString()"))
+          .isEqualTo("o5=null o6=true");
+    }
+    for (final Map<String, Dataset<Row>> data : List.of(unannotated, annotated)) {
+      assertThat(
+              rows(
+                  data,
+                  ResourceType.MOLECULARSEQUENCE,
+                  "quality.roc.precision.convertsToDecimal()"))
+          .isEqualTo("s1=true");
+    }
+  }
+
+  /**
    * A System type that a choice holds as several FHIR types is taken as the System values of all of
    * them.
    */
