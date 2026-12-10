@@ -167,9 +167,9 @@ and check the stored data; repeat with a defined schema and check that it fails 
 3. **Given** JSON `"birthDate": "2020-02-30"`, or XML `<valueDecimal value="abc"/>`, **When** it is
    ingested with annotations enabled, **Then** the load succeeds, the text is stored as received, and its
    annotations are null.
-4. **Given** `"family": ""` or `"birthDate": ""`, **When** it is ingested, **Then** it is stored as `""`,
-   where the field has string content in other rows; a field holding only `""` across the batch is absent
-   (R36). Where the other rows hold a number or a boolean, the field is inferred as `bigint`, `double` or
+4. **Given** `"family": ""` or `"birthDate": ""`, **When** it is ingested, **Then** it is absent, whether
+   or not the field has string content in other rows (ADR-0012, amended 2026-12-10; formerly stored as
+   `""` beside string content, R36). Where the other rows hold a number or a boolean, the field is inferred as `bigint`, `double` or
    `boolean`, which neither element accepts, so the check fails before any job (FR-004). For an element
    that accepts that type, such as `"multipleBirthInteger": ""` beside `5` or `"active": ""` beside
    `true`, the check passes and the read fails while it runs, with `EMPTY_JSON_FIELD_VALUE` (FR-008, R36).
@@ -279,8 +279,8 @@ functions, collection operations, search and SQL on FHIR columns over it.
 - **Empty content.** Inference leaves out a field that holds only `null`, only `[]`, or only `{}` across
   the batch, so it is absent. In a batch where the field has content in other rows, a singular `null` and
   `[]` are absent, a `null` inside an array is dropped unless stored metadata backs it (FR-013), `{}` is
-  stored as a structure with every field null, so it exists, and `""` is stored as `""` beside string
-  content, so it exists. Beside a number or a boolean, `""` gives the field the other rows' type. Where the
+  stored as a structure with every field null, so it exists, and `""` beside string content is absent
+  (ADR-0012). Beside a number or a boolean, `""` gives the field the other rows' type. Where the
   element accepts that type (an integer, decimal or boolean element, such as `multipleBirthInteger` or
   `active`), the check passes and the read fails while it runs, as a wrong JSON type for a native field
   does (FR-008, R36); where it does not (a text or date element, such as `family` or `birthDate`), the
@@ -431,7 +431,8 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
 - **FR-009**: Apart from the failures of FR-003 to FR-008, and of `""` beside numeric or boolean content
   (below), no value MUST fail ingest, and no value MUST ever fail the engine. In JSON, a singular `null`
   and `[]` MUST be read as absent; a `null` inside an array is handled as FR-013 says. `{}` MUST be stored
-  as received, where the field has content in other rows, and `""` where it has string content. Beside
+  as received, where the field has content in other rows, and `""` beside string content MUST be read
+  as absent (ADR-0012). Beside
   numeric or boolean content, where the element accepts the inferred type, `""` fails the read while it
   runs, with `EMPTY_JSON_FIELD_VALUE`, as FR-008 says of a wrong JSON type for a native field (R36); where
   the element does not accept it, the check fails first (FR-004). A field holding only `""` across the batch is absent
@@ -469,6 +470,9 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   So `"score": [1, 99999999999, 2]` is written as `"score": [1, 2]`, and with an extension on the second
   item as `"score": [1, null, 2]` beside `"_score": [null, {"extension": [...]}, null]` where the metadata
   is stored. Queries are unaffected, because a read drops such a position anyway (FR-013).
+- **FR-010c**: Where a value stored as text is written to JSON or XML, an empty string MUST be left out, as
+  both forbid it; in a JSON array its position is then written by FR-010b ([ADR
+  0011](../../docs/adr/0011-pathling-writes-structurally-valid-fhir.md)).
 
 - **FR-011**: Dates, dateTimes and instants MUST be parsed with Pathling's own grammar (`FhirDateTime`), by
   ingest and the engine alike, and times with Pathling's time grammar (`FhirPathTime`), by the engine only,
@@ -624,7 +628,7 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
        stored as its JSON text. The outcome then depends on the rest of the batch, which the property "Same
        input, same outcome" of `docs/conformance.md` forbids for conformant input only;
     3. a field holding only `null`, `[]`, `{}` or `""` across a batch is absent (R36), while `{}` beside
-       content in other rows is a present structure, and `""` is stored as received beside string content;
+       content in other rows is a present structure (#3118);
        beside numeric or boolean content `""` fails the read while it runs where the element accepts the
        inferred type, and fails the check before any job where it does not (FR-004, R36);
     4. under a defined schema, any JSON value in a field stored as text is kept as its JSON text;

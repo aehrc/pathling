@@ -20,6 +20,7 @@ package au.csiro.pathling.io;
 import jakarta.annotation.Nonnull;
 import java.util.Map;
 import java.util.Optional;
+import org.apache.spark.sql.Column;
 import org.apache.spark.sql.functions;
 import org.apache.spark.sql.types.DataTypes;
 import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
@@ -53,18 +54,27 @@ final class PrimitiveConverters {
   /**
    * A base64Binary value is stored as the bytes it encodes, which is the Parquet on FHIR mapping.
    * Encoding it again breaks the output into lines unless told otherwise, so the line breaks are
-   * removed; whitespace the source carried inside the value is not restored.
+   * removed; whitespace the source carried inside the value is not restored. FHIR JSON forbids an
+   * empty string, so it is absent when read (ADR-0012), and a value of no bytes, which encodes as
+   * one, is not written (ADR-0011).
    */
   @Nonnull
   private static final PrimitiveConverter BASE64_BINARY =
       PrimitiveConverter.of(
           DataTypes.BinaryType,
-          value -> functions.try_to_binary(value, functions.lit("base64")),
-          value -> functions.regexp_replace(functions.base64(value), "[\\r\\n]", ""));
+          value -> functions.try_to_binary(present(value), functions.lit("base64")),
+          value -> present(functions.regexp_replace(functions.base64(value), "[\\r\\n]", "")));
 
-  /** The converter of a type whose values are text in JSON and in storage alike. */
+  /**
+   * The converter of a type whose values are text in JSON and in storage alike. FHIR JSON forbids
+   * an empty string, so it is absent when read (ADR-0012) and is not written (ADR-0011).
+   */
   @Nonnull
-  private static final PrimitiveConverter TEXT = PrimitiveConverter.casting(DataTypes.StringType);
+  private static final PrimitiveConverter TEXT =
+      PrimitiveConverter.of(
+          DataTypes.StringType,
+          value -> present(value.try_cast(DataTypes.StringType)),
+          PrimitiveConverters::present);
 
   @Nonnull
   private static final Map<String, PrimitiveConverter> CONVERTERS =
@@ -92,6 +102,12 @@ final class PrimitiveConverters {
           Map.entry("xhtml", TEXT));
 
   private PrimitiveConverters() {}
+
+  /** Returns text, or null where it is the empty string. */
+  @Nonnull
+  private static Column present(@Nonnull final Column text) {
+    return functions.when(text.notEqual(functions.lit("")), text);
+  }
 
   /**
    * Returns the converter for a FHIR type.

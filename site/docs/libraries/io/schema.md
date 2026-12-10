@@ -265,7 +265,7 @@ booleans:
 | A singular `null`, or `[]`, beside content in other rows                                                    | Absent                                                                           |
 | `null` inside an array                                                                                      | See [Null positions](#null-positions)                                            |
 | `{}` beside content in other rows                                                                           | A structure whose fields are all null, which exists                              |
-| `""` beside text in other rows                                                                              | `""`                                                                             |
+| `""` beside text in other rows                                                                              | Absent                                                                           |
 | `""` beside numbers or booleans, for an element that takes them, such as `multipleBirthInteger` or `active` | The read fails while it runs, with Spark's `EMPTY_JSON_FIELD_VALUE` error        |
 | `""` beside numbers or booleans, for a text or date element, such as `family` or `birthDate`                | The check fails, because the field is inferred as a number or a boolean          |
 | `"family": ["A", "B"]` beside `"family": "Smith"` in another row                                            | The array as its JSON text, `["A","B"]`                                          |
@@ -449,7 +449,7 @@ rather than refusing it:
    outcome then depends on the rest of the batch.
 3. A field that holds only `null`, `[]`, `{}` or `""` in every row of a batch
    is absent, while `{}` beside content in other rows is a structure that
-   exists, and `""` beside text is stored as received. Beside numbers or
+   exists, and `""` beside text is absent. Beside numbers or
    booleans, `""` fails the read while it runs, or fails the check, as described
    under [Values the check cannot see](#values-the-check-cannot-see).
 4. In a stream with a defined schema, any JSON value in a field stored as text

@@ -118,15 +118,14 @@ class NonConformantIngestTest {
   }
 
   /**
-   * US3 scenario 4: an empty string is stored as received beside string content, and a field
-   * holding only empty strings across the batch is absent.
+   * An empty string is absent, whether the field has string content in other rows of the batch or
+   * not (ADR-0012). A structure whose only content it was stays a structure.
    */
   @Test
-  void anEmptyStringIsStoredBesideStringContentAndAbsentAlone() throws Exception {
+  void anEmptyStringIsAbsentWhateverTheRestOfTheBatch() throws Exception {
     assertEquals(
         List.of(
-            "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"name\":[{\"family\":\"\"}],"
-                + "\"birthDate\":\"\"}",
+            "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"name\":[{}]}",
             "{\"resourceType\":\"Patient\",\"id\":\"p2\",\"name\":[{\"family\":\"Smith\"}],"
                 + "\"birthDate\":\"1980-05-17\"}"),
         ingest("values/empty-strings.ndjson", "Patient").orderBy("id").toJSON().collectAsList());
@@ -138,6 +137,154 @@ class NonConformantIngestTest {
             .orderBy("id")
             .toJSON()
             .collectAsList());
+  }
+
+  /**
+   * An empty value attribute in XML is absent, as an empty string in JSON is (ADR-0012). A
+   * structure whose only content it was stays a structure.
+   */
+  @Test
+  void anEmptyXmlValueIsAbsent() {
+    assertEquals(
+        List.of(
+            "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"name\":[{}]}",
+            "{\"resourceType\":\"Patient\",\"id\":\"p2\",\"name\":[{\"family\":\"Smith\"}],"
+                + "\"birthDate\":\"1980-05-17\"}"),
+        TransformFixtures.fhirReader()
+            .xml()
+            .read(
+                "Patient",
+                TransformFixtures.spark()
+                    .createDataset(
+                        List.of(
+                            "<Patient xmlns=\"http://hl7.org/fhir\"><id value=\"p1\"/><name><family"
+                                + " value=\"\"/></name><birthDate value=\"\"/></Patient>",
+                            "<Patient xmlns=\"http://hl7.org/fhir\"><id value=\"p2\"/><name><family"
+                                + " value=\"Smith\"/></name><birthDate"
+                                + " value=\"1980-05-17\"/></Patient>"),
+                        Encoders.STRING()))
+            .orderBy("id")
+            .toJSON()
+            .collectAsList());
+  }
+
+  /**
+   * An empty string stored by another producer is left out of the JSON and the XML written, as both
+   * forbid it. A structure whose only content it was is left out of the XML, but is still written
+   * to JSON as an empty object (ADR-0011).
+   */
+  @Test
+  void aStoredEmptyStringIsLeftOutOfTheJsonAndXmlWritten() {
+    final Dataset<Row> stored =
+        TransformFixtures.spark()
+            .read()
+            .schema(
+                StructType.fromDDL(
+                    "resourceType STRING, id STRING, name ARRAY<STRUCT<family: STRING>>,"
+                        + " birthDate STRING"))
+            .json(
+                TransformFixtures.spark()
+                    .createDataset(
+                        List.of(
+                            "{\"resourceType\":\"Patient\",\"id\":\"p1\","
+                                + "\"name\":[{\"family\":\"\"}],\"birthDate\":\"\"}",
+                            "{\"resourceType\":\"Patient\",\"id\":\"p2\","
+                                + "\"name\":[{\"family\":\"Smith\"}],\"birthDate\":\"1980-05-17\"}"),
+                        Encoders.STRING()))
+            .orderBy("id");
+    assertEquals(
+        List.of(
+            "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"name\":[{}]}",
+            "{\"resourceType\":\"Patient\",\"id\":\"p2\",\"name\":[{\"family\":\"Smith\"}],"
+                + "\"birthDate\":\"1980-05-17\"}"),
+        TransformFixtures.writer().write("Patient", stored).collectAsList());
+    assertEquals(
+        List.of(
+            "<Patient xmlns=\"http://hl7.org/fhir\"><id value=\"p1\"/></Patient>",
+            "<Patient xmlns=\"http://hl7.org/fhir\"><id value=\"p2\"/><name><family"
+                + " value=\"Smith\"/></name><birthDate value=\"1980-05-17\"/></Patient>"),
+        TransformFixtures.fhirWriter().xml().write("Patient", stored).collectAsList());
+  }
+
+  /**
+   * An empty base64Binary is absent when read, as any empty string is (ADR-0012), and stored bytes
+   * of no length, which encode as an empty string, are left out of the JSON and XML written
+   * (ADR-0011).
+   */
+  @Test
+  void anEmptyBase64BinaryIsAbsentAndIsNotWritten() {
+    final Dataset<Row> read =
+        TransformFixtures.reader()
+            .read(
+                "Binary",
+                TransformFixtures.spark()
+                    .createDataset(
+                        List.of(
+                            "{\"resourceType\":\"Binary\",\"id\":\"b1\","
+                                + "\"contentType\":\"text/plain\",\"data\":\"\"}",
+                            "{\"resourceType\":\"Binary\",\"id\":\"b2\","
+                                + "\"contentType\":\"text/plain\",\"data\":\"aGk=\"}"),
+                        Encoders.STRING()))
+            .orderBy("id");
+    assertTrue(read.first().isNullAt(read.first().fieldIndex("data")));
+
+    final Dataset<Row> stored =
+        read.withColumn(
+            "data",
+            functions
+                .when(functions.col("id").equalTo("b1"), functions.lit(new byte[0]))
+                .otherwise(functions.col("data")));
+    assertEquals(
+        List.of(
+            "{\"resourceType\":\"Binary\",\"id\":\"b1\",\"contentType\":\"text/plain\"}",
+            "{\"resourceType\":\"Binary\",\"id\":\"b2\",\"contentType\":\"text/plain\","
+                + "\"data\":\"aGk=\"}"),
+        TransformFixtures.writer().write("Binary", stored).collectAsList());
+    assertEquals(
+        List.of(
+            "<Binary xmlns=\"http://hl7.org/fhir\"><id value=\"b1\"/><contentType"
+                + " value=\"text/plain\"/></Binary>",
+            "<Binary xmlns=\"http://hl7.org/fhir\"><id value=\"b2\"/><contentType"
+                + " value=\"text/plain\"/><data value=\"aGk=\"/></Binary>"),
+        TransformFixtures.fhirWriter().xml().write("Binary", stored).collectAsList());
+  }
+
+  /**
+   * A stored empty string written as an attribute in XML, an element's id or an extension's url, or
+   * as the text of a narrative, is left out of the XML written, as it is out of the JSON
+   * (ADR-0011).
+   */
+  @Test
+  void aStoredEmptyAttributeOrNarrativeIsLeftOutOfTheXmlWritten() {
+    final Dataset<Row> stored =
+        TransformFixtures.spark()
+            .read()
+            .schema(
+                StructType.fromDDL(
+                    "resourceType STRING, id STRING, text STRUCT<status: STRING, div: STRING>,"
+                        + " extension ARRAY<STRUCT<id: STRING, url: STRING, valueString: STRING>>,"
+                        + " name ARRAY<STRUCT<id: STRING, family: STRING>>"))
+            .json(
+                TransformFixtures.spark()
+                    .createDataset(
+                        List.of(
+                            "{\"resourceType\":\"Patient\",\"id\":\"p1\","
+                                + "\"text\":{\"status\":\"generated\",\"div\":\"\"},"
+                                + "\"extension\":[{\"url\":\"\",\"valueString\":\"x\"}],"
+                                + "\"name\":[{\"id\":\"\",\"family\":\"Smith\"}]}"),
+                        Encoders.STRING()));
+
+    assertEquals(
+        List.of(
+            "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"text\":{\"status\":\"generated\"},"
+                + "\"extension\":[{\"valueString\":\"x\"}],\"name\":[{\"family\":\"Smith\"}]}"),
+        TransformFixtures.writer().write("Patient", stored).collectAsList());
+    assertEquals(
+        List.of(
+            "<Patient xmlns=\"http://hl7.org/fhir\"><id value=\"p1\"/><text><status"
+                + " value=\"generated\"/></text><extension><valueString value=\"x\"/></extension>"
+                + "<name><family value=\"Smith\"/></name></Patient>"),
+        TransformFixtures.fhirWriter().xml().write("Patient", stored).collectAsList());
   }
 
   /**
