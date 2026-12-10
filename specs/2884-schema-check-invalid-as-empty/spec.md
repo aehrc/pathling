@@ -36,8 +36,9 @@ This specification replaces both with **one behaviour and no modes** (owner, 202
   Parquet or Delta data. A schema that does not comply fails that resource type, with an error naming
   where, whatever made it so. For an inferred schema, that includes a single value whose JSON form changed
   the type Spark inferred.
-- **A read with a defined schema fails fast.** It parses with Spark's fail-fast mode, so a value of the
-  wrong JSON type or shape, or a number its field cannot hold, fails it while it runs.
+- **A batch read with a defined schema is checked as one without.** Its input is inferred and checked
+  before any row is stored, and the defined schema gives the shape it is stored in. A stream with a defined
+  schema cannot be inferred, and fails fast while it runs (FR-008, amended 2026-12-10).
 - **The engine never fails on a value.** Once data is stored, no value makes a query fail.
 - **Invalid values of parsed-text types are elements.** A `date`, `dateTime`, `instant`, `time` or
   `decimal` value outside its lexical space is still an element: it exists, is counted and keeps its
@@ -174,8 +175,10 @@ and check the stored data; repeat with a defined schema and check that it fails 
    `true`, the check passes and the read fails while it runs, with `EMPTY_JSON_FIELD_VALUE` (FR-008, R36).
 5. **Given** a resource that is not well-formed JSON or XML, **When** it is ingested, **Then** the read
    fails, as today.
-6. **Given** a defined schema and a document with `"multipleBirthInteger": "5"`, `1.5` or `99999999999`,
-   **When** it is read, **Then** the read fails, as Spark's fail-fast parse does.
+6. **Given** a defined schema and a document with `"multipleBirthInteger": "5"` or `1.5`, **When** it is
+   read in a batch, **Then** the check fails before any row is stored, as it does without a defined schema;
+   with `99999999999`, the value is absent. In a stream, each fails the read as it runs (amended
+   2026-12-10).
 7. **Given** a defined schema and a document with `"family": ["A", "B"]` where `family` is singular,
    **When** it is read, **Then** `family` is stored as the text `["A","B"]` (a documented divergence).
 8. **Given** the same conformant content in JSON and in XML, **When** each is ingested, **Then** the stored
@@ -297,9 +300,10 @@ functions, collection operations, search and SQL on FHIR columns over it.
   FR-022). An XML boolean is read only from `true` or `false`, as today.
 - **XML carries every value as text**, so XML has no JSON-type mismatches. `<multipleBirthInteger
 value="5"/>` is conformant, and `value="abc"` for an integer is absent.
-- **Defined schemas and value mismatches.** A read with a defined schema does not infer, so the check sees
-  only the defined schema. A value of the wrong JSON type or shape for a native field, or a number its field
-  cannot hold, fails the read while it runs. Any JSON in a text-stored field is kept as its JSON text.
+- **Defined schemas and value mismatches.** A batch read with a defined schema infers and checks its input
+  as one without does (amended 2026-12-10). A stream cannot be inferred, so the check sees only its defined
+  schema: a value of the wrong JSON type or shape for a native field, or a number its field cannot hold,
+  fails the stream while it runs. Any JSON in a text-stored field is kept as its JSON text.
 - **Choice types side by side.** Two or more choice columns of one choice element, non-null in the same row,
   pass the check, because each column is described. The engine reads such a row as it does today, which is
   a documented divergence (FR-022).
@@ -312,14 +316,14 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
 - **Sinks and partial output.** A failure of the check happens when a resource type's dataset is built, and
   a sink builds the dataset of every type it writes before it writes any, so a failure of the check writes
   nothing. A sink writing several types can still have committed earlier types when a read fails while it
-  runs, as a later type is written: a defined-schema read failing fast, `""` beside numeric or boolean
+  runs, as a later type is written: a stream with a defined schema failing fast, `""` beside numeric or boolean
   content (R36), or an XML document failing as it is parsed (FR-003, FR-021, R23).
 - **Canonicalising a schema set** (#2881 FR-027) drops fields the definitions do not describe, while a read
   with a defined or stored schema holding them fails the check. Canonicalising first is how a user removes
   them from a defined schema.
-- **Decimals under a defined schema** are parsed as text, so the JSON string `"abc"` is stored as an invalid
-  value where an inferred read fails the check (FR-004). The string is accepted there today but must
-  fail, as FHIR JSON requires a decimal to be a JSON number; that is tracked in #3099. On every route `library-api` uses, a JSON number
+- **Decimals under a defined schema** are parsed as text. In a batch, the JSON string `"abc"` fails the
+  check, as in an inferred read (FR-004, amended 2026-12-10); in a stream it is stored as an invalid value.
+  On every route `library-api` uses, a JSON number
   is still rendered from its parsed value, so `1.50` is stored as `1.5` under a defined schema too. The
   exception is `io`'s read of a file path under a defined schema, which keeps `1.50` (FR-017, R28).
 - **Legacy-layout data read with layout detection off** fails the check with its generic message rather
@@ -333,8 +337,8 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   `given: [null, "Bob"]` beside `_given: [{"extension": [...]}, null]` (FR-013, FR-021).
 - An element the definitions do not describe is dropped from an inferred load, with one warning for the
   resource type naming the paths dropped (R40). FHIR names are case-sensitive, so one whose name matches
-  an element's only when case is ignored is such an element. A JSON read with a defined schema drops keys the schema has no field for without a warning,
-  because Spark never sees them; detecting them is [#3099](https://github.com/aehrc/pathling/issues/3099)'s.
+  an element's only when case is ignored is such an element. A stream with a defined schema drops keys the schema has no field for without a warning,
+  because it cannot be inferred; a batch read with one warns of them (amended 2026-12-10).
 - `contained` and `Bundle` are exceptions, not non-conformant content (FR-002).
 - A decimal beyond `DECIMAL(38,8)` is valid FHIR but cannot be held by the System decimal, as FR-035 of spec
   001 records. Like an invalid value, it is an element: it exists and is counted, and it is empty wherever
@@ -401,9 +405,8 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   error and no warning. In a defined schema or a stored schema an undescribed field MUST fail the check,
   until #2925 decides the place of such fields. This includes columns other tools add to stored tables,
   and a stored `contained` column; the documentation MUST say so and show how to select the FHIR
-  columns. A JSON read with a defined schema drops keys the schema has no field for without a warning,
-  because Spark never sees them, until [#3099](https://github.com/aehrc/pathling/issues/3099) detects
-  them.
+  columns. A stream with a defined schema drops keys the schema has no field for without a warning,
+  because it cannot be inferred; a batch read with one warns of them (amended 2026-12-10).
 - **FR-007**: A stored schema (Parquet, Delta, catalog tables and datasets) and a defined schema MUST give
   each primitive exactly the Spark data type the layout stores, ignoring nullability and field metadata,
   and each element the layout's cardinality and structure; any other type fails, including one that a cast
@@ -418,10 +421,13 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
 
 ### Values
 
-- **FR-008**: A read with a defined schema MUST parse JSON with Spark's fail-fast mode, as it does today.
-  A value whose JSON type or shape does not match a native field of the schema, or a number its field
-  cannot hold (`1.5` or `99999999999` for an integer), fails the read while it runs. A field stored as text
-  holds any JSON value as its JSON text. Both are documented (FR-022).
+- **FR-008**: _Amended 2026-12-10_: a batch read with a defined schema MUST infer its input and check it as
+  FR-004 to FR-006 check a read without one, with the same errors and warning, before any row is stored, and
+  then parse it with the shape of the defined schema, an integer as a decimal of scale 0 so that a value its
+  field cannot hold is absent. A stream with a defined schema MUST parse JSON with Spark's fail-fast mode: a
+  value whose JSON type or shape does not match a native field of the schema, or a number its field cannot
+  hold (`1.5` or `99999999999` for an integer), fails the stream while it runs. A field stored as text holds
+  any JSON value as its JSON text. Both are documented (FR-022).
 - **FR-009**: Apart from the failures of FR-003 to FR-008, and of `""` beside numeric or boolean content
   (below), no value MUST fail ingest, and no value MUST ever fail the engine. In JSON, a singular `null`
   and `[]` MUST be read as absent; a `null` inside an array is handled as FR-013 says. `{}` MUST be stored

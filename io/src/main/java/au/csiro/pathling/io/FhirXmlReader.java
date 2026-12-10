@@ -183,7 +183,8 @@ public final class FhirXmlReader implements FhirFormatReader {
    * {@inheritDoc}
    *
    * <p>Documents are checked and left out as {@link #read(String, Dataset)} checks them and leaves
-   * them out, and each is parsed with the shape the schema gives, so nothing is inferred.
+   * them out, and each is parsed with the shape the schema gives, once a batch has passed the
+   * check.
    */
   @Override
   @Nonnull
@@ -216,7 +217,7 @@ public final class FhirXmlReader implements FhirFormatReader {
    * {@inheritDoc}
    *
    * <p>Each bundle is split as {@link #readBundles(String, Dataset)} splits it, and each resource
-   * is parsed with the shape the schema gives, so nothing is inferred.
+   * is parsed with the shape the schema gives, once a batch has passed the check.
    */
   @Override
   @Nonnull
@@ -253,21 +254,27 @@ public final class FhirXmlReader implements FhirFormatReader {
       @Nonnull final String resourceType,
       @Nonnull final Dataset<Row> documents,
       @Nullable final Column references) {
-    final StructType inferred =
-        CaseSensitiveInference.infer(
-            documents.sparkSession(),
-            isolated ->
-                isolated
-                    .read()
-                    .options(INFER)
-                    .option(ROW_TAG, resourceType)
-                    .xml(
-                        CaseSensitiveInference.documentsIn(
-                            isolated,
-                            documents.select(BundleResource.DOCUMENT_COLUMN).as(Encoders.STRING())))
-                    .schema());
-    final XmlIngestShape shape = XmlIngestShape.of(resource, resourceType, inferred);
+    final XmlIngestShape shape =
+        XmlIngestShape.of(resource, resourceType, inferred(resourceType, documents));
     return toLayout(resourceType, documents, references, shape, transformer);
+  }
+
+  /** Infers the schema of documents of one type, prepared for Spark. */
+  @Nonnull
+  private static StructType inferred(
+      @Nonnull final String resourceType, @Nonnull final Dataset<Row> documents) {
+    return CaseSensitiveInference.infer(
+        documents.sparkSession(),
+        isolated ->
+            isolated
+                .read()
+                .options(INFER)
+                .option(ROW_TAG, resourceType)
+                .xml(
+                    CaseSensitiveInference.documentsIn(
+                        isolated,
+                        documents.select(BundleResource.DOCUMENT_COLUMN).as(Encoders.STRING())))
+                .schema());
   }
 
   /**
@@ -280,11 +287,24 @@ public final class FhirXmlReader implements FhirFormatReader {
       @Nonnull final Dataset<Row> documents,
       @Nullable final Column references,
       @Nonnull final StructType schema) {
+    final StructType defining = defined.observedShape(resourceType, schema);
+    // A batch is checked as a read without a schema checks it, before any row is stored, and the
+    // defined schema then gives the shape it is stored in. A stream cannot be inferred (ADR-0010).
+    final StructType observed;
+    if (documents.isStreaming()) {
+      observed = defining;
+    } else {
+      XmlIngestShape.of(
+          transformer.requireStorable(resourceType),
+          resourceType,
+          inferred(resourceType, documents));
+      observed = DefinedSchemaLogic.batchShape(defining);
+    }
     final XmlIngestShape shape =
         XmlIngestShape.ofObserved(
             DefinitionCanonicalStructure.forResource(definitions, resourceType),
             resourceType,
-            defined.observedShape(resourceType, schema));
+            observed);
     return Projection.project(
         toLayout(resourceType, documents, references, shape, defined.transformer()),
         defined.layoutSchema(resourceType, schema));

@@ -51,6 +51,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 
 /**
@@ -206,27 +207,43 @@ class NonConformantIngestTest {
   }
 
   /**
-   * US3 scenario 6: under a defined schema, an integer given as a string, as a decimal or beyond
-   * its field fails the read, as Spark's fail-fast parse does.
+   * US3 scenario 6: in a batch read with a defined schema, an integer given as a string or as a
+   * decimal fails the check before any row is read, as it does without a schema (ADR-0010).
    */
-  @Test
-  void aWrongIntegerFailsAReadWithADefinedSchema() {
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "values/defined-schema-integer-string.ndjson",
+        "values/defined-schema-integer-decimal.ndjson"
+      })
+  void aWrongIntegerFailsTheCheckOfABatchReadWithADefinedSchema(@Nonnull final String file)
+      throws IOException, URISyntaxException {
     final StructType schema =
         StructType.fromDDL("resourceType STRING, id STRING, multipleBirthInteger INT");
-    for (final String file :
-        List.of(
-            "values/defined-schema-integer-string.ndjson",
-            "values/defined-schema-integer-decimal.ndjson",
-            "values/defined-schema-integer-beyond-int.ndjson")) {
-      assertThrows(
-          Exception.class,
-          () ->
-              TransformFixtures.fhirReader()
-                  .json()
-                  .read("Patient", corpus(file), schema)
-                  .collectAsList(),
-          file);
-    }
+    final FhirJsonReader reader = TransformFixtures.fhirReader().json();
+    final Dataset<String> documents = corpus(file);
+    assertThrows(
+        NonConformantSchemaException.class, () -> reader.read("Patient", documents, schema));
+  }
+
+  /**
+   * US3 scenario 6: in a batch read with a defined schema, an integer beyond its field is absent,
+   * as it is without a schema (ADR-0012).
+   */
+  @Test
+  void anIntegerBeyondItsFieldIsAbsentInABatchReadWithADefinedSchema()
+      throws IOException, URISyntaxException {
+    final StructType schema =
+        StructType.fromDDL("resourceType STRING, id STRING, multipleBirthInteger INT");
+    final List<Row> rows =
+        TransformFixtures.fhirReader()
+            .json()
+            .read("Patient", corpus("values/defined-schema-integer-beyond-int.ndjson"), schema)
+            .select("id", "multipleBirthInteger")
+            .collectAsList();
+    assertEquals(1, rows.size());
+    assertEquals("p3", rows.get(0).getString(0));
+    assertTrue(rows.get(0).isNullAt(1));
   }
 
   /**

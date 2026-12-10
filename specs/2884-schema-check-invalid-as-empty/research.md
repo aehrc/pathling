@@ -711,8 +711,11 @@ Superseded by R39 for text the cast does not read, and for text that is a JSON n
   the same path. Copying only the entries `isModifiable` accepts, which are the registered non-static
   SQL settings, left these out, and an inference over a path on such a file system failed. The entries a
   session refuses to set (static SQL settings and Spark core settings, rejected by
-  `RuntimeConfig.requireNonStaticConf`) cannot differ between sessions of one context, so the
-  same-value test skips them. Which session Spark takes the
+  `RuntimeConfig.requireNonStaticConf`) usually hold the same value in both sessions, and the
+  same-value test skips them. A Spark core setting can differ: Spark's session builder, given one
+  for a session that already exists, writes it into that session's configuration, where it has no
+  effect (SPARK-31532, fixed in 3.0.0, stopped this for static SQL settings only). Such an entry is
+  left as the new session holds it, as the refusal is an `AnalysisException`. Which session Spark takes the
   setting for inference from is not documented: probed, an inference made through the isolated session's
   reader over a dataset of the caller's session still merges nested JSON and XML spellings, and an XML
   inference over a dataset of the isolated session merges them unless that session is also active on the

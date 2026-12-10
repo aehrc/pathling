@@ -581,8 +581,10 @@ public class PathlingContext {
 
   /**
    * Takes a dataframe with string representations of FHIR resources and encodes the resources of
-   * the given type with a schema defined up front, so that nothing is inferred from the documents
-   * (FR-002, FR-005). Without a schema, this is {@link #encode(Dataset, String, String)}.
+   * the given type with a schema defined up front, which gives the shape they are stored in
+   * (FR-002, FR-005). A batch is still inferred and checked against the definitions before any
+   * resource is encoded, as it is without a schema; a stream cannot be, so only its schema is
+   * checked. Without a schema, this is {@link #encode(Dataset, String, String)}.
    *
    * <p>It has a name of its own, rather than overloading {@code encode}, because the overload
    * taking a column name also takes a null as its fourth argument (research R22).
@@ -736,8 +738,10 @@ public class PathlingContext {
 
   /**
    * Takes a dataframe with string representations of FHIR bundles and encodes the resources of the
-   * given type with a schema defined up front, so that nothing is inferred from the bundles
-   * (FR-002, FR-005). Without a schema, this is {@link #encodeBundle(Dataset, String, String)}.
+   * given type with a schema defined up front, which gives the shape they are stored in (FR-002,
+   * FR-005). The resources of a batch are still inferred and checked against the definitions before
+   * any is encoded, as they are without a schema; a stream cannot be, so only its schema is
+   * checked. Without a schema, this is {@link #encodeBundle(Dataset, String, String)}.
    *
    * <p>It has a name of its own, rather than overloading {@code encodeBundle}, because the overload
    * taking a column name also takes a null as its fourth argument (research R22).

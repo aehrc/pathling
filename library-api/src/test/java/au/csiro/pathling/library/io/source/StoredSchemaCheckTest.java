@@ -388,6 +388,53 @@ class StoredSchemaCheckTest {
   }
 
   /**
+   * Every type passes the check, so a sink starts writing, and a read that fails while it runs
+   * fails the write only as its own type is written: the type written before it stays written
+   * (FR-003, R23).
+   */
+  @Test
+  void aReadFailingWhileItRunsLeavesTheTypeWrittenBeforeItWritten() throws IOException {
+    final Map<String, String> fields =
+        Map.of(PATIENT, "multipleBirthInteger", OBSERVATION, "valueInteger");
+    final Map<String, StructType> schemas =
+        Map.of(
+            PATIENT,
+            StructType.fromDDL("resourceType STRING, id STRING, multipleBirthInteger INT"),
+            OBSERVATION,
+            StructType.fromDDL("resourceType STRING, id STRING, valueInteger INT"));
+    final Path input = Files.createDirectories(directory.resolve("input"));
+    for (final String type : fields.keySet()) {
+      Files.writeString(input.resolve(type + ".ndjson"), resource(type, fields.get(type), "5"));
+    }
+    // The sink writes the types in the order the source gives them, so the last one is made to
+    // fail: an empty string beside an integer passes the check, as the field is inferred as a
+    // number, and then fails the parse while the read runs.
+    final List<String> order =
+        List.copyOf(
+            context.read().withSchemas(schemas).ndjson(input.toString()).getResourceTypes());
+    final String first = order.get(0);
+    final String last = order.get(1);
+    Files.writeString(
+        input.resolve(last + ".ndjson"),
+        resource(last, fields.get(last), "\"\"")
+            + "\n"
+            + resource(last, fields.get(last), "5").replace("r1", "r2"));
+    final QueryableDataSource source = context.read().withSchemas(schemas).ndjson(input.toString());
+    final Path output = directory.resolve("output");
+
+    assertThrows(Exception.class, () -> source.write().parquet(output.toString()));
+
+    assertEquals(1L, spark.read().parquet(output.resolve(first + ".*.parquet").toString()).count());
+  }
+
+  /** One resource of a type, with an integer element holding the given JSON value. */
+  @Nonnull
+  private static String resource(
+      @Nonnull final String type, @Nonnull final String field, @Nonnull final String value) {
+    return "{\"resourceType\":\"" + type + "\",\"id\":\"r1\",\"" + field + "\":" + value + "}";
+  }
+
+  /**
    * Writes stored data of a resource type where a kind of stored source reads it, opens the source,
    * with a schema set naming Patient or without one, and reads the type.
    */

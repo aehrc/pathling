@@ -39,6 +39,7 @@ import java.util.stream.Stream;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
+import org.apache.spark.sql.types.StructType;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -67,6 +68,11 @@ class SchemaCheckReadTest {
   private static final List<String> JSON_ROUTES = List.of(JSON_FILES, JSON_DOCUMENTS, JSON_BUNDLES);
 
   @Nonnull private static final List<String> XML_ROUTES = List.of(XML_DOCUMENTS, XML_BUNDLES);
+
+  /** A defined schema that holds no element, so that it says nothing of the input. */
+  @Nonnull
+  private static final StructType MINIMAL_SCHEMA =
+      StructType.fromDDL("resourceType STRING, id STRING");
 
   @TempDir Path directory;
 
@@ -265,6 +271,58 @@ class SchemaCheckReadTest {
   }
 
   /**
+   * A batch read with a defined schema checks its input as a read without one does, so a schema
+   * inferred from the input that does not comply fails it with the same error, before any row is
+   * stored, whatever the defined schema holds (ADR-0010).
+   */
+  @ParameterizedTest(name = "{0} {1}")
+  @MethodSource("failing")
+  void schemaThatDoesNotComplyFailsABatchReadWithADefinedSchema(
+      @Nonnull final String route,
+      @Nonnull final String file,
+      @Nonnull final String resourceType,
+      @Nonnull final String message)
+      throws IOException, URISyntaxException {
+    final List<String> documents = corpus(file);
+    final FhirReader reader = TransformFixtures.fhirReader();
+
+    final NonConformantSchemaException error =
+        assertThrows(
+            NonConformantSchemaException.class,
+            () -> readDefined(route, reader, resourceType, documents, MINIMAL_SCHEMA));
+
+    assertEquals(message, error.getMessage());
+  }
+
+  /**
+   * Fields the definitions do not describe are dropped from a batch read with a defined schema with
+   * the warning a read without one gives (ADR-0010).
+   */
+  @ParameterizedTest(name = "{0} {1}")
+  @MethodSource("undescribed")
+  void undescribedFieldsAreWarnedOfInABatchReadWithADefinedSchema(
+      @Nonnull final String route, @Nonnull final String file, @Nonnull final String warning)
+      throws IOException, URISyntaxException {
+    final List<String> documents = corpus(file);
+    final FhirReader reader = TransformFixtures.fhirReader();
+    final Logger logger = (Logger) LoggerFactory.getLogger(SchemaCheck.class);
+    final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    logger.addAppender(appender);
+    try {
+      readDefined(route, reader, "Patient", documents, MINIMAL_SCHEMA).collectAsList();
+    } finally {
+      logger.detachAppender(appender);
+    }
+
+    assertEquals(
+        List.of("WARN " + warning),
+        appender.list.stream()
+            .map(event -> event.getLevel() + " " + event.getFormattedMessage())
+            .toList());
+  }
+
+  /**
    * Fields the definitions do not describe are dropped from an inferred read with one warning,
    * naming each path dropped, while {@code contained} and XML-level content are dropped without one
    * (FR-006, FR-018, R40).
@@ -397,6 +455,38 @@ class SchemaCheckReadTest {
                   resourceType,
                   strings(
                       List.of(DefinedSchemaReadTest.xmlBundle(documents.toArray(String[]::new)))));
+      default -> throw new IllegalArgumentException(route);
+    };
+  }
+
+  /** Reads documents by a route, as {@link #read} does, with a schema defined up front. */
+  @Nonnull
+  private Dataset<Row> readDefined(
+      @Nonnull final String route,
+      @Nonnull final FhirReader reader,
+      @Nonnull final String resourceType,
+      @Nonnull final List<String> documents,
+      @Nonnull final StructType schema) {
+    return switch (route) {
+      case JSON_FILES -> reader.json().read(resourceType, file(documents), schema);
+      case JSON_DOCUMENTS -> reader.json().read(resourceType, strings(documents), schema);
+      case JSON_BUNDLES ->
+          reader
+              .json()
+              .readBundles(
+                  resourceType,
+                  strings(
+                      List.of(DefinedSchemaReadTest.jsonBundle(documents.toArray(String[]::new)))),
+                  schema);
+      case XML_DOCUMENTS -> reader.xml().read(resourceType, strings(documents), schema);
+      case XML_BUNDLES ->
+          reader
+              .xml()
+              .readBundles(
+                  resourceType,
+                  strings(
+                      List.of(DefinedSchemaReadTest.xmlBundle(documents.toArray(String[]::new)))),
+                  schema);
       default -> throw new IllegalArgumentException(route);
     };
   }

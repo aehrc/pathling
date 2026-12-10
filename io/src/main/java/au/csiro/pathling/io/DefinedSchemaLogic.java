@@ -20,8 +20,12 @@ package au.csiro.pathling.io;
 import au.csiro.pathling.definition.DefinitionContext;
 import jakarta.annotation.Nonnull;
 import java.util.List;
+import java.util.stream.Stream;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
+import org.apache.spark.sql.types.ArrayType;
+import org.apache.spark.sql.types.DataType;
+import org.apache.spark.sql.types.DataTypes;
 import org.apache.spark.sql.types.StructType;
 
 /**
@@ -29,6 +33,9 @@ import org.apache.spark.sql.types.StructType;
  * the ingest walk is given, and the layout schema the read returns (data-model.md).
  */
 final class DefinedSchemaLogic {
+
+  /** The type a batch parses an integer with, which holds any integer of at most 38 digits. */
+  @Nonnull private static final DataType INTEGER_PARSE_TYPE = DataTypes.createDecimalType(38, 0);
 
   @Nonnull private final SparkSession spark;
 
@@ -89,6 +96,40 @@ final class DefinedSchemaLogic {
     // configuration (FR-007).
     SchemaCheck.layout(StorableResourceType.require(definitions, resourceType), schema, false);
     return transformer.observedShape(resourceType, schema);
+  }
+
+  /**
+   * Returns the shape a batch is parsed with, once its input has passed the check a read without a
+   * schema makes: the observed shape with each integer parsed as a decimal of scale 0. The check
+   * has shown that every such value is a JSON integer of at most 38 digits, so the decimal holds it
+   * exactly, and a value its stored type cannot hold is then absent, as in a read without a schema,
+   * rather than failing the parse. A stream is parsed with the observed shape itself, since a
+   * fraction would be rounded to fit the decimal (ADR-0010).
+   *
+   * @param observed the observed shape
+   * @return the shape to parse a batch with
+   */
+  @Nonnull
+  static StructType batchShape(@Nonnull final StructType observed) {
+    return (StructType) widened(observed);
+  }
+
+  /** Returns a type with each integer in it replaced by a decimal of scale 0. */
+  @Nonnull
+  private static DataType widened(@Nonnull final DataType type) {
+    if (type instanceof final StructType struct) {
+      return DataTypes.createStructType(
+          Stream.of(struct.fields())
+              .map(
+                  field ->
+                      DataTypes.createStructField(
+                          field.name(), widened(field.dataType()), field.nullable()))
+              .toList());
+    }
+    if (type instanceof final ArrayType array) {
+      return DataTypes.createArrayType(widened(array.elementType()), array.containsNull());
+    }
+    return DataTypes.IntegerType.equals(type) ? INTEGER_PARSE_TYPE : type;
   }
 
   /**

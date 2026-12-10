@@ -21,6 +21,7 @@ import au.csiro.pathling.definition.ResourceDefinition;
 import jakarta.annotation.Nonnull;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import org.apache.spark.sql.Column;
 import org.apache.spark.sql.DataFrameReader;
@@ -173,8 +174,17 @@ public final class FhirJsonReader implements FhirFormatReader {
       @Nonnull final String path,
       @Nonnull final StructType schema) {
     final StructType observed = defined.observedShape(resourceType, schema);
+    // Files are always read in a batch, so their input is checked as a read without a schema
+    // checks it (ADR-0010).
+    requireConforming(
+        transformer.requireStorable(resourceType),
+        inferred(spark, isolated -> json(isolated).json(path)));
     return Projection.project(
-        defined.transformer().toLayout(resourceType, json(spark).schema(observed).json(path)),
+        defined
+            .transformer()
+            .toLayout(
+                resourceType,
+                json(spark).schema(DefinedSchemaLogic.batchShape(observed)).json(path)),
         defined.layoutSchema(resourceType, schema));
   }
 
@@ -204,13 +214,13 @@ public final class FhirJsonReader implements FhirFormatReader {
   /**
    * {@inheritDoc}
    *
-   * <p>Each document is parsed with the shape the schema gives, so nothing is inferred. Blank and
-   * null documents are handled as Spark's JSON reader handles them in fail-fast mode, as they are
-   * in a read without a schema: a document that is empty or holds only JSON whitespace (spaces,
-   * tabs, carriage returns and line feeds) gives no row, and a null document fails the read. Other
-   * documents can differ: a top-level JSON array, for one, is read without a schema but fails with
-   * one. A null document fails with Spark's {@code USER_RAISED_EXCEPTION} and a message naming it,
-   * where a read without a schema fails with {@code MALFORMED_RECORD_IN_PARSING}.
+   * <p>Each document is parsed with the shape the schema gives, once a batch has passed the check.
+   * Blank and null documents are handled as Spark's JSON reader handles them in fail-fast mode, as
+   * they are in a read without a schema: a document that is empty or holds only JSON whitespace
+   * (spaces, tabs, carriage returns and line feeds) gives no row, and a null document fails the
+   * read. Other documents can differ: a top-level JSON array, for one, is read without a schema but
+   * fails with one. A null document fails with Spark's {@code USER_RAISED_EXCEPTION} and a message
+   * naming it, where a read without a schema fails with {@code MALFORMED_RECORD_IN_PARSING}.
    */
   @Override
   @Nonnull
@@ -218,7 +228,7 @@ public final class FhirJsonReader implements FhirFormatReader {
       @Nonnull final String resourceType,
       @Nonnull final Dataset<String> documents,
       @Nonnull final StructType schema) {
-    final StructType observed = defined.observedShape(resourceType, schema);
+    final StructType defining = defined.observedShape(resourceType, schema);
     final Column text = functions.col(documents.columns()[0]);
     // Parsing with a shape turns a blank or null document into a resource with every element
     // absent, so both are dealt with first, as Spark's JSON reader deals with them: a blank
@@ -228,6 +238,18 @@ public final class FhirJsonReader implements FhirFormatReader {
             functions
                 .when(text.isNull(), functions.raise_error(functions.lit(NULL_DOCUMENT)))
                 .otherwise(text.rlike(NOT_BLANK)));
+    final StructType observed;
+    if (documents.isStreaming()) {
+      observed = defining;
+    } else {
+      observed = DefinedSchemaLogic.batchShape(defining);
+      requireConforming(
+          transformer.requireStorable(resourceType),
+          inferred(
+              documents.sparkSession(),
+              isolated ->
+                  json(isolated).json(CaseSensitiveInference.documentsIn(isolated, nonBlank))));
+    }
     final Dataset<Row> parsed =
         checked(nonBlank, text, observed)
             .select(parse(text, observed).alias(BundleResource.PARSED));
@@ -279,7 +301,7 @@ public final class FhirJsonReader implements FhirFormatReader {
    * {@inheritDoc}
    *
    * <p>Each bundle is split as {@link #readBundles(String, Dataset)} splits it, and each resource
-   * is parsed with the shape the schema gives, so nothing is inferred.
+   * is parsed with the shape the schema gives, once a batch has passed the check.
    */
   @Override
   @Nonnull
@@ -287,13 +309,28 @@ public final class FhirJsonReader implements FhirFormatReader {
       @Nonnull final String resourceType,
       @Nonnull final Dataset<String> bundles,
       @Nonnull final StructType schema) {
-    final StructType observed = defined.observedShape(resourceType, schema);
+    final StructType defining = defined.observedShape(resourceType, schema);
+    final Dataset<Row> resources = BundleResource.resources(bundles, SPLIT, resourceType);
+    final StructType observed;
+    if (bundles.isStreaming()) {
+      observed = defining;
+    } else {
+      observed = DefinedSchemaLogic.batchShape(defining);
+      requireConforming(
+          transformer.requireStorable(resourceType),
+          inferred(
+              bundles.sparkSession(),
+              isolated ->
+                  json(isolated)
+                      .json(
+                          CaseSensitiveInference.documentsIn(
+                              isolated,
+                              resources
+                                  .select(BundleResource.DOCUMENT_COLUMN)
+                                  .as(Encoders.STRING())))));
+    }
     return Projection.project(
-        stored(
-            resourceType,
-            BundleResource.resources(bundles, SPLIT, resourceType),
-            observed,
-            defined.transformer()),
+        stored(resourceType, resources, observed, defined.transformer()),
         defined.layoutSchema(resourceType, schema));
   }
 
@@ -357,6 +394,24 @@ public final class FhirJsonReader implements FhirFormatReader {
   private static StructType conforming(
       @Nonnull final ResourceDefinition resource, @Nonnull final StructType inferred) {
     return SchemaCheck.inferredJson(resource, inferred);
+  }
+
+  /** Infers the schema of JSON input in a session isolated from the caller's. */
+  @Nonnull
+  private static StructType inferred(
+      @Nonnull final SparkSession session,
+      @Nonnull final Function<SparkSession, Dataset<Row>> input) {
+    return CaseSensitiveInference.infer(session, isolated -> input.apply(isolated).schema());
+  }
+
+  /**
+   * Checks the input of a batch read with a schema defined up front, as a read without one checks
+   * it, before any row is stored. The defined schema, not the inferred one, then gives the shape
+   * the input is stored in, so only the check's failures and its warning of dropped fields remain.
+   */
+  private static void requireConforming(
+      @Nonnull final ResourceDefinition resource, @Nonnull final StructType inferred) {
+    conforming(resource, inferred);
   }
 
   @Nonnull

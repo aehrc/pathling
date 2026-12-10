@@ -21,6 +21,7 @@ import au.csiro.pathling.definition.DefinitionContext;
 import au.csiro.pathling.schema.SchemaConfiguration;
 import jakarta.annotation.Nonnull;
 import org.apache.spark.sql.SparkSession;
+import org.apache.spark.sql.types.StructType;
 
 /**
  * Reads FHIR resources into this layout, as JSON or XML, as resources or as the bundles that carry
@@ -44,9 +45,15 @@ public final class FhirReader {
 
   @Nonnull private final FhirXmlReader xml;
 
-  private FhirReader(@Nonnull final FhirJsonReader json, @Nonnull final FhirXmlReader xml) {
+  @Nonnull private final DefinedSchemaLogic defined;
+
+  private FhirReader(
+      @Nonnull final FhirJsonReader json,
+      @Nonnull final FhirXmlReader xml,
+      @Nonnull final DefinedSchemaLogic defined) {
     this.json = json;
     this.xml = xml;
+    this.defined = defined;
   }
 
   /**
@@ -83,7 +90,8 @@ public final class FhirReader {
     final DefinedSchemaLogic defined = DefinedSchemaLogic.of(spark, definitions);
     return new FhirReader(
         new FhirJsonReader(spark, transformer, defined),
-        new FhirXmlReader(spark, transformer, definitions, defined));
+        new FhirXmlReader(spark, transformer, definitions, defined),
+        defined);
   }
 
   /**
@@ -104,6 +112,23 @@ public final class FhirReader {
   @Nonnull
   public FhirXmlReader xml() {
     return xml;
+  }
+
+  /**
+   * Returns the schema a read with a schema defined up front gives, before annotation, computed
+   * from the schema alone, so that no data is read and no Spark job runs: its base schema, every
+   * field nullable and without metadata, in the defined field order.
+   *
+   * @param resourceType the type of the resources the schema describes
+   * @param schema the schema, in this layout
+   * @return the schema a read with it gives
+   * @throws IllegalArgumentException if the type is {@code Bundle} or is not a resource type
+   * @throws NonConformantSchemaException if the schema does not comply with the layout
+   */
+  @Nonnull
+  public StructType layoutSchema(
+      @Nonnull final String resourceType, @Nonnull final StructType schema) {
+    return defined.layoutSchema(resourceType, schema);
   }
 
   /**

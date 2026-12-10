@@ -310,6 +310,33 @@ class SchemaCheckTest {
         true);
   }
 
+  /**
+   * A stored schema accepts {@code bigint}, the type Spark reads the unsigned logical type as, for
+   * an {@code unsignedInt} or a {@code positiveInt}, and for no other integer; a defined schema
+   * accepts it for neither (FR-007).
+   */
+  @Test
+  void onlyAStoredSchemaAcceptsBigintForTheUnsignedTypes() {
+    final StructType unsigned =
+        StructType.fromDDL("resourceType STRING, priority BIGINT, minutesDuration BIGINT");
+    assertLayoutPasses("Appointment", unsigned, true);
+    assertLayoutFails(
+        "Appointment",
+        unsigned,
+        false,
+        "Appointment: priority: expected unsignedInt (stored as int), found bigint");
+    assertLayoutFails(
+        "Appointment",
+        StructType.fromDDL("resourceType STRING, minutesDuration BIGINT"),
+        false,
+        "Appointment: minutesDuration: expected positiveInt (stored as int), found bigint");
+    assertLayoutFails(
+        "Patient",
+        StructType.fromDDL("resourceType STRING, multipleBirthInteger BIGINT"),
+        true,
+        "Patient: multipleBirthInteger: expected integer (stored as int), found bigint");
+  }
+
   @Test
   void definedSchemaIgnoresItsAnnotations() {
     assertLayoutPasses(

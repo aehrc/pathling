@@ -18,6 +18,7 @@
 package au.csiro.pathling.io;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,6 +30,7 @@ import org.apache.spark.sql.SparkSession;
 import org.apache.spark.sql.types.StructType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import scala.Option;
 
 /**
  * Tests that case-sensitive inference leaves the caller's configuration as it is, and sees the
@@ -109,6 +111,41 @@ class CaseSensitiveInferenceTest {
     } finally {
       spark.conf().unset(implementation);
       spark.conf().unset(noCache);
+    }
+  }
+
+  /**
+   * A Spark core setting that Spark's session builder wrote into the caller's existing session,
+   * where it has no effect, does not stop the inference, though a session refuses to set it.
+   */
+  @Test
+  void aCoreSettingTheBuilderWroteIntoTheCallersSessionIsLeftOut() {
+    final SparkSession caller = TransformFixtures.spark().newSession();
+    final Option<SparkSession> active = SparkSession.getActiveSession();
+    SparkSession.setActiveSession(caller);
+    try {
+      final SparkSession built =
+          SparkSession.builder()
+              .config("spark.jars.packages", "org.example:none:1.0")
+              .getOrCreate();
+      assertSame(caller, built);
+      assertEquals("org.example:none:1.0", built.conf().get("spark.jars.packages"));
+
+      final String[] seen = new String[1];
+      CaseSensitiveInference.infer(
+          built,
+          isolated -> {
+            seen[0] = isolated.conf().get(CASE_SENSITIVE);
+            return new StructType();
+          });
+
+      assertEquals("true", seen[0]);
+    } finally {
+      if (active.isDefined()) {
+        SparkSession.setActiveSession(active.get());
+      } else {
+        SparkSession.clearActiveSession();
+      }
     }
   }
 

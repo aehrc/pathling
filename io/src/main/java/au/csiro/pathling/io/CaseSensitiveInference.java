@@ -19,6 +19,7 @@ package au.csiro.pathling.io;
 
 import jakarta.annotation.Nonnull;
 import java.util.function.Function;
+import org.apache.spark.sql.AnalysisException;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.RuntimeConfig;
@@ -61,9 +62,10 @@ final class CaseSensitiveInference {
    * <p>Every entry of the caller's configuration is copied where the new session does not already
    * hold it with the same value, including entries Spark does not register, such as file system
    * settings ({@code fs.s3a.*}, {@code fs.azure.account.key.*}), which Spark passes into the Hadoop
-   * configuration of a read of files. The new session already holds the static settings and those
-   * of the Spark context, which it shares, and the caller could not have changed them, so nothing
-   * is set that a session refuses.
+   * configuration of a read of files. A Spark core setting can still differ: Spark's session
+   * builder writes the core settings it is given into an existing session's configuration, where
+   * they have no effect, and a session refuses to set them. Such an entry is left as the new
+   * session holds it.
    *
    * @param session the caller's session, whose configuration is left as it is
    * @param inference the inference, given the session to infer in
@@ -79,7 +81,7 @@ final class CaseSensitiveInference {
         .forEach(
             (key, value) -> {
               if (!conf.getOption(key).contains(value)) {
-                conf.set(key, value);
+                copy(conf, key, value);
               }
             });
     conf.set(CASE_SENSITIVE, "true");
@@ -94,6 +96,20 @@ final class CaseSensitiveInference {
         SparkSession.setActiveSession(active.get());
       } else {
         SparkSession.clearActiveSession();
+      }
+    }
+  }
+
+  /** Sets an entry, leaving it as it is where the session refuses to set it. */
+  private static void copy(
+      @Nonnull final RuntimeConfig conf, @Nonnull final String key, @Nonnull final String value) {
+    try {
+      conf.set(key, value);
+    } catch (final Exception e) {
+      // A static SQL setting or a Spark core setting is refused with an AnalysisException; it
+      // applies to the whole Spark context, not to a session, so the copy does without it.
+      if (!(e instanceof AnalysisException)) {
+        throw e;
       }
     }
   }

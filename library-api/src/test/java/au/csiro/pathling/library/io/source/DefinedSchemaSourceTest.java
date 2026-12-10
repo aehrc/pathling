@@ -425,10 +425,14 @@ class DefinedSchemaSourceTest {
         ndjson.resolve("Patient.ndjson"),
         "{\"resourceType\":\"Patient\",\"id\":\"p1\"}\n{not json\n");
 
-    final Dataset<Row> patients =
-        withSchemas(Map.of(PATIENT, new StructType())).ndjson(ndjson.toString()).read(PATIENT);
-
-    assertThrows(Exception.class, patients::count);
+    // The batch's input is checked before the read returns, so the line fails it there.
+    assertThrows(
+        Exception.class,
+        () ->
+            withSchemas(Map.of(PATIENT, new StructType()))
+                .ndjson(ndjson.toString())
+                .read(PATIENT)
+                .count());
   }
 
   /**

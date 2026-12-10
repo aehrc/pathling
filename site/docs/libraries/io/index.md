@@ -631,10 +631,10 @@ with a schema [fitted to its data](./schema.md#inferred-schemas). A schema in
 the set must comply with the FHIR definitions, or the read of its resource type
 fails, as described under [The schema check](./schema.md#the-schema-check).
 Content that a schema has no field for is dropped with no error, so a schema set is best taken
-from data that Pathling has read, as in the examples below. This differs from a
-read without a schema, which warns of a JSON or XML field that the FHIR
-definitions do not describe as it drops it: detecting such a field under a
-defined schema is tracked by [#3099](https://github.com/aehrc/pathling/issues/3099). What a read with a
+from data that Pathling has read, as in the examples below. The input of a
+JSON or XML read with a schema is still checked as it is without one, and a
+field that the FHIR definitions do not describe is dropped with a warning, except
+in a stream, which cannot be checked before it runs. What a read with a
 schema set gives, and how to choose the schemas, is described under
 [Defined schemas](./schema.md#defined-schemas).
 
