@@ -64,7 +64,8 @@ public sealed interface FhirFormatReader permits FhirJsonReader, FhirXmlReader {
    * <p>A batch is checked as a read without a schema checks it: its schema is inferred and checked
    * against the definitions before any row is stored, with the same errors and the same warning of
    * dropped fields. A stream cannot be inferred, so only the defined schema is checked before it
-   * starts, and a value that cannot be parsed into its field fails the stream as it runs.
+   * starts. In a batch or a stream, a value that does not fit its field is absent, and only a
+   * document that is not JSON or XML fails the read.
    *
    * <p>The output has the layout schema of the defined schema: its base schema, every field
    * nullable and without metadata, in the defined field order. An element the documents lack is

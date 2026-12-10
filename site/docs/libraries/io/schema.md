@@ -43,8 +43,18 @@ only those is conformant.
 - **A batch read with a defined schema is checked as one without.** Its input
   is inferred and checked before any row is read, and the defined schema then
   gives the shape it is stored in. Only a stream, which cannot be inferred, is
-  not checked this way: it fails fast, as described under
+  not checked this way, as described under
   [Streams with a defined schema](#streams-with-a-defined-schema).
+- **No value makes a read fail.** A value that does not fit its field is absent,
+  and the rest of its resource is kept. Only input that is not well-formed JSON
+  or XML fails a read. In JSON, keeping the rest of the resource relies on the
+  Spark setting `spark.sql.json.enablePartialResults`, which is on by default.
+  With it off, a value that does not fit inside a structure or an array empties
+  the whole element that holds it, and the elements after that one in the
+  document are lost too. For example, a stream read with a defined schema of
+  `"name": [{"family": "Smith", "given": ["Ann"]}, {"family": "Jones", "given": 5}], "gender": "male"`
+  loses both names and the gender, where with the setting on it loses only the
+  second name's `given`. Pathling neither sets nor checks the setting.
 - **No value makes a query fail.** Once data is stored, a query over it
   succeeds, whatever values it holds.
 - **Invalid values are elements.** A `date`, `dateTime`, `instant`, `time` or
@@ -132,18 +142,18 @@ Scala it is a `NonConformantSchemaException`, which is an
 `IllegalArgumentException`, and in Python it is raised as a
 `pyspark.errors.IllegalArgumentException`.
 
-**Inferred from JSON.** Spark infers an integer as `bigint`, a decimal as
-`bigint`, `double` or a `decimal` type, a boolean as `boolean`, and every other
-primitive as `string`. Any other type fails:
+**Inferred from JSON.** Spark infers an integer as `bigint`, or as a `decimal`
+type of scale 0 where it is beyond the range of `bigint`, a decimal as `bigint`,
+`double` or a `decimal` type, a boolean as `boolean`, and every other primitive
+as `string`. Any other type fails:
 
-| Content                                                       | Error                                                                                                      |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `"multipleBirthInteger": "5"`                                 | `Patient: multipleBirthInteger: expected integer (inferred as bigint), found string`                       |
-| `"family": 123`                                               | `Patient: name.family: expected string (inferred as string), found bigint`                                 |
-| `"multipleBirthInteger": 1.0`                                 | `Patient: multipleBirthInteger: expected integer (inferred as bigint), found double`                       |
-| `"multipleBirthInteger": 99999999999999999999`, beyond `long` | `Patient: multipleBirthInteger: expected integer (inferred as bigint), found decimal(20,0)`                |
-| `"valueQuantity": {"value": "abc"}`                           | `Observation: valueQuantity.value: expected decimal (inferred as double, bigint or decimal), found string` |
-| `"name": {"family": "Smith"}`                                 | `Patient: name: expected an array of HumanName, found a structure`                                         |
+| Content                             | Error                                                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `"multipleBirthInteger": "5"`       | `Patient: multipleBirthInteger: expected integer (inferred as bigint or a decimal of scale 0), found string` |
+| `"family": 123`                     | `Patient: name.family: expected string (inferred as string), found bigint`                                   |
+| `"multipleBirthInteger": 1.0`       | `Patient: multipleBirthInteger: expected integer (inferred as bigint or a decimal of scale 0), found double` |
+| `"valueQuantity": {"value": "abc"}` | `Observation: valueQuantity.value: expected decimal (inferred as double, bigint or decimal), found string`   |
+| `"name": {"family": "Smith"}`       | `Patient: name: expected an array of HumanName, found a structure`                                           |
 
 Spark infers one type for each field from the whole batch, so the check sees
 that type rather than each value: one wrong row fails the resource type,
@@ -252,12 +262,12 @@ rather than the message that names the earlier layout.
 ### Values the check cannot see
 
 In a batch read, with or without a defined schema, a schema that passes the
-check can still hold values that are not valid. None of them fails the read, except `""` beside numbers or
-booleans:
+check can still hold values that are not valid. None of them fails the read:
 
 | Content                                                                                                     | Stored as                                                                        |
 | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `"valueInteger": 99999999999`, beyond the `INT32` of an integer                                             | Absent                                                                           |
+| `"valueInteger": 99999999999999999999`, beyond `long`                                                       | Absent                                                                           |
 | `<multipleBirthInteger value="abc"/>`                                                                       | Absent                                                                           |
 | An XML integer `" 2"` or `"+2"`                                                                             | The integer                                                                      |
 | An XML decimal `" 1.5"`, `"+1"` or `"1."`                                                                   | The text as received, which is read as the number                                |
@@ -266,7 +276,7 @@ booleans:
 | `null` inside an array                                                                                      | See [Null positions](#null-positions)                                            |
 | `{}` beside content in other rows                                                                           | A structure whose fields are all null, which exists                              |
 | `""` beside text in other rows                                                                              | Absent                                                                           |
-| `""` beside numbers or booleans, for an element that takes them, such as `multipleBirthInteger` or `active` | The read fails while it runs, with Spark's `EMPTY_JSON_FIELD_VALUE` error        |
+| `""` beside numbers or booleans, for an element that takes them, such as `multipleBirthInteger` or `active` | Absent                                                                           |
 | `""` beside numbers or booleans, for a text or date element, such as `family` or `birthDate`                | The check fails, because the field is inferred as a number or a boolean          |
 | `"family": ["A", "B"]` beside `"family": "Smith"` in another row                                            | The array as its JSON text, `["A","B"]`                                          |
 | Two types of one choice element in the same resource, such as `valueString` and `valueBoolean`              | Both, read as they are stored rather than refused                                |
@@ -274,10 +284,11 @@ booleans:
 ### Streams with a defined schema
 
 A stream cannot be inferred, so only its defined schema is checked before it
-starts, and Spark parses each document in its fail-fast mode. A value of the
-wrong JSON type or shape for a field that is not text, or a number that its
-field cannot hold, such as `"5"`, `1.5` or `99999999999` for an integer, fails
-the stream while it runs. Any JSON value in a field stored as text is kept as
+starts. Each document is parsed as it arrives, and a value of the wrong JSON
+type or shape for a field that is not text, or a number that its field cannot
+hold, such as `"5"`, `1.5` or `99999999999` for an integer, is absent, with the
+rest of its resource kept. A document that is not well-formed JSON fails the
+stream. Any JSON value in a field stored as text is kept as
 its JSON text, so `"family": ["A", "B"]` and the decimal `"abc"` are stored as
 their text. Content that the defined schema has no field for is dropped without
 a warning.
@@ -430,10 +441,9 @@ described under [How queries use annotations](#how-queries-use-annotations).
 ### Partial output from sinks
 
 A sink builds the dataset of every resource type it writes before it writes
-any, so a resource type that fails the check stops the write before anything is
-written. A failure while a read runs happens while its resource type is
-written, and the resource types written before it stay written. That includes
-`""` beside numbers or booleans, and an XML document that fails while it is parsed.
+any, and building it infers the input, so a resource type that fails the check,
+or input that is not well-formed JSON or XML, stops the write before anything
+is written.
 
 ### Divergences from FHIR
 
@@ -449,9 +459,10 @@ rather than refusing it:
    outcome then depends on the rest of the batch.
 3. A field that holds only `null`, `[]`, `{}` or `""` in every row of a batch
    is absent, while `{}` beside content in other rows is a structure that
-   exists, and `""` beside text is absent. Beside numbers or
-   booleans, `""` fails the read while it runs, or fails the check, as described
-   under [Values the check cannot see](#values-the-check-cannot-see).
+   exists, and `""` beside text, numbers or booleans is absent, unless the
+   element takes text and the other rows make the field a number or a boolean,
+   which fails the check, as described under
+   [Values the check cannot see](#values-the-check-cannot-see).
 4. In a stream with a defined schema, any JSON value in a field stored as text
    is kept as its JSON text.
 5. Stored annotations are trusted, whether or not they agree with their

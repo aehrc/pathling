@@ -84,8 +84,8 @@ class SchemaCheckReadTest {
             arguments(
                 "schema/multiple-birth-integer-string.ndjson",
                 "Patient",
-                "Patient: multipleBirthInteger: expected integer (inferred as bigint), found"
-                    + " string"),
+                "Patient: multipleBirthInteger: expected integer (inferred as bigint or a decimal"
+                    + " of scale 0), found string"),
             // US1 scenario 2.
             arguments(
                 "schema/family-number.ndjson",
@@ -95,13 +95,8 @@ class SchemaCheckReadTest {
             arguments(
                 "schema/integer-as-double.ndjson",
                 "Patient",
-                "Patient: multipleBirthInteger: expected integer (inferred as bigint), found"
-                    + " double"),
-            arguments(
-                "schema/integer-beyond-long.ndjson",
-                "Patient",
-                "Patient: multipleBirthInteger: expected integer (inferred as bigint), found"
-                    + " decimal(20,0)"),
+                "Patient: multipleBirthInteger: expected integer (inferred as bigint or a decimal"
+                    + " of scale 0), found double"),
             arguments(
                 "schema/decimal-as-string.ndjson",
                 "Observation",
@@ -172,6 +167,16 @@ class SchemaCheckReadTest {
                         + "\"quality\":[{\"type\":\"snp\",\"roc\":{}}]}",
                     "{\"resourceType\":\"MolecularSequence\",\"id\":\"m2\",\"coordinateSystem\":0,"
                         + "\"quality\":[{\"type\":\"snp\",\"roc\":{}}]}")),
+            // An integer beyond the range of bigint is inferred as a decimal of scale 0, which
+            // passes the check; the value is out of range for an integer, so it is absent, while
+            // the other row's value is read.
+            arguments(
+                "schema/integer-beyond-long.ndjson",
+                "Patient",
+                false,
+                List.of(
+                    "{\"resourceType\":\"Patient\",\"id\":\"p1\"}",
+                    "{\"resourceType\":\"Patient\",\"id\":\"p2\",\"multipleBirthInteger\":2}")),
             // US1 scenario 8: an element the definitions do not describe is dropped (R40).
             arguments(
                 "passing/undescribed-element.ndjson",

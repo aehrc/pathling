@@ -5,7 +5,7 @@ under both `spark.sql.ansi.enabled` settings. Build first with `mvn install -pl 
 
 1. **A schema that does not comply fails early.** Encode `schema/` files, for example a Patient batch
    with `"multipleBirthInteger": "5"`. The read fails before any row is stored, naming `Patient`,
-   `multipleBirthInteger`, `integer (inferred as bigint)` expected and `string` found. Reading Observation from
+   `multipleBirthInteger`, `integer (inferred as bigint or a decimal of scale 0)` expected and `string` found. Reading Observation from
    `schema/mixed-patient-observation.ndjson` succeeds (US1).
 2. **Stored data from another tool.** Read a Parquet table with an added `_rescued_data` column. The
    read fails. Select the FHIR columns into a view, read that, and it succeeds (US1, FR-006).

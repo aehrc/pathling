@@ -73,6 +73,12 @@ final class SchemaWalk {
   /** The types Spark's JSON inference gives a correctly encoded decimal. */
   @Nonnull private static final String INFERRED_DECIMAL = "double, bigint or decimal";
 
+  /**
+   * The types Spark's JSON inference gives a correctly encoded integer: {@code bigint}, or beyond
+   * the range of {@code bigint}, a decimal type with no fractional digits.
+   */
+  @Nonnull private static final String INFERRED_INTEGER = "bigint or a decimal of scale 0";
+
   @Nonnull private static final String AN_ARRAY_OF = "an array of ";
 
   @Nonnull private static final String EXTENSION_TYPE = FHIRDefinedType.EXTENSION.toCode();
@@ -318,6 +324,13 @@ final class SchemaWalk {
           || DataTypes.LongType.equals(value)
           || value instanceof DecimalType;
     }
+    // An integer beyond the range of bigint is inferred as a decimal type of scale 0. It is
+    // correctly encoded, and out of range for its type, so it is read and is absent once cast.
+    if (DataTypes.IntegerType.equals(stored)
+        && value instanceof final DecimalType decimal
+        && decimal.scale() == 0) {
+      return true;
+    }
     return inferredType(stored).equals(value);
   }
 
@@ -346,11 +359,15 @@ final class SchemaWalk {
     if (!inferredJson) {
       return " (stored as " + stored.simpleString() + ")";
     }
-    return " (inferred as "
-        + (FHIRDefinedType.DECIMAL.equals(primitive)
-            ? INFERRED_DECIMAL
-            : inferredType(stored).simpleString())
-        + ")";
+    final String inferred;
+    if (FHIRDefinedType.DECIMAL.equals(primitive)) {
+      inferred = INFERRED_DECIMAL;
+    } else if (DataTypes.IntegerType.equals(stored)) {
+      inferred = INFERRED_INTEGER;
+    } else {
+      inferred = inferredType(stored).simpleString();
+    }
+    return " (inferred as " + inferred + ")";
   }
 
   /**

@@ -396,6 +396,11 @@ class SchemaCheckTest {
             + " multipleBirthInteger BIGINT, photo ARRAY<STRUCT<data: STRING, size: BIGINT>>,"
             + " name ARRAY<STRUCT<family: STRING, given: ARRAY<STRING>,"
             + " _given: ARRAY<STRUCT<id: STRING>>>>");
+    // An integer beyond the range of bigint is inferred as a decimal of scale 0.
+    assertInferredJsonPasses(
+        "Patient",
+        "resourceType STRING, multipleBirthInteger DECIMAL(20,0),"
+            + " photo ARRAY<STRUCT<size: DECIMAL(38,0)>>");
     for (final String decimal : List.of("DOUBLE", "BIGINT", "DECIMAL(20,0)", "DECIMAL(5,2)")) {
       assertInferredJsonPasses(
           "Observation",
@@ -410,7 +415,8 @@ class SchemaCheckTest {
     assertInferredJsonFails(
         "Patient",
         "resourceType STRING, multipleBirthInteger STRING",
-        "Patient: multipleBirthInteger: expected integer (inferred as bigint), found string");
+        "Patient: multipleBirthInteger: expected integer (inferred as bigint or a decimal of scale"
+            + " 0), found string");
     assertInferredJsonFails(
         "Patient",
         "resourceType STRING, name ARRAY<STRUCT<family: BIGINT>>",
@@ -418,12 +424,13 @@ class SchemaCheckTest {
     assertInferredJsonFails(
         "Patient",
         "resourceType STRING, multipleBirthInteger DOUBLE",
-        "Patient: multipleBirthInteger: expected integer (inferred as bigint), found double");
+        "Patient: multipleBirthInteger: expected integer (inferred as bigint or a decimal of scale"
+            + " 0), found double");
     assertInferredJsonFails(
         "Patient",
-        "resourceType STRING, multipleBirthInteger DECIMAL(20,0)",
-        "Patient: multipleBirthInteger: expected integer (inferred as bigint), found"
-            + " decimal(20,0)");
+        "resourceType STRING, multipleBirthInteger DECIMAL(21,1)",
+        "Patient: multipleBirthInteger: expected integer (inferred as bigint or a decimal of scale"
+            + " 0), found decimal(21,1)");
     assertInferredJsonFails(
         "Observation",
         "resourceType STRING, valueQuantity STRUCT<value: STRING>",

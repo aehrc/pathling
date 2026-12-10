@@ -287,18 +287,14 @@ public final class FhirXmlReader implements FhirFormatReader {
       @Nonnull final Dataset<Row> documents,
       @Nullable final Column references,
       @Nonnull final StructType schema) {
-    final StructType defining = defined.observedShape(resourceType, schema);
+    final StructType observed = defined.observedShape(resourceType, schema);
     // A batch is checked as a read without a schema checks it, before any row is stored, and the
     // defined schema then gives the shape it is stored in. A stream cannot be inferred (ADR-0010).
-    final StructType observed;
-    if (documents.isStreaming()) {
-      observed = defining;
-    } else {
+    if (!documents.isStreaming()) {
       XmlIngestShape.of(
           transformer.requireStorable(resourceType),
           resourceType,
           inferred(resourceType, documents));
-      observed = DefinedSchemaLogic.batchShape(defining);
     }
     final XmlIngestShape shape =
         XmlIngestShape.ofObserved(

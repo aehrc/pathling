@@ -289,21 +289,19 @@ class NonConformantIngestTest {
 
   /**
    * US3 scenario 4: an empty string beside numbers, for an element that accepts the inferred type,
-   * passes the check and fails the read while it runs (R36).
+   * passes the check and is absent, as no value fails a read (ADR-0010, ADR-0012).
    */
   @Test
-  void anEmptyStringBesideNumbersFailsTheReadWhileItRuns() {
-    final Exception error =
-        assertThrows(
-            Exception.class,
-            () -> ingest("values/empty-string-beside-integer.ndjson", "Patient").collectAsList());
+  void anEmptyStringBesideNumbersIsAbsent() throws IOException, URISyntaxException {
+    final List<Row> rows =
+        ingest("values/empty-string-beside-integer.ndjson", "Patient")
+            .orderBy("id")
+            .select("id", "multipleBirthInteger")
+            .collectAsList();
 
-    // Spark reports the malformed record, with the empty value as its cause.
-    assertTrue(
-        Stream.iterate((Throwable) error, Objects::nonNull, Throwable::getCause)
-            .anyMatch(
-                cause -> String.valueOf(cause.getMessage()).contains("EMPTY_JSON_FIELD_VALUE")),
-        error::toString);
+    assertEquals(2, rows.size());
+    assertTrue(rows.get(0).isNullAt(1));
+    assertEquals(5, rows.get(1).getInt(1));
   }
 
   /** US3 scenario 5: a resource that is not well-formed fails the read, in JSON and in XML. */

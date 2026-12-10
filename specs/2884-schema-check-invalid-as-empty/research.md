@@ -241,6 +241,12 @@ led to these decisions.
   (`string`). `99999999999` infers `long`, passes, and is absent after `try_cast` to `int`.
 - **Alternatives considered**: accepting `double` and decimal types for integers, and `string` for
   decimals, converting each value with `try_cast`; splitting by conformance level.
+- **Amended** (owner, 2026-12-10): an integer beyond `long` is inferred as a decimal type of scale 0
+  (SPARK-14189). It is a correctly encoded FHIR JSON integer, a JSON number with no decimal point, that
+  is out of range for its type, which is level 4. So the check accepts a decimal type of scale 0 for an
+  integer type, and the value is absent after `try_cast` to `int`, as `99999999999` already is. `1.0`
+  and `1e0` still fail: FHIR gives an integer's JSON representation as "JSON number (with no decimal
+  point)", so they break its form. A number of more than 38 digits is inferred as `double` and fails.
 
 ## R21. Two choice types side by side make the choice element empty
 
