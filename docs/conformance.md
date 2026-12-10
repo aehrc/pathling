@@ -2,11 +2,10 @@
 
 A framework for talking about how far FHIR data conforms, and about what a component may promise when it
 does not. It applies to every format Pathling reads: FHIR JSON, FHIR XML, and Parquet or Delta in the
-[Parquet on FHIR](../specs/001-parquet-on-fhir/spec.md) layout.
+[Parquet on FHIR](https://github.com/aehrc/parquet-on-fhir) layout.
 
-This document defines terms. It does not decide behaviour. What ingest and the engine actually do with
-non-conformant data is decided by the specifications, listed under [Where behaviour is
-decided](#where-behaviour-is-decided).
+This document defines terms. It does not decide behaviour: what Pathling does with non-conformant data is
+decided by its [principles](principles.md) and [architecture decisions](adr/).
 
 ## Conformance levels
 
@@ -29,13 +28,13 @@ conformant. Checking level 5 is a validator's concern.
 
 ### By format
 
-| Level | JSON                                                                                            | XML                                                                          | Parquet and Delta                                                                                                                                                                                                                                                                                                                           |
-| ----- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Well-formed JSON, one object per line.                                                          | Well-formed XML, one root element, UTF-8.                                    | A readable Parquet or Delta file.                                                                                                                                                                                                                                                                                                           |
-| 2     | The rules of [FHIR JSON](https://hl7.org/fhir/R4/json.html), applied directly.                  | The rules of [FHIR XML](https://hl7.org/fhir/R4/xml.html), applied directly. | The same rules, applied to the row's [JSON projection](#the-json-projection).                                                                                                                                                                                                                                                               |
-| 3     | Per value: known names, the JSON type the definition gives, array or singular, one choice type. | As JSON.                                                                     | Per dataset: the schema is the layout the definitions derive, or a subset of its fields. Fields whose names start with `__` are layout, not content, and any producer may write them ([decision 135](../specs/001-parquet-on-fhir/evidence/decisions.md#135-an-annotation-is-defined-once-in-fhir-schema-for-the-engine-and-ingest-alike)). |
-| 4     | The datatype's regex, calendar and range.                                                       | As JSON.                                                                     | The same, on the stored value.                                                                                                                                                                                                                                                                                                              |
-| 5     | Out of scope.                                                                                   | Out of scope.                                                                | Out of scope.                                                                                                                                                                                                                                                                                                                               |
+| Level | JSON                                                                                                     | XML                                                                          | Parquet and Delta                                                                                                                                                                                                                                                                                                                           |
+| ----- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Well-formed JSON, one object per line.                                                                   | Well-formed XML, one root element, UTF-8.                                    | A readable Parquet or Delta file.                                                                                                                                                                                                                                                                                                           |
+| 2     | The rules of [FHIR JSON](https://hl7.org/fhir/R4/json.html), applied directly.                           | The rules of [FHIR XML](https://hl7.org/fhir/R4/xml.html), applied directly. | The same rules, applied to the row's [JSON projection](#the-json-projection).                                                                                                                                                                                                                                                               |
+| 3     | Per value: known names, the JSON type and form the definition gives, array or singular, one choice type. | As JSON.                                                                     | Per dataset: the schema is the layout the definitions derive, or a subset of its fields. Fields whose names start with `__` are layout, not content, and any producer may write them ([decision 135](../specs/001-parquet-on-fhir/evidence/decisions.md#135-an-annotation-is-defined-once-in-fhir-schema-for-the-engine-and-ingest-alike)). |
+| 4     | The datatype's regex, calendar and range.                                                                | As JSON.                                                                     | The same, on the stored value.                                                                                                                                                                                                                                                                                                              |
+| 5     | Out of scope.                                                                                            | Out of scope.                                                                | Out of scope.                                                                                                                                                                                                                                                                                                                               |
 
 Level 2 is defined by reference to FHIR's own rules rather than restated, so it follows the FHIR version and
 needs nothing from the definitions. That is why it also applies to content the definitions do not describe:
@@ -53,13 +52,13 @@ The rules of FHIR XML that matter most in practice:
 
 ### Examples
 
-| Level | JSON                                                                                                                                                                                                                                                  | XML                                                                                        | Parquet                                                                      |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| 1     | `{"resourceType": "Patient", "id": "a"` with no closing brace                                                                                                                                                                                         | text after the root element                                                                | a truncated file                                                             |
-| 2     | `"active": null`; `"name": []`; `"maritalStatus": {}`; `"family": ""`; a duplicate key; `_given` with more groups than `given` has values; no `resourceType`                                                                                          | `<active value=""/>`; a DTD; a root outside the FHIR namespace; text inside a FHIR element | a `null` where FHIR JSON would forbid it, seen through the projection        |
-| 3     | `"family": ["A", "B"]` (an array for a singular element); `"name": {"family": "Smith"}` (an object for an array); `"multipleBirthInteger": "5"` (a string for an integer); `"foo": 1` (an unknown element); `valueString` and `valueInteger` together | `<foo value="1"/>` (an unknown element)                                                    | a `birthDate` column of type `int`; a column the definitions do not describe |
-| 4     | `"birthDate": "1980-02-30"`; `"birthDate": "1980-13-45"`; `"valueInteger": 99999999999`; a `positiveInt` of `0`; a `code` of `" male"`; an `id` of 70 characters                                                                                      | `<birthDate value="abc"/>`; `<valueDecimal value="1.2.3"/>`                                | the stored text `"1980-13-45"` in a `date` column                            |
-| 5     | `"gender": "xyz"` (outside a required binding); an `Observation` with no `status`; a broken invariant                                                                                                                                                 | as JSON                                                                                    | as JSON                                                                      |
+| Level | JSON                                                                                                                                                                                                                                                                                                                                                                                   | XML                                                                                        | Parquet                                                                      |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| 1     | `{"resourceType": "Patient", "id": "a"` with no closing brace                                                                                                                                                                                                                                                                                                                          | text after the root element                                                                | a truncated file                                                             |
+| 2     | `"active": null`; `"name": []`; `"maritalStatus": {}`; `"family": ""`; a duplicate key; `_given` with more groups than `given` has values; no `resourceType`                                                                                                                                                                                                                           | `<active value=""/>`; a DTD; a root outside the FHIR namespace; text inside a FHIR element | a `null` where FHIR JSON would forbid it, seen through the projection        |
+| 3     | `"family": ["A", "B"]` (an array for a singular element); `"name": {"family": "Smith"}` (an object for an array); `"multipleBirthInteger": "5"` (a string for an integer); `"multipleBirthInteger": 1.0` (a decimal point in an integer, which FHIR represents as a "JSON number (with no decimal point)"); `"foo": 1` (an unknown element); `valueString` and `valueInteger` together | `<foo value="1"/>` (an unknown element)                                                    | a `birthDate` column of type `int`; a column the definitions do not describe |
+| 4     | `"birthDate": "1980-02-30"`; `"birthDate": "1980-13-45"`; `"valueInteger": 99999999999`; a `positiveInt` of `0`; a `code` of `" male"`; an `id` of 70 characters                                                                                                                                                                                                                       | `<birthDate value="abc"/>`; `<valueDecimal value="1.2.3"/>`                                | the stored text `"1980-13-45"` in a `date` column                            |
+| 5     | `"gender": "xyz"` (outside a required binding); an `Observation` with no `status`; a broken invariant                                                                                                                                                                                                                                                                                  | as JSON                                                                                    | as JSON                                                                      |
 
 Two cases are easy to misplace:
 
@@ -111,13 +110,12 @@ rules are proposed to the Parquet on FHIR specification ([ticket
 35](../specs/001-parquet-on-fhir/issues/35-pof-spec-json-projection.md)).
 
 These rules define conformance, not how Pathling writes. A primitive's array that holds a `null` where the `_`
-array has no id or extensions, such as one Pathling stores for an invalid value, does not conform at level 2.
-Pathling's JSON writer leaves such a position out of both arrays, so that what it writes is valid FHIR JSON.
+array has no id or extensions does not conform at level 2.
 
 ## Properties a component may promise
 
-These are the properties used to state and compare behaviours. A specification says which of them it promises,
-and for which input. Each has a name, so that it can be referred to.
+These are proposed properties, used to state and compare behaviours. They are not rules: none binds Pathling
+until a principle or an architecture decision adopts it. Each has a name, so that it can be referred to.
 
 ### No loss on conformant input
 
@@ -140,22 +138,11 @@ path and the value), **machine-readable** (a pipeline can act on it without pars
 without being asked for** (at least a summary reaches the caller). A behaviour that accepts silent loss must
 say so, as Spark's non-ANSI casts do when they turn invalid text into null.
 
-Pathling is not a FHIR validator ([ADR 0010](adr/0010-pathling-is-not-a-fhir-validator.md)). It checks the
-schema a resource type is read with, once per read, and reads an invalid value as empty. Content the FHIR
-definitions do not describe is dropped from a read that infers its schema, with one warning per resource type
-naming the paths dropped, a name that matches a defined one only when case is ignored included, as FHIR names
-are case-sensitive (spec 2884, R40). The warning makes that loss visible and attributable to a path, though not machine-readable.
-
 ### Fail early
 
 Where a component fails on non-conformant input, it fails **before commit** (no partial output survives),
 **located** (naming the resource, the path and the value) and, in a validation run, reporting **every** error
 rather than the first.
-
-This page defines the property; it does not claim that Pathling meets it in full. Pathling's schema check
-fails before anything is written, but a read that fails while it runs, as its resource type is written, can
-leave the resource types written before it committed (spec 2884, R23). The storage layout documentation
-describes this under "Partial output from sinks".
 
 ### Same input, same outcome
 
@@ -203,15 +190,3 @@ storing or querying anything.
 **Modes** are named combinations of these choices, used in earlier designs: `strict` (fail on any
 non-conformance), `tolerate` (convert what converts without loss, fail on the rest), `repair` (convert, and
 drop what does not convert) and `trust` (assume conformance; behaviour on anything else is undefined).
-
-## Where behaviour is decided
-
-- [Spec 2884](../specs/2884-schema-check-invalid-as-empty/spec.md) decides what ingest and the engine do with
-  non-conformant data. It replaces the modes with one behaviour: a schema that contradicts the definitions
-  fails early, and an invalid value is an element that is empty once converted to a System type.
-- [Spec 001](../specs/001-parquet-on-fhir/spec.md) decides the layout and its exceptions, and records the XML
-  handling decided per level.
-- The evidence behind this framework, including how HAPI 8.10.0 (used by Pathling 9.9.0) and Spark's JSON
-  reader treat each kind of non-conformance, is in
-  [`specs/001-parquet-on-fhir/evidence/ingress-strictness/`](../specs/001-parquet-on-fhir/evidence/ingress-strictness/README.md),
-  with runnable probes.

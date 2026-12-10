@@ -873,7 +873,7 @@ class ElementMatcherTest {
 
   // ========== QuantityMatcher tests (system/code matching) ==========
   // Step 2: System and code matching with value
-  // See SPEC_CLARIFICATIONS.md for format rules
+  // See RUL-1 in docs/rulings.md for format rules
 
   static Stream<Arguments> quantitySystemCodeMatcherCases() {
     return Stream.of(

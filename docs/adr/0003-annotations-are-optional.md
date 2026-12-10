@@ -11,12 +11,12 @@ Quantities carry two canonical annotations: the Parquet on FHIR specification's
 own, at its fixed-point `DECIMAL(38,6)`, so that other consumers find it under
 the specification's name; and immediately after it an exact one with the
 canonicalised unit, because the fixed-point type makes quantities that differ by
-orders of magnitude compare equal, which no engine can compare on. _Amended by
-decision 137 (2026-10-26)_: quantities carry only the exact canonical
+orders of magnitude compare equal, which no engine can compare on. _Amended
+2026-10-26_: quantities carry only the exact canonical
 annotation, `__canonical_exact`. Nothing reads the specification's fixed-point
 form, and because annotations are optional, leaving it out stays conformant.
 Other consumers no longer find a canonical form under the specification's name.
-_Amended by decision 149 (ticket 42)_: the exact canonical annotation is stored
+_Amended 2026-11-10_: the exact canonical annotation is stored
 as two flat fields, `__canonical_code` and `__canonical_value_exact`.
 
 _Amended by #2893 (2026-12-01; the narrowing superseded on 2026-12-02 by

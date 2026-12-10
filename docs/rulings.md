@@ -1,8 +1,29 @@
-# FHIR Specification Clarifications
+# Rulings
 
-This document captures clarifications and interpretations of ambiguous or unclear aspects of the FHIR specification as implemented in Pathling.
+The accepted readings of rules that are unclear, or that contradict themselves:
+external specifications, [principles](principles.md) and
+[architecture decisions](adr/) alike. A ruling interprets a rule; it does not
+depart from it. A reading that contradicts the rule's text is a
+[deviation](deviations.md) instead.
 
-## Quantity Search Parameter Format
+Each entry names the rule and what is unclear in it, gives the reading adopted
+with a concrete example, and says why. An entry does not name the
+tests that hold it, since a ruling can be made when a specification is written,
+before any test exists. Code and tests that rely on a ruling cite its id
+instead. Where a ruling breaks a law a reader would expect, such as an index
+matching a stored position, its entry says so under **Surprising**.
+
+A ruling's id is not reused. RUL-8, on metadata groups beyond a primitive's
+values, contradicted the text of Parquet on FHIR, and is now
+[DEV-13](deviations.md#dev-13-a-primitives-metadata-groups-are-kept-beyond-its-values).
+RUL-3, on null positions in a primitive's array,
+followed from FHIR JSON once Parquet on FHIR gives each field FHIR JSON's
+meaning. RUL-5 and RUL-6, which read how the engine treats an invalid value,
+are now examples in
+[ADR-0012](adr/0012-what-pathling-makes-of-data-fhir-forbids.md),
+which decides it.
+
+## RUL-1. Quantity search parameter format
 
 **FHIR Spec Reference:** [Search - Quantity](https://hl7.org/fhir/search.html#quantity)
 
@@ -37,14 +58,9 @@ An empty or omitted system component is interpreted as "match any system" (no co
 
 **Rationale:** The quantity search format `[number]|[system]|[code]` is structurally different from token search `[system]|[code]`. Requiring users to match null-system quantities would be an unusual use case, and the simpler "any system" interpretation is more practical.
 
-### Implementation
-
-- `QuantitySearchValue.java` - Parses and validates the format
-- `QuantityMatcher.java` - Implements the matching logic
-
 ---
 
-## Quantity Search UCUM Normalization
+## RUL-2. Quantity search UCUM normalisation
 
 **FHIR Spec Reference:** [Search - Quantity](https://hl7.org/fhir/search.html#quantity)
 
@@ -100,8 +116,81 @@ If canonicalization fails (e.g., unknown unit, invalid code), the canonical form
 
 The same fallback applies to each stored UCUM quantity that has no canonical form. Because both paths match the implicit range, one search no longer matches some stored quantities by a range and others exactly.
 
-### Implementation
+---
 
-- `QuantityMatcher.java` - Contains `tryMatchWithUcumNormalization()` method
-- Uses the ucumate library, through `UcumUnits.canonicalize()`, for value/unit canonicalization
-- Compares against the `__canonical_code` and `__canonical_value_exact` annotations of the stored Quantity, or computes them where the schema does not carry them
+## RUL-4. A System.Decimal does not carry the precision of its input
+
+**Interprets:** [FHIRPath's Decimal type](https://hl7.org/fhirpath/#decimal),
+which gives a range and a step size of 10^-8, but does not say whether a value
+carries the precision it was written with, as a FHIR `decimal` must. FHIR
+requires a `decimal`'s precision to be preserved, so `1.50` and `1.5` are
+different FHIR content, while FHIRPath equality ignores trailing zeros. What
+`toString()` of a FHIR `decimal` gives is not in question: it is converted to a
+System.Decimal first, as the FHIR binding converts every FHIR primitive used in
+an expression, and `toString()` gives the text of that.
+
+**Ruling:** a System.Decimal is a number only. It keeps nothing of the text it
+came from:
+
+- an input with more fractional digits than System.Decimal holds is rounded to
+  it ([ADR-0009](adr/0009-system-decimal-eight-places-spark-arithmetic.md));
+- arithmetic is done at a fixed scale, whatever the precision of its operands,
+  so a result has no precision of its own (DEV-16 gives the scale of each
+  operator);
+- `toString()` gives the value without trailing zeros.
+
+The stored FHIR `decimal` keeps its text, so a SQL on FHIR column over the
+element outputs it as stored.
+
+**Example:** decimals stored as `1.50` and `1.123456789`:
+
+```fhirpath
+value.toString()          // '1.5' and '1.12345679'
+(value * 2).toString()    // '3' and '2.246914'
+```
+
+**Surprising:**
+
+- The same element gives two texts: a column over `value` outputs `1.50`, and
+  a column over `value.toString()` outputs `1.5`.
+- `1.5 * 2` gives `3`, not `3.0`: a result does not take its precision from
+  its operands.
+
+**Why:** FHIRPath equality ignores trailing zeros, so a System value that
+carried them could not be told apart by any comparison, and keeping them would
+need a precision beside every value through every operation.
+
+---
+
+## RUL-7. A column leaves out items with no value, and `forEach` passes them (provisional)
+
+**Interprets:** [SQL on FHIR v2](https://sql-on-fhir.org/), which does not say
+how a column and `forEach` treat a primitive element that has an id or
+extensions but no value. FHIRPath's
+[FHIR binding](https://hl7.org/fhir/fhirpath.html) separates a FHIR primitive,
+an element with an `id`, extensions and a value, from the System value it
+converts to, and a column holds values (spec 2884, FR-017a).
+
+**Ruling:** a column converts to System values and leaves out every item with
+none: NULL where the column is singular, omitted from a collection. `forEach`,
+`forEachOrNull` and `repeat` pass elements unconverted, items with no value
+included. Provisional until the question is settled upstream.
+
+**Example:** a Patient's first given name has an id but no value:
+
+```json
+"given": [null, "Bob"],
+"_given": [{"id": "g0"}, {"id": "g1"}]
+```
+
+Under `forEach: name.given`, with the columns `id`, the value and the index,
+the rows are `(g0, NULL, 0)` and `(g1, Bob, 1)`. A collection column over
+`name.given` gives `["Bob"]`.
+
+**Surprising:** `forEach` over a path gives more rows than a collection column
+over the same path has items: two rows, and one item.
+
+**Why:** a column holds values, and an item with no value has none, while
+`forEach` iterates elements, which can carry an id without a value.
+
+**Tracked by:** [HL7/sql-on-fhir#444](https://github.com/HL7/sql-on-fhir/issues/444).

@@ -88,8 +88,8 @@ import org.apache.spark.sql.types.DataTypes;
  *   <li>{@code le} - value less than or equal to search value
  * </ul>
  *
- * <p>See SPEC_CLARIFICATIONS.md in the project root for interpretation details on format validation
- * and UCUM normalization behavior.
+ * <p>See RUL-1 and RUL-2 in docs/rulings.md for interpretation details on format validation and
+ * UCUM normalization behavior.
  *
  * @see <a href="https://hl7.org/fhir/search.html#quantity">FHIR Quantity Search</a>
  * @author John Grimes
