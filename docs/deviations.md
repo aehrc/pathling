@@ -1,8 +1,14 @@
 # Deviations
 
 Accepted departures from a [principle](principles.md), an
-[architecture decision](adr/) or an external specification. A deviation is of
-one of two kinds:
+[architecture decision](adr/) or an external specification. A departure is a
+deviation when someone chose it; any other departure is a defect, and is an
+issue labelled `bug` and
+[`conformance`](https://github.com/aehrc/pathling/issues?q=is%3Aissue+label%3Aconformance)
+that names the rule it departs from. To tell them apart, ask whether a change
+that removes the behaviour could be merged without revisiting any decision. If
+it could, the behaviour is a defect. If it could not, it is a deviation, of one
+of two kinds:
 
 - **A cost of an ADR**: a consequence of a design decision, accepted when the
   decision was. Its entry names the ADR under **Cost of**, and the ADR lists
@@ -10,6 +16,9 @@ one of two kinds:
   reassess it. Removing the cost means reassessing the ADR.
 - **Accepted on its own**: a behaviour chosen for itself, with its reason under
   **Why**.
+
+A defect that is agreed becomes a deviation, and a deviation that is no longer
+agreed, but is not fixed, becomes a defect.
 
 The rule a deviation departs from does not mention it, so that a change to the
 rule and a change to its exceptions are seen apart. A deviation ends when the
@@ -32,7 +41,7 @@ checked as one without, and a stream is covered by
 [ADR-0010](adr/0010-pathling-is-not-a-fhir-validator.md). DEV-5, on an empty
 string beside numbers failing a read as it ran, was resolved the same day: a
 value that does not fit its field is absent in every read. DEV-7, DEV-14 and
-DEV-15 are tracked as issues instead:
+DEV-15, which no decision accepts, became defects the same day:
 [#3123](https://github.com/aehrc/pathling/issues/3123) (`{}` in JSON output),
 [#3119](https://github.com/aehrc/pathling/issues/3119) (`""` in a stored table)
 and [#3117](https://github.com/aehrc/pathling/issues/3117) (a view's decimal
