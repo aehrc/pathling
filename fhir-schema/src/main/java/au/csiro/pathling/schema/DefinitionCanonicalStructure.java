@@ -221,7 +221,7 @@ public final class DefinitionCanonicalStructure implements CanonicalStructure {
 
   /**
    * Returns the structure beneath an element entry, which is empty where the element is a primitive
-   * and therefore has no structure.
+   * or typed as null, and therefore has no structure.
    *
    * @param entry the entry to descend into
    * @return the structure beneath it
@@ -230,7 +230,7 @@ public final class DefinitionCanonicalStructure implements CanonicalStructure {
   public Optional<DefinitionCanonicalStructure> elementStructure(@Nonnull final LayoutEntry entry) {
     return entry
         .getElement()
-        .filter(unused -> entry.primitiveType().isEmpty())
+        .filter(element -> element.getFhirType().filter(PrimitiveTypes::isStructure).isPresent())
         .map(element -> of(element, false, memo));
   }
 
