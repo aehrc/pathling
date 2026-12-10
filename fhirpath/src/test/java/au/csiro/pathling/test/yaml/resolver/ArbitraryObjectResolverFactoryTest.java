@@ -177,6 +177,7 @@ class ArbitraryObjectResolverFactoryTest {
     final Dataset<Row> expected =
         FhirReader.of(spark, DefaultDefinitionContext.of(definition), PATH_1_CONFIGURATION)
             .json()
+            .withoutInputCheck()
             .read(
                 code,
                 spark.createDataset(List.of(YamlSupport.subjectToJson(subject)), Encoders.STRING()),

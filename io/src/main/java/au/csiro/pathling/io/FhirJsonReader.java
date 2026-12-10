@@ -155,13 +155,40 @@ public final class FhirJsonReader implements FhirFormatReader {
 
   @Nonnull private final DefinedSchemaLogic defined;
 
+  /** Whether a batch read with a defined schema infers and checks its input. */
+  private final boolean checksInput;
+
   FhirJsonReader(
       @Nonnull final SparkSession spark,
       @Nonnull final ResourceTransformer transformer,
       @Nonnull final DefinedSchemaLogic defined) {
+    this(spark, transformer, defined, true);
+  }
+
+  private FhirJsonReader(
+      @Nonnull final SparkSession spark,
+      @Nonnull final ResourceTransformer transformer,
+      @Nonnull final DefinedSchemaLogic defined,
+      final boolean checksInput) {
     this.spark = spark;
     this.transformer = transformer;
     this.defined = defined;
+    this.checksInput = checksInput;
+  }
+
+  /**
+   * Returns a reader whose reads with a defined schema do not infer and check their input, so that
+   * a batch is read as a stream is read: only the defined schema is checked, a value that does not
+   * fit its field is absent, content the schema does not describe is dropped without a warning, and
+   * a document that is not JSON fails the read while it runs, rather than before it starts. This
+   * saves the pass over the input that inference takes. A read without a schema is checked as
+   * before.
+   *
+   * @return the reader
+   */
+  @Nonnull
+  public FhirJsonReader withoutInputCheck() {
+    return new FhirJsonReader(spark, transformer, defined, false);
   }
 
   /**
@@ -199,10 +226,12 @@ public final class FhirJsonReader implements FhirFormatReader {
       @Nonnull final StructType schema) {
     final StructType observed = defined.observedShape(resourceType, schema);
     // Files are always read in a batch, so their input is checked as a read without a schema
-    // checks it (ADR-0010).
-    requireConforming(
-        transformer.requireStorable(resourceType),
-        inferred(spark, isolated -> inferring(isolated).json(path)));
+    // checks it, unless the check is turned off (ADR-0010).
+    if (checksInput) {
+      requireConforming(
+          transformer.requireStorable(resourceType),
+          inferred(spark, isolated -> inferring(isolated).json(path)));
+    }
     return Projection.project(
         defined.transformer().toLayout(resourceType, parsed(spark, observed, path)),
         defined.layoutSchema(resourceType, schema));
@@ -261,7 +290,7 @@ public final class FhirJsonReader implements FhirFormatReader {
             functions
                 .when(text.isNull(), functions.raise_error(functions.lit(NULL_DOCUMENT)))
                 .otherwise(text.rlike(NOT_BLANK)));
-    if (!documents.isStreaming()) {
+    if (checksInput && !documents.isStreaming()) {
       requireConforming(
           transformer.requireStorable(resourceType),
           inferred(
@@ -332,7 +361,7 @@ public final class FhirJsonReader implements FhirFormatReader {
       @Nonnull final StructType schema) {
     final StructType observed = defined.observedShape(resourceType, schema);
     final Dataset<Row> resources = BundleResource.resources(bundles, SPLIT, resourceType);
-    if (!bundles.isStreaming()) {
+    if (checksInput && !bundles.isStreaming()) {
       requireConforming(
           transformer.requireStorable(resourceType),
           inferred(

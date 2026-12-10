@@ -20,6 +20,7 @@ package au.csiro.pathling.io;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import au.csiro.pathling.test.JobCountingListener;
@@ -32,6 +33,7 @@ import java.io.UncheckedIOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeoutException;
@@ -297,6 +299,80 @@ class SchemaCheckReadTest {
             () -> readDefined(route, reader, resourceType, documents, MINIMAL_SCHEMA));
 
     assertEquals(message, error.getMessage());
+  }
+
+  /**
+   * A JSON reader without the input check reads a batch with a defined schema as it reads a stream:
+   * a schema inferred from the input that does not comply does not fail it, and every resource is
+   * read.
+   */
+  @ParameterizedTest(name = "{0} {1}")
+  @MethodSource("failing")
+  void schemaThatDoesNotComplyIsReadWithoutTheInputCheck(
+      @Nonnull final String route,
+      @Nonnull final String file,
+      @Nonnull final String resourceType,
+      @Nonnull final String message)
+      throws IOException, URISyntaxException {
+    assumeTrue(route.startsWith("json"));
+    final List<String> documents = corpus(file);
+    final FhirJsonReader reader = TransformFixtures.fhirReader().json().withoutInputCheck();
+
+    final Dataset<Row> read =
+        switch (route) {
+          case JSON_FILES -> reader.read(resourceType, file(documents), MINIMAL_SCHEMA);
+          case JSON_DOCUMENTS -> reader.read(resourceType, strings(documents), MINIMAL_SCHEMA);
+          default ->
+              reader.readBundles(
+                  resourceType,
+                  strings(
+                      List.of(DefinedSchemaReadTest.jsonBundle(documents.toArray(String[]::new)))),
+                  MINIMAL_SCHEMA);
+        };
+
+    assertEquals(documents.stream().filter(document -> !document.isBlank()).count(), read.count());
+  }
+
+  /**
+   * A JSON reader without the input check infers nothing from a batch read with a defined schema,
+   * so the read runs no job before it is used, and drops the fields the schema does not describe
+   * without a warning, as a stream does.
+   */
+  @ParameterizedTest
+  @MethodSource("jsonRoutes")
+  void aReadWithoutTheInputCheckInfersNothingAndWarnsOfNothing(@Nonnull final String route)
+      throws IOException, URISyntaxException, TimeoutException {
+    final List<String> documents = corpus("passing/undescribed-fields.ndjson");
+    final FhirJsonReader reader = TransformFixtures.fhirReader().json().withoutInputCheck();
+    final Dataset<String> strings =
+        strings(
+            JSON_BUNDLES.equals(route)
+                ? List.of(DefinedSchemaReadTest.jsonBundle(documents.toArray(String[]::new)))
+                : documents);
+    final String path = JSON_FILES.equals(route) ? file(documents) : null;
+    final Logger logger = (Logger) LoggerFactory.getLogger(SchemaCheck.class);
+    final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    logger.addAppender(appender);
+    final List<Dataset<Row>> read = new ArrayList<>();
+    try {
+      final int jobs =
+          jobsRunBy(
+              () ->
+                  read.add(
+                      switch (route) {
+                        case JSON_FILES ->
+                            reader.read("Patient", Objects.requireNonNull(path), MINIMAL_SCHEMA);
+                        case JSON_DOCUMENTS -> reader.read("Patient", strings, MINIMAL_SCHEMA);
+                        default -> reader.readBundles("Patient", strings, MINIMAL_SCHEMA);
+                      }));
+      assertEquals(0, jobs);
+      assertEquals(documents.size(), read.get(0).collectAsList().size());
+    } finally {
+      logger.detachAppender(appender);
+    }
+
+    assertEquals(List.of(), appender.list);
   }
 
   /**
