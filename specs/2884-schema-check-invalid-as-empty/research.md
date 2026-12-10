@@ -117,7 +117,13 @@ matches an element's only when case is ignored is such an element.
 - **Alternatives considered (amendment)**: checking in `read(resourceType)`, the smallest change meeting
   FR-003 as first written; checking as the dataset is added but rethrowing for that type from `read`.
 
-## R9. A read with a defined schema stays fail-fast (2026-12-02)
+## R9. A read with a defined schema stays fail-fast (2026-12-02; superseded 2026-12-10)
+
+_Superseded by FR-008 as amended 2026-12-10_: every parse of JSON data, with a defined schema or without,
+is permissive, so a value of the wrong JSON type or shape, or a number its field cannot hold, is absent
+and the rest of its resource kept; only a document that is not well-formed JSON fails the read. A batch
+read with a defined schema infers and checks its input first, so a wrong JSON type fails the check there
+before any row is stored, as it does without a defined schema. The record below is kept as it was decided.
 
 - **Finding**: `FhirJsonReader` reads with a defined schema by parsing with a shape derived from it
   (`observedShape`), in `FAILFAST` mode, with no inference. From Spark's JSON parser, as confirmed by probe 2
@@ -575,6 +581,10 @@ Superseded by R39 for text the cast does not read, and for text that is a JSON n
   empty content (FR-022.3). Beside numeric or boolean content, `""` fails the read while it runs where
   the element accepts the inferred type, and fails the check where it does not, and the documentation
   lists it in the same item (FR-022.3); this case was recorded on the owner's decision of 2026-12-04.
+  **Amended 2026-12-10**: `""` is absent wherever it appears, beside string content too, and beside
+  numeric or boolean content the read no longer fails while it runs: every parse is permissive, so the
+  value is absent where the element accepts the inferred type (ADR-0012, FR-008). The check still fails
+  where the element does not.
 - **Alternatives considered**: an inference pre-pass that keeps a `""` that is the only content. Rejected:
   it adds a pass over the data for content that is invalid for every parsed-text type.
 

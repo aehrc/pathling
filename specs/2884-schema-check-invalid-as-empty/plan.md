@@ -26,7 +26,9 @@ job runs beyond the inference the read already makes. There are three rules, in 
   annotations are ignored.
 
 A failure names the resource type, the path, the type expected and the type found, and stops that
-resource type only. The defined-schema read keeps Spark's fail-fast parse.
+resource type only. A batch read with a defined schema infers and checks its input as a read without
+one does, and every parse of the data is permissive, so a value that does not fit is absent (FR-008,
+amended 2026-12-10; formerly the defined-schema read kept Spark's fail-fast parse).
 
 In the engine, an invalid value of a parsed-text type (`date`, `dateTime`, `instant`, `time`,
 `decimal`) is an element. It is counted and keeps its position, and it is empty wherever it is converted

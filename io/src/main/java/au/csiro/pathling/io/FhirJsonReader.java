@@ -100,8 +100,20 @@ public final class FhirJsonReader implements FhirFormatReader {
    */
   @Nonnull private static final String CORRUPT = "__corrupt_record";
 
-  /** The field every resource carries, which is null only where its document is not JSON. */
+  /**
+   * The field every resource carries, which a parse of JSON files always reads, so that its query
+   * needs a field beside the kept text.
+   */
   @Nonnull private static final String RESOURCE_TYPE = "resourceType";
+
+  /**
+   * The shape the text of a document that a parse kept is parsed again with: no field but the one
+   * the text is kept in. Every value is skipped, so none can fail to fit, but each is still read to
+   * its end, so the text is kept again only where it is not JSON, at whatever depth.
+   */
+  @Nonnull
+  private static final StructType SYNTAX_ONLY =
+      new StructType().add(CORRUPT, DataTypes.StringType, true);
 
   /**
    * The options every parse of the data is made with. A value that does not fit the shape, such as
@@ -301,7 +313,7 @@ public final class FhirJsonReader implements FhirFormatReader {
     }
     final Dataset<Row> parsed =
         nonBlank
-            .select(parse(text, observed).alias(BundleResource.PARSED))
+            .select(once(parse(text, observed)).alias(BundleResource.PARSED))
             .filter(wellFormed(functions.col(BundleResource.PARSED)));
     return Projection.project(
         parsed.select(
@@ -390,12 +402,12 @@ public final class FhirJsonReader implements FhirFormatReader {
       @Nonnull final Dataset<Row> resources,
       @Nonnull final StructType observed,
       @Nonnull final ResourceTransformer transformer) {
-    // Each resource is parsed once, in a projection of its own, and stored from what it holds.
+    // Each resource is parsed once, and stored from what it holds.
     final Dataset<Row> parsed =
         resources
             .withColumn(
                 BundleResource.PARSED,
-                parse(functions.col(BundleResource.DOCUMENT_COLUMN), observed))
+                once(parse(functions.col(BundleResource.DOCUMENT_COLUMN), observed)))
             .filter(wellFormed(functions.col(BundleResource.PARSED)));
     final Column references = functions.col(BundleResource.REFERENCES_COLUMN);
     return parsed.select(
@@ -404,6 +416,18 @@ public final class FhirJsonReader implements FhirFormatReader {
             observed,
             functions.col(BundleResource.PARSED),
             reference -> BundleResource.resolve(reference, references)));
+  }
+
+  /**
+   * Returns a parse as a generator of one row, so that the filter that fails the read on a document
+   * that is not JSON can sit over it without parsing the document again or being left out. Spark
+   * moves a filter below a projection by repeating what the projection computes, and leaves out a
+   * projection whose result a query, such as a count, does not need; it does neither to a generator
+   * whose output the filter names.
+   */
+  @Nonnull
+  private static Column once(@Nonnull final Column parse) {
+    return functions.explode(functions.array(parse));
   }
 
   /** Parses JSON text with the given shape, as {@link #PARSE_OPTIONS} parses it. */
@@ -423,9 +447,9 @@ public final class FhirJsonReader implements FhirFormatReader {
   }
 
   /**
-   * Returns a shape with the fields a parse needs beside its own: the resource type, by which a
-   * document that is not JSON is told from one with a value that does not fit, and the field the
-   * text of either is put into.
+   * Returns a shape with the fields a parse needs beside its own: the field the text of a document
+   * is put into where a value does not fit or the document is not JSON, and the resource type,
+   * since Spark refuses a read of JSON files that references no field but that one.
    */
   @Nonnull
   private static StructType withCorrupt(@Nonnull final StructType observed) {
@@ -437,31 +461,43 @@ public final class FhirJsonReader implements FhirFormatReader {
   }
 
   /**
-   * Returns a condition, true of every row, that fails the read on a document that is not JSON: one
-   * whose text the parse kept and whose resource type it did not read. A document whose values do
-   * not all fit its shape also has its text kept, but its resource type read.
+   * Returns a condition, true of every row, that fails the read on a document that is not JSON. A
+   * parse keeps the text of such a document, and also of one whose values do not all fit its shape,
+   * so the kept text is parsed again with {@link #SYNTAX_ONLY}, which only a document that is not
+   * JSON fails. The fields a parse read cannot tell the two apart, since Spark keeps the fields
+   * before and beside a structure that holds an error of either kind.
    */
   @Nonnull
   private static Column wellFormed(@Nonnull final Column parsed) {
-    return notJson(parsed.getField(CORRUPT), parsed.getField(RESOURCE_TYPE));
+    return notJson(parsed.getField(CORRUPT));
   }
 
   /**
    * Fails the read on a row of JSON files that is not JSON, as {@link #wellFormed(Column)} does,
-   * and leaves out the field the parse kept the text of a document in.
+   * and leaves out the field the parse kept the text of a document in. Spark refuses a read of JSON
+   * files whose query needs no field but the kept text, so the condition also names the resource
+   * type, in a test true of every row.
    */
   @Nonnull
   private static Dataset<Row> wellFormed(@Nonnull final Dataset<Row> rows) {
-    return rows.filter(notJson(functions.col(CORRUPT), functions.col(RESOURCE_TYPE))).drop(CORRUPT);
+    final Column resourceType = functions.col(RESOURCE_TYPE);
+    return rows.filter(
+            notJson(functions.col(CORRUPT)).and(resourceType.isNull().or(resourceType.isNotNull())))
+        .drop(CORRUPT);
   }
 
-  /** Returns a condition, true of every row, that fails the read where a document is not JSON. */
+  /**
+   * Returns a condition, true of every row, that fails the read where a document is not JSON: its
+   * text was kept, and it fails the parse with {@link #SYNTAX_ONLY}. Whether the resource type was
+   * read says nothing of this, since a document can lack one, and a value that does not fit can
+   * leave the fields beside it unread.
+   */
   @Nonnull
-  private static Column notJson(@Nonnull final Column corrupt, @Nonnull final Column resourceType) {
+  private static Column notJson(@Nonnull final Column corrupt) {
+    final Column syntaxError =
+        functions.from_json(corrupt, SYNTAX_ONLY, PARSE_OPTIONS).getField(CORRUPT).isNotNull();
     return functions
-        .when(
-            corrupt.isNotNull().and(resourceType.isNull()),
-            functions.raise_error(functions.lit(NOT_JSON)))
+        .when(corrupt.isNotNull().and(syntaxError), functions.raise_error(functions.lit(NOT_JSON)))
         .otherwise(functions.lit(true));
   }
 

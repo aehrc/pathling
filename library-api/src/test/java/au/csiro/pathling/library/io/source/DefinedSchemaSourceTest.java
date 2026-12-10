@@ -34,6 +34,7 @@ import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
 import au.csiro.pathling.library.io.SchemaEquality;
 import au.csiro.pathling.schema.SchemaConfiguration;
+import au.csiro.pathling.test.JobCountingListener;
 import jakarta.annotation.Nonnull;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -42,6 +43,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
 import org.apache.spark.sql.Column;
 import org.apache.spark.sql.Dataset;
@@ -371,6 +373,26 @@ class DefinedSchemaSourceTest {
   }
 
   /**
+   * A stored read with a schema runs no Spark job beyond those of a read of the same source without
+   * one, since the layout schema it projects to is computed from the schema alone (FR-007).
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"parquet", "delta", "tables", "datasets"})
+  void aStoredReadWithASchemaRunsNoJobOfItsOwn(@Nonnull final String kind) throws TimeoutException {
+    final StructType schema = SchemaSetSources.definedPatientSchema(context);
+    SchemaSetSources.write(kind, context, directory, database);
+    final QueryableDataSource source =
+        SchemaSetSources.open(kind, withSchemas(Map.of(PATIENT, schema)), directory, database);
+
+    final int defined =
+        JobCountingListener.jobsRunBy(spark.sparkContext(), () -> source.read(PATIENT));
+    final int inferred =
+        JobCountingListener.jobsRunBy(spark.sparkContext(), () -> source.read(CONDITION));
+
+    assertEquals(inferred, defined);
+  }
+
+  /**
    * A schema set whose key is not a resource type, or whose schema is null, is refused when it is
    * given, naming the key (FR-004).
    */
@@ -429,10 +451,7 @@ class DefinedSchemaSourceTest {
     assertThrows(
         Exception.class,
         () ->
-            withSchemas(Map.of(PATIENT, new StructType()))
-                .ndjson(ndjson.toString())
-                .read(PATIENT)
-                .count());
+            withSchemas(Map.of(PATIENT, new StructType())).ndjson(ndjson.toString()).read(PATIENT));
   }
 
   /**

@@ -182,7 +182,10 @@ and check the stored data; repeat with a defined schema and check that it fails 
    with `99999999999`, the value is absent. In a stream, each fails the read as it runs (amended
    2026-12-10).
 7. **Given** a defined schema and a document with `"family": ["A", "B"]` where `family` is singular,
-   **When** it is read, **Then** `family` is stored as the text `["A","B"]` (a documented divergence).
+   **When** it is read in a batch, **Then** the check fails before any row is stored with
+   `Patient: name.family: expected string, found an array of string`, as it does without a defined
+   schema; in a stream, or a batch that skips the input check, `family` is stored as the text `["A","B"]`
+   (a documented divergence; amended 2026-12-10, formerly stored as text in a batch too).
 8. **Given** the same conformant content in JSON and in XML, **When** each is ingested, **Then** the stored
    data is equal, with decimals equal in value rather than in text.
 9. **Given** stored decimals with the text `1.50`, `1e400`, `+1`, ` 1.5`, `1.`, `007`, `+.5`, `+-1`, `1d`
@@ -426,7 +429,10 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
 
 - **FR-008**: _Amended 2026-12-10_: a batch read with a defined schema MUST infer its input and check it as
   FR-004 to FR-006 check a read without one, with the same errors and warning, before any row is stored, and
-  then parse it with the shape of the defined schema. Every parse of JSON data, with a defined schema or
+  then parse it with the shape of the defined schema. The one exception is a JSON batch read whose caller
+  asks it to skip the input check (`FhirJsonReader.withoutInputCheck()`), for input that is not FHIR JSON by
+  design: it is read as a stream is, with only its defined schema checked and the content that schema does
+  not describe dropped without a warning (ADR-0010; D30 of decisions-at-review.md). Every parse of JSON data, with a defined schema or
   without, in a batch or a stream, MUST read a value whose JSON type or shape does not match a native field,
   or a number its field cannot hold (`"5"`, `1.5` or `99999999999` for an integer, or `""`), as absent, and
   keep the rest of its resource; only a document that is not well-formed JSON fails it. A field stored as

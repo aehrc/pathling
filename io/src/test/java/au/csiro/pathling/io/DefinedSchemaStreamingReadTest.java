@@ -47,6 +47,13 @@ class DefinedSchemaStreamingReadTest {
   private static final StructType SCHEMA =
       StructType.fromDDL("resourceType STRING, id STRING, gender STRING, birthDate STRING");
 
+  /** A schema with a repeating and a single structure, in which an error can sit. */
+  @Nonnull
+  private static final StructType NESTED_SCHEMA =
+      StructType.fromDDL(
+          "resourceType STRING, id STRING, name ARRAY<STRUCT<family STRING>>,"
+              + " maritalStatus STRUCT<text STRING>");
+
   @Nonnull
   private static final String PATIENT_JSON =
       "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"gender\":\"female\",\"active\":true}";
@@ -151,6 +158,105 @@ class DefinedSchemaStreamingReadTest {
         TransformFixtures.fhirReader().json().read("Patient", stream.toDS(), SCHEMA);
 
     assertThrows(Exception.class, () -> collected(result, "defined_not_json"));
+  }
+
+  /**
+   * A document that is not JSON fails a stream even where the query needs no element of the
+   * resources, such as a count (ADR-0010).
+   */
+  @Test
+  void aDocumentThatIsNotJsonFailsACountOfAStream() throws TimeoutException {
+    final MemoryStream<String> stream =
+        MemoryStream.apply(Encoders.STRING(), TransformFixtures.spark());
+    stream.addData(CollectionConverters.asScala(List.of(patient("p1", "1"), "{not json")));
+    final Dataset<Row> counted =
+        TransformFixtures.fhirReader()
+            .json()
+            .read("Patient", stream.toDS(), SCHEMA)
+            .groupBy()
+            .count();
+    final StreamingQuery query =
+        counted
+            .writeStream()
+            .format("memory")
+            .queryName("defined_not_json_count")
+            .outputMode("complete")
+            .start();
+
+    try {
+      final Exception error = assertThrows(Exception.class, query::processAllAvailable);
+      assertTrue(error.getMessage().contains("not well-formed JSON"), error.getMessage());
+    } finally {
+      query.stop();
+    }
+  }
+
+  /**
+   * A document that is not JSON fails a stream wherever the error sits, including within a
+   * structure, beside which Spark keeps the fields it has read (ADR-0010).
+   */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"name\":[{\"family\":\"a\"},{\"family\":"
+            + " tru}]}",
+        "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"maritalStatus\":{\"text\":'x'}}",
+        "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"name\":[{\"family\":NaN}]}",
+        "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"name\":[{\"family\":\"a\"}]"
+      })
+  void aDocumentThatIsNotJsonWithinAStructureFailsAStream(@Nonnull final String document) {
+    final MemoryStream<String> stream =
+        MemoryStream.apply(Encoders.STRING(), TransformFixtures.spark());
+    stream.addData(CollectionConverters.asScala(List.of(document)));
+
+    final Dataset<Row> result =
+        TransformFixtures.fhirReader().json().read("Patient", stream.toDS(), NESTED_SCHEMA);
+
+    assertThrows(Exception.class, () -> collected(result.select("id"), "defined_nested_not_json"));
+  }
+
+  /**
+   * A value within a structure that does not fit its field does not fail a stream: the resource is
+   * kept, with the structure's other values (ADR-0012).
+   */
+  @Test
+  void aValueWithinAStructureThatDoesNotFitDoesNotFailAStream() throws TimeoutException {
+    final MemoryStream<String> stream =
+        MemoryStream.apply(Encoders.STRING(), TransformFixtures.spark());
+    stream.addData(
+        CollectionConverters.asScala(
+            List.of(
+                "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"name\":[{\"family\":\"a\"},5],"
+                    + "\"maritalStatus\":\"single\"}")));
+
+    final Dataset<Row> result =
+        TransformFixtures.fhirReader().json().read("Patient", stream.toDS(), NESTED_SCHEMA);
+
+    assertEquals(
+        List.of("[p1,null]"),
+        collected(result.select("id", "maritalStatus"), "defined_nested_value"));
+  }
+
+  /**
+   * A batch read without the input check finds a document that is not JSON within a structure as a
+   * stream finds it.
+   */
+  @Test
+  void aDocumentThatIsNotJsonWithinAStructureFailsABatchWithoutTheInputCheck() {
+    final Dataset<String> documents =
+        TransformFixtures.spark()
+            .createDataset(
+                List.of(
+                    "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"name\":[{\"family\": tru}]}"),
+                Encoders.STRING());
+
+    final Dataset<Row> result =
+        TransformFixtures.fhirReader()
+            .json()
+            .withoutInputCheck()
+            .read("Patient", documents, NESTED_SCHEMA);
+
+    assertThrows(Exception.class, result::collectAsList);
   }
 
   /** One Patient whose multiple birth holds the given JSON value. */

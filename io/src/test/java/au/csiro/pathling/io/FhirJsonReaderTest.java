@@ -28,6 +28,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
@@ -174,6 +175,133 @@ class FhirJsonReaderTest {
             TransformFixtures.reader()
                 .read("Patient", documents(withDocument), schema)
                 .collectAsList());
+  }
+
+  /**
+   * A document without a resource type is JSON, so a value in it that does not fit its field is
+   * absent and the rest of the document kept, by every route that reads documents, as it is in a
+   * document with one (ADR-0010, ADR-0012).
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"files", "documents"})
+  void aValueThatDoesNotFitIsAbsentFromADocumentWithoutAResourceType(
+      @Nonnull final String route, @TempDir @Nonnull final Path directory) throws IOException {
+    final List<String> documents =
+        List.of(
+            "{\"id\":\"1\",\"multipleBirthInteger\":\"\"}",
+            "{\"resourceType\":\"Patient\",\"id\":\"2\",\"multipleBirthInteger\":5}");
+    final List<String> beyondInt = List.of("{\"id\":\"1\",\"multipleBirthInteger\":99999999999}");
+    final StructType schema =
+        StructType.fromDDL("resourceType STRING, id STRING, multipleBirthInteger INT");
+
+    final Dataset<Row> inferred =
+        "files".equals(route)
+            ? TransformFixtures.reader()
+                .read(
+                    "Patient",
+                    TransformFixtures.corpus(
+                        Files.createTempDirectory(directory, "corpus"),
+                        documents.toArray(String[]::new)))
+            : TransformFixtures.reader().read("Patient", documents(documents));
+
+    assertEquals(
+        List.of("[1,null]", "[2,5]"),
+        sorted(inferred.select("id", "multipleBirthInteger")).stream().map(Row::toString).toList());
+    assertEquals(
+        List.of("[1,null]"),
+        readWithSchema(route, directory, beyondInt, schema)
+            .select("id", "multipleBirthInteger")
+            .collectAsList()
+            .stream()
+            .map(Row::toString)
+            .toList());
+  }
+
+  /**
+   * With partial results off, a value that does not fit can leave the fields beside it unread, the
+   * resource type among them, and the document is still read rather than failing as though it were
+   * not JSON.
+   */
+  @Test
+  void aValueThatDoesNotFitDoesNotFailTheReadWithPartialResultsOff() {
+    final StructType schema =
+        StructType.fromDDL(
+            "resourceType STRING, id STRING, communication ARRAY<STRUCT<preferred: BOOLEAN>>");
+    final List<String> documents =
+        List.of(
+            "{\"communication\":[{\"preferred\":\"yes\"}],\"resourceType\":\"Patient\","
+                + "\"id\":\"1\"}");
+    final String setting = "spark.sql.json.enablePartialResults";
+    TransformFixtures.spark().conf().set(setting, "false");
+    try {
+      assertEquals(
+          1,
+          TransformFixtures.reader()
+              .withoutInputCheck()
+              .read("Patient", documents(documents), schema)
+              .collectAsList()
+              .size());
+    } finally {
+      TransformFixtures.spark().conf().unset(setting);
+    }
+  }
+
+  /**
+   * Each resource is parsed with its shape once, by the routes that parse documents in a
+   * projection, so that the check that each is JSON costs no second parse of every document.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"documents", "bundles", "bundlesWithoutSchema"})
+  void eachResourceIsParsedWithItsShapeOnce(
+      @Nonnull final String route, @TempDir @Nonnull final Path directory) {
+    final StructType schema =
+        StructType.fromDDL("resourceType STRING, id STRING, multipleBirthInteger INT");
+    final String[] lines =
+        "documents".equals(route)
+            ? DOCUMENTS.toArray(String[]::new)
+            : new String[] {DefinedSchemaReadTest.jsonBundle(DOCUMENTS.toArray(String[]::new))};
+    // Text read from files, so that the plan is not folded into a local relation.
+    final Dataset<String> text =
+        TransformFixtures.spark().read().textFile(TransformFixtures.corpus(directory, lines));
+    final FhirJsonReader reader = TransformFixtures.reader();
+
+    final Dataset<Row> read =
+        switch (route) {
+          case "documents" -> reader.read("Patient", text, schema);
+          case "bundles" -> reader.readBundles("Patient", text, schema);
+          default -> reader.readBundles("Patient", text);
+        };
+
+    final String plan = read.queryExecution().optimizedPlan().toString();
+    assertEquals(
+        1,
+        Pattern.compile("from_json\\((?!StructField\\(__corrupt_record,)")
+            .matcher(plan)
+            .results()
+            .count(),
+        plan);
+    assertEquals(DOCUMENTS.size(), read.collectAsList().size());
+  }
+
+  /**
+   * A document that is not JSON fails a read without the input check even where the query needs no
+   * element of the resources, such as a count, from text that Spark does not fold into a local
+   * relation (ADR-0010).
+   */
+  @Test
+  void aDocumentThatIsNotJsonFailsACountWithoutTheInputCheck(
+      @TempDir @Nonnull final Path directory) {
+    final StructType schema = StructType.fromDDL("resourceType STRING, id STRING");
+    final Dataset<String> text =
+        TransformFixtures.spark()
+            .read()
+            .textFile(TransformFixtures.corpus(directory, DOCUMENTS.get(0), "{not json"));
+
+    final Dataset<Row> read =
+        TransformFixtures.reader().withoutInputCheck().read("Patient", text, schema);
+
+    final Exception error = assertThrows(Exception.class, read::count);
+    assertTrue(error.getMessage().contains("not well-formed JSON"), error.getMessage());
   }
 
   /** Reads documents with a schema by a route: files, a dataset of them, or a bundle of them. */
