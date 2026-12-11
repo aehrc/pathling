@@ -124,7 +124,7 @@ fails the read, and level 1 of
 
 The first is read as Patient `a`, and the text after it is ignored. The second
 is read as two Patients, except from a dataset of documents read with a defined
-schema, which fails on it as not well-formed JSON.
+schema, which fails on it because the document is not a JSON object.
 
 **Cost of:** [ADR-0014](adr/0014-ingest-uses-sparks-readers.md). Spark's JSON reader accepts both, whatever the parse
 mode.
