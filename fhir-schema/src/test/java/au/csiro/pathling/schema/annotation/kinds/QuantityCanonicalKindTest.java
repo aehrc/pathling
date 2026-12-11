@@ -161,6 +161,20 @@ class QuantityCanonicalKindTest {
     assertNull(QuantityCanonicalKind.canonicalOf(null, UCUM_SYSTEM, "mg"));
   }
 
+  /**
+   * A quantity whose value is not a decimal, or whose unit UCUM does not know, has null
+   * annotations, and computing them does not throw (FR-015.4).
+   */
+  @Test
+  void anInvalidValueOrAnUnknownUnitGivesNullAnnotations() {
+    assertNull(QuantityCanonicalKind.codeOf("abc", UCUM_SYSTEM, "mg"));
+    assertNull(QuantityCanonicalKind.valueExactOf("abc", UCUM_SYSTEM, "mg"));
+    for (final String unit : List.of("notaunit", "[", "mg/{")) {
+      assertNull(QuantityCanonicalKind.codeOf("1.5", UCUM_SYSTEM, unit), unit);
+      assertNull(QuantityCanonicalKind.valueExactOf("1.5", UCUM_SYSTEM, unit), unit);
+    }
+  }
+
   @Test
   void aStoredValueIsParsedWithEveryDigit() {
     assertEquals(new BigDecimal("1.50"), QuantityCanonicalKind.parseValue(" 1.50 "));

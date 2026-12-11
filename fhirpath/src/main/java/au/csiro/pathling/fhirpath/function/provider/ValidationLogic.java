@@ -30,6 +30,7 @@ import au.csiro.pathling.fhirpath.collection.DecimalCollection;
 import au.csiro.pathling.fhirpath.collection.EmptyCollection;
 import au.csiro.pathling.fhirpath.column.DefaultRepresentation;
 import au.csiro.pathling.fhirpath.column.QuantityValue;
+import au.csiro.pathling.fhirpath.column.StoredDecimal;
 import au.csiro.pathling.schema.annotation.kinds.DateRangeKind;
 import jakarta.annotation.Nonnull;
 import java.util.Map;
@@ -110,24 +111,34 @@ class ValidationLogic {
     final BiFunction<FhirPathType, Column, Column> validationLogic =
         VALIDATION_REGISTRY.get(targetType);
 
-    // A stored decimal is validated as the number it converts to, and a primitive held with its id
-    // and extensions as its System value. A stored quantity is validated as it is stored, because
-    // whether it has a System form depends on its comparator.
+    // A stored decimal is validated as the number it converts to, without the decimals that have
+    // no value, and a primitive held with its id and extensions as its System value. A stored
+    // quantity is validated as it is stored, because whether it has a System form depends on its
+    // comparator.
+    final boolean storedDecimal =
+        input instanceof final DecimalCollection decimal && decimal.isStored();
     final Collection source =
-        input instanceof DecimalCollection
-            ? input.toEngineForm()
+        storedDecimal
+            ? ((DecimalCollection) input).withoutValuelessItems()
             : input.withoutPrimitiveMetadata();
     final Column singularValue = source.getColumn().singular().getValue();
     // Use Nothing when the type is not known to enforce default value for a non-convertible type
     final FhirPathType sourceType = input.getType().orElse(FhirPathType.NOTHING);
     final boolean isIdentity = sourceType == targetType && sourceType != FhirPathType.QUANTITY;
+    // An invalid value is an element with no System value, so it converts to nothing (FR-015).
     final Column validated =
         let(
             singularValue,
-            value ->
-                when(
-                    value.isNotNull(),
-                    isIdentity ? lit(true) : validationLogic.apply(sourceType, value)));
+            value -> {
+              final Column present = value.isNotNull();
+              final Column system =
+                  storedDecimal ? StoredDecimal.number(value) : source.validOrNull(value);
+              return when(
+                  present,
+                  when(system.isNull(), lit(false))
+                      .otherwise(
+                          isIdentity ? lit(true) : validationLogic.apply(sourceType, system)));
+            });
 
     return BooleanCollection.build(
         new DefaultRepresentation(
@@ -263,7 +274,7 @@ class ValidationLogic {
    *
    * <ul>
    *   <li>STRING: Check if matches date pattern (YYYY or YYYY-MM or YYYY-MM-DD)
-   *   <li>DATETIME: Always convertible, to its date part
+   *   <li>DATETIME: Convertible where valid, to its date part
    * </ul>
    *
    * @param sourceType The source FHIRPath type
@@ -278,7 +289,7 @@ class ValidationLogic {
           // YYYY-MM-DD, and names a date that exists.
           let(value, v -> v.rlike(DATE_REGEX).and(isDate(v)));
       case DATETIME ->
-          // Every dateTime has a date part.
+          // Every valid dateTime has a date part.
           lit(true);
       // Other types cannot be converted.
       default -> lit(false);
@@ -290,7 +301,7 @@ class ValidationLogic {
    *
    * <ul>
    *   <li>STRING: Check if matches datetime pattern (YYYY-MM-DDThh:mm:ss with optional timezone)
-   *   <li>DATE: Always convertible, to the dateTime of its precision
+   *   <li>DATE: Convertible where valid, to the dateTime of its precision
    * </ul>
    *
    * @param sourceType The source FHIRPath type
@@ -306,7 +317,7 @@ class ValidationLogic {
           // It must also name a date and time that exist.
           let(value, v -> v.rlike(DATETIME_REGEX).and(isDate(v)));
       case DATE ->
-          // Every date is also a dateTime of its precision.
+          // Every valid date is also a dateTime of its precision.
           lit(true);
       // Other types cannot be converted.
       default -> lit(false);
@@ -316,7 +327,7 @@ class ValidationLogic {
   /** Whether a text that follows the grammar names a date, and a time, that exist. */
   @Nonnull
   private Column isDate(@Nonnull final Column text) {
-    return DateRangeKind.INSTANCE.startOrNull(text).isNotNull();
+    return DateRangeKind.INSTANCE.start(text).isNotNull();
   }
 
   /**

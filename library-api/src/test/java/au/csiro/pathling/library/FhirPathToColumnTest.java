@@ -121,8 +121,8 @@ class FhirPathToColumnTest {
           "phq9-response.json",
           "phq9.json",
           // quantity-example.json is left out: its QuestionnaireResponse.item.answer is an object
-          // where FHIR JSON requires an array, which ingest under trust cannot read. It returns
-          // once ingest tolerates such input (ticket 26).
+          // where FHIR JSON requires an array, so the schema inferred from it fails the schema
+          // check (FR-019).
           "questionnaire-example.json",
           "questionnaire-response-example.json",
           "valueset-example-expansion.json");

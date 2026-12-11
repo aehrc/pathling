@@ -1,0 +1,2 @@
+{"resourceType":"Patient","id":"p1","name":[{"given":["Ann"],"_given":[null,{"id":"g1"},{"extension":[{"url":"http://example.org/note","valueString":"withheld"}]}]}]}
+{"resourceType":"Patient","id":"p2","name":[{"given":[],"_given":[{"id":"g0"}]}]}

@@ -145,12 +145,14 @@ it. This was previously a limitation of the path taking resources as a dataset
 of strings alone; it now applies to the file path too, so the two JSON paths
 agree and there is no per-path caveat between them.
 
-**Behaviour change.** Content outside the definition set cannot be made to
-fail, and the strictness option is withdrawn (decision 68). Ingest checks and
-reports nothing: what it stores for content outside the definition set, or for
-an element whose JSON encoding type contradicts the definitions, is undefined
-(FR-063). `contained` resources are dropped silently (FR-006). Malformed JSON
-or XML still fails the read.
+**Behaviour change.** The strictness option is withdrawn (decision 68).
+_Superseded by spec 2884_: the schema a resource type is read with is checked
+against the definitions before anything is stored, so content outside the
+definition set, or an element whose JSON encoding type contradicts the
+definitions, fails the read of its resource type, naming the path (FR-063 as
+rewritten, spec 2884 FR-003 to FR-007). Nothing else is reported. `contained`
+resources are dropped silently (FR-006). Malformed JSON or XML still fails the
+read.
 
 ### A quantity the engine builds has a fixed shape
 
@@ -236,11 +238,11 @@ and R:
   declares it, is stored as `DECIMAL(38,8)`, the type the Parquet on FHIR
   specification gives it, and the type of System.Decimal. It was
   `DECIMAL(38,6)` in pre-release builds. It holds the text rounded to eight
-  fractional digits, with a halfway value rounded away from zero, where the
-  specification rounds half-even: a documented divergence, which differs only
-  for text exactly halfway at the ninth fractional digit
-  (aehrc/parquet-on-fhir#17). Results over data annotated at `DECIMAL(38,6)`
-  are not supported.
+  fractional digits, with a halfway value rounded away from zero, as the
+  specification does since aehrc/parquet-on-fhir#17 and #18; it rounded
+  half-even when this was written.
+  Data annotated at `DECIMAL(38,6)` is still read, and widened to the
+  annotation's type (spec 2884, R35).
 - **Quantities compare at eight places.** A quantity's canonical form is
   converted from its eight-place value, so a stored quantity compared directly,
   after `toQuantity()`, in a union or matched by a quantity search, keeps its

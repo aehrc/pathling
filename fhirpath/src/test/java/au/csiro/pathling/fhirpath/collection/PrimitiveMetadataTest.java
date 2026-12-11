@@ -370,7 +370,7 @@ class PrimitiveMetadataTest {
 
   /**
    * A repeating date, time and decimal without a value are elements too: they are counted, a
-   * deduplication keeps one of them, and they are output as nothing.
+   * deduplication keeps each of them, and they are output as nothing.
    */
   @Test
   void aRepeatingDateTimeOrDecimalWithoutAValue() {
@@ -380,18 +380,65 @@ class PrimitiveMetadataTest {
       assertThat(rows(data, request, "dosageInstruction.timing.event"))
           .isEqualTo("m1=ArraySeq(2020-01-01)");
       assertThat(rows(data, request, "dosageInstruction.timing.event.count()")).isEqualTo("m1=3");
+      // Items with no value compare as empty, so they are never duplicates. Comparing their
+      // metadata (#2898) would make items with matching metadata equal again.
       assertThat(rows(data, request, "dosageInstruction.timing.event.distinct().count()"))
-          .isEqualTo("m1=2");
+          .isEqualTo("m1=3");
       assertThat(rows(data, request, "dosageInstruction.timing.event.id"))
           .isEqualTo("m1=ArraySeq(a, b)");
       assertThat(
               rows(data, request, "dosageInstruction.timing.repeat.timeOfDay.distinct().count()"))
-          .isEqualTo("m1=2");
+          .isEqualTo("m1=3");
       assertThat(rows(data, sequence, "quality.roc.precision")).isEqualTo("s1=ArraySeq(0.5)");
       assertThat(rows(data, sequence, "quality.roc.precision.count()")).isEqualTo("s1=3");
       assertThat(rows(data, sequence, "quality.roc.precision.distinct().count()"))
-          .isEqualTo("s1=2");
+          .isEqualTo("s1=3");
       assertThat(rows(data, sequence, "(quality.roc.precision | 1.0).count()")).isEqualTo("s1=2");
+    }
+  }
+
+  /**
+   * A stored decimal without a value has no System value, so a conversion check leaves it out: a
+   * singular one gives empty, and beside one decimal with a value the check reads that one alone.
+   */
+  @Test
+  void aConversionCheckLeavesOutADecimalWithoutAValue() {
+    final FhirDefinitionContext definitions = FhirDefinitionContext.of(fhirEncoders.getContext());
+    final Dataset<Row> observations =
+        read(
+            FhirReader.of(
+                spark,
+                definitions,
+                SchemaConfiguration.builder().storePrimitiveMetadata(true).build()),
+            "Observation",
+            List.of(
+                "{\"resourceType\":\"Observation\",\"id\":\"o5\",\"status\":\"final\","
+                    + "\"code\":{\"text\":\"x\"},\"valueQuantity\":{\"_value\":{\"id\":\"v5\"},"
+                    + "\"unit\":\"kg\"}}",
+                "{\"resourceType\":\"Observation\",\"id\":\"o6\",\"status\":\"final\","
+                    + "\"code\":{\"text\":\"x\"},\"valueQuantity\":{\"value\":3,"
+                    + "\"_value\":{\"id\":\"v6\"},\"unit\":\"kg\"}}"));
+    final Annotator annotator = Annotator.of(definitions, SchemaConfiguration.builder().build());
+    for (final Dataset<Row> stored :
+        List.of(
+            store("decimalWithoutValue", observations),
+            store(
+                "decimalWithoutValueAnnotated", annotator.annotate("Observation", observations)))) {
+      final Map<String, Dataset<Row>> data = Map.of("Observation", stored);
+      assertThat(rows(data, ResourceType.OBSERVATION, "valueQuantity.value.exists()"))
+          .isEqualTo("o5=true o6=true");
+      assertThat(rows(data, ResourceType.OBSERVATION, "valueQuantity.value.convertsToDecimal()"))
+          .isEqualTo("o5=null o6=true");
+      assertThat(rows(data, ResourceType.OBSERVATION, "valueQuantity.value.convertsToString()"))
+          .isEqualTo("o5=null o6=true");
+    }
+    for (final Map<String, Dataset<Row>> data : List.of(unannotated, annotated)) {
+      assertThat(
+              rows(
+                  data,
+                  ResourceType.MOLECULARSEQUENCE,
+                  "quality.roc.precision.convertsToDecimal()"))
+          .isEqualTo("s1=true");
     }
   }
 
@@ -580,9 +627,11 @@ class PrimitiveMetadataTest {
                 + NICKNAME
                 + ",true,null])], [Jo,n3,null],"
                 + " [Sue,null,null])");
-    // The elements without a value are kept once by a deduplication.
+    // Items with no value compare as empty, so they are never duplicates. Comparing their
+    // metadata (#2898) would make items with matching metadata equal again.
     assertThat(rows(unannotated, ResourceType.PATIENT, "(name.given | name.given).id"))
-        .isEqualTo("p1=ArraySeq(n2, n3) p2=ArraySeq(orphan) p3=ArraySeq() p4=ArraySeq(first)");
+        .isEqualTo(
+            "p1=ArraySeq(n2, n3) p2=ArraySeq(orphan, orphan) p3=ArraySeq() p4=ArraySeq(first)");
     assertThat(rows(unannotated, ResourceType.PATIENT, "name.given.distinct().id"))
         .isEqualTo("p1=ArraySeq(n2, n3) p2=ArraySeq(orphan) p3=ArraySeq() p4=ArraySeq(first)");
   }
@@ -619,8 +668,9 @@ class PrimitiveMetadataTest {
 
   /**
    * A singular primitive outside a lambda reads from its metadata group only the fields it needs:
-   * its id and extensions, which decide whether it is an element where it has no value, and the
-   * annotations only where it is compared, never the group itself.
+   * its id and extensions, which decide whether it is an element where it has no value, and of the
+   * annotations only those it reads, never the group itself. An output date reads its lower bound,
+   * which decides whether it is valid (FR-017a), and a compared one reads both bounds.
    */
   @Test
   void aSingularPrimitiveReadsOnlyTheFieldsItNeeds() {
@@ -628,7 +678,7 @@ class PrimitiveMetadataTest {
         evaluate(annotated, ResourceType.PATIENT, "birthDate").toIdExternalValueDataset();
     assertThat(readSchema(output))
         .contains("_birthDate:struct<extension:")
-        .doesNotContain("__start")
+        .contains("__start")
         .doesNotContain("__end");
     final Dataset<Row> compared =
         evaluate(annotated, ResourceType.PATIENT, "birthDate < @1975").toIdExternalValueDataset();

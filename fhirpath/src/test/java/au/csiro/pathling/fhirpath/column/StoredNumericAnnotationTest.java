@@ -25,13 +25,11 @@ import au.csiro.pathling.utilities.SystemDecimal;
 import jakarta.annotation.Nonnull;
 import java.math.BigDecimal;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
-import org.apache.spark.sql.types.DataType;
 import org.apache.spark.sql.types.DataTypes;
 import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
 import org.junit.jupiter.api.Test;
@@ -42,108 +40,15 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Tests that a numeric annotation stored at a type other than the engine's System.Decimal is read
- * as System.Decimal, for a singular and a repeating decimal, nested and at the root (FR-022). A
- * traversed decimal is held as its text and its annotation, and its number is read through {@link
- * StoredDecimal#number}.
- *
- * <p>A value that the stored type holds exactly but System.Decimal does not is rounded, or is null
- * where it is out of range, as decoding its text would make it. No R4 element is a repeating
- * decimal, so the data is synthetic.
+ * Tests how a traversed decimal reads the numeric annotations of its metadata groups. A numeric
+ * annotation stored at a type other than the engine's System.Decimal, or the legacy type that
+ * {@code DecimalNumericKindTest} covers, is refused by the stored check (FR-007, R35), so it is not
+ * read here. No R4 element is a repeating decimal, so the data is synthetic.
  */
 @SpringBootUnitTest
 class StoredNumericAnnotationTest {
 
   @Autowired SparkSession spark;
-
-  @Nonnull
-  static Stream<Arguments> cases() {
-    return Stream.of(
-        // The eight fractional digits System.Decimal holds, kept.
-        arguments("decimal(38,8)", "0.12345678", "0.12345678"),
-        // Beyond the 30 integer digits System.Decimal holds.
-        arguments("decimal(38,0)", "1e33", null));
-  }
-
-  @ParameterizedTest
-  @MethodSource("cases")
-  void aSingularDecimalNested(
-      @Nonnull final String type, @Nonnull final String text, final String expected) {
-    final Dataset<Row> data =
-        spark.sql(
-            "SELECT named_struct('x', '"
-                + text
-                + "', '_x', named_struct('__numeric', "
-                + stored(text, type)
-                + ")) AS s");
-    final ColumnRepresentation decimal =
-        new DefaultRepresentation(data.col("s"))
-            .traverse("x", Optional.of(FHIRDefinedType.DECIMAL), DataTypes.StringType);
-    assertDecimals(data, decimal, false, expected, type);
-  }
-
-  @ParameterizedTest
-  @MethodSource("cases")
-  void aSingularDecimalAtTheRoot(
-      @Nonnull final String type, @Nonnull final String text, final String expected) {
-    final Dataset<Row> data =
-        spark.sql(
-            "SELECT 'r' AS id, '"
-                + text
-                + "' AS x, named_struct('__numeric', "
-                + stored(text, type)
-                + ") AS _x");
-    final ColumnRepresentation decimal =
-        ResourceRepresentation.withIdColumn()
-            .traverse("x", Optional.of(FHIRDefinedType.DECIMAL), DataTypes.StringType);
-    assertDecimals(data, decimal, false, expected, type);
-  }
-
-  @ParameterizedTest
-  @MethodSource("cases")
-  void aRepeatingDecimalNested(
-      @Nonnull final String type, @Nonnull final String text, final String expected) {
-    final Dataset<Row> data =
-        spark.sql(
-            "SELECT named_struct('x', array('2.5', '"
-                + text
-                + "'), '_x', array(named_struct('__numeric', "
-                + stored("2.5", type)
-                + "),"
-                + " named_struct('__numeric', "
-                + stored(text, type)
-                + "))) AS s");
-    final ColumnRepresentation decimals =
-        new DefaultRepresentation(data.col("s"))
-            .traverse(
-                "x",
-                Optional.of(FHIRDefinedType.DECIMAL),
-                DataTypes.createArrayType(DataTypes.StringType));
-    assertDecimals(data, decimals, true, expected, type);
-  }
-
-  @ParameterizedTest
-  @MethodSource("cases")
-  void aRepeatingDecimalAtTheRoot(
-      @Nonnull final String type, @Nonnull final String text, final String expected) {
-    final Dataset<Row> data =
-        spark.sql(
-            "SELECT 'r' AS id, array('2.5', '"
-                + text
-                + "') AS x, array(named_struct('__numeric', "
-                + stored("2.5", type)
-                + "),"
-                + " named_struct('__numeric', "
-                + stored(text, type)
-                + ")) AS _x");
-    final ColumnRepresentation decimals =
-        ResourceRepresentation.withIdColumn()
-            .traverse(
-                "x",
-                Optional.of(FHIRDefinedType.DECIMAL),
-                DataTypes.createArrayType(DataTypes.StringType));
-    assertDecimals(data, decimals, true, expected, type);
-  }
 
   @Test
   void aRepeatingDecimalReadsOnlyTheNumericAnnotationOfItsGroups(@TempDir final Path dir) {
@@ -211,7 +116,7 @@ class StoredNumericAnnotationTest {
       final ColumnRepresentation decimal =
           new DefaultRepresentation(data.col(column))
               .traverse("x", Optional.of(FHIRDefinedType.DECIMAL), DataTypes.StringType);
-      assertDecimals(data, decimal, false, expected, "decimal(38,8)");
+      assertDecimal(data, decimal, expected);
     }
   }
 
@@ -223,36 +128,14 @@ class StoredNumericAnnotationTest {
         arguments("0.123456495", "0.12345650"));
   }
 
-  /** Returns the SQL of a value stored as an annotation at a type. */
-  @Nonnull
-  private static String stored(@Nonnull final String value, @Nonnull final String type) {
-    return "cast(" + value + " as " + type + ")";
-  }
-
-  /**
-   * Asserts that the numbers of a traversal are System.Decimal, and hold the expected value. A
-   * repeating decimal holds a first value of 2.5 at the same stored type, which is 3 where that
-   * type has no fractional digits.
-   */
-  private static void assertDecimals(
+  /** Asserts that the number of a traversal is System.Decimal, and holds the expected value. */
+  private static void assertDecimal(
       @Nonnull final Dataset<Row> data,
-      @Nonnull final ColumnRepresentation decimals,
-      final boolean repeating,
-      final String expected,
-      @Nonnull final String storedType) {
+      @Nonnull final ColumnRepresentation decimal,
+      @Nonnull final String expected) {
     final Dataset<Row> result =
-        data.select(decimals.transform(StoredDecimal::number).getValue().alias("d"));
-    final DataType type = result.schema().apply("d").dataType();
-    final BigDecimal value = expected == null ? null : new BigDecimal(expected);
-    if (repeating) {
-      assertThat(type).isEqualTo(DataTypes.createArrayType(SystemDecimal.TYPE));
-      assertThat(result.first().<BigDecimal>getList(0))
-          .containsExactlyElementsOf(
-              Arrays.asList(
-                  new BigDecimal(storedType.endsWith(",0)") ? "3.00000000" : "2.50000000"), value));
-    } else {
-      assertThat(type).isEqualTo(SystemDecimal.TYPE);
-      assertThat(result.first().<BigDecimal>getAs(0)).isEqualTo(value);
-    }
+        data.select(decimal.transform(StoredDecimal::number).getValue().alias("d"));
+    assertThat(result.schema().apply("d").dataType()).isEqualTo(SystemDecimal.TYPE);
+    assertThat(result.first().<BigDecimal>getAs(0)).isEqualTo(new BigDecimal(expected));
   }
 }

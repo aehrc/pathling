@@ -152,7 +152,9 @@
   alone for stored data, so logging them is free, and so is the check of the stored schema that #2884 adds.
   NDJSON, bundle and XML reads with a defined schema run no inference, so the content they drop
   could be found only by per-row work; they do not look for it, and so do not fail on content a
-  read without a schema would fail on.
+  read without a schema would fail on. _Superseded in part 2026-12-10_: a batch read with a defined
+  schema now infers and checks its input, and fails where a read without one fails (#2884 FR-008);
+  only a stream runs no inference.
 - **Alternatives considered**: `MergeCast.project` uses the Catalyst API and lives in `encoders`.
   `spark.read.schema()` on Parquet (the current `parquetWithSchemas`) cannot reorder nested
   structs or drop nested fields reliably, and does not apply to Delta tables or datasets.

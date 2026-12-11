@@ -25,10 +25,10 @@ import org.apache.spark.sql.types.DataType;
 /**
  * How the values of one FHIR primitive type are stored, and how they are returned to JSON.
  *
- * <p>A converter states the type it stores its values as, and the two conversions. The input is
- * assumed to conform, so a value is converted from whatever type inference gave its column, and
- * what a non-conformant value becomes is undefined, as ingest in {@code trust} leaves it (decision
- * 133's addendum of 2026-10-22).
+ * <p>A converter states the type it stores its values as, and the two conversions. The schema of
+ * the input has been checked against the definitions before a value reaches it (FR-003), so a value
+ * is converted from a type its primitive accepts. The conversion into the stored type is safe: a
+ * value it does not read becomes null, whatever {@code spark.sql.ansi.enabled} is set to (FR-010).
  */
 final class PrimitiveConverter {
 

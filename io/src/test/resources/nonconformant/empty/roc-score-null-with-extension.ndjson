@@ -1,0 +1,2 @@
+{"resourceType":"MolecularSequence","id":"m1","coordinateSystem":0,"quality":[{"type":"snp","roc":{"score":[null],"_score":[{"extension":[{"url":"http://example.org/note","valueString":"withheld"}]}]}}]}
+{"resourceType":"MolecularSequence","id":"m2","coordinateSystem":0,"quality":[{"type":"snp","roc":{"score":[null],"_score":[{"extension":[{"url":"http://example.org/note","valueString":"pending"}]}]}}]}

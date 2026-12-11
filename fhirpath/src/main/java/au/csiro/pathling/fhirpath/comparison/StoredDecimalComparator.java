@@ -21,7 +21,6 @@ import jakarta.annotation.Nonnull;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import org.apache.spark.sql.Column;
-import org.apache.spark.sql.functions;
 
 /**
  * The comparator of stored decimals, which are held as their text and numeric annotation (see
@@ -39,8 +38,7 @@ public final class StoredDecimalComparator implements ColumnComparator, ElementW
   private StoredDecimalComparator() {}
 
   /**
-   * Gets the singleton instance. The decimals without a value share one deduplication key, so that
-   * a deduplication keeps one of them, as it keeps one of every other primitive without a value.
+   * Gets the singleton instance.
    *
    * @return the instance
    */
@@ -79,9 +77,16 @@ public final class StoredDecimalComparator implements ColumnComparator, ElementW
     return NUMERIC.greaterThanOrEqual(StoredDecimal.number(left), StoredDecimal.number(right));
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * <p>A decimal is keyed by its number. One whose number is null, an invalid value, one the
+   * System.Decimal cannot hold or one without a value, compares as empty, so it has no key and is
+   * never a duplicate (R26).
+   */
   @Override
   @Nonnull
   public Optional<UnaryOperator<Column>> deduplicationKey() {
-    return Optional.of(decimal -> functions.struct(StoredDecimal.number(decimal)));
+    return Optional.of(StoredDecimal::number);
   }
 }

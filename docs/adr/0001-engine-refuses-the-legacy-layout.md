@@ -15,8 +15,7 @@ library API carries no legacy-layout surface.
 
 ## Considered options
 
-- **Route legacy-layout data through the engine for a while** (decision 101's
-  first option). Rejected: it keeps the normalisation branches, a second test
+- **Route legacy-layout data through the engine for a while.** Rejected: it keeps the normalisation branches, a second test
   dimension and a second CI run alive through M5 to M7, and makes them product
   code needing product-grade coverage. Since M5 to M7 release together, keeping
   the reader buys users nothing that the export tool does not.
@@ -36,11 +35,14 @@ library API carries no legacy-layout surface.
   actionable. Legacy-layout data that bypasses it (the per-source opt-out,
   `DatasetSource`, datasets built with `getFhirEncoders()`) is unsupported, and
   the engine fails loudly, once per schema, where a stored column's type
-  contradicts the PoF layout rather than answering from it. _Amended by
-  decision 132 (2026-10-15)_: the engine makes no such check. Data that bypasses
+  contradicts the PoF layout rather than answering from it. _Amended
+  2026-10-15_: the engine makes no such check. Data that bypasses
   detection is unsupported and the result is undefined; detection is made exact
   instead, by a versioned layout column
-  ([ADR-0006](0006-layout-identified-by-a-versioned-column.md)).
+  ([ADR-0006](0006-layout-identified-by-a-versioned-column.md)). _Amended
+  2026-12-02_: every stored source checks the stored schema against
+  the layout before reading, so data that bypasses detection is refused with an
+  error naming a field the definitions do not describe.
 - The before-and-after oracle the legacy-layout test arm provided is gone.
   Expected values are literals or come from the conformance suites.
 - The server's existing startup migration (additive schema drift against the

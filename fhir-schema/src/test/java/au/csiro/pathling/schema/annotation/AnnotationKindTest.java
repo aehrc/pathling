@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import au.csiro.pathling.schema.SchemaConfiguration;
 import au.csiro.pathling.schema.annotation.kinds.DateRangeKind;
 import au.csiro.pathling.schema.annotation.kinds.DecimalNumericKind;
+import au.csiro.pathling.schema.annotation.kinds.QuantityCanonicalKind;
 import java.util.ArrayList;
 import java.util.List;
 import org.apache.spark.sql.Column;
@@ -61,6 +62,16 @@ class AnnotationKindTest {
             IllegalArgumentException.class,
             () -> DecimalNumericKind.INSTANCE.compute(START_ANNOTATION, value));
     assertEquals("Not an annotation of DecimalNumericKind[__numeric]: __start", error.getMessage());
+  }
+
+  @Test
+  void theStoredTypeOfAFieldThatIsNotTheKindsIsRejected() {
+    for (final AnnotationKind kind :
+        List.of(
+            DecimalNumericKind.INSTANCE, DateRangeKind.INSTANCE, QuantityCanonicalKind.INSTANCE)) {
+      assertThrows(
+          IllegalArgumentException.class, () -> kind.getStoredType("__unknown"), kind.toString());
+    }
   }
 
   @Test

@@ -65,8 +65,7 @@ public class LowBoundaryForTime implements SqlFunction1<String, Timestamp> {
    * Calculates the low boundary timestamp for a FHIR time string.
    *
    * @param input the time string (e.g., @T12:00).
-   * @return the low boundary timestamp, or null if input is null
-   * @throws IllegalArgumentException if the time format is invalid
+   * @return the low boundary timestamp, or null if the input is null or is not a time
    */
   @Nullable
   @Override
@@ -77,7 +76,8 @@ public class LowBoundaryForTime implements SqlFunction1<String, Timestamp> {
     try {
       return Timestamp.from(FhirPathTime.parse(input).getLowerBoundary());
     } catch (final DateTimeParseException e) {
-      throw new IllegalArgumentException("Invalid time format: " + input, e);
+      // A text that is not a time has no boundary, and an invalid time compares as empty.
+      return null;
     }
   }
 }

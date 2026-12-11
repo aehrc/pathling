@@ -18,6 +18,7 @@
 package au.csiro.pathling.io;
 
 import au.csiro.pathling.definition.DefinitionContext;
+import au.csiro.pathling.definition.ResourceDefinition;
 import jakarta.annotation.Nonnull;
 
 /**
@@ -30,7 +31,7 @@ import jakarta.annotation.Nonnull;
  * runs a job to infer a schema, and again by the transform, so that it holds whatever route reaches
  * the layout.
  */
-final class StorableResourceType {
+public final class StorableResourceType {
 
   /** The resource type a bundle is, and which is never stored. */
   @Nonnull static final String BUNDLE = "Bundle";
@@ -42,14 +43,16 @@ final class StorableResourceType {
    *
    * @param definitions the definitions that say which resource types exist
    * @param resourceType the resource type to check
+   * @return the definition of the resource type
    * @throws IllegalArgumentException if the type is {@code Bundle} or is not a resource type
    */
-  static void require(
+  @Nonnull
+  public static ResourceDefinition require(
       @Nonnull final DefinitionContext definitions, @Nonnull final String resourceType) {
     if (BUNDLE.equals(resourceType)) {
       throw new IllegalArgumentException("A bundle is never stored as a resource type");
     }
     // The definitions refuse a name they do not describe as a resource type.
-    definitions.findResourceDefinition(resourceType);
+    return definitions.findResourceDefinition(resourceType);
   }
 }

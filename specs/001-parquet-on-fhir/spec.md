@@ -292,14 +292,17 @@ the legacy encoder, re-import the result, and compare it with the source data.
 - A decimal exceeding a double's precision: computed at the documented cap
   (FR-035). How it is stored is OQ-1.
 - A FHIR element whose JSON type contradicts the definitions: not conformant
-  input, so what is stored is undefined and nothing is reported (FR-063).
+  input, so the schema check fails its resource type where the value decides
+  the type inferred for the batch; in a batch where it is hidden by the type
+  the other rows give the field, it is read as that type (FR-063; spec 2884,
+  FR-022).
 - A resource carrying `contained` resources: dropped silently, never
   represented (FR-006).
 - A structure whose every field is null, or an array whose every element is
   null, in a given row: not written as `{}` or `[null]` (FR-019).
 - An array of arrays where a repeating element is declared, such as
-  `"given":[["a","b"]]`: not conformant input, so the outcome is undefined and
-  nothing is reported (FR-063).
+  `"given":[["a","b"]]`: not conformant input, handled as FR-063 says, and
+  nothing is reported.
 - A source key named like one of the layout's annotations, such as `__start`
   in `_birthDate`, or like the layout column, `__layout_v1`: neither is
   read from the source, so the key is undescribed content, and is not reported
@@ -454,15 +457,28 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
   holds only nulls beside a metadata group is omitted all the same, as the
   source of a primitive carried only as `_x` had no `x` (ticket 17).
   _(Subject to OQ-1.)_
-- **FR-063**: Ingest and the engine run in `trust` (decision 133's addendum of
-  2026-10-22). Ingest assumes its input is conformant and checks nothing: its
-  behaviour on non-conformant content is undefined, and it may fail the read,
-  produce a null or store a wrong value. Malformed JSON or XML fails the read. The engine's behaviour
-  on non-conformant stored content is undefined too, and may be an error or a
-  silently wrong answer. Until OQ-1 is answered, the losses its interim answer
-  lists are an exception (decision 134). The modes beyond `trust`, and what
-  they report, are for the follow-up issue on non-conformant data, raised by
-  ticket 26.
+- **FR-063**: Ingest and the engine have one behaviour on non-conformant
+  content, with no modes, as
+  [spec 2884](../2884-schema-check-invalid-as-empty/spec.md) specifies
+  (rewritten from `trust`, decision 133's addendum of 2026-10-22). Conformant
+  data at levels 1 to 4 gives correct results apart from FR-016's exceptions.
+  Before any row of a resource type is stored or queried, the schema it is read
+  with, inferred, defined or stored, is checked against the definitions, and a
+  schema that does not comply fails that resource type with an error naming the
+  resource type, the path and the types expected and found. A batch read with a
+  defined schema checks its input as a read without one does. Malformed JSON or
+  XML fails the read. No value fails ingest, and no value ever fails the engine
+  (amended 2026-12-10 by spec 2884's FR-008 and FR-009; formerly a read with a
+  defined schema failed fast, and JSON `""` beside numeric or boolean content
+  failed a read while it ran, R36): an invalid value of a
+  parsed-text type is an element that is empty wherever it is converted to a
+  System type, and a native value its Spark type cannot hold is absent. Nothing
+  is reported and nothing is validated. FR-016's exception 3 stays: the ingest
+  option that stores primitive metadata decides whether ids and extensions are
+  kept, and with them whether a null value they back is an item, so it can
+  change positions in an array (spec 2884, FR-013, FR-020). Until OQ-1 is
+  answered, the losses its interim answer lists are an exception
+  (decision 134).
 
 ### Annotations
 
@@ -616,8 +632,9 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
 - **FR-046**: The engine MUST read only the PoF layout. Legacy-layout data MUST
   NOT be readable as though it were the PoF layout.
 - **FR-053**: _Withdrawn by decision 132._ The engine makes no check for the
-  legacy layout beyond detection (FR-037 to FR-040). Data that bypasses
-  detection is unsupported, and the result of evaluating over it is undefined.
+  legacy layout beyond detection (FR-037 to FR-040). _Amended by spec 2884_:
+  data that bypasses detection is refused by the stored schema check, which
+  names a field the definitions do not describe (spec 2884, FR-007, R30).
 - **FR-064**: A legacy export MUST convert a legacy-layout Parquet or Delta table
   to FHIR NDJSON, as a reusable component and as a command-line tool, outside
   `library-runtime` and the language bindings. Its losses MUST be documented.

@@ -466,8 +466,10 @@ class DefinedSchemaLogicTest {
                   IllegalArgumentException.class,
                   () -> logic.canonicalSchema("Patient", schema),
                   schema.simpleString());
-          assertTrue(error.getMessage().contains("Patient"), error.getMessage());
-          assertTrue(error.getMessage().contains(path + " more than once"), error.getMessage());
+          final String name = path.substring(path.lastIndexOf('.') + 1);
+          assertEquals(
+              "Patient: " + path + ": expected one field named " + name + ", found more than one",
+              error.getMessage());
         });
   }
 
@@ -493,6 +495,58 @@ class DefinedSchemaLogicTest {
           assertTrue(error.getMessage().contains("Patient"), error.getMessage());
           assertTrue(error.getMessage().contains(path), error.getMessage());
         });
+  }
+
+  /**
+   * A defined schema that does not comply with the layout is refused by the observed shape and the
+   * layout schema, which every defined read reaches, with no Spark job (#2884's T008, US1 scenario
+   * 9, FR-007). That its annotation fields are not refused is tested by {@link
+   * #skipsAnnotationFields} and {@link #acceptsAnnotationFieldsTheDefinitionsDoNotDescribe}.
+   */
+  @Test
+  void refusesSchemaThatDoesNotComplyWithTheLayoutWithoutRunningAJob() throws TimeoutException {
+    // A field the definitions do not describe at the top level and nested, a primitive of another
+    // type than the layout stores it at, and a cardinality that contradicts the definitions both
+    // ways.
+    final Map<String, String> messagesByDdl =
+        Map.of(
+            "resourceType STRING, foo STRING",
+            "Patient: foo: expected no field (not described by the definitions), found string",
+            "resourceType STRING, name ARRAY<STRUCT<nickname: STRING>>",
+            "Patient: name.nickname: expected no field (not described by the definitions), found"
+                + " string",
+            "resourceType STRING, multipleBirthInteger BIGINT",
+            "Patient: multipleBirthInteger: expected integer (stored as int), found bigint",
+            "resourceType STRING, name STRUCT<family: STRING>",
+            "Patient: name: expected an array of HumanName, found a structure",
+            "resourceType STRING, gender ARRAY<STRING>",
+            "Patient: gender: expected code, found an array of string");
+    final DefinedSchemaLogic logic = logic();
+    for (final Map.Entry<String, String> entry : messagesByDdl.entrySet()) {
+      final StructType schema = StructType.fromDDL(entry.getKey());
+      final List<String> messages = new ArrayList<>();
+
+      final int jobs =
+          JobCountingListener.jobsRunBy(
+              TransformFixtures.spark().sparkContext(),
+              () -> {
+                messages.add(
+                    assertThrows(
+                            NonConformantSchemaException.class,
+                            () -> logic.observedShape("Patient", schema),
+                            entry.getKey())
+                        .getMessage());
+                messages.add(
+                    assertThrows(
+                            NonConformantSchemaException.class,
+                            () -> logic.layoutSchema("Patient", schema),
+                            entry.getKey())
+                        .getMessage());
+              });
+
+      assertEquals(List.of(entry.getValue(), entry.getValue()), messages, entry.getKey());
+      assertEquals(0, jobs, entry.getKey());
+    }
   }
 
   @Test

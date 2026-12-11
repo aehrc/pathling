@@ -73,8 +73,10 @@ import org.springframework.beans.factory.annotation.Autowired;
  *
  * <p>The annotated data is made to disagree with its text (see {@link #disagreeing}), so that each
  * operation that reads an annotation gives one result over unannotated data, where the annotation
- * is computed from the text, and another over annotated data, where the stored one is read. Where
- * only the value is output, the output is the stored value on both, and no annotation is computed.
+ * is computed from the text, and another over annotated data, where the stored one is read. A date
+ * that is only output computes its range over unannotated data, to leave out an invalid value
+ * (FR-017a), and reads the stored one over annotated data. Where only a quantity's code is output,
+ * the output is the stored value on both, and no annotation is computed.
  */
 @SpringBootUnitTest
 @TestInstance(Lifecycle.PER_CLASS)
@@ -254,7 +256,7 @@ class AnnotationLevelsTest {
   }
 
   @Nonnull
-  Stream<Arguments> outputs() {
+  Stream<Arguments> dateOutputs() {
     return Stream.of(
         arguments("Observation", "effectiveDateTime", List.of("o1=[2020-03]", "o2=[2018-01-01]")),
         arguments(
@@ -268,7 +270,27 @@ class AnnotationLevelsTest {
         arguments(
             "MedicationRequest",
             "dosageInstruction.timing.event",
-            List.of("m1=[2020-01-01, 2020-02, 2017]", "m2=[2016-05-05T10:00:00Z]")),
+            List.of("m1=[2020-01-01, 2020-02, 2017]", "m2=[2016-05-05T10:00:00Z]")));
+  }
+
+  @ParameterizedTest(name = "{1}")
+  @MethodSource("dateOutputs")
+  void anOutputDateComputesItsRangeOnlyOverUnannotatedData(
+      @Nonnull final String resourceType,
+      @Nonnull final String expression,
+      @Nonnull final List<String> expected) {
+    final Dataset<Row> overRead = view(read, resourceType, expression);
+    final Dataset<Row> overAnnotated = view(annotated, resourceType, expression);
+    assertThat(viewRows(overRead)).containsExactlyInAnyOrderElementsOf(expected);
+    assertThat(viewRows(overAnnotated)).containsExactlyInAnyOrderElementsOf(expected);
+    // The range decides whether the date is valid, so it is computed where it is not stored.
+    assertThat(plan(overRead)).containsAnyOf("date_start", "date_end");
+    assertThat(plan(overAnnotated)).doesNotContain(COMPUTATIONS).doesNotContain("try_cast(");
+  }
+
+  @Nonnull
+  Stream<Arguments> quantityCodeOutputs() {
+    return Stream.of(
         arguments("Observation", "valueQuantity.code", List.of("o1=[g]", "o2=[g]")),
         arguments(
             "Observation", "component.value.ofType(Quantity).code", List.of("o1=[g, mg]", "o2=[]")),
@@ -279,18 +301,18 @@ class AnnotationLevelsTest {
   }
 
   @ParameterizedTest(name = "{1}")
-  @MethodSource("outputs")
+  @MethodSource("quantityCodeOutputs")
   void aValueThatIsOnlyOutputComputesNothing(
       @Nonnull final String resourceType,
       @Nonnull final String expression,
       @Nonnull final List<String> expected) {
     final Dataset<Row> overRead = view(read, resourceType, expression);
     final Dataset<Row> overAnnotated = view(annotated, resourceType, expression);
-    // The output is the stored text on both, which the disagreeing bounds do not change.
+    // The output is the stored text on both, which the disagreeing annotations do not change.
     assertThat(viewRows(overRead)).containsExactlyInAnyOrderElementsOf(expected);
     assertThat(viewRows(overAnnotated)).containsExactlyInAnyOrderElementsOf(expected);
     assertThat(plan(overRead)).doesNotContain(COMPUTATIONS);
-    assertThat(plan(overAnnotated)).doesNotContain(COMPUTATIONS);
+    assertThat(plan(overAnnotated)).doesNotContain(COMPUTATIONS).doesNotContain("try_cast(");
   }
 
   @Nonnull
@@ -300,19 +322,19 @@ class AnnotationLevelsTest {
             "Observation",
             "valueQuantity.value",
             List.of("o1=[10]", "o2=[1]"),
-            List.of("o1=[-10]", "o2=[-1]")),
+            List.of("o1=[10]", "o2=[1]")),
         arguments(
             "Observation",
             "component.value.ofType(Quantity).value",
             List.of("o1=[9, 2000]", "o2=[]"),
-            List.of("o1=[-9, -2000]", "o2=[]")));
+            List.of("o1=[9, 2000]", "o2=[]")));
   }
 
   /**
-   * A decimal is the one exception: traversal tests whether its number decodes, because a decimal
-   * the engine's System.Decimal cannot hold is absent (design §3.1 of `annotations-by-example.md`,
-   * ticket 50), and a view outputs its number until ticket 16. Over annotated data the stored
-   * number is output, and over unannotated data the text is decoded.
+   * A view outputs a decimal as its stored text (R28), and leaves it out where it has no System
+   * value (FR-017a, R29), so its number is still needed: decoded from the text over unannotated
+   * data, and read from the stored annotation over annotated data. The disagreeing annotations are
+   * not null, so the output is the stored text on both.
    */
   @ParameterizedTest(name = "{1}")
   @MethodSource("decimalOutputs")

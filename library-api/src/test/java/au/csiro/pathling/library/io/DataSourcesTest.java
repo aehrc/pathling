@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.withSettings;
 
+import au.csiro.pathling.encoders.AnsiTestSupport;
 import au.csiro.pathling.encoders.FhirEncoders;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
@@ -93,14 +94,15 @@ class DataSourcesTest {
     final Path warehouseLocation = temporaryDirectory.resolve("spark-warehouse");
     final Path metastoreLocation = temporaryDirectory.resolve("metastore_db");
     spark =
-        TestHelpers.sparkBuilder()
-            .config("spark.sql.catalogImplementation", "hive")
-            .config("spark.sql.warehouse.dir", warehouseLocation.toString())
-            .config(
-                "javax.jdo.option.ConnectionURL",
-                "jdbc:derby:" + metastoreLocation + ";create=true")
-            .config("spark.ui.enabled", "false")
-            .getOrCreate();
+        AnsiTestSupport.configureAnsiMode(
+            TestHelpers.sparkBuilder()
+                .config("spark.sql.catalogImplementation", "hive")
+                .config("spark.sql.warehouse.dir", warehouseLocation.toString())
+                .config(
+                    "javax.jdo.option.ConnectionURL",
+                    "jdbc:derby:" + metastoreLocation + ";create=true")
+                .config("spark.ui.enabled", "false")
+                .getOrCreate());
 
     // Create the test schema.
     spark.sql("CREATE DATABASE IF NOT EXISTS test");

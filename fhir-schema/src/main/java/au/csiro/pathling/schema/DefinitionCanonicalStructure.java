@@ -30,7 +30,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
 
 /**
  * The canonical structure of the stored layout, taken from the FHIR definitions.
@@ -204,8 +203,25 @@ public final class DefinitionCanonicalStructure implements CanonicalStructure {
   }
 
   /**
+   * Returns whether the definitions describe an element at this node that the layout leaves out:
+   * {@code contained} at a resource, and an element the definitions give no type, such as one
+   * declared as the abstract {@code Resource}.
+   *
+   * @param name the name of the element
+   * @return true where the definitions describe the element and the layout leaves it out
+   */
+  public boolean omits(@Nonnull final String name) {
+    return entry(name).isEmpty()
+        && node.getChildElement(name)
+            .filter(ElementDefinition.class::isInstance)
+            .map(ElementDefinition.class::cast)
+            .filter(this::isOmitted)
+            .isPresent();
+  }
+
+  /**
    * Returns the structure beneath an element entry, which is empty where the element is a primitive
-   * and therefore has no structure.
+   * or typed as null, and therefore has no structure.
    *
    * @param entry the entry to descend into
    * @return the structure beneath it
@@ -214,7 +230,7 @@ public final class DefinitionCanonicalStructure implements CanonicalStructure {
   public Optional<DefinitionCanonicalStructure> elementStructure(@Nonnull final LayoutEntry entry) {
     return entry
         .getElement()
-        .filter(unused -> entry.primitiveType().isEmpty())
+        .filter(element -> element.getFhirType().filter(PrimitiveTypes::isStructure).isPresent())
         .map(element -> of(element, false, memo));
   }
 
@@ -296,20 +312,23 @@ public final class DefinitionCanonicalStructure implements CanonicalStructure {
 
   private void addElement(
       @Nonnull final List<LayoutEntry> result, @Nonnull final ElementDefinition element) {
+    if (isOmitted(element)) {
+      return;
+    }
     final String name = element.getElementName();
-    if (resource && LayoutFields.CONTAINED.equals(name)) {
-      // Contained resources are not represented in this layout.
-      return;
-    }
-    final Optional<FHIRDefinedType> type = element.getFhirType();
-    if (type.isEmpty()) {
-      // An element the definitions do not give a type cannot be represented.
-      return;
-    }
     result.add(LayoutEntry.element(name, element));
-    if (PrimitiveTypes.isPrimitive(type.orElseThrow())) {
+    if (PrimitiveTypes.isPrimitive(element.getFhirType().orElseThrow())) {
       result.add(LayoutEntry.metadataGroup(LayoutFields.metadataGroupName(name), element));
     }
+  }
+
+  /**
+   * Returns whether the layout leaves an element out: contained resources are not represented in
+   * this layout, and an element the definitions do not give a type cannot be.
+   */
+  private boolean isOmitted(@Nonnull final ElementDefinition element) {
+    return (resource && LayoutFields.CONTAINED.equals(element.getElementName()))
+        || element.getFhirType().isEmpty();
   }
 
   /**

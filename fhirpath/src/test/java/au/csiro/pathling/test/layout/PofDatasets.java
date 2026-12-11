@@ -142,13 +142,34 @@ public final class PofDatasets {
       @Nonnull final FhirContext fhirContext,
       @Nonnull final String resourceType,
       @Nonnull final List<String> json) {
-    TestSchemaMode.active();
     // The ids and extensions of primitives are stored, so that the engine reads them as it does
     // wherever they were stored (decision 154).
+    return fromJson(spark, fhirContext, resourceType, json, true);
+  }
+
+  /**
+   * Returns a dataset of resources given as FHIR JSON documents, in the Parquet on FHIR layout,
+   * with the ids and extensions of primitives stored or left out.
+   *
+   * @param spark the Spark session
+   * @param fhirContext the FHIR context the resources belong to
+   * @param resourceType the type of every resource
+   * @param json the resources, one FHIR JSON document each
+   * @param storePrimitiveMetadata whether the ids and extensions of primitives are stored
+   * @return the resources, in the Parquet on FHIR layout
+   */
+  @Nonnull
+  public static Dataset<Row> fromJson(
+      @Nonnull final SparkSession spark,
+      @Nonnull final FhirContext fhirContext,
+      @Nonnull final String resourceType,
+      @Nonnull final List<String> json,
+      final boolean storePrimitiveMetadata) {
+    TestSchemaMode.active();
     return FhirReader.of(
             spark,
             FhirDefinitionContext.of(fhirContext),
-            SchemaConfiguration.builder().storePrimitiveMetadata(true).build())
+            SchemaConfiguration.builder().storePrimitiveMetadata(storePrimitiveMetadata).build())
         .json()
         .read(resourceType, spark.createDataset(json, Encoders.STRING()));
   }

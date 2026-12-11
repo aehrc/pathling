@@ -88,10 +88,7 @@ class DecimalCollectionTest {
 
   private static final Parser PARSER = new Parser();
 
-  /** A type wider than the annotation's, at which a numeric annotation may have been stored. */
-  private static final DecimalType WIDER = DataTypes.createDecimalType(38, 10);
-
-  /** The type at which an earlier version of the layout stored the numeric annotation. */
+  /** The type at which pre-release builds stored the numeric annotation. */
   private static final DecimalType LEGACY = DataTypes.createDecimalType(38, 6);
 
   private static final List<String> LOCATIONS =
@@ -206,7 +203,7 @@ class DecimalCollectionTest {
             "Location",
             "position.latitude / 3",
             List.of("l1=0.50000000", "l2=3.16666700", "l3=0.04115200")),
-        // Rendering as a string: a stored decimal gives its stored text (decision 147).
+        // Rendering as a string: a stored decimal renders its System.Decimal number (R25).
         arguments(
             "Location",
             "position.latitude.toString()",
@@ -263,60 +260,48 @@ class DecimalCollectionTest {
   }
 
   @Nonnull
-  Stream<Arguments> widerAnnotationCases() {
-    return Stream.of(WIDER, LEGACY)
-        .flatMap(
-            type ->
-                Stream.of(
-                    arguments(
-                        type,
-                        "Location",
-                        "position.latitude",
-                        // An annotation stored at six places has lost the seventh digit.
-                        List.of(
-                            "l1=1.50000000",
-                            "l2=9.50000000",
-                            type.equals(LEGACY) ? "l3=0.12345700" : "l3=0.12345670")),
-                    arguments(
-                        type,
-                        "RiskAssessment",
-                        "prediction.probability.ofType(decimal).first()",
-                        List.of("r1=0.25000000", "r2=0.50000000")),
-                    arguments(
-                        type,
-                        "ChargeItem",
-                        "factorOverride",
-                        List.of("c1=12345678901234567890.00000000", "c2=3.00000000"))));
+  Stream<Arguments> legacyAnnotationCases() {
+    return Stream.of(
+        arguments(
+            "Location",
+            "position.latitude",
+            // An annotation stored at six places has lost the seventh digit.
+            List.of("l1=1.50000000", "l2=9.50000000", "l3=0.12345700")),
+        arguments(
+            "RiskAssessment",
+            "prediction.probability.ofType(decimal).first()",
+            List.of("r1=0.25000000", "r2=0.50000000")),
+        arguments(
+            "ChargeItem",
+            "factorOverride",
+            List.of("c1=12345678901234567890.00000000", "c2=3.00000000")));
   }
 
   /**
-   * A numeric annotation stored at a type other than the annotation's, wider or as an earlier
-   * version of the layout stored it, is decoded to the engine's System.Decimal, so the decimal has
-   * the type and value it would have had from the text.
+   * A numeric annotation stored at {@code DECIMAL(38,6)}, as pre-release builds stored it, is
+   * widened to the engine's System.Decimal, so the decimal has the type and value it would have had
+   * from the annotation those builds computed (R35).
    */
-  @ParameterizedTest(name = "{2} at {0}")
-  @MethodSource("widerAnnotationCases")
-  void anAnnotationStoredAtAnotherTypeIsDecodedToSystemDecimal(
-      @Nonnull final DecimalType type,
+  @ParameterizedTest(name = "{1}")
+  @MethodSource("legacyAnnotationCases")
+  void anAnnotationStoredAtTheLegacyTypeIsWidenedToSystemDecimal(
       @Nonnull final String resourceType,
       @Nonnull final String expression,
       @Nonnull final List<String> expected) {
-    final Dataset<Row> wider = withAnnotationAt(type, resourceType, annotated.get(resourceType));
-    assertThat(wider.schema().simpleString()).contains("__numeric:" + type.simpleString());
+    final Dataset<Row> legacy = withLegacyAnnotation(resourceType, annotated.get(resourceType));
+    assertThat(legacy.schema().simpleString()).contains("__numeric:" + LEGACY.simpleString());
 
-    assertThat(select(wider, resourceType, expression).schema().apply("x").dataType())
+    assertThat(select(legacy, resourceType, expression).schema().apply("x").dataType())
         .isIn(SystemDecimal.TYPE, DataTypes.createArrayType(SystemDecimal.TYPE));
-    assertThat(evaluate(wider, resourceType, expression))
+    assertThat(evaluate(legacy, resourceType, expression))
         .containsExactlyInAnyOrderElementsOf(expected);
   }
 
-  /** Stores each numeric annotation of a fixture at a type rather than as encoded. */
+  /** Stores each numeric annotation of a fixture at {@link #LEGACY} rather than as encoded. */
   @Nonnull
-  private Dataset<Row> withAnnotationAt(
-      @Nonnull final DecimalType type,
-      @Nonnull final String resourceType,
-      @Nonnull final Dataset<Row> resources) {
-    final Dataset<Row> wider =
+  private Dataset<Row> withLegacyAnnotation(
+      @Nonnull final String resourceType, @Nonnull final Dataset<Row> resources) {
+    final Dataset<Row> legacy =
         switch (resourceType) {
           case "Location" ->
               resources.withColumn(
@@ -325,7 +310,7 @@ class DecimalCollectionTest {
                       .col("position")
                       .withField(
                           "_latitude.__numeric",
-                          functions.col("position._latitude.__numeric").cast(type)));
+                          functions.col("position._latitude.__numeric").cast(LEGACY)));
           case "RiskAssessment" ->
               resources.withColumn(
                   "prediction",
@@ -334,18 +319,19 @@ class DecimalCollectionTest {
                       p ->
                           p.withField(
                               "_probabilityDecimal.__numeric",
-                              p.getField("_probabilityDecimal").getField("__numeric").cast(type))));
+                              p.getField("_probabilityDecimal")
+                                  .getField("__numeric")
+                                  .cast(LEGACY))));
           default ->
               resources.withColumn(
                   "_factorOverride",
                   functions
                       .col("_factorOverride")
                       .withField(
-                          "__numeric", functions.col("_factorOverride.__numeric").cast(type)));
+                          "__numeric", functions.col("_factorOverride.__numeric").cast(LEGACY)));
         };
-    final String directory =
-        tempDir.resolve("annotation-at-" + type.scale() + "-" + resourceType).toString();
-    wider.write().parquet(directory);
+    final String directory = tempDir.resolve("legacy-annotation-" + resourceType).toString();
+    legacy.write().parquet(directory);
     return spark.read().parquet(directory);
   }
 
@@ -470,11 +456,11 @@ class DecimalCollectionTest {
 
     for (final Map<String, Dataset<Row>> unannotated : List.of(datasets, disabled)) {
       final Dataset<Row> lexical = select(unannotated.get(resourceType), resourceType, expression);
-      // The text is decoded once: annotated, then narrowed to System.Decimal, so the casts are
-      // nested two deep and no deeper.
+      // The text is decoded once: reading the computed annotation as System.Decimal, its own type,
+      // leaves it as it is.
       assertThat(lexical.queryExecution().optimizedPlan().expressions().mkString(","))
           .containsPattern(decodeText)
-          .doesNotContain("try_cast(try_cast(try_cast(");
+          .doesNotContain("try_cast(try_cast(");
       assertThat(readSchema(lexical)).doesNotContain("_" + element);
     }
   }

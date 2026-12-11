@@ -19,6 +19,7 @@ package au.csiro.pathling.io;
 
 import au.csiro.pathling.definition.DefinitionContext;
 import au.csiro.pathling.definition.fhir.FhirDefinitionContext;
+import au.csiro.pathling.encoders.AnsiTestSupport;
 import au.csiro.pathling.schema.SchemaConfiguration;
 import ca.uhn.fhir.context.FhirContext;
 import jakarta.annotation.Nonnull;
@@ -64,6 +65,9 @@ final class TransformFixtures {
               // builds write them (decision 138), so that the fixtures match the production layout.
               .config(TimestampStorage.OUTPUT_TIMESTAMP_TYPE, TimestampStorage.TIMESTAMP_MICROS)
               .getOrCreate();
+      // The suite also runs with ANSI mode off, selected by the property that the fhirpath
+      // harness reads, so that no conversion can depend on the setting.
+      AnsiTestSupport.configureAnsiMode(session);
     }
     return session;
   }

@@ -5,3 +5,8 @@ terminology/src/test/resources/fhir-import/corrupt-concepts.json
 
 # Delta transaction logs are newline-delimited JSON written by Delta Lake.
 **/_delta_log/
+
+# The fhirpath.js conformance suite is vendored from HL7 and kept byte-for-byte as
+# received; it is altered only through the exclusions in its config.yaml.
+fhirpath/src/test/resources/fhirpath-js/cases/
+fhirpath/src/test/resources/fhirpath-js/resources/

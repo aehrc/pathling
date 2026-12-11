@@ -18,6 +18,7 @@
 package au.csiro.pathling.io;
 
 import au.csiro.pathling.definition.DefinitionContext;
+import au.csiro.pathling.definition.ResourceDefinition;
 import au.csiro.pathling.schema.DefinitionCanonicalStructure;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
@@ -29,6 +30,7 @@ import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
+import org.apache.spark.sql.api.java.UDF1;
 import org.apache.spark.sql.api.java.UDF2;
 import org.apache.spark.sql.expressions.UserDefinedFunction;
 import org.apache.spark.sql.functions;
@@ -47,14 +49,22 @@ import org.apache.spark.sql.types.StructType;
  * as JSON's are with Spark's JSON inference. Cardinality and types come from the definitions, so a
  * repeating element that occurs once is stored as an array.
  *
- * <p>Ingest is in {@code trust} (owner, 2026-10-22): what does not conform is not checked, and what
- * is not stored is left out without a finding. A narrative is held to L2: written back out, it
- * parses to the same XHTML as the source. It is taken from the document by a streaming parse rather
- * than by Spark, which cannot tell markup from escaped text. The read fails, naming the document,
- * only where carrying on would be unsafe or would leave what the data is ambiguous: text after the
- * root or a second root, a document type declaration, and a root outside the FHIR namespace. A
- * document in the FHIR namespace under a prefix is read, and an element in another namespace,
- * outside a narrative, is left out rather than read as FHIR.
+ * <p>The schema Spark's XML inference gives is checked for structure before any row is stored, and
+ * the read fails where a singular element occurs more than once, or where text stands at a path the
+ * definitions give a complex type (FR-005, R33). An element or an attribute the definitions do not
+ * describe is dropped, with one warning for the read naming every path dropped (FR-006, R40). FHIR
+ * names are case-sensitive, so a name that matches a defined one only when case is ignored, such as
+ * {@code Gender}, is such an element, and it is taken out of each document before Spark's parse,
+ * which would otherwise match it to the defined name in a case-insensitive session. Beyond that, no
+ * value fails the read: every value is text, converted with a safe cast, so a value its stored type
+ * cannot read is absent and an invalid value of a parsed-text type is stored as received (FR-010,
+ * FR-012), and what is not stored is left out without a finding (FR-018). A narrative is held to
+ * L2: written back out, it parses to the same XHTML as the source. It is taken from the document by
+ * a streaming parse rather than by Spark, which cannot tell markup from escaped text. The read
+ * fails, naming the document, only where carrying on would be unsafe or would leave what the data
+ * is ambiguous: text after the root or a second root, a document type declaration, and a root
+ * outside the FHIR namespace. A document in the FHIR namespace under a prefix is read, and an
+ * element in another namespace, outside a narrative, is left out rather than read as FHIR.
  */
 public final class FhirXmlReader implements FhirFormatReader {
 
@@ -125,6 +135,8 @@ public final class FhirXmlReader implements FhirFormatReader {
    * @param path the path to read from, which may name a file or a directory
    * @return the resources of that type, in this layout
    * @throws IllegalArgumentException if the type is {@code Bundle} or is not a resource type
+   * @throws NonConformantSchemaException if the schema inferred from the files does not comply with
+   *     the definitions
    */
   @Nonnull
   public Dataset<Row> read(@Nonnull final String resourceType, @Nonnull final String path) {
@@ -143,6 +155,7 @@ public final class FhirXmlReader implements FhirFormatReader {
       @Nonnull final String resourceType,
       @Nonnull final String path,
       @Nonnull final StructType schema) {
+    transformer.requireStorable(resourceType);
     return read(resourceType, spark.read().textFile(path), schema);
   }
 
@@ -159,15 +172,19 @@ public final class FhirXmlReader implements FhirFormatReader {
   @Nonnull
   public Dataset<Row> read(
       @Nonnull final String resourceType, @Nonnull final Dataset<String> documents) {
-    transformer.requireStorable(resourceType);
-    return inferredLayout(resourceType, prepared(resourceType, documents), null);
+    return inferredLayout(
+        transformer.requireStorable(resourceType),
+        resourceType,
+        prepared(resourceType, documents),
+        null);
   }
 
   /**
    * {@inheritDoc}
    *
    * <p>Documents are checked and left out as {@link #read(String, Dataset)} checks them and leaves
-   * them out, and each is parsed with the shape the schema gives, so nothing is inferred.
+   * them out, and each is parsed with the shape the schema gives, once a batch has passed the
+   * check.
    */
   @Override
   @Nonnull
@@ -189,8 +206,8 @@ public final class FhirXmlReader implements FhirFormatReader {
   @Nonnull
   public Dataset<Row> readBundles(
       @Nonnull final String resourceType, @Nonnull final Dataset<String> bundles) {
-    transformer.requireStorable(resourceType);
     return inferredLayout(
+        transformer.requireStorable(resourceType),
         resourceType,
         BundleResource.resources(bundles, SPLIT, resourceType),
         functions.col(BundleResource.REFERENCES_COLUMN));
@@ -200,7 +217,7 @@ public final class FhirXmlReader implements FhirFormatReader {
    * {@inheritDoc}
    *
    * <p>Each bundle is split as {@link #readBundles(String, Dataset)} splits it, and each resource
-   * is parsed with the shape the schema gives, so nothing is inferred.
+   * is parsed with the shape the schema gives, once a batch has passed the check.
    */
   @Override
   @Nonnull
@@ -227,28 +244,37 @@ public final class FhirXmlReader implements FhirFormatReader {
   }
 
   /**
-   * Stores documents of one type, prepared for Spark, with the shape inferred from them, resolving
-   * their references through the resolutions beside them where they came from a bundle.
+   * Stores documents of one type, prepared for Spark, with the shape inferred from them once it has
+   * passed the structural check, resolving their references through the resolutions beside them
+   * where they came from a bundle.
    */
   @Nonnull
   private Dataset<Row> inferredLayout(
+      @Nonnull final ResourceDefinition resource,
       @Nonnull final String resourceType,
       @Nonnull final Dataset<Row> documents,
       @Nullable final Column references) {
-    final StructType inferred =
-        documents
-            .sparkSession()
-            .read()
-            .options(INFER)
-            .option(ROW_TAG, resourceType)
-            .xml(documents.select(BundleResource.DOCUMENT_COLUMN).as(Encoders.STRING()))
-            .schema();
     final XmlIngestShape shape =
-        XmlIngestShape.of(
-            DefinitionCanonicalStructure.forResource(definitions, resourceType),
-            resourceType,
-            inferred);
+        XmlIngestShape.of(resource, resourceType, inferred(resourceType, documents));
     return toLayout(resourceType, documents, references, shape, transformer);
+  }
+
+  /** Infers the schema of documents of one type, prepared for Spark. */
+  @Nonnull
+  private static StructType inferred(
+      @Nonnull final String resourceType, @Nonnull final Dataset<Row> documents) {
+    return CaseSensitiveInference.infer(
+        documents.sparkSession(),
+        isolated ->
+            isolated
+                .read()
+                .options(INFER)
+                .option(ROW_TAG, resourceType)
+                .xml(
+                    CaseSensitiveInference.documentsIn(
+                        isolated,
+                        documents.select(BundleResource.DOCUMENT_COLUMN).as(Encoders.STRING())))
+                .schema());
   }
 
   /**
@@ -261,14 +287,30 @@ public final class FhirXmlReader implements FhirFormatReader {
       @Nonnull final Dataset<Row> documents,
       @Nullable final Column references,
       @Nonnull final StructType schema) {
+    final StructType observed = defined.observedShape(resourceType, schema);
+    // A batch is checked as a read without a schema checks it, before any row is stored, and the
+    // defined schema then gives the shape it is stored in. A stream cannot be inferred (ADR-0010).
+    if (!documents.isStreaming()) {
+      XmlIngestShape.of(
+          transformer.requireStorable(resourceType),
+          resourceType,
+          inferred(resourceType, documents));
+    }
     final XmlIngestShape shape =
         XmlIngestShape.ofObserved(
             DefinitionCanonicalStructure.forResource(definitions, resourceType),
             resourceType,
-            defined.observedShape(resourceType, schema));
+            observed);
     return Projection.project(
         toLayout(resourceType, documents, references, shape, defined.transformer()),
         defined.layoutSchema(resourceType, schema));
+  }
+
+  /** Returns the function that takes out of a document the case variants of a schema's names. */
+  @Nonnull
+  private static UserDefinedFunction withoutCaseVariants(@Nonnull final StructType parseSchema) {
+    final XmlCaseVariants variants = XmlCaseVariants.of(parseSchema);
+    return functions.udf((UDF1<String, String>) variants::apply, DataTypes.StringType);
   }
 
   /** Stores documents of one type, prepared for Spark, with a planned shape. */
@@ -281,11 +323,17 @@ public final class FhirXmlReader implements FhirFormatReader {
       @Nonnull final ResourceTransformer transformer) {
     final Column document = functions.col(BundleResource.DOCUMENT_COLUMN);
     final boolean parsing = shape.parseSchema().fields().length > 0;
-    // Each document is parsed once, in a projection of its own, and shaped from what it holds.
+    // Each document is parsed once, in a projection of its own, and shaped from what it holds. The
+    // case variants of the names parsed are taken out first, as Spark's parse could read them as
+    // the names themselves (R40).
     final Dataset<Row> parsed =
         parsing
             ? documents.withColumn(
-                BundleResource.PARSED, functions.from_xml(document, shape.parseSchema(), PARSE))
+                BundleResource.PARSED,
+                functions.from_xml(
+                    withoutCaseVariants(shape.parseSchema()).apply(document),
+                    shape.parseSchema(),
+                    PARSE))
             : documents;
     final Column shaped =
         shape.shape(parsing ? functions.col(BundleResource.PARSED) : null, document);

@@ -116,10 +116,23 @@ forms are equal.
 **Canonicalisation**:
 Reordering a schema's fields into canonical field order at every depth, without
 changing the name or type of any field it keeps. Fields the definitions do not
-describe are dropped, until #2925 gives them a place; a field whose type
-contradicts the definitions is refused; annotation fields are kept, in their
-canonical places. It needs only the schema and the definition set.
+describe are dropped, until #2925 gives them a place, where the schema check
+refuses them; a field whose type contradicts the definitions is refused;
+annotation fields are kept, in their canonical places. It needs only the schema
+and the definition set. Canonicalising a defined schema is how a user removes
+the fields the schema check would refuse.
 _Avoid_: normalisation
+
+**Schema check**:
+The comparison of the schema a resource type is read with against the schema
+the definitions derive, made from the two schemas alone when the type's dataset
+is built, so that a schema that does not comply fails that type before any row
+is stored or queried. A schema inferred from JSON must give each field a type
+that correctly encoded FHIR JSON gives it; one inferred from XML is checked for
+structure only; a defined or stored schema must give each primitive exactly its
+stored type, and fails on a field the definitions do not describe. It is not
+validation: values are not checked.
+_Avoid_: validation, schema validation
 
 **Finding**:
 A report of source content the layout does not store: content the definition

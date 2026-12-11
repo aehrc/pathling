@@ -15,7 +15,7 @@ before.
 
 This replaces a second line of defence inside the engine. The engine makes no
 check for the legacy layout beyond detection, and data that bypasses detection
-is unsupported (decision 132, amending
+is unsupported (amending
 [ADR-0001](0001-engine-refuses-the-legacy-layout.md)).
 
 ## Considered options
@@ -35,8 +35,8 @@ is unsupported (decision 132, amending
   of the format, which other producers would not write.
 - **A file beside the data.** Rejected: it does not exist for a catalog table
   or a single file, and is lost when files are copied.
-- **A check in the engine where a legacy-typed column is traversed** (the
-  withdrawn FR-053). Rejected: it keeps legacy-layout knowledge in the engine
+- **A check in the engine where a legacy-typed column is traversed**, once
+  proposed and withdrawn. Rejected: it keeps legacy-layout knowledge in the engine
   indefinitely, and cannot be complete, because the legacy layout's
   extensions are not distinguishable by type.
 

@@ -71,8 +71,8 @@ class FhirJsonWriterTest {
   @Test
   void writesADecimalToFilesAsTheNumberItReturns(@TempDir @Nonnull final Path directory)
       throws IOException {
-    // A decimal reaches the writer as a double and an integer as an integer, and a double's
-    // rendering is where two serialisers would most plausibly disagree.
+    // A decimal reaches the writer marked, to be unmarked from the written text, and an integer as
+    // an integer, so the file and the returned text must take a decimal through the same rewrite.
     final Path in = Files.createDirectories(directory.resolve("in"));
     final Dataset<Row> stored =
         TransformFixtures.reader()

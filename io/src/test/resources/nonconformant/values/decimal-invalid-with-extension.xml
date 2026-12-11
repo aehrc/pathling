@@ -1,0 +1,1 @@
+<Location xmlns="http://hl7.org/fhir"><id value="l1"/><position><longitude value="0"/><latitude value="abc"><extension url="http://example.org/note"><valueString value="n"/></extension></latitude></position></Location>

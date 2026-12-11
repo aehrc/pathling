@@ -38,6 +38,7 @@ import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.functions;
+import org.apache.spark.sql.types.DataTypes;
 import org.apache.spark.sql.types.StructType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -89,7 +90,13 @@ class AnnotatorTest {
       @Nonnull final AnnotationSwitch annotationSwitch,
       @Nonnull final List<String> fields,
       @Nonnull final UnaryOperator<Column> compute) {
-    return new AnnotationKind(annotationSwitch, fields) {
+    // The stubs compute text, so each field is stored as text.
+    final StructType stored =
+        DataTypes.createStructType(
+            fields.stream()
+                .map(field -> DataTypes.createStructField(field, DataTypes.StringType, true))
+                .toList());
+    return new AnnotationKind(annotationSwitch, stored) {
       @Override
       @Nonnull
       public Column compute(@Nonnull final String field, @Nonnull final Column value) {
@@ -215,6 +222,37 @@ class AnnotatorTest {
     assertEquals(
         List.of("2020<", "2021<"),
         annotated.selectExpr("effectiveTiming._event." + START).first().<String>getList(0));
+  }
+
+  /**
+   * FR-014: a repeating primitive is paired with its groups over the longer of the two, so a group
+   * beyond the last value is kept, with the annotations of a primitive without a value.
+   */
+  @Test
+  void pairsTheValuesWithTheGroupsOverTheLongerOfThem() {
+    final Dataset<Row> annotated =
+        annotate(
+            "Observation",
+            TransformFixtures.metadataReader()
+                .json()
+                .read(
+                    "Observation",
+                    TransformFixtures.spark()
+                        .createDataset(
+                            List.of(
+                                "{\"resourceType\":\"Observation\",\"id\":\"o1\","
+                                    + "\"status\":\"final\",\"code\":{\"text\":\"x\"},"
+                                    + "\"effectiveTiming\":{\"event\":[\"2020\"],"
+                                    + "\"_event\":[null,{\"id\":\"e1\"}]}}"),
+                            Encoders.STRING())),
+            SchemaConfiguration.builder().build());
+
+    final Row groups =
+        annotated
+            .selectExpr("effectiveTiming._event.id", "effectiveTiming._event." + START)
+            .first();
+    assertEquals(Arrays.asList(null, "e1"), groups.getList(0));
+    assertEquals(Arrays.asList("2020<", null), groups.getList(1));
   }
 
   @Test

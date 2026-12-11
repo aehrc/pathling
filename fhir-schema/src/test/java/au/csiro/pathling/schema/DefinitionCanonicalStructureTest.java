@@ -480,4 +480,23 @@ class DefinitionCanonicalStructureTest {
     assertTrue(order.containsAll(List.of("resourceType", "s", "_s")));
     assertFalse(order.contains("_emptycoll"));
   }
+
+  /**
+   * An element typed as null has no structure, so the search for the extension element that a
+   * metadata group takes its shape from passes over it (R23).
+   */
+  @Test
+  void givesAMetadataGroupBesideAnElementTypedAsNull() {
+    final DefinitionCanonicalStructure structure =
+        DefinitionCanonicalStructure.forResource(
+            DefaultDefinitionContext.of(
+                DefaultResourceDefinition.of(
+                    DefaultResourceTag.of("Test"),
+                    DefaultPrimitiveDefinition.of("emptycoll", FHIRDefinedType.NULL, -1),
+                    DefaultPrimitiveDefinition.single("s", FHIRDefinedType.STRING))),
+            "Test");
+
+    assertTrue(structure.elementStructure(structure.entry("emptycoll").orElseThrow()).isEmpty());
+    assertTrue(structure.metadataGroup("_s").isPresent());
+  }
 }

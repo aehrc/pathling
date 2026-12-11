@@ -19,25 +19,30 @@ package au.csiro.pathling.io;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import au.csiro.pathling.schema.SchemaConfiguration;
+import au.csiro.pathling.test.JobCountingListener;
 import jakarta.annotation.Nonnull;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.TimeoutException;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.types.StructType;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests reads with a schema defined up front, for each way resources are read: JSON files, JSON
- * documents, JSON bundles, XML documents and XML bundles (T008).
+ * documents, JSON bundles, XML documents and XML bundles (T008), and their refusal of a schema that
+ * does not comply with the layout (#2884's T008, US1 scenario 9).
  */
 class DefinedSchemaReadTest {
 
@@ -378,5 +383,59 @@ class DefinedSchemaReadTest {
     final Row row = result.collectAsList().get(0);
     assertEquals("p3", row.getAs("id"));
     assertNull(row.getAs("birthDate"));
+  }
+
+  /**
+   * A defined schema with a field the definitions do not describe, or with a primitive of another
+   * type than the layout stores it at, fails every read with no Spark job (US1 scenario 9, FR-007).
+   */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "jsonFiles|resourceType STRING, id STRING, foo STRING"
+            + "|Patient: foo: expected no field (not described by the definitions), found string",
+        "jsonDocuments|resourceType STRING, id STRING, foo STRING"
+            + "|Patient: foo: expected no field (not described by the definitions), found string",
+        "jsonBundles|resourceType STRING, id STRING, foo STRING"
+            + "|Patient: foo: expected no field (not described by the definitions), found string",
+        "xmlFiles|resourceType STRING, id STRING, foo STRING"
+            + "|Patient: foo: expected no field (not described by the definitions), found string",
+        "xmlDocuments|resourceType STRING, id STRING, foo STRING"
+            + "|Patient: foo: expected no field (not described by the definitions), found string",
+        "xmlBundles|resourceType STRING, id STRING, foo STRING"
+            + "|Patient: foo: expected no field (not described by the definitions), found string",
+        "jsonFiles|resourceType STRING, id STRING, multipleBirthInteger BIGINT"
+            + "|Patient: multipleBirthInteger: expected integer (stored as int), found bigint",
+        "jsonDocuments|resourceType STRING, id STRING, multipleBirthInteger BIGINT"
+            + "|Patient: multipleBirthInteger: expected integer (stored as int), found bigint",
+        "jsonBundles|resourceType STRING, id STRING, multipleBirthInteger BIGINT"
+            + "|Patient: multipleBirthInteger: expected integer (stored as int), found bigint",
+        "xmlFiles|resourceType STRING, id STRING, multipleBirthInteger BIGINT"
+            + "|Patient: multipleBirthInteger: expected integer (stored as int), found bigint",
+        "xmlDocuments|resourceType STRING, id STRING, multipleBirthInteger BIGINT"
+            + "|Patient: multipleBirthInteger: expected integer (stored as int), found bigint",
+        "xmlBundles|resourceType STRING, id STRING, multipleBirthInteger BIGINT"
+            + "|Patient: multipleBirthInteger: expected integer (stored as int), found bigint"
+      })
+  void schemaThatDoesNotComplyFailsWithNoJob(
+      @Nonnull final String route, @Nonnull final String ddl, @Nonnull final String message)
+      throws TimeoutException {
+    final StructType schema = StructType.fromDDL(ddl);
+    final NonConformantSchemaException[] error = new NonConformantSchemaException[1];
+
+    final int jobs =
+        JobCountingListener.jobsRunBy(
+            TransformFixtures.spark().sparkContext(),
+            () -> {
+              final FhirReader reader = TransformFixtures.fhirReader();
+              error[0] =
+                  assertThrows(
+                      NonConformantSchemaException.class,
+                      () -> read(route, reader, "Patient", PATIENT_JSON, PATIENT_XML, schema));
+            });
+
+    assertEquals(message, error[0].getMessage());
+    assertEquals(0, jobs);
   }
 }

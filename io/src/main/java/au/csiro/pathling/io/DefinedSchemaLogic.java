@@ -73,14 +73,21 @@ final class DefinedSchemaLogic {
 
   /**
    * Returns the JSON-model shape that the ingest walk is given for a schema: its annotation fields
-   * dropped, and each leaf typed as the ingest converters read it.
+   * dropped, and each leaf typed as the ingest converters read it. The schema is first checked by
+   * the layout rule, so that a schema that does not comply fails every defined read before anything
+   * is read (FR-007).
    *
    * @param resourceType the type of the resources the schema describes
    * @param schema the schema, in this layout
    * @return the observed shape
+   * @throws IllegalArgumentException if the type is {@code Bundle} or is not a resource type
+   * @throws NonConformantSchemaException if the schema does not comply with the layout
    */
   @Nonnull
   StructType observedShape(@Nonnull final String resourceType, @Nonnull final StructType schema) {
+    // A defined schema's annotation fields are all ignored, since annotations follow the
+    // configuration (FR-007).
+    SchemaCheck.layout(StorableResourceType.require(definitions, resourceType), schema, false);
     return transformer.observedShape(resourceType, schema);
   }
 
@@ -92,6 +99,7 @@ final class DefinedSchemaLogic {
    * @param resourceType the type of the resources the schema describes
    * @param schema the schema, in this layout
    * @return the layout schema
+   * @throws NonConformantSchemaException if the schema does not comply with the layout
    */
   @Nonnull
   StructType layoutSchema(@Nonnull final String resourceType, @Nonnull final StructType schema) {
@@ -113,6 +121,7 @@ final class DefinedSchemaLogic {
    */
   @Nonnull
   StructType canonicalSchema(@Nonnull final String resourceType, @Nonnull final StructType schema) {
-    return SchemaCanonicalisation.canonicalSchema(definitions, resourceType, schema);
+    return SchemaCanonicalisation.canonicalSchema(
+        StorableResourceType.require(definitions, resourceType), schema);
   }
 }

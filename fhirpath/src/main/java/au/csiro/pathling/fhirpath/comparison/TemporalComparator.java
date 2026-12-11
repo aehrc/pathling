@@ -67,7 +67,7 @@ public class TemporalComparator implements ColumnComparator, ElementWiseEquality
       new TemporalComparator(
           time -> functions.callUDF(LowBoundaryForTime.FUNCTION_NAME, time),
           time -> functions.callUDF(HighBoundaryForTime.FUNCTION_NAME, time),
-          Optional.empty());
+          Optional.of(TemporalComparator::timeKey));
 
   /** The accessor of the lower bound of an operand. */
   @Nonnull private final UnaryOperator<Column> start;
@@ -107,21 +107,18 @@ public class TemporalComparator implements ColumnComparator, ElementWiseEquality
 
   /**
    * The deduplication key of a date: two dates are equal exactly where their keys are (decision
-   * 151).
+   * 151, FR-015.3).
    *
    * <p>Dates are equal exactly where their ranges are, because dates whose ranges differ either do
-   * not overlap, and are unequal, or overlap, and cannot be compared, which is not equality. A date
-   * without a time part has a range that its text alone decides, so its text is its key and nothing
-   * is parsed. That relies on FHIR R4's rule that a date or dateTime without a time has no offset:
-   * {@code date} forbids one, and {@code dateTime} allows one only after {@code Thh:mm:ss}. With no
-   * offset, no two such texts have the same range. Stored data keeps the rule under the trust
-   * contract (ticket 31); the engine's own date grammar is looser, and would give {@code
-   * 2020-01-01Z} a key other than that of {@code 2020-01-01}, which it compares equal. Any other
-   * date's key is its range, read through its accessors: an instant whatever its time zone, and a
-   * value to the second the same as one to the millisecond, because both are exact. The text and
-   * the range are separate fields of the key, exactly one of them set, so the two kinds never
-   * collide. A date without a time part never has the range of one with a time part, so this loses
-   * no equality.
+   * not overlap, and are unequal, or overlap, and cannot be compared, which is not equality. So a
+   * date's key is its range, read through its accessors, with or without a time part: an instant
+   * whatever its time zone, a value to the second the same as one to the millisecond, because both
+   * are exact, and an untimed date whatever its text, so that {@code 2020-01-01} and {@code
+   * 2020-01-01Z}, which the engine's date grammar reads as the same range and compares equal, are
+   * one value.
+   *
+   * <p>A date whose range is null, an invalid value or one without a value, compares as empty, so
+   * it has no key and is never a duplicate (R26).
    */
   @Nonnull
   private static Column dateKey(@Nonnull final Column date) {
@@ -131,20 +128,34 @@ public class TemporalComparator implements ColumnComparator, ElementWiseEquality
         date,
         d ->
             functions.when(
-                d.isNotNull(),
+                SystemDateTime.lowerBound(d).isNotNull(),
                 functions.struct(
-                    functions
-                        .when(timed(d), functions.lit(null))
-                        .otherwise(SystemDateTime.text(d))
-                        .alias("text"),
-                    functions.when(timed(d), SystemDateTime.lowerBound(d)).alias("start"),
-                    functions.when(timed(d), SystemDateTime.upperBound(d)).alias("end"))));
+                    SystemDateTime.lowerBound(d).alias("start"),
+                    SystemDateTime.upperBound(d).alias("end"))));
   }
 
-  /** Whether a date has a time part. */
+  /**
+   * The deduplication key of a time: two times are equal exactly where their ranges are, so a valid
+   * time's key is its range, as for a date. A time whose range is null, an invalid value or one
+   * without a value, compares as empty, so it has no key and is never a duplicate (R26).
+   */
   @Nonnull
-  private static Column timed(@Nonnull final Column date) {
-    return SystemDateTime.text(date).contains("T");
+  private static Column timeKey(@Nonnull final Column time) {
+    // The time and its lower bound are bound once, as the key reads each of them more than once, so
+    // that a traced time is evaluated, and its bound computed, once (#2594).
+    return SqlFunctions.let(
+        time,
+        t ->
+            SqlFunctions.let(
+                functions.callUDF(LowBoundaryForTime.FUNCTION_NAME, t),
+                low ->
+                    functions.when(
+                        low.isNotNull(),
+                        functions.struct(
+                            low.alias("start"),
+                            functions
+                                .callUDF(HighBoundaryForTime.FUNCTION_NAME, t)
+                                .alias("end")))));
   }
 
   @Nonnull

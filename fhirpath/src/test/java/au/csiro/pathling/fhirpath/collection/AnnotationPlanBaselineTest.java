@@ -120,11 +120,15 @@ class AnnotationPlanBaselineTest {
    * <p>Changed by ticket 43: nothing is computed as a date is traversed, and a bound is computed
    * only where an operation reads it (design §4.3), so a date that is only output computes no range
    * (finding 2). The values are unchanged.
+   *
+   * <p>Changed by T029: an output date leaves out an invalid value, which it finds by its lower
+   * bound, so over unannotated data the range is computed again (FR-017a). The values are
+   * unchanged.
    */
   @Test
-  void anOutputDateUnderARepeatingParentComputesNoRangeOverUnannotatedData() {
+  void anOutputDateUnderARepeatingParentComputesItsRangeOverUnannotatedData() {
     final Dataset<Row> query = select(read, "Patient", "name.period.start");
-    assertThat(computesRange(query)).isFalse();
+    assertThat(computesRange(query)).isTrue();
     assertThat(values(query)).containsExactlyInAnyOrder("[2001, 2002-03-04]", "null");
   }
 
@@ -145,11 +149,14 @@ class AnnotationPlanBaselineTest {
    *
    * <p>Changed by ticket 43: as without {@code where()}, no range is computed for a date that is
    * only output. The values are unchanged.
+   *
+   * <p>Changed by T029: as without {@code where()}, the range is computed to leave out an invalid
+   * value (FR-017a). The values are unchanged.
    */
   @Test
-  void anOutputDateUnderARepeatingParentAfterWhereComputesNoRangeOverUnannotatedData() {
+  void anOutputDateUnderARepeatingParentAfterWhereComputesItsRangeOverUnannotatedData() {
     final Dataset<Row> query = select(read, "Patient", "name.where(family = 'B').period.start");
-    assertThat(computesRange(query)).isFalse();
+    assertThat(computesRange(query)).isTrue();
     assertThat(values(query)).containsExactlyInAnyOrder("[2002-03-04]", "null");
   }
 

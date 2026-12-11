@@ -25,7 +25,10 @@ schema that departs from the definitions is handled as #2884 decides.
 
 - **Infer, then project the result to the defined schema.** Rejected: inference
   needs a pass over the data, which a stream cannot provide, so streams would
-  need a second path that could diverge from the first.
+  need a second path that could diverge from the first. _Amended 2026-12-10_:
+  a batch read still infers its input, to check it
+  ([ADR-0010](0010-pathling-is-not-a-fhir-validator.md)); the defined schema,
+  not the inferred one, gives the shape the data is stored in.
 - **Accept any defined schema and narrow it to the PoF schema its elements
   select.** Rejected: the output would then differ from the schema the user
   gave, silently, and the check that refuses a non-PoF inferred schema, which
@@ -47,10 +50,8 @@ A streaming encode needs no inference pass and works whenever a schema is given.
 A table loaded with a non-canonical schema is not in canonical order, so two
 lakes loaded with schemas in different orders can differ physically; matching
 them by name, as Pathling does, is unaffected.
-Content outside the defined schema is dropped without a report, which the
-documentation states. NDJSON, bundle, XML and streaming reads with a defined
-schema run no inference, so they do not check the data: content that a read
-without a schema would fail on, by the check #2884 adds, is dropped silently
-instead. The fitted
+How the input is checked against the definitions, before it is projected to
+the defined schema, is decided by
+[ADR-0010](0010-pathling-is-not-a-fhir-validator.md). The fitted
 and dense schema modes of the Parquet on FHIR specification are retired: dense
 returns as a generated schema, one more source of defined schemas.

@@ -47,6 +47,11 @@ Tooling:
   because requirements that exist only because a measurement ruled out the obvious alternative
   cannot be revisited once the evidence is lost. `specs/README.md` documents the layout. This
   supersedes `openspec/`.
+- **Behaviour is judged against the norms in `docs/`**: principles, ADRs, rulings and deviations,
+  described in `docs/README.md`. Read it before deciding whether a departure from a rule is a
+  defect or a deviation. Never record a departure as a deviation yourself: only the owner accepts
+  one, and until then it is an issue labelled `bug` and `conformance`. After changing anything in
+  `docs/`, run `python3 scripts/check-norms.py`.
 
 Tests:
 

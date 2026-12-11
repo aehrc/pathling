@@ -184,14 +184,12 @@ final class DefinedSchemaReads {
 
   /**
    * Returns the layout schema of a defined schema: the schema the io defined-schema read gives it,
-   * taken from the read of no documents, which analyses a plan and runs no job.
+   * computed from the schema alone, which reads no data and runs no job.
    */
   @Nonnull
   private StructType layoutSchema(
       @Nonnull final String resourceType, @Nonnull final StructType schema) {
-    final Dataset<String> none =
-        context.getSpark().createDataset(List.<String>of(), Encoders.STRING());
-    return reader().json().read(resourceType, none, schema).schema();
+    return reader().layoutSchema(resourceType, schema);
   }
 
   /** Runs a read, naming the resource type in the error it is refused with. */

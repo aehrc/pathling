@@ -45,6 +45,9 @@ public class FhirPathTime {
 
   private static final Pattern TIME_REGEX = Pattern.compile("^" + TIME_FORMAT + "$");
 
+  /** The seconds of a leap second, which FHIR allows. */
+  @Nonnull private static final String LEAP_SECOND = "60";
+
   @Nonnull Instant value;
   @Nonnull TemporalPrecision precision;
 
@@ -84,11 +87,13 @@ public class FhirPathTime {
     } else {
       throw new DateTimeParseException("Invalid time precision", timeString, 0);
     }
-    // Build a parseable time string with defaults for missing components
+    // Build a parseable time string with defaults for missing components. FHIR allows a leap
+    // second, which Java does not, so it is taken as the second before it, as it is in a dateTime.
+    final String seconds = LEAP_SECOND.equals(secondsGroup) ? "59" : secondsGroup;
     final String parseableTime =
         (hoursGroup != null ? hoursGroup : "00")
             + (minutesGroup != null ? ":" + minutesGroup : ":00")
-            + (secondsGroup != null ? ":" + secondsGroup : ":00")
+            + (seconds != null ? ":" + seconds : ":00")
             + (fracGroup != null ? "." + fracGroup : "");
     return fromLocalTime(LocalTime.parse(parseableTime), precision);
   }

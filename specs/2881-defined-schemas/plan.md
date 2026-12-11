@@ -10,7 +10,8 @@ takes the place of the inferred schema: it is turned into the observed shape tha
 (`ResourceTransformer.toLayout`) is given. The walk then types and prunes it from the
 definitions exactly as it does an inferred shape, and the result takes the defined schema's field
 order (research R14). Because the read uses a fixed schema
-(`from_json` / `from_xml`), there is no inference pass, so a streaming encode works. Before any
+(`from_json` / `from_xml`), a stream needs no inference pass, so a streaming encode works; a batch
+infers its input to check it (#2884 FR-008, amended 2026-12-10). Before any
 of this, the defined schema passes the check of a schema against the uber-schema that #2884 adds
 for inferred schemas, once it is re-scoped, and a defined schema that is not a PoF schema is
 refused (FR-006b). #2884 delivers that check, not this feature.
@@ -60,8 +61,9 @@ schema's departures are handled is #2884's to decide (its OQ-B).
 **Target Platform**: Spark 4 on JVM 21: local, Databricks, and Spark clusters.
 **Project Type**: Library: `io` (reading and projection), `library-api` (public surface), and the
 language bindings.
-**Performance Goals**: A load with a defined schema does no inference pass, so it does one fewer
-Spark job than an inferred load. The regular build grows only by the new tests and by the
+**Performance Goals**: A streaming load with a defined schema does no inference pass. A batch load
+with one infers and checks its input as an inferred load does (#2884 FR-008, amended 2026-12-10;
+formerly it did one fewer Spark job than an inferred load). The regular build grows only by the new tests and by the
 derivation of each YAML suite's schemas, once per suite and resource type (SC-005). Logging dropped
 paths compares schemas only, with no Spark job (FR-006a).
 **Constraints**:

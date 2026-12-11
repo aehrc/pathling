@@ -80,6 +80,9 @@ public class ArbitraryObjectResolverFactory implements Function<RuntimeContext, 
     final Dataset<Row> inputDS =
         FhirReader.of(rt.getSpark(), definitions, CONFIGURATION)
             .json()
+            // A subject is not FHIR JSON: its decimals are written as text, which the input check
+            // refuses, so it is read with its schema alone, as a stream is.
+            .withoutInputCheck()
             .read(
                 subjectResourceCode,
                 rt.getSpark().createDataset(List.of(subjectJson), Encoders.STRING()),

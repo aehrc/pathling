@@ -39,14 +39,25 @@ import javax.xml.stream.XMLStreamReader;
  * every namespace it uses, and written back as the {@code value} attribute of an empty {@code div}.
  * That includes a narrative of a section, which is stored, and one of a contained resource, which
  * is not but is read all the same. Every other FHIR element is written unprefixed, in the FHIR
- * namespace declared once on the root. What FHIR does not read is left out without a finding, as
- * ingest in {@code trust} may (owner, 2026-10-22): an element in another namespace, which must
- * never be read as FHIR because its name matches, a {@code div} that is not XHTML, text, comments,
- * processing instructions and attributes in a namespace.
+ * namespace declared once on the root. An element in another namespace must never be read as FHIR
+ * because its name matches, so it is written empty, under its prefix, or under {@value
+ * #FOREIGN_PREFIX} where it has none: Spark's XML reader then names it with the prefix, which no
+ * FHIR name carries, and the schema check drops it, naming it in its warning (R40). What else FHIR
+ * does not read is left out without a finding (FR-018): a {@code div} that is not XHTML, text,
+ * comments, processing instructions and attributes in a namespace.
  *
  * <p>A scan is used once, on one thread.
  */
 final class ResourceScan {
+
+  /** The prefix an element in another namespace is written under where the source gave it none. */
+  @Nonnull static final String FOREIGN_PREFIX = "ns";
+
+  /**
+   * The namespace an element in no namespace is written in, as a prefix cannot be bound to no
+   * namespace.
+   */
+  @Nonnull private static final String NO_NAMESPACE = "urn:pathling:no-namespace";
 
   @Nullable private final XmlMarkupWriter writer;
 
@@ -87,9 +98,10 @@ final class ResourceScan {
             element(reader, names);
             names.push(reader.getLocalName());
           } else {
-            // An element in another namespace is not FHIR, whatever its name, and is left out.
+            // An element in another namespace is not FHIR, whatever its name. Its content is left
+            // out, and it is written empty under a prefix, so that its name cannot be a FHIR one.
             needsRewrite = true;
-            XmlDocuments.skip(reader);
+            foreign(reader);
           }
         }
         case XMLStreamConstants.END_ELEMENT -> {
@@ -103,6 +115,25 @@ final class ResourceScan {
         }
       }
     }
+  }
+
+  /**
+   * Writes an element in another namespace, which the reader is on the start tag of, as an empty
+   * element under a prefix, leaving the reader on its end tag.
+   */
+  private void foreign(@Nonnull final XMLStreamReader reader) throws XMLStreamException {
+    if (writer != null) {
+      final String prefix = XmlDocuments.prefix(reader);
+      final String namespace = XmlDocuments.namespace(reader);
+      writer.start(
+          prefix.isEmpty() ? FOREIGN_PREFIX : prefix,
+          reader.getLocalName(),
+          namespace.isEmpty() ? NO_NAMESPACE : namespace,
+          Map.of(),
+          Map.of());
+      writer.end();
+    }
+    XmlDocuments.skip(reader);
   }
 
   /** Reads the start tag of an element of the resource other than a narrative. */

@@ -142,9 +142,13 @@ public final class QuantityCanonicalKind extends AnnotationKind {
           .withName("quantity_canonical_value_exact");
 
   private QuantityCanonicalKind() {
+    // The kind is created before EXACT_VALUE_TYPE is initialised, so the type is taken from its
+    // source.
     super(
         AnnotationSwitch.CANONICAL,
-        List.of(CANONICAL_CODE_ANNOTATION, CANONICAL_VALUE_EXACT_ANNOTATION));
+        new StructType()
+            .add(CANONICAL_CODE_ANNOTATION, DataTypes.StringType)
+            .add(CANONICAL_VALUE_EXACT_ANNOTATION, ExactDecimal.TYPE));
   }
 
   /**
@@ -292,14 +296,14 @@ public final class QuantityCanonicalKind extends AnnotationKind {
 
   /** The function the canonical code is computed by, over a quantity's value, system and code. */
   @Nullable
-  private static String codeOf(
+  static String codeOf(
       @Nullable final String value, @Nullable final String system, @Nullable final String code) {
     return exactOf(value, system, code).map(CanonicalQuantity::getCode).orElse(null);
   }
 
   /** The function the exact canonical value is computed by, over the same fields. */
   @Nullable
-  private static Row valueExactOf(
+  static Row valueExactOf(
       @Nullable final String value, @Nullable final String system, @Nullable final String code) {
     return toValueExactRow(exactOf(value, system, code).orElse(null));
   }

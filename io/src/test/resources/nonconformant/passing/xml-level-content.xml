@@ -1,0 +1,1 @@
+<Patient xmlns="http://hl7.org/fhir" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://hl7.org/fhir patient.xsd"><!-- A comment. --> <id value="p1"/> <gender value="female"/> </Patient>

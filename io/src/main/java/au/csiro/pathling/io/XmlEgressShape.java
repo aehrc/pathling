@@ -103,11 +103,13 @@ final class XmlEgressShape {
       final Column column = source.apply(name);
       final Optional<FHIRDefinedType> primitive = entry.primitiveType();
       if (XmlIngestShape.isAttribute(nodeType, isResource, name)) {
-        columns.add(column.cast(DataTypes.StringType).alias(XmlIngestShape.ATTRIBUTE + name));
+        // FHIR XML forbids an empty attribute value (ADR-0011).
+        columns.add(
+            nonEmpty(column.cast(DataTypes.StringType)).alias(XmlIngestShape.ATTRIBUTE + name));
       } else if (primitive.filter(FHIRDefinedType.XHTML::equals).isPresent()) {
         // The narrative is written as the text of its div, which XmlDocuments.finish replaces with
-        // the markup it holds.
-        columns.add(column.alias(name));
+        // the markup it holds. An empty one is left out, as it is from JSON (ADR-0011).
+        columns.add(nonEmpty(column).alias(name));
       } else if (primitive.isPresent()) {
         columns.add(
             primitive(node, entry, primitive.get(), stored, field.dataType(), column, source)
@@ -144,10 +146,12 @@ final class XmlEgressShape {
       return each(
           valueType,
           values,
-          value ->
-              functions.when(
-                  value.isNotNull(),
-                  functions.struct(text(type, value).alias(XmlIngestShape.ATTRIBUTE + "value"))));
+          received -> {
+            final Column value = present(type, received);
+            return functions.when(
+                value.isNotNull(),
+                functions.struct(text(type, value).alias(XmlIngestShape.ATTRIBUTE + "value")));
+          });
     }
     final StructType group = (StructType) elementTypeOf(groupField.get().dataType());
     final Column groups = source.apply(groupName);
@@ -163,7 +167,8 @@ final class XmlEgressShape {
                     .filter(field -> !LayoutFields.METADATA_GROUP_EXTENSION.equals(field.name()))
                     .toArray(StructField[]::new));
     final BinaryOperator<Column> pair =
-        (value, metadata) -> {
+        (received, metadata) -> {
+          final Column value = present(type, received);
           final List<Column> fields = new ArrayList<>();
           if (fieldOf(group, LayoutFields.METADATA_GROUP_ID).isPresent()) {
             fields.add(
@@ -238,6 +243,29 @@ final class XmlEgressShape {
       return functions.filter(functions.transform(column, single::apply), Column::isNotNull);
     }
     return single.apply(column);
+  }
+
+  /**
+   * Returns a stored value of a primitive, or null where it is an empty string, or a base64Binary
+   * value of no bytes, which is written as one, since FHIR XML forbids an empty attribute value
+   * (ADR-0011).
+   */
+  @Nonnull
+  private static Column present(@Nonnull final FHIRDefinedType type, @Nonnull final Column value) {
+    final boolean storedAsTextOrBytes =
+        PrimitiveConverters.forType(type)
+            .map(PrimitiveConverter::getStored)
+            .filter(
+                stored ->
+                    stored.equals(DataTypes.StringType) || stored.equals(DataTypes.BinaryType))
+            .isPresent();
+    return storedAsTextOrBytes ? nonEmpty(value) : value;
+  }
+
+  /** Returns text or bytes, or null where there are none. */
+  @Nonnull
+  private static Column nonEmpty(@Nonnull final Column value) {
+    return functions.when(functions.length(value).notEqual(functions.lit(0)), value);
   }
 
   /** Returns a primitive's value as the text of its {@code value} attribute. */

@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import au.csiro.pathling.encoders.AnsiTestSupport;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
 import jakarta.annotation.Nonnull;
@@ -70,9 +71,10 @@ class CatalogSchemaMergingTest {
   @BeforeAll
   static void setUp() {
     spark =
-        TestHelpers.sparkBuilder()
-            .config("spark.sql.warehouse.dir", warehouse.resolve("spark-warehouse").toString())
-            .getOrCreate();
+        AnsiTestSupport.configureAnsiMode(
+            TestHelpers.sparkBuilder()
+                .config("spark.sql.warehouse.dir", warehouse.resolve("spark-warehouse").toString())
+                .getOrCreate());
     context = PathlingContext.create(spark);
   }
 

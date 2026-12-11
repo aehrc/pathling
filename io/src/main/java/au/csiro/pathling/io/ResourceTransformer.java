@@ -23,9 +23,11 @@ import static au.csiro.pathling.utilities.SparkTypes.fieldOf;
 import au.csiro.pathling.definition.DefinitionContext;
 import au.csiro.pathling.definition.ElementDefinition;
 import au.csiro.pathling.definition.NodeDefinition;
+import au.csiro.pathling.definition.ResourceDefinition;
 import au.csiro.pathling.schema.DefinitionCanonicalStructure;
 import au.csiro.pathling.schema.LayoutEntry;
 import au.csiro.pathling.schema.LayoutFields;
+import au.csiro.pathling.schema.annotation.kinds.DecimalNumericKind;
 import au.csiro.pathling.utilities.AnnotationNames;
 import jakarta.annotation.Nonnull;
 import java.util.ArrayList;
@@ -59,14 +61,12 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
  * <p>The input to {@link #toLayout} is in the JSON data model: every element under its FHIR JSON
  * name, a structure as a structure, a repeating element as an array, and each primitive in the type
  * Spark's JSON reader infers for it or a lossless widening of that type (see {@link
- * PrimitiveConverters}). The input is assumed to conform to the definitions, and nothing here
- * checks that it does, which is ingest in {@code trust} (decision 133's addendum of 2026-10-22).
- * Each declared element is cast or extracted from what the source carries as though it conformed.
- * Where it does not, the outcome is undefined (FR-063): the read may fail, with Spark's error or
- * with an exception while it is planned, a value may become null or be stored wrong, and an element
- * may be stored in a shape other than the one the definitions declare. Nothing is added to handle
- * any of these. Content the definitions do not describe has no column in the layout, and is left
- * out.
+ * PrimitiveConverters}). The reader has checked that schema against the definitions before it
+ * reaches {@link #toLayout} (FR-003), so each declared element has a type and a shape the
+ * definitions allow, and nothing here checks it again. Each primitive is converted with a safe
+ * cast, so a value its stored type cannot hold becomes null, and a value of a parsed-text type is
+ * stored as received, valid or not (FR-010, FR-012). Content the definitions do not describe has no
+ * column in the layout, and is left out.
  *
  * <p>A primitive's id and extensions are stored in the metadata group beside it only where the
  * transformer is asked to store them (FR-003, ticket 17), and are otherwise left out, silently
@@ -78,26 +78,35 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
  * Egress writes the group back out, as its id and extensions, wherever the stored data carries one,
  * whatever stored it.
  *
- * <p>Neither direction removes what is empty, and neither checks for it (decision 71). Conformant
- * input still leaves two kinds of emptiness, both kept on purpose: a structure whose only content
- * was a primitive's id and extensions, which is an element that exists and is written as an empty
- * object where the metadata is not stored (decision 72), and a repeating primitive's positional
- * null, which aligns with its metadata group (decision 71's addendum). Anything else that holds
- * nothing is assumed absent, such as a structure whose every field is null in layout data from
- * another producer. Where that is broken the document written from the result is not conformant
- * FHIR, because such an element is written as an empty object rather than left out.
+ * <p>Neither direction removes what is empty, and neither checks for it (decision 71), but for a
+ * repeating primitive's null position that no metadata group with content backs, which FHIR JSON
+ * forbids and egress therefore leaves out (FR-010b). Conformant input still leaves two kinds of
+ * emptiness, both kept on purpose: a structure whose only content was a primitive's id and
+ * extensions, which is an element that exists and is written as an empty object where the metadata
+ * is not stored (decision 72), and a repeating primitive's positional null, which aligns with its
+ * metadata group (decision 71's addendum). Anything else that holds nothing is assumed absent, such
+ * as a structure whose every field is null in layout data from another producer. Where that is
+ * broken the document written from the result is not conformant FHIR, because such an element is
+ * written as an empty object rather than left out.
  *
  * <p>The whole transform is dataset operations over public Spark API. No FHIR object appears in a
  * per-row plan and no expression tree is authored by hand (FR-050, FR-051).
  */
 final class ResourceTransformer {
 
-  /** The name of the field a decimal of an element is marked with, which no FHIR name can be. */
+  /** The name of the field a decimal is marked with, which no FHIR name can be. */
   @Nonnull private static final String DECIMAL_MARKER = "$decimal$";
 
-  /** A marked decimal as the JSON writer writes it, capturing the decimal's text. */
+  /** A marked decimal as the JSON writer writes it, capturing the number's text. */
   @Nonnull
   private static final String MARKED_DECIMAL = "\\{\"\\$decimal\\$\":\"(-?[0-9][0-9.eE+-]*)\"\\}";
+
+  /**
+   * A JSON number, which a decimal's text is written as where it is one. It is anchored at the very
+   * start and end of the text, as {@code $} would also match before a final line terminator.
+   */
+  @Nonnull
+  private static final String JSON_NUMBER = "\\A-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?\\z";
 
   /** The element of a Reference that holds the reference itself. */
   @Nonnull private static final String REFERENCE = "reference";
@@ -210,10 +219,12 @@ final class ResourceTransformer {
    * and {@link #toLayout} asks again (FR-007).
    *
    * @param resourceType the resource type to check
+   * @return the definition of the resource type, which the schema a read infers is checked against
    * @throws IllegalArgumentException if the type is {@code Bundle} or is not a resource type
    */
-  void requireStorable(@Nonnull final String resourceType) {
-    StorableResourceType.require(definitions, resourceType);
+  @Nonnull
+  ResourceDefinition requireStorable(@Nonnull final String resourceType) {
+    return StorableResourceType.require(definitions, resourceType);
   }
 
   /**
@@ -333,16 +344,16 @@ final class ResourceTransformer {
    * is written as it stands (decision 71). Leaving out the fields that are null is the writer's
    * part.
    *
-   * <p>The result is for serialising and not for storing. A decimal is returned as a double, which
-   * is what the JSON writer emits as a bare number (decision 68), so a copy written to Parquet
-   * would hold it at a double's precision.
+   * <p>The result is for serialising and not for storing. A decimal is returned marked, for {@link
+   * #unmarkDecimals} to write it by FR-010a's rule, so a copy written to Parquet would hold the
+   * marker.
    *
    * <p>Annotations are left out, because they are this layout's own material and no part of FHIR. A
    * metadata group is written as the id and extensions it holds, without its annotations, and is
    * left out where it holds neither, as a group the annotation step added for its annotations alone
-   * does. A repeating primitive's value array beside such a group keeps its positional nulls, and
-   * is left out where it holds nothing but nulls, as the source of a primitive carried only as its
-   * groups had no value array (decision 72).
+   * does. A repeating primitive's value array keeps a null position only where a group with content
+   * is written beside it (FR-010b), and is left out where it holds nothing but nulls, as the source
+   * of a primitive carried only as its groups had no value array (decision 72).
    *
    * @param resourceType the type of the resources the dataset carries
    * @param stored the resources, in this layout
@@ -364,8 +375,8 @@ final class ResourceTransformer {
    * field the definition does not describe is left out rather than refused, because a value
    * computed by a query can carry fields of its own beside the elements: the scale and canonical
    * form of a quantity the engine builds, or a field identifier of the previous layout. Which
-   * fields are written is decided by the definition, never by a field's name. A decimal is marked
-   * rather than given as a double, for {@link #unmarkDecimals} to write it with its text.
+   * fields are written is decided by the definition, never by a field's name. A decimal is marked,
+   * as a resource's is, for {@link #unmarkDecimals} to write it.
    *
    * @param element the definition of the element
    * @param stored the values
@@ -514,7 +525,7 @@ final class ResourceTransformer {
    * Plans the stored metadata group of a primitive, or returns empty where the source carried none
    * in the shape FHIR gives it, or carried one holding neither an id nor extensions.
    *
-   * <p>What the group holds is checked against its own shape, and nothing is reported (FR-063): an
+   * <p>What the group holds is checked against its own shape, and nothing is reported (FR-018): an
    * {@code id}, stored as text, and an {@code extension}, stored as the Extension type is wherever
    * it occurs, references within it resolved as any other's are. Anything else the source's group
    * holds is not stored. The annotations of the group are the annotation step's, which adds them
@@ -700,9 +711,7 @@ final class ResourceTransformer {
     return Stream.of(schema.fields())
         .filter(field -> !AnnotationNames.isAnnotation(field.name()))
         .filter(field -> !forElement || node.entry(field.name()).isPresent())
-        .flatMap(
-            field ->
-                egressField(node, schema, field, source.apply(field.name()), forElement).stream())
+        .flatMap(field -> egressField(node, schema, field, source, forElement).stream())
         .toArray(Column[]::new);
   }
 
@@ -712,20 +721,29 @@ final class ResourceTransformer {
       @Nonnull final DefinitionCanonicalStructure node,
       @Nonnull final StructType schema,
       @Nonnull final StructField field,
-      @Nonnull final Column stored,
+      @Nonnull final Function<String, Column> source,
       final boolean forElement) {
     final LayoutEntry entry = storedEntry(node, field);
+    final Column stored = source.apply(field.name());
     if (entry.isResourceType()) {
       return Optional.of(stored.alias(field.name()));
     }
     if (entry.isMetadataGroup()) {
+      final String primitive = field.name().substring(LayoutFields.METADATA_GROUP_PREFIX.length());
       return egressGroup(node, stored, field.dataType(), forElement)
+          .map(group -> writtenPrimitivePositions(node, schema, primitive, source, group))
           .map(group -> group.alias(field.name()));
     }
     if (!entry.isElement()) {
       return Optional.empty();
     }
-    final Column value = egressValue(node, entry, stored, field.dataType(), forElement);
+    final Column value =
+        writtenPrimitivePositions(
+            node,
+            schema,
+            field.name(),
+            source,
+            egressValue(node, entry, stored, field.dataType(), forElement));
     // A value array beside groups that hold metadata is left out where it holds only nulls, which
     // is what a source carrying the primitive only as its groups had (decision 72).
     final boolean besideGroups =
@@ -737,6 +755,57 @@ final class ResourceTransformer {
     return Optional.of(
         (besideGroups ? functions.when(functions.exists(value, Column::isNotNull), value) : value)
             .alias(field.name()));
+  }
+
+  /**
+   * Leaves out of the value array of a repeating primitive, and out of the array of its metadata
+   * groups, each position where no value is written and no group with content is written beside it.
+   * FHIR JSON allows a null in a primitive's array only where its {@code _} array has content at
+   * that position, and the two arrays lose the position together, so that they stay aligned. Such a
+   * null is a stored one, such as an invalid integer that ingest stored as null, or a decimal that
+   * is not written (FR-010a, FR-010b). An array the rule empties is left out. The array of any
+   * other field is returned as it is.
+   */
+  @Nonnull
+  private static Column writtenPrimitivePositions(
+      @Nonnull final DefinitionCanonicalStructure node,
+      @Nonnull final StructType schema,
+      @Nonnull final String name,
+      @Nonnull final Function<String, Column> source,
+      @Nonnull final Column array) {
+    final Optional<FHIRDefinedType> repeatingPrimitive =
+        node.entry(name)
+            .filter(LayoutEntry::isRepeating)
+            .flatMap(LayoutEntry::primitiveType)
+            .filter(type -> fieldOf(schema, name).isPresent());
+    if (repeatingPrimitive.isEmpty()) {
+      return array;
+    }
+    final Optional<StructType> group =
+        fieldOf(schema, LayoutFields.metadataGroupName(name))
+            .map(StructField::dataType)
+            .filter(type -> type instanceof ArrayType && MetadataGroups.holdsMetadata(type))
+            .map(type -> (StructType) elementTypeOf(type));
+    final Column kept =
+        functions.filter(
+            array,
+            (unused, index) -> {
+              final Column written =
+                  writtenPrimitive(
+                          repeatingPrimitive.orElseThrow(),
+                          functions.get(source.apply(name), index))
+                      .isNotNull();
+              return group
+                  .map(
+                      type ->
+                          written.or(
+                              MetadataGroups.hasContent(
+                                  type,
+                                  functions.get(
+                                      source.apply(LayoutFields.metadataGroupName(name)), index))))
+                  .orElse(written);
+            });
+    return functions.when(functions.size(kept).gt(0).or(functions.size(array).equalTo(0)), kept);
   }
 
   /**
@@ -799,8 +868,9 @@ final class ResourceTransformer {
    * writer would render it as an empty object. Nothing beyond that is examined. A stored structure
    * whose every field is null, and a stored array holding a null or holding nothing, pass through
    * as they are (decision 71). A repeating primitive's positional nulls are among them on purpose,
-   * because they align with its metadata group, and so is a structure whose only content was
-   * primitive metadata the transformer did not store (decision 71's addendum).
+   * because they align with its metadata group, until {@link #writtenPrimitivePositions} leaves out
+   * those no group backs, and so is a structure whose only content was primitive metadata the
+   * transformer did not store (decision 71's addendum).
    */
   @Nonnull
   private static Column egressValue(
@@ -814,15 +884,8 @@ final class ResourceTransformer {
           stored, element -> egressValue(node, entry, element, array.elementType(), forElement));
     }
     final Optional<FHIRDefinedType> primitive = entry.primitiveType();
-    if (forElement && primitive.filter(FHIRDefinedType.DECIMAL::equals).isPresent()) {
-      // A decimal of an element leaves as its text, marked, so that it is written as a number with
-      // that text rather than through a double.
-      return markedDecimal(stored);
-    }
     if (primitive.isPresent()) {
-      // The converter that stored the value says what the JSON writer is given for it: a decimal
-      // as a double so that it is written as a bare number, and base64Binary encoded again.
-      return converter(primitive.orElseThrow()).egress(stored);
+      return writtenPrimitive(primitive.orElseThrow(), stored);
     }
     final DefinitionCanonicalStructure child = node.elementStructure(entry).orElseThrow();
     return functions.when(
@@ -830,23 +893,46 @@ final class ResourceTransformer {
         functions.struct(egressFields(child, (StructType) type, stored::getField, forElement)));
   }
 
-  /**
-   * Marks the text of a decimal for {@link #unmarkDecimals}: a structure with one field, whose name
-   * no FHIR element or extension can have, holding the text. A null decimal stays null.
-   */
+  /** Returns what the JSON writer is given for one stored value of a primitive. */
   @Nonnull
-  private static Column markedDecimal(@Nonnull final Column stored) {
-    return functions.when(
-        stored.isNotNull(),
-        functions.struct(stored.cast(DataTypes.StringType).alias(DECIMAL_MARKER)));
+  private static Column writtenPrimitive(
+      @Nonnull final FHIRDefinedType type, @Nonnull final Column stored) {
+    if (FHIRDefinedType.DECIMAL.equals(type)) {
+      // A decimal leaves marked, so that it is written by one rule for resources and elements
+      // alike (FR-010a).
+      return markedDecimal(stored);
+    }
+    // The converter that stored the value says what the JSON writer is given for it, such as
+    // base64Binary encoded again.
+    return converter(type).egress(stored);
   }
 
   /**
-   * Replaces each marked decimal in JSON text with a bare number of the decimal's text, so that a
-   * decimal of an element is written with the text it is stored as (T100j). The match needs the
-   * quotes and braces the JSON writer puts around the marker's structure, which the text of a
-   * string value cannot contain unescaped, and a number's characters, so no other content of the
-   * document can match it.
+   * Marks a decimal for {@link #unmarkDecimals} by FR-010a's rule, as a structure whose one field
+   * has a name no FHIR element or extension can have. Text that is a JSON number is marked as
+   * stored. Other text the safe decimal cast reads, the one that computes the numeric annotation,
+   * is marked as the number it reads, without trailing zeros. Any other decimal is null, which the
+   * JSON writer leaves out, so that the decimal's id and extensions are written without a value. In
+   * an array it is a null position only where a group with content is written beside it, and is
+   * otherwise left out by {@link #writtenPrimitivePositions}, its group with it.
+   */
+  @Nonnull
+  private static Column markedDecimal(@Nonnull final Column stored) {
+    final Column text = stored.cast(DataTypes.StringType);
+    final Column read =
+        functions.regexp_replace(
+            DecimalNumericKind.annotate(text).cast(DataTypes.StringType),
+            "(\\.[0-9]*[1-9])0+\\z|\\.0+\\z",
+            "$1");
+    final Column number = functions.when(text.rlike(JSON_NUMBER), text).otherwise(read);
+    return functions.when(number.isNotNull(), functions.struct(number.alias(DECIMAL_MARKER)));
+  }
+
+  /**
+   * Replaces each marked decimal in JSON text with the bare number of its marked text (FR-010a).
+   * The match needs the quotes and braces the JSON writer puts around the marker's structure, which
+   * the text of a string value cannot contain unescaped, so no other content of the document can
+   * match it.
    *
    * @param json the JSON text, as the JSON writer wrote it
    * @return the JSON text, with every marked decimal a bare number

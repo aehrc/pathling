@@ -17,9 +17,6 @@
 
 package au.csiro.pathling.fhirpath.column;
 
-import static au.csiro.pathling.sql.SqlFunctions.let;
-import static org.apache.spark.sql.functions.when;
-
 import au.csiro.pathling.encoders.ColumnFunctions;
 import au.csiro.pathling.schema.LayoutFields;
 import au.csiro.pathling.schema.annotation.kinds.DecimalNumericKind;
@@ -35,11 +32,11 @@ import org.apache.spark.sql.Column;
  *
  * <p>A stored decimal is a flat structure of its stored text, {@code value}, and its numeric
  * annotation, {@code __numeric}, where the schema carries it, so a decimal over unannotated data is
- * {@code struct(value)}. No annotation is computed as it is traversed; only whether its number
- * decodes is tested, so that a decimal the engine's System.Decimal cannot hold is absent, as it was
- * before the element held its text. Its number, the engine's System.Decimal, is read through {@link
- * #number}, which takes the stored annotation where the decimal carries it and decodes the text
- * otherwise, decided by Spark as it resolves the plan (design §4.3).
+ * {@code struct(value)}. Nothing is computed as it is traversed. Its number, the engine's
+ * System.Decimal, is read through {@link #number}, which takes the stored annotation where the
+ * decimal carries it and decodes the text otherwise, decided by Spark as it resolves the plan
+ * (design §4.3). A decimal whose text does not decode, or that the System.Decimal cannot hold, is
+ * still an element, and has no number (FR-012, R29).
  *
  * <p>A computed decimal, such as a literal or the result of arithmetic, is a bare {@link
  * SystemDecimal#TYPE}, and is never held in this form.
@@ -59,19 +56,6 @@ public final class StoredDecimal {
   public static final CanonicalStructure STRUCTURE = FlatStructure.of(List.of(VALUE, NUMERIC));
 
   private StoredDecimal() {}
-
-  /**
-   * Returns a decimal where its number decodes, and null where it does not. A decimal without a
-   * text, which only a primitive held with its id and extensions can be, is returned as it is.
-   *
-   * @param decimal the decimal
-   * @return the decimal, null where its text does not decode
-   */
-  @Nonnull
-  static Column decodable(@Nonnull final Column decimal) {
-    // The decimal is bound once, as the guard and the value both read it.
-    return let(decimal, d -> when(text(d).isNull().or(number(d).isNotNull()), d));
-  }
 
   /**
    * Returns the stored text of a decimal.

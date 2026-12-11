@@ -44,13 +44,13 @@ import javax.xml.stream.XMLStreamReader;
  * {@link #finish} removes from what Spark wrote the elements left with nothing in them, and writes
  * each narrative back as XHTML.
  *
- * <p>Ingest is in {@code trust} (owner, 2026-10-22), so a document fails, naming it, only where
- * carrying on would be unsafe or would leave what the data is ambiguous: text that is not
- * well-formed, a second root or text after the root, a document type declaration, and a root
- * outside the FHIR namespace. A document in the plain form is not parsed, so text that is not
- * well-formed in a way that form does not look for is not caught there ({@link PlainFhirXml}).
- * Everything else FHIR does not read is left out without a finding. A document is named by its type
- * and id where they could be read, and by its first characters otherwise.
+ * <p>Ingest does not validate (FR-018), so a document fails, naming it, only where carrying on
+ * would be unsafe or would leave what the data is ambiguous: text that is not well-formed, a second
+ * root or text after the root, a document type declaration, and a root outside the FHIR namespace.
+ * A document in the plain form is not parsed, so text that is not well-formed in a way that form
+ * does not look for is not caught there ({@link PlainFhirXml}). Everything else FHIR does not read
+ * is left out without a finding. A document is named by its type and id where they could be read,
+ * and by its first characters otherwise.
  *
  * <p>Nothing here builds a FHIR object, and the parser is the JDK's own, so the routes do not
  * depend on which StAX implementation is on the classpath.

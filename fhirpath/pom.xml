@@ -56,6 +56,12 @@
       <artifactId>io</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>au.csiro.pathling</groupId>
+      <artifactId>io</artifactId>
+      <type>test-jar</type>
+      <scope>test</scope>
+    </dependency>
 
     <!-- Apache Spark -->
     <dependency>

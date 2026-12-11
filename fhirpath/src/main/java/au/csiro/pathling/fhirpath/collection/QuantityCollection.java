@@ -40,6 +40,7 @@ import au.csiro.pathling.fhirpath.comparison.Comparable;
 import au.csiro.pathling.fhirpath.comparison.QuantityComparator;
 import au.csiro.pathling.fhirpath.encoding.CodingSchema;
 import au.csiro.pathling.fhirpath.encoding.QuantityEncoding;
+import au.csiro.pathling.sql.SqlFunctions;
 import au.csiro.pathling.sql.misc.QuantityToLiteral;
 import jakarta.annotation.Nonnull;
 import java.util.List;
@@ -47,6 +48,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import org.apache.spark.sql.Column;
+import org.apache.spark.sql.functions;
 import org.apache.spark.sql.types.DataTypes;
 import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
 
@@ -293,6 +295,21 @@ public class QuantityCollection extends Collection implements Comparable, String
         .map(
             r -> r.transform(QuantityEncoding::asText).callUdf(QuantityToLiteral.FUNCTION_NAME),
             StringCollection::build);
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>A stored quantity whose value has no System.Decimal, an invalid one or one the engine's
+   * System.Decimal cannot hold, is invalid (FR-015.3). A quantity with a comparator, which records
+   * a bound rather than a value, is not.
+   */
+  @Override
+  @Nonnull
+  public Column validOrNull(@Nonnull final Column value) {
+    return isStored()
+        ? SqlFunctions.let(value, q -> functions.when(QuantityEncoding.hasDecodableValue(q), q))
+        : value;
   }
 
   /**

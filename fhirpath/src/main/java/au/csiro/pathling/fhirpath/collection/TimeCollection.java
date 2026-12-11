@@ -17,6 +17,10 @@
 
 package au.csiro.pathling.fhirpath.collection;
 
+import static au.csiro.pathling.sql.SqlFunctions.let;
+import static org.apache.spark.sql.functions.callUDF;
+import static org.apache.spark.sql.functions.when;
+
 import au.csiro.pathling.annotations.UsedByReflection;
 import au.csiro.pathling.definition.NodeDefinition;
 import au.csiro.pathling.fhirpath.FhirPathTime;
@@ -28,9 +32,11 @@ import au.csiro.pathling.fhirpath.column.DefaultRepresentation;
 import au.csiro.pathling.fhirpath.comparison.ColumnComparator;
 import au.csiro.pathling.fhirpath.comparison.Comparable;
 import au.csiro.pathling.fhirpath.comparison.TemporalComparator;
+import au.csiro.pathling.sql.misc.LowBoundaryForTime;
 import jakarta.annotation.Nonnull;
 import java.text.ParseException;
 import java.util.Optional;
+import org.apache.spark.sql.Column;
 import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
 import org.hl7.fhir.r4.model.TimeType;
 
@@ -115,10 +121,42 @@ public class TimeCollection extends Collection
     return TimeCollection.build(DefaultRepresentation.literal(value.getValueAsString()));
   }
 
+  /**
+   * Returns a time where it parses, and null where it does not: a stored time that does not parse
+   * is an invalid value, which has no System value (FR-015).
+   *
+   * @param time the time
+   * @return the time, null where it is invalid
+   */
+  @Nonnull
+  private static Column valid(@Nonnull final Column time) {
+    // The time is bound once, as the guard and the value both read it, and a traced time must be
+    // evaluated once (#2594).
+    return let(time, t -> when(callUDF(LowBoundaryForTime.FUNCTION_NAME, t).isNotNull(), t));
+  }
+
+  @Override
+  @Nonnull
+  public Column validOrNull(@Nonnull final Column value) {
+    return valid(value);
+  }
+
   @Nonnull
   @Override
   public StringCollection asStringPath() {
-    return toEngineForm().map(ColumnRepresentation::asString, StringCollection::build);
+    return StringCollection.build(getOutputColumn().asString());
+  }
+
+  /**
+   * Returns each valid value, which is what a time is given to a caller as. An invalid time has no
+   * System value, so it gives nothing (FR-017a).
+   *
+   * @return each valid value
+   */
+  @Nonnull
+  @Override
+  public ColumnRepresentation getOutputColumn() {
+    return withoutPrimitiveMetadata().getColumn().transform(TimeCollection::valid).removeNulls();
   }
 
   /**

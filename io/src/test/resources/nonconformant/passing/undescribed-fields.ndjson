@@ -1,0 +1,2 @@
+{"resourceType":"Patient","id":"p1","favouriteColour":"blue","name":[{"family":"Smith","nickname":"Smithy"}],"_birthDate":{"bogus":1},"contained":[{"resourceType":"Organization","id":"o1"}]}
+{"resourceType":"Patient","id":"p2","gender":"male","favouriteColour":"green"}

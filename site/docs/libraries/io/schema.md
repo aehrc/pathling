@@ -23,6 +23,461 @@ type can be stored except `Bundle`, which is treated as a carrier of other
 resources: reading bundles extracts the resources they hold into a table for
 each resource type.
 
+### The rule
+
+Data is conformant when it is well-formed JSON or XML, is valid FHIR JSON or
+FHIR XML, has the structure that the FHIR definitions give each element, and
+holds values that are valid for their data types. Terminology bindings, minimum
+cardinality, invariants and profiles are not part of this: data that breaks
+only those is conformant.
+
+- **Conformant data gives correct results**, apart from the
+  [exceptions](#exceptions) listed below. A `dateTime` or `instant` with a time
+  but no timezone is valid: it is stored as received, and taken as UTC wherever
+  it is compared.
+- **A schema that does not comply fails early.** Before any row of a resource
+  type is stored or queried, the schema it is read with is checked against the
+  FHIR definitions, as described under [The schema check](#the-schema-check).
+  This covers the schema Spark infers from JSON or XML, so a single value whose
+  JSON form changes the inferred type fails the whole resource type.
+- **A batch read with a defined schema is checked as one without.** Its input
+  is inferred and checked before any row is read, and the defined schema then
+  gives the shape it is stored in. Only a stream, which cannot be inferred, is
+  not checked this way, as described under
+  [Streams with a defined schema](#streams-with-a-defined-schema).
+- **No value makes a read fail.** A value that does not fit its field is absent,
+  and the rest of its resource is kept. Only input that is not well-formed JSON
+  or XML fails a read. In JSON, keeping the rest of the resource relies on the
+  Spark setting `spark.sql.json.enablePartialResults`, which is on by default.
+  With it off, a value that does not fit inside a structure or an array empties
+  the whole element that holds it, and the elements after that one in the
+  document are lost too. For example, a stream read with a defined schema of
+  `"name": [{"family": "Smith", "given": ["Ann"]}, {"family": "Jones", "given": 5}], "gender": "male"`
+  loses both names and the gender, where with the setting on it loses only the
+  second name's `given`. Pathling neither sets nor checks the setting.
+- **No value makes a query fail.** Once data is stored, a query over it
+  succeeds, whatever values it holds.
+- **Invalid values are elements.** A `date`, `dateTime`, `instant`, `time` or
+  `decimal` whose text is not valid for its type exists and is counted, and is
+  empty wherever it is converted, as described under
+  [Invalid values](#invalid-values).
+- **Input that is not well-formed JSON or XML fails the read.** That includes
+  JSON that Spark's reader would otherwise accept, such as single-quoted names
+  and strings, and the numbers `NaN` and `Infinity`. One exception:
+  a document in the plain form that most writers produce is assumed to be
+  well-formed rather than checked to be, so a fault such as an attribute given
+  twice is passed to Spark's XML reader, which may then fail without naming
+  the document.
+- **Data is not validated.** Pathling reports nothing about the non-conformant
+  content it reads, beyond the failures above: there are no findings, warnings
+  or log messages about it. To find out what your data holds, validate it with
+  a FHIR validator.
+
+### Exceptions
+
+Conformant content that is not stored, or not stored exactly, is limited to
+this list:
+
+- `contained` resources, and `Bundle`;
+- a resource held inline by an element whose type is `Resource`, such as
+  `Parameters.parameter.resource`;
+- content that a [defined schema](#defined-schemas) has no field for;
+- the ids and extensions of primitive elements, where they are not
+  [stored](#ids-and-extensions-of-primitive-elements);
+- whitespace within `base64Binary` values;
+- byte identity: key order, whitespace, escaping and number formatting;
+- the lexical form and precision of a decimal read from JSON, and a decimal
+  beyond the range of a double, as described under [Decimals](#decimals);
+- a valid decimal whose value, rounded to eight fractional digits, has more than 30 integer digits, beyond the `DECIMAL(38,8)` that queries compute with, such as
+  `999999999999999999999999999999.999999999`. It is an element, but it has no number, so it
+  behaves as an [invalid value](#invalid-values) does.
+
+### The schema check
+
+The schema that a resource type is read with is compared with the schema the
+FHIR definitions give it, by the rule for its kind:
+
+| Schema                                                                 | Rule                                                                    | A field the definitions do not describe | Annotation fields                                           |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------- |
+| Inferred from JSON                                                     | Each field has a type that correctly encoded FHIR JSON would give it    | Dropped, with a warning                 | Not expected                                                |
+| Inferred from XML                                                      | Structure only                                                          | Dropped, with a warning                 | Not expected                                                |
+| [Defined](#defined-schemas), for a read or an encode                   | Each primitive has exactly the [type it is stored as](#primitive-types) | Fails                                   | Ignored                                                     |
+| Stored: Parquet files, Delta tables, catalog tables and Spark datasets | Each primitive has exactly the [type it is stored as](#primitive-types) | Fails                                   | A known annotation must have its type; any other is ignored |
+
+Every rule requires a structure exactly where the definitions give a complex
+type, and an array exactly where they give a repeating element, except the rule
+for inferred XML, under which a repeating element that occurs once passes. A schema may leave out any
+element, which is then absent.
+
+A field that the definitions do not describe is dropped from a schema inferred
+from JSON or XML, and the rest is read. One warning is logged for each resource
+type in each read, naming every path dropped, so that the loss is visible:
+
+```
+Patient: dropped fields not defined by FHIR R4: favouriteColour, name.nickname
+```
+
+Pathling is not a FHIR validator: otherwise valid data can be used for its known
+fields now, without editing it first.
+FHIR names are case-sensitive, so a field whose name matches an element's only
+when case is ignored, such as `Gender` or `name.Family`, is such a field: it is
+dropped and named in the warning, and the element keeps exactly its own value,
+as described below. Conformant content that is not stored is dropped without a
+warning: `contained` and a resource held inline by an element whose type is
+`Resource`, as listed under [Exceptions](#exceptions). A field whose name begins
+with `__` is ignored. A stored or defined schema with a field the definitions do
+not describe fails. A batch read with a [defined schema](#defined-schemas)
+warns of undescribed content as a read without one does; a stream with a
+defined schema drops it without a warning.
+
+The check is made when the dataset of a resource type is built, from the
+schema alone, so no Spark job runs before it beyond the inference that a read
+without a schema makes anyway. A failure fails that resource type only: the
+other resource types of the same data source stay readable. A source of Spark
+datasets is the exception: it checks each dataset as it is added, so a dataset
+that fails stops the source from being created, and in Python
+`pc.read.datasets` raises for the whole call. The error names the
+resource type, the path, the type expected and the type found. In Java and
+Scala it is a `NonConformantSchemaException`, which is an
+`IllegalArgumentException`, and in Python it is raised as a
+`pyspark.errors.IllegalArgumentException`.
+
+**Inferred from JSON.** Spark infers an integer as `bigint`, or as a `decimal`
+type of scale 0 where it is beyond the range of `bigint`, a decimal as `bigint`,
+`double` or a `decimal` type, a boolean as `boolean`, and every other primitive
+as `string`. Any other type fails:
+
+| Content                             | Error                                                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `"multipleBirthInteger": "5"`       | `Patient: multipleBirthInteger: expected integer (inferred as bigint or a decimal of scale 0), found string` |
+| `"family": 123`                     | `Patient: name.family: expected string (inferred as string), found bigint`                                   |
+| `"multipleBirthInteger": 1.0`       | `Patient: multipleBirthInteger: expected integer (inferred as bigint or a decimal of scale 0), found double` |
+| `"valueQuantity": {"value": "abc"}` | `Observation: valueQuantity.value: expected decimal (inferred as double, bigint or decimal), found string`   |
+| `"name": {"family": "Smith"}`       | `Patient: name: expected an array of HumanName, found a structure`                                           |
+
+Spark infers one type for each field from the whole batch, so the check sees
+that type rather than each value: one wrong row fails the resource type,
+however many rows are right. A field that holds only `null`, only `[]`, only
+`{}` or only `""` in every row of the batch is left out of the inferred schema,
+and is absent.
+
+A key whose name matches an element's only when case is ignored, such as
+`Gender` or `name.Family`, at any depth, is dropped and named in the warning,
+whether the element's own spelling is beside it, in another resource of the
+batch, or absent, and the element holds exactly its own value:
+
+```
+Patient: dropped fields not defined by FHIR R4: Gender, name.Family
+```
+
+This holds whatever your session's `spark.sql.caseSensitive` is. Pathling infers
+the schema with case-sensitive names, so that Spark keeps both spellings apart
+for the check rather than merging them, and then reads the data with the schema
+the check keeps, whose names Spark's JSON parser matches exactly. The inference
+runs in a Spark session of its own, so the setting of your session is never
+changed. Two keys that the definitions do not describe and that differ only in
+case from each other, such as `colour` and `Colour`, are both dropped with the
+warning, read from files, documents or bundles.
+
+**Inferred from XML.** XML carries every value as text, so only the structure is
+checked. A repeating element that occurs once passes. A singular element that
+occurs more than once fails, as does a complex element that holds only text or
+nothing at all in every resource of the batch, such as `<maritalStatus/>`:
+
+```
+Patient: gender: expected code, found an array of structures
+Patient: maritalStatus: expected CodeableConcept, found text
+```
+
+An element or an attribute whose name matches one the definitions give only
+when case is ignored, such as `<Gender>` or `<birthDate Value="...">`, is
+dropped and named in the warning, as in JSON. Spark's XML parser matches names
+case-insensitively unless `spark.sql.caseSensitive` is true, so Pathling takes
+such elements and attributes out of each document before Spark parses it,
+checking each against the names defined where it stands. So a name that FHIR
+defines in one place and that is a case variant in another, such as
+`ClaimResponse.addItem.subdetailSequence` beside
+`ClaimResponse.error.subDetailSequence`, is read only where it is defined.
+
+An element, including one in another namespace, or an attribute that the
+definitions do not describe is dropped with the warning described above. An
+element in another namespace is named in the warning with its prefix, such as
+`o:favourite`, or with the prefix `ns` where the source gave it none, and its
+content is never read as FHIR.
+Content that belongs to XML rather than to FHIR is dropped without a warning:
+namespace declarations, attributes in another namespace such as
+`xsi:schemaLocation`, comments and whitespace.
+
+**Defined.** A defined schema is checked before any data is read, for every
+read and for `encode` and `encode_bundle` with a schema. It fails where it gives
+a primitive any type other than the one it is stored as, even one that a cast
+could read, and where it has a field that the definitions do not describe:
+
+```
+Patient: multipleBirthInteger: expected integer (stored as int), found bigint
+Patient: foo: expected no field (not described by the definitions), found string
+```
+
+This is a check of the schema. A batch read with a defined schema, of JSON or
+XML, also infers the schema of its input and checks it as a read without a
+schema does, with the same errors and the same warning, so it costs the same
+pass over the data. Content in the data that a valid defined schema has no
+field for, but that the definitions describe, is dropped with no error, as described
+under [What a read with a schema gives](#what-a-read-with-a-schema-gives). To
+remove the fields that the definitions do not describe from a schema set,
+canonicalise it, as described under
+[Putting a schema set into canonical order](#putting-a-schema-set-into-canonical-order).
+
+**Stored.** Stored data is checked by the same rule as a defined schema, with or
+without a schema set. A known [annotation](#annotations) stored at another type
+fails, except a numeric annotation at the `DECIMAL(38,6)` of pre-release builds,
+which is read as described under
+[Rounding of the numeric annotation](#rounding-of-the-numeric-annotation). A
+field whose name begins with `__` but that is not a known annotation is ignored.
+
+A column that the definitions do not describe fails, wherever it came from. This
+includes the columns that other tools add to a table, such as the
+`_rescued_data` column of Databricks Auto Loader, the change data feed columns
+of Delta (`_change_type`, `_commit_version`), a `contained` column, and
+partition or audit columns:
+
+```
+Patient: _rescued_data: expected no field (not described by the definitions), found string
+```
+
+Select the FHIR columns of such a table before reading it through Pathling, for
+example into a dataset:
+
+```python
+patients = spark.read.format("delta").load("/data/patients").drop("_rescued_data")
+data = pc.read.datasets({"Patient": patients})
+```
+
+Data in the [layout of earlier releases](#data-written-by-earlier-releases) read
+with layout detection disabled is refused by this check, with its general
+message, such as
+`Patient: id_versioned: expected no field (not described by the definitions), found string`,
+rather than the message that names the earlier layout.
+
+### Values the check cannot see
+
+In a batch read, with or without a defined schema, a schema that passes the
+check can still hold values that are not valid. None of them fails the read:
+
+| Content                                                                                                     | Stored as                                                                        |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `"valueInteger": 99999999999`, beyond the `INT32` of an integer                                             | Absent                                                                           |
+| `"valueInteger": 99999999999999999999`, beyond `long`                                                       | Absent                                                                           |
+| `<multipleBirthInteger value="abc"/>`                                                                       | Absent                                                                           |
+| An XML integer `" 2"` or `"+2"`                                                                             | The integer                                                                      |
+| An XML decimal `" 1.5"`, `"+1"` or `"1."`                                                                   | The text as received, which is read as the number                                |
+| `"birthDate": "2020-02-30"`, or `<valueDecimal value="abc"/>`                                               | The text as received, with null annotations: an [invalid value](#invalid-values) |
+| A singular `null`, or `[]`, beside content in other rows                                                    | Absent                                                                           |
+| `null` inside an array                                                                                      | See [Null positions](#null-positions)                                            |
+| `{}` beside content in other rows                                                                           | A structure whose fields are all null, which exists                              |
+| `""` beside text in other rows                                                                              | Absent                                                                           |
+| `""` beside numbers or booleans, for an element that takes them, such as `multipleBirthInteger` or `active` | Absent                                                                           |
+| `""` beside numbers or booleans, for a text or date element, such as `family` or `birthDate`                | The check fails, because the field is inferred as a number or a boolean          |
+| `"family": ["A", "B"]` beside `"family": "Smith"` in another row                                            | The array as its JSON text, `["A","B"]`                                          |
+| Two types of one choice element in the same resource, such as `valueString` and `valueBoolean`              | Both, read as they are stored rather than refused                                |
+
+### Streams with a defined schema
+
+A stream cannot be inferred, so only its defined schema is checked before it
+starts. Each document is parsed as it arrives, and a value of the wrong JSON
+type or shape for a field that is not text, or a number that its field cannot
+hold, such as `"5"`, `1.5` or `99999999999` for an integer, is absent, with the
+rest of its resource kept. A document that is not well-formed JSON fails the
+stream. Any JSON value in a field stored as text is kept as
+its JSON text, so `"family": ["A", "B"]` and the decimal `"abc"` are stored as
+their text. Content that the defined schema has no field for is dropped without
+a warning.
+
+### Invalid values
+
+A value of `date`, `dateTime`, `instant`, `time` or `decimal` whose text is not
+valid for its type is an invalid value. Dates, dateTimes and instants are read
+with the FHIR grammar, times with the FHIRPath grammar, and decimals by a cast
+to `DECIMAL(38,8)` that gives null where it cannot read the text. Nothing is
+checked against the regular expression FHIR gives its type, so text-only types
+such as `string`, `code` and `uri` have no invalid values.
+
+An invalid value is stored as received, and is an element: it exists, it is
+counted, and it keeps its position in an array. It has no FHIRPath value, so it
+is empty wherever it is converted to one. With `birthDate` stored as
+`2020-02-30`:
+
+| Operation                                          | Result                                         |
+| -------------------------------------------------- | ---------------------------------------------- |
+| `birthDate.exists()`, `birthDate.count()`          | `true`, `1`                                    |
+| `birthDate.is(date)`, `birthDate.ofType(date)`     | A value of its type: `true`, and the value     |
+| `birthDate > @2000-01-01`, `birthDate = birthDate` | Empty                                          |
+| `birthDate.toString()`, `birthDate.toDate()`       | Empty                                          |
+| `birthDate.convertsToDate()`                       | `false`                                        |
+| `'2020-02-30' in birthDate.toString()`             | `false`: the collection holds nothing to match |
+| `birthDate.toString() in ('a' \| 'b')`             | Empty: the item is empty                       |
+| A search on `birthdate`                            | Does not match                                 |
+
+Arithmetic over an invalid decimal is empty too. Some consequences of the rule
+are less obvious:
+
+- **Cardinality is checked first.** A collection holding an invalid and a valid
+  value has two items. With the decimals `1.5` and `abc` in a repeating
+  element, `toString()`, `+` and `>` fail as they would for any two items, and
+  `= 1.5` is `false`.
+- **Combined with a computed value, it is left out.** Where a stored value is
+  combined with a computed one, with `|` or `combine`, both are converted, and
+  an invalid value has nothing to convert to. The decimals `1.5` and `abc`
+  combined with `2.0` give two items.
+- **It is never a duplicate.** `distinct()`, `isDistinct()` and `union` compare
+  items by equality, and an invalid value is not equal to anything, not even an
+  identical one. The same holds for a primitive with no value, kept for its
+  stored id or extensions, and for a quantity with a comparator. For the stored
+  dates `2020-13-45`, `2020-13-45`, `abc`, null, null and `2020-01-01`, where
+  both nulls carry extensions that are stored, `distinct().count()` is 6;
+  without the stored extensions the nulls are [dropped](#null-positions) and it
+  is 4.
+
+Equality compares values only, and ignores the ids and extensions of
+primitives, which FHIRPath implementations such as fhirpath.js compare
+([#2898](https://github.com/aehrc/pathling/issues/2898)). Some operators and
+conversions do not yet count an item that has no value towards the cardinality
+of its collection ([#3100](https://github.com/aehrc/pathling/issues/3100)).
+
+Every query gives the same answer over an invalid value whether its annotations
+were stored by Pathling or not. A valid decimal whose value, rounded to eight
+fractional digits, has more than 30 integer digits behaves as an invalid
+value. A number that fits the type it is stored
+as, such as a `positiveInt` of `0`, is an ordinary value.
+
+### Null positions
+
+A null item of an array is a null position. Three rules decide what it reads
+as:
+
+1. **A null position is dropped**, primitive or complex, at every level, so the
+   items after it move up. For `given: ["Ann", null, "Peter"]`, `given.count()`
+   is 2 and `given[1]` is `"Peter"`. For `name: [{"family": "A"}, null]`,
+   `name.count()` is 1.
+2. **A null value backed by stored metadata is an item with no value.** A
+   primitive with extensions and no value is valid FHIR. For
+   `given: [null, "Bob"]` beside `_given: [{"extension": [...]}, null]`,
+   `given.count()` is 2, `given[0]` has no value and carries the extension, and
+   `given[1]` is `"Bob"`. This depends on the stored data: it holds wherever the
+   table carries the metadata, which encoding stores when
+   `store_primitive_metadata` is on, and which another producer may store too.
+   A metadata group with neither an id nor an extension backs nothing.
+3. **Without the stored metadata, the same data gives `given.count()` 1**, and
+   `given[0]` is `"Bob"`. Positions in such an array therefore depend on whether
+   the stored data carries the metadata.
+
+A view with a `forEach` over `given: ["Ann", null, "Peter"]` gives two rows.
+Over an item with no value, a `forEach` gives a row, while a column leaves the
+item out, as described under [SQL on FHIR columns](#sql-on-fhir-columns).
+
+When data is written to JSON, a null position of a primitive array is written
+as `null` only where the `_`-prefixed array has an id or extensions at that
+position, which keeps the two arrays aligned. Otherwise the position is left
+out of both arrays, because FHIR JSON allows a `null` only there. This includes
+a value that was stored as null because it was invalid, such as an integer out
+of range: `"score": [1, 99999999999, 2]` is written as `"score": [1, 2]`. The
+position would be dropped on reading anyway, so query results do not change.
+
+### SQL on FHIR columns
+
+A column gives each item its FHIRPath value, and leaves out an item that has
+none: an invalid value, a decimal whose value, rounded to eight fractional
+digits, has more than 30 integer digits, and a primitive with no value. A singular column over such an item is NULL, and a
+`collection: true` column leaves it out, so the decimals `1.5` and `abc` give
+`["1.5"]`. The index of an item in such a column can therefore differ from its
+FHIRPath index. `forEach`, `forEachOrNull` and `repeat` give rows for elements
+rather than values, so they give a row for every item, and a nested column can
+read its id and extensions.
+
+A column with no SQL type gives a valid date or time as its stored text, and a
+valid stored decimal as its stored text. A decimal that is computed, such as a
+constant, a literal or the result of arithmetic, has no stored text and gives
+its number, so a constant `123.450` gives `123.45`. The stored text of a decimal
+read from JSON is what encoding stored, as described under
+[Decimals](#decimals), so `1.50` read from JSON gives `1.5`, while `1.50`
+written to the table by another producer gives `1.50`.
+
+A column with a SQL type converts the value with a cast that gives NULL where
+it cannot read it, so an invalid value is NULL there too.
+
+A column that selects `toString()` gives the FHIRPath string of the value. For a
+date or time it agrees with a column that selects the element. For a decimal it
+gives the number, so a stored `1.50` gives `1.5` through `toString()` and
+`1.50` through a column that selects the element.
+
+### Writing decimals to JSON
+
+A stored decimal is written to JSON as a number, by one rule, whether a whole
+resource is written or a single element:
+
+- Text that is a JSON number exactly as stored is written as stored, so `1.50`
+  stays `1.50` and `1e400` stays `1e400`. A decimal read from JSON without a
+  schema has not kept its text: `1e400` read that way is stored as `Infinity`,
+  which is then left out, as described under [Decimals](#decimals).
+- Other text that the cast to `DECIMAL(38,8)` reads is written as the number it
+  reads, with eight fractional digits at most and no trailing zeros. `+1`,
+  `" 1.5"`, `1.`, `007` and `+.5` give `1`, `1.5`, `1`, `7` and `0.5`, and
+  `007.123456789012345678` gives `7.12345679`.
+- Any other text, such as `+-1`, `1d` or `abc`, is left out. Its id and
+  extensions are still written in the `_`-prefixed property, and in an array
+  its position is written as described under [Null positions](#null-positions):
+  `0.5`, `abc` and `1.` are written as `[0.5,1]`.
+
+So the output breaks FHIR JSON only where the stored data did, and no write
+fails on a stored decimal.
+
+### Stored annotations are trusted
+
+Queries read an [annotation](#annotations) wherever the schema carries it,
+without checking it against its element. An annotation that is null, or that
+disagrees with its element, gives the answer that the annotation implies, as
+described under [How queries use annotations](#how-queries-use-annotations).
+
+### Partial output from sinks
+
+A sink builds the dataset of every resource type it writes before it writes
+any, and building it infers the input, so a resource type that fails the check,
+or input that is not well-formed JSON or XML, stops the write before anything
+is written.
+
+### Divergences from FHIR
+
+Pathling reads the following non-conformant content as a value, or as absent,
+rather than refusing it:
+
+1. A decimal is read wherever the cast reads it, so forms that FHIR does not
+   allow, such as `" 1.5"`, `"+1"` and `"1."`, are read as numbers. XML integers
+   with surrounding whitespace or a `+` sign are read as integers.
+2. In a batch where some rows conform and others do not, a mismatch that the
+   inferred type of the column hides is read as that type. Where a string is
+   declared, an array or a number beside strings is stored as its JSON text. The
+   outcome then depends on the rest of the batch.
+3. A field that holds only `null`, `[]`, `{}` or `""` in every row of a batch
+   is absent, while `{}` beside content in other rows is a structure that
+   exists, and `""` beside text, numbers or booleans is absent, unless the
+   element takes text and the other rows make the field a number or a boolean,
+   which fails the check, as described under
+   [Values the check cannot see](#values-the-check-cannot-see).
+4. In a stream with a defined schema, any JSON value in a field stored as text
+   is kept as its JSON text.
+5. Stored annotations are trusted, whether or not they agree with their
+   elements.
+6. Two or more types of one choice element in the same resource are read as
+   they are stored, rather than refused.
+7. A `null` inside an array that no stored metadata backs is dropped, so the
+   items after it move up, though FHIR JSON allows such a `null` only beside
+   metadata.
+
+One divergence concerns conformant content: a decimal read from JSON loses its
+lexical form and any precision beyond a double, as described under
+[Decimals](#decimals). Keeping decimals exactly is tracked by
+[#2883](https://github.com/aehrc/pathling/issues/2883).
+
 ## Schema structure
 
 Each resource type is stored as a table of its own, with one row per resource.
@@ -61,7 +516,9 @@ representation of the resource:
 which is the type the specification gives them. The FHIR R4 range of both
 types, up to 2,147,483,647, fits a signed `INT32`, so no value is lost. The
 specification also requires a reader to accept them with the unsigned logical
-type `INT(32, false)`.
+type `INT(32, false)`, and Pathling reads such files. Spark reads that type as
+`bigint`, so the stored schema check accepts `bigint` for these two types in
+stored data, though not in a defined schema, and queries read the values.
 
 ### Decimals
 
@@ -75,6 +532,10 @@ the source but not lexically identical to it:
   stored in exponent form (`0.0000001` is stored as `1.0E-7`);
 - a value with more significant digits than a double-precision number holds
   loses the extra digits;
+- a value beyond the range of a double is lost: `1e400` is stored as
+  `Infinity` and `1e-400` as `0.0`, and `Infinity`, which is not a JSON number,
+  is left out when the resource is written back to JSON, as described under
+  [Writing decimals to JSON](#writing-decimals-to-json);
 - the same value may be stored as `100` or as `100.0`, depending on the other
   decimal values read alongside it.
 
@@ -86,7 +547,9 @@ and a scale of 8. They read a decimal's numeric annotation where it is stored
 (see [Annotations](#annotations)), or otherwise decode the text to the value the
 annotation would hold, so the text is rounded once, to eight fractional digits:
 `0.123456495` gives `0.12345650`. A stored decimal whose magnitude, once rounded
-to eight fractional digits, is 10^30 or more has no value in a query.
+to eight fractional digits, is 10^30 or more has no number in a query: it
+exists and is counted, but is empty wherever a query computes with it, as an
+[invalid value](#invalid-values) is.
 
 ### What is not stored
 
@@ -102,9 +565,8 @@ silently.
   [Ids and extensions of primitive elements](#ids-and-extensions-of-primitive-elements).
   The element's value is kept.
 
-Content that does not conform to the FHIR definitions, such as an element they
-do not describe, is not checked, and what is stored for it is undefined. See
-[Content that is not stored](./encoders.md#content-that-is-not-stored).
+What is read from content that does not conform to the FHIR definitions is
+described under [Conformance](#conformance).
 
 ### Ids and extensions of primitive elements
 
@@ -208,9 +670,12 @@ A proposal to change the specification is
 [aehrc/parquet-on-fhir#17](https://github.com/aehrc/parquet-on-fhir/issues/17).
 
 Pre-release builds of Pathling stored the numeric annotation as a
-`DECIMAL(38,6)`. Such data is still read, but query results over it, and over a
-table that mixes it with data stored as a `DECIMAL(38,8)`, are not supported.
-Encode the data again, or pass it through `annotate` with `recompute_annotations`.
+`DECIMAL(38,6)`. Such data is still read: its annotation is widened to a
+`DECIMAL(38,8)` where it is read, so values are computed with the six fractional
+digits it holds, and a value with more than 30 integer digits has no number.
+Query results over a table that mixes it with data stored as a `DECIMAL(38,8)`
+are not supported. To compute with eight digits, encode the data again, or pass
+it through `annotate` with `recompute_annotations`.
 
 ### Timestamps
 
@@ -337,7 +802,9 @@ schema runs on every load.
 - Content that the schema has no field for is dropped, with no error. A schema
   that names only some elements therefore loses the others without warning. To
   keep everything your data might carry, give a wide schema: one that names
-  every element the data could populate.
+  every element the data could populate. Content that the FHIR definitions do
+  not describe is dropped with the warning a read without a schema gives, except
+  from a stream.
 - The nullability of the given schema is ignored, and the data's own nullability
   passes through, including inside structures that the read rebuilds to drop,
   add or reorder their fields. Every field read from JSON, XML, NDJSON, bundles, a
@@ -389,22 +856,25 @@ A Parquet or Delta file holding columns whose names differ only in case fails
 to load with Spark's own `COLUMN_ALREADY_EXISTS` error, with or without a schema
 set.
 
-A read of Parquet files, Delta tables, catalog tables or datasets with a schema
-refuses data that has a field whose name differs only in case from a field of
-the schema, and data that has a structure with two fields whose names differ
-only in case. The check covers the structures the schema keeps. A structure that
-the schema drops is not inspected, so a dataset with both `name.family` and
-`name.Family`, read with a schema that omits `name`, is accepted. The error names
-the resource type and both paths, for example:
+A read of JSON or XML without a schema drops a key or an element whose name
+matches an element's only when case is ignored, at any depth and across the
+resources of a batch, naming it in the warning, as described under
+[The schema check](#the-schema-check).
+
+A read of Parquet files, Delta tables, catalog tables or datasets, with or
+without a schema, refuses data that has a field whose name differs only in case
+from an element's, such as `name.Family`, because the definitions do not
+describe it. The stored data is checked before any schema is applied, so a
+structure that the schema omits is inspected too. The error names the resource
+type and the stored field's path, for example:
 
 ```
-Cannot read Patient with its schema: The field `name.Family` differs only in
-case from the field `name.family` of the target schema
+Patient: name.Family: expected no field (not described by the definitions), found string
 ```
 
 Merging resources into a Delta table that has a field whose name differs only
-in case from a field of the resources fails in the same way, with or without a
-schema set.
+in case from a field of the resources fails too, with or without a schema set,
+with an error naming the resource type and both paths.
 
 ### Writing data read with a schema
 
@@ -563,7 +1033,8 @@ as FHIR JSON returns an equal resource, where object key order is ignored, array
 order is significant and numbers are compared by value. The exceptions are:
 
 - the content listed under [What is not stored](#what-is-not-stored);
-- the lexical form of decimals, as described under [Decimals](#decimals);
+- the lexical form of decimals, and a decimal beyond the range of a double, as
+  described under [Decimals](#decimals);
 - whitespace within `base64Binary` values, which FHIR permits and which is lost
   when the value is decoded and encoded again.
 
@@ -700,13 +1171,12 @@ carries the resource type and the classification of its schema. It is not
 reported as a fault of the caller's input, because the library cannot tell
 whose data it is: an application that knows can report it as it sees fit.
 
-Detection at read time is the only check that is made. Data in the earlier
-layout that bypasses it, because layout detection was disabled for its data
-source, or because it was supplied as a Spark dataset of your own, such as one
-built with the encoder of earlier releases, is not supported. The results of a
-query over such data are undefined: it may fail with an error that does not
-explain the cause, or it may return wrong answers. Move the data into the
-current layout instead, as described below.
+Data in the earlier layout that bypasses detection, because layout detection
+was disabled for its data source, or because it was supplied as a Spark dataset
+of your own, such as one built with the encoder of earlier releases, is refused
+by the [schema check](#the-schema-check) instead, with an error that names a
+field the definitions do not describe, such as `id_versioned`, rather than the
+earlier layout. Move the data into the current layout, as described below.
 
 Data is recognised as being in the earlier layout by the `id_versioned` column
 at the root of its schema. If conforming data is misclassified by this check,

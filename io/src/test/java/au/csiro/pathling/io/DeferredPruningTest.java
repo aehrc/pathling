@@ -194,8 +194,10 @@ class DeferredPruningTest {
             .map(row -> row.getString(0))
             .toList(),
         "the nulls keep their positions");
-    assertTrue(documents.contains("\"given\":[\"Ann\",null,\"Bee\"]"), documents);
-    assertTrue(documents.contains("\"given\":[null]"), documents);
+    // With no metadata beside them, FHIR JSON has no place for the nulls, so they are not written
+    // (FR-010b).
+    assertTrue(documents.contains("\"given\":[\"Ann\",\"Bee\"]"), documents);
+    assertTrue(documents.contains("\"name\":[{\"family\":\"F\"}]"), documents);
     assertFalse(documents.contains("_given"), "the metadata they align with is not stored");
   }
 
