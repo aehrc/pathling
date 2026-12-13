@@ -36,6 +36,7 @@ import org.apache.spark.sql.catalyst.expressions.SubqueryExpression;
 import org.apache.spark.sql.catalyst.expressions.WindowSpecDefinition;
 import org.apache.spark.sql.catalyst.plans.logical.Command;
 import org.apache.spark.sql.catalyst.plans.logical.DescribeRelation;
+import org.apache.spark.sql.catalyst.plans.logical.DescribeTablePartition;
 import org.apache.spark.sql.catalyst.plans.logical.LogicalPlan;
 import org.apache.spark.sql.catalyst.plans.logical.SubqueryAlias;
 import org.apache.spark.sql.catalyst.plans.logical.UnresolvedWith;
@@ -46,7 +47,7 @@ import org.apache.spark.sql.execution.datasources.LogicalRelation;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import scala.Option;
-import scala.Tuple2;
+import scala.Tuple3;
 import scala.jdk.javaapi.CollectionConverters;
 
 /**
@@ -429,9 +430,9 @@ public class SqlValidator {
   private static void collectCteNames(
       @Nonnull final LogicalPlan plan, @Nonnull final Set<String> out) {
     if (plan instanceof final UnresolvedWith with) {
-      final List<Tuple2<String, SubqueryAlias>> ctes =
+      final List<Tuple3<String, SubqueryAlias, Option<Object>>> ctes =
           CollectionConverters.asJava(with.cteRelations());
-      for (final Tuple2<String, SubqueryAlias> cte : ctes) {
+      for (final Tuple3<String, SubqueryAlias, Option<Object>> cte : ctes) {
         out.add(cte._1());
         collectCteNames(cte._2(), out);
       }
@@ -479,9 +480,9 @@ public class SqlValidator {
     // CTE names themselves are already in allowedLabels (collectCteNames runs first), so a CTE body
     // may legitimately reference a sibling or declared label but not an undeclared external table.
     if (plan instanceof final UnresolvedWith with) {
-      final List<Tuple2<String, SubqueryAlias>> ctes =
+      final List<Tuple3<String, SubqueryAlias, Option<Object>>> ctes =
           CollectionConverters.asJava(with.cteRelations());
-      for (final Tuple2<String, SubqueryAlias> cte : ctes) {
+      for (final Tuple3<String, SubqueryAlias, Option<Object>> cte : ctes) {
         walkPlanStrict(cte._2(), allowedLabels);
       }
     }
@@ -525,14 +526,16 @@ public class SqlValidator {
    */
   private boolean validateDescribeStrict(
       @Nonnull final LogicalPlan plan, @Nonnull final Set<String> allowedLabels) {
+    // A partition specification makes the statement a distinct DescribeTablePartition node, rather
+    // than a DescribeRelation that carries the specification.
+    if (plan instanceof DescribeTablePartition) {
+      throw new InvalidRequestException(
+          "SQL contains a disallowed operation: DESCRIBE with a partition specification");
+    }
     if (plan instanceof final DescribeRelation describe) {
       if (describe.isExtended()) {
         throw new InvalidRequestException(
             "SQL contains a disallowed operation: DESCRIBE EXTENDED / FORMATTED");
-      }
-      if (!describe.partitionSpec().isEmpty()) {
-        throw new InvalidRequestException(
-            "SQL contains a disallowed operation: DESCRIBE with a partition specification");
       }
       if (describe.child() instanceof final UnresolvedTableOrView target) {
         validateSinglePartLabel(
@@ -842,13 +845,15 @@ public class SqlValidator {
     if (id == null) {
       return false;
     }
-    final Option<ExpressionInfo> info;
+    // The session catalog resolves an unqualified name the way the analyser does, whereas the
+    // function registry itself only accepts fully qualified identifiers.
+    final ExpressionInfo info;
     try {
-      info = sparkSession.sessionState().functionRegistry().lookupFunction(id);
+      info = sparkSession.sessionState().catalog().lookupFunctionInfo(id);
     } catch (final Exception e) {
       return false;
     }
-    return info.isDefined() && !BUILTIN_FUNCTION_SOURCE.equals(info.get().getSource());
+    return !BUILTIN_FUNCTION_SOURCE.equals(info.getSource());
   }
 
   /**

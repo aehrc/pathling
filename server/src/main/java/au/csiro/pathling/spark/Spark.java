@@ -81,6 +81,10 @@ public class Spark {
         SparkSession.builder()
             .appName(configuration.getSpark().getAppName())
             .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
+            // Spark 4.1 binds SQL parameters in its parser, and Delta's parser does not carry them
+            // through, so every parameterised query would fail as unbound. Binding them during
+            // analysis instead restores the behaviour that the SQL operations rely on.
+            .config("spark.sql.legacy.parameterSubstitution.constantsOnly", "true")
             .config(
                 "spark.sql.catalog.spark_catalog",
                 "org.apache.spark.sql.delta.catalog.DeltaCatalog")

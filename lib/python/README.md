@@ -10,7 +10,7 @@ Python applications and data science workflows.
 
 Prerequisites:
 
-- Python 3.9+ with pip
+- Python 3.11+ with pip
 
 To install, run this command:
 
