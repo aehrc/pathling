@@ -26,14 +26,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import au.csiro.pathling.encoders.AnsiTestSupport;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
 import au.csiro.pathling.library.io.source.DatasetSource;
 import au.csiro.pathling.schema.SchemaConfiguration;
-import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -45,6 +43,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.hadoop.conf.Configuration;
@@ -68,9 +67,9 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Tests how the range annotations of a date are stored (decision 138): as Parquet {@code INT64}
- * with {@code TIMESTAMP(isAdjustedToUTC=true, MICROS)} to Parquet and to Delta, including a merge,
- * whatever the session writes timestamps as, leaving the session's own settings as they were. A
- * session not set as Pathling sets the sessions it builds is warned of when the context is created.
+ * with {@code TIMESTAMP(isAdjustedToUTC=true, MICROS)} to Parquet, to Delta and to catalog tables
+ * in both formats, including a merge, whatever the session writes timestamps as, leaving the
+ * session's own settings as they were and without a warning when the context is created.
  */
 class RangeAnnotationTypeTest {
 
@@ -100,6 +99,9 @@ class RangeAnnotationTypeTest {
 
   @TempDir Path directory;
 
+  /** The directory the catalog keeps its managed tables in. */
+  @TempDir static Path warehouse;
+
   private static SparkSession spark;
 
   private static PathlingContext context;
@@ -112,7 +114,11 @@ class RangeAnnotationTypeTest {
 
   @BeforeAll
   static void setUp() {
-    spark = AnsiTestSupport.configureAnsiMode(TestHelpers.sparkBuilder().getOrCreate());
+    spark =
+        AnsiTestSupport.configureAnsiMode(
+            TestHelpers.sparkBuilder()
+                .config("spark.sql.warehouse.dir", warehouse.resolve("spark-warehouse").toString())
+                .getOrCreate());
     context = PathlingContext.create(spark);
     originalTimeZone = spark.conf().get(SESSION_TIME_ZONE);
     originalCodec = spark.conf().get(COMPRESSION_CODEC);
@@ -187,6 +193,75 @@ class RangeAnnotationTypeTest {
     assertEquals(
         expectedIds(mode),
         ids(spark.read().format("delta").load(path + "/Patient.parquet").select("id")));
+    assertSessionUnchanged(type);
+  }
+
+  /**
+   * Returns every session setting for timestamps paired with every catalog save mode in Parquet.
+   */
+  @Nonnull
+  static Stream<Arguments> parquetTableWrites() {
+    return parquetWrites();
+  }
+
+  /** Returns every session setting for timestamps paired with every catalog save mode in Delta. */
+  @Nonnull
+  static Stream<Arguments> deltaTableWrites() {
+    return deltaWrites();
+  }
+
+  @ParameterizedTest
+  @MethodSource("parquetTableWrites")
+  void parquetTablesStoreTheBoundsAsMicrosecondsFromAnySession(
+      @Nonnull final String type, @Nonnull final String mode) throws IOException {
+    final String database = createDatabase();
+    spark.conf().set(OUTPUT_TIMESTAMP_TYPE, type);
+
+    new DataSinkBuilder(context, patients(context, "p1:1980"))
+        .saveMode(mode)
+        .tables(database, "parquet");
+    new DataSinkBuilder(context, patients(context, "p2:1980-06"))
+        .saveMode(rewriteMode(mode))
+        .tables(database, "parquet");
+
+    assertBounds(databaseDirectory(database), MICROS);
+    assertEquals(expectedIds(mode), ids(table(database).select("id")));
+    assertSessionUnchanged(type);
+  }
+
+  @ParameterizedTest
+  @MethodSource("deltaTableWrites")
+  void deltaTablesStoreTheBoundsAsMicrosecondsFromAnySession(
+      @Nonnull final String type, @Nonnull final String mode) throws IOException {
+    final String database = createDatabase();
+    spark.conf().set(OUTPUT_TIMESTAMP_TYPE, type);
+
+    new DataSinkBuilder(context, patients(context, "p1:1980"))
+        .saveMode(mode)
+        .tables(database, "delta");
+    new DataSinkBuilder(context, patients(context, "p2:1980-06"))
+        .saveMode(rewriteMode(mode))
+        .tables(database, "delta");
+
+    assertBounds(databaseDirectory(database), MICROS);
+    assertEquals(expectedIds(mode), ids(table(database).select("id")));
+    assertSessionUnchanged(type);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"INT96", "TIMESTAMP_MILLIS", "TIMESTAMP_MICROS"})
+  void deltaTablesStoreBoundsFromYearOneToYear9999AndBeforeTheCutover(@Nonnull final String type)
+      throws IOException {
+    final String database = createDatabase();
+    spark.conf().set(OUTPUT_TIMESTAMP_TYPE, type);
+
+    new DataSinkBuilder(context, patients(context, EDGE_DATES)).tables(database, "delta");
+    new DataSinkBuilder(context, patients(context, EDGE_DATES))
+        .saveMode("merge")
+        .tables(database, "delta");
+
+    assertBounds(databaseDirectory(database), MICROS);
+    assertEquals(edgeBounds(), bounds(table(database)), "bounds read back");
     assertSessionUnchanged(type);
   }
 
@@ -276,56 +351,37 @@ class RangeAnnotationTypeTest {
     assertDoesNotThrow(() -> new DataSinkBuilder(context, source).parquet(directory.toString()));
   }
 
-  @Test
-  void aSuppliedSessionLeftAtInt96IsWarnedOf() {
+  @ParameterizedTest
+  @ValueSource(strings = {"INT96", "TIMESTAMP_MILLIS", "TIMESTAMP_MICROS"})
+  void aSuppliedSessionIsNotWarnedOfWhateverItWritesTimestampsAs(@Nonnull final String type) {
     captureLogs();
-    spark.conf().set(OUTPUT_TIMESTAMP_TYPE, "INT96");
+    spark.conf().set(OUTPUT_TIMESTAMP_TYPE, type);
     PathlingContext.create(spark);
 
-    assertTrue(
+    assertFalse(
         logs.list.stream()
-            .anyMatch(
-                event ->
-                    event.getLevel() == Level.WARN
-                        && event
-                            .getFormattedMessage()
-                            .contains("as INT96 (`" + OUTPUT_TIMESTAMP_TYPE + "`)")
-                        && event.getFormattedMessage().contains("will fail")
-                        && event
-                            .getFormattedMessage()
-                            .contains(OUTPUT_TIMESTAMP_TYPE + "=" + TIMESTAMP_MICROS)));
+            .anyMatch(event -> event.getFormattedMessage().contains(OUTPUT_TIMESTAMP_TYPE)));
   }
 
   @Test
-  void aSuppliedSessionLeftAtInt96IsNotWarnedOfWithoutRangeAnnotations() {
-    captureLogs();
+  void withoutRangeAnnotationsDataThatCarriesThemIsStoredAsMicroseconds() throws IOException {
+    final String database = createDatabase();
     spark.conf().set(OUTPUT_TIMESTAMP_TYPE, "INT96");
     final PathlingContext withoutRanges =
         PathlingContext.builder(spark)
             .schemaConfiguration(SchemaConfiguration.builder().enableRangeAnnotation(false).build())
             .build();
 
-    assertFalse(
-        logs.list.stream()
-            .anyMatch(event -> event.getFormattedMessage().contains(OUTPUT_TIMESTAMP_TYPE)));
-    assertDoesNotThrow(
-        () ->
-            new DataSinkBuilder(withoutRanges, patients(withoutRanges, "p1:1980"))
-                .parquet(directory.toString()));
+    // The data is encoded with the range annotations, and written through the context without them.
+    new DataSinkBuilder(withoutRanges, patients(context, "p1:1980")).tables(database, "delta");
+
+    assertBounds(databaseDirectory(database), MICROS);
+    assertEquals(Set.of("p1"), ids(table(database).select("id")));
+    assertSessionUnchanged("INT96");
   }
 
   @Test
-  void aSuppliedSessionInMicrosecondsIsNotWarnedOf() {
-    captureLogs();
-    PathlingContext.create(spark);
-
-    assertFalse(
-        logs.list.stream()
-            .anyMatch(event -> event.getFormattedMessage().contains(OUTPUT_TIMESTAMP_TYPE)));
-  }
-
-  @Test
-  void aBuiltSessionWritesMicroseconds() {
+  void aBuiltSessionWritesMicroseconds() throws IOException {
     // Without an active or default session, the context builds one, which shares the test's
     // SparkContext and so is not stopped.
     spark.conf().set(OUTPUT_TIMESTAMP_TYPE, "INT96");
@@ -336,6 +392,9 @@ class RangeAnnotationTypeTest {
 
       assertNotSame(spark, builtContext.getSpark());
       assertEquals(TIMESTAMP_MICROS, builtContext.getSpark().conf().get(OUTPUT_TIMESTAMP_TYPE));
+      new DataSinkBuilder(builtContext, patients(builtContext, "p1:1980"))
+          .parquet(directory.toString());
+      assertBounds(directory, MICROS);
     } finally {
       SparkSession.setActiveSession(spark);
       SparkSession.setDefaultSession(spark);
@@ -346,14 +405,32 @@ class RangeAnnotationTypeTest {
   void anActiveSessionIsUsedAsItIs() {
     // The default session is the active one where there is one, and its settings are the user's.
     spark.conf().set(OUTPUT_TIMESTAMP_TYPE, "INT96");
-    captureLogs();
     final PathlingContext defaultContext = PathlingContext.create();
 
     assertSame(spark, defaultContext.getSpark());
     assertEquals("INT96", spark.conf().get(OUTPUT_TIMESTAMP_TYPE));
-    assertTrue(
-        logs.list.stream()
-            .anyMatch(event -> event.getFormattedMessage().contains(OUTPUT_TIMESTAMP_TYPE)));
+  }
+
+  /** Creates a database of its own for a test, so that tests do not share tables. */
+  @Nonnull
+  private static String createDatabase() {
+    final String database = "db_" + UUID.randomUUID().toString().replace("-", "");
+    spark.sql("CREATE DATABASE " + database);
+    return database;
+  }
+
+  /** Returns the directory the catalog keeps the managed tables of a database in. */
+  @Nonnull
+  private static Path databaseDirectory(@Nonnull final String database) {
+    return warehouse.resolve("spark-warehouse").resolve(database + ".db");
+  }
+
+  /** Returns the Patient table of a database, as it is now. */
+  @Nonnull
+  private static Dataset<Row> table(@Nonnull final String database) {
+    final String tableName = database + ".Patient";
+    spark.catalog().refreshTable(tableName);
+    return spark.table(tableName);
   }
 
   /** Sets a time zone and a codec of its own on the session, which writes timestamps as INT96. */
@@ -468,7 +545,10 @@ class RangeAnnotationTypeTest {
     return (Logger) LoggerFactory.getLogger(PathlingContext.class);
   }
 
-  /** Returns Patients, each given as its id and its birth date, separated by a colon. */
+  /**
+   * Returns Patients, each given as its id and its birth date, separated by a colon, from the
+   * session of the given context.
+   */
   @Nonnull
   private static DatasetSource patients(
       @Nonnull final PathlingContext pathling, @Nonnull final String... patients) {
@@ -478,7 +558,8 @@ class RangeAnnotationTypeTest {
         .dataset(
             "Patient",
             pathling.encode(
-                spark
+                pathling
+                    .getSpark()
                     .createDataset(
                         Stream.of(patients)
                             .map(patient -> patient.split(":"))

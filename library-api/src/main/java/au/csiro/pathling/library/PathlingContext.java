@@ -38,7 +38,6 @@ import au.csiro.pathling.io.Annotator;
 import au.csiro.pathling.io.FhirReader;
 import au.csiro.pathling.io.FhirWriter;
 import au.csiro.pathling.io.SchemaSet;
-import au.csiro.pathling.io.TimestampStorage;
 import au.csiro.pathling.library.io.source.DataSourceBuilder;
 import au.csiro.pathling.library.terminology.FhirImportOptions;
 import au.csiro.pathling.library.terminology.TerminologyImportOptions;
@@ -149,7 +148,6 @@ public class PathlingContext {
       @Nonnull final QueryConfiguration queryConfiguration,
       @Nonnull final SchemaConfiguration schemaConfiguration) {
     requireLegacySizeOfNullDisabled(spark);
-    warnUnlessTimestampsInMicros(spark, schemaConfiguration);
     this.spark = spark;
     this.fhirEncoders = fhirEncoders;
     this.terminologyServiceFactory = terminologyServiceFactory;
@@ -186,31 +184,6 @@ public class PathlingContext {
               + "`spark.conf.set(\"spark.sql.legacy.sizeOfNull\", \"false\")` before constructing "
               + "the PathlingContext.");
     }
-  }
-
-  /**
-   * Warns where a session writes timestamps to Parquet other than as {@code INT64} microseconds
-   * adjusted to UTC, which is how Pathling stores the range annotations of a date (decision 138).
-   * Pathling sets this on the sessions it builds, and never changes the setting of a session it is
-   * given. A session that is not set so can query, but Pathling's Parquet, Delta and catalog sinks
-   * refuse to write data that carries the range annotations from it. A context that does not add
-   * the range annotations is not warned, as what it encodes carries none.
-   *
-   * @param spark the Spark session to check
-   * @param schemaConfiguration the schema configuration, which says whether the range annotations
-   *     are added
-   */
-  private static void warnUnlessTimestampsInMicros(
-      @Nonnull final SparkSession spark, @Nonnull final SchemaConfiguration schemaConfiguration) {
-    if (!schemaConfiguration.isEnableRangeAnnotation() || TimestampStorage.writesMicros(spark)) {
-      return;
-    }
-    log.warn(
-        "The Spark session {}, rather than as INT64 TIMESTAMP(MICROS), as Pathling stores the"
-            + " range annotations of dates. Writing data that carries them to Parquet, Delta or a"
-            + " catalog table will fail. To write it, set {} on the session.",
-        TimestampStorage.describe(spark),
-        TimestampStorage.REQUIRED_SETTING);
   }
 
   @Nonnull
@@ -463,11 +436,10 @@ public class PathlingContext {
   /**
    * Creates a new {@link PathlingContext} using a pre-configured {@link SparkSession}.
    *
-   * <p>The session's settings are used as they are. Where it does not set {@code
-   * spark.sql.parquet.outputTimestampType} to {@code TIMESTAMP_MICROS}, as the session Pathling
-   * builds does, a warning is logged, and writing data that carries the range annotations of dates
-   * to Parquet, Delta or a catalog table fails, because Pathling stores them as {@code INT64}
-   * microseconds adjusted to UTC.
+   * <p>The session's settings are used as they are. Whatever it sets {@code
+   * spark.sql.parquet.outputTimestampType} to, Pathling's Parquet, Delta and catalog sinks store
+   * the range annotations of dates as {@code INT64} microseconds adjusted to UTC, writing from a
+   * copy of the session where needed and leaving the session's own settings as they were.
    *
    * @param sparkSession the Spark session to use
    * @return a new {@link PathlingContext} instance
