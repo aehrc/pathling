@@ -74,11 +74,47 @@
     <pathling.Rapi.packageName>pathling</pathling.Rapi.packageName>
     <!--suppress UnresolvedMavenProperty -->
     <skipRapiTests>${skipTests}</skipRapiTests>
+    <!-- The Spark configuration directory used by the tests; see lib/spark-conf. -->
+    <pathling.sparkConfDir>${project.build.directory}/spark-conf</pathling.sparkConfDir>
   </properties>
 
   <build>
     <sourceDirectory>${project.basedir}</sourceDirectory>
     <plugins>
+      <!-- Prepares the Spark configuration that the tests' Spark sessions read through
+           SPARK_CONF_DIR, so that their packages resolve reliably. See lib/spark-conf. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>prepare-spark-conf</id>
+            <phase>generate-test-resources</phase>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${pathling.sparkConfDir}</outputDirectory>
+              <resources>
+                <resource>
+                  <directory>${project.basedir}/../spark-conf</directory>
+                  <includes>
+                    <include>spark-defaults.conf</include>
+                  </includes>
+                  <filtering>true</filtering>
+                </resource>
+                <resource>
+                  <directory>${project.basedir}/../spark-conf</directory>
+                  <includes>
+                    <include>ivysettings.xml</include>
+                  </includes>
+                  <filtering>false</filtering>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-clean-plugin</artifactId>
@@ -322,6 +358,9 @@
                 <argument>-e</argument>
                 <argument>devtools::test(stop_on_failure = TRUE)</argument>
               </arguments>
+              <environmentVariables>
+                <SPARK_CONF_DIR>${pathling.sparkConfDir}</SPARK_CONF_DIR>
+              </environmentVariables>
             </configuration>
           </execution>
           <execution>
@@ -452,6 +491,9 @@
                     <argument>--as-cran</argument>
                     <argument>target/${pathling.Rapi.packageName}_${pathling.Rapi.version}.tar.gz</argument>
                   </arguments>
+                  <environmentVariables>
+                    <SPARK_CONF_DIR>${pathling.sparkConfDir}</SPARK_CONF_DIR>
+                  </environmentVariables>
                 </configuration>
               </execution>
             </executions>
