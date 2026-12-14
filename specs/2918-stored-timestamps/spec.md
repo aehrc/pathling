@@ -182,11 +182,14 @@ says what a plain Spark write produces.
   these give no access to the driver JVM, and serverless does not allow this setting to be changed (S21).
 - **Writes that do not pass through Pathling's sinks**, including a plain `dataset.write()` of a dataset
   Pathling returned. They are documented, not intercepted.
-- **The server's own Parquet and Delta writes**, which do not use the sinks (its update, schema migration,
-  export and SQL query result writes). They go to a separate server issue, which blocks the server's move
-  to library 11.0.0. Its imports use the sinks and are covered here.
+- **The server's own Parquet and Delta writes**, which do not use the sinks (its update, delete and schema
+  migration writes, and its export and SQL query result writes): #3142 (Store the range annotations at
+  microseconds in the server's own writes), which blocks the server's move to library 11.0.0. Its imports
+  use the sinks and are covered here.
 - **How a reader treats an annotation of the wrong type.** The PoF layout's specification defines
-  recognition by name and type only for the layout column (S5, S6). A rule is to be proposed upstream.
+  recognition by name and type only for the layout column (S5, S6). A rule is proposed in
+  [aehrc/parquet-on-fhir#19](https://github.com/aehrc/parquet-on-fhir/issues/19) (Say how a consumer
+  treats an annotation whose type is not the one defined).
 - **Spark Connect support** in general.
 
 ## Further Notes
@@ -207,5 +210,6 @@ says what a plain Spark write produces.
 - **The internal calls can change in any Spark release.** `SessionOverridesTest` is the guard.
 - **Branch.** `issue/2918`, from and targeting `release/11.0.0`, separate from #2922 (Identify the Parquet
   on FHIR layout with a versioned layout column).
-- **To file, once the owner approves their text**: the upstream issue on annotations of the wrong type, and
-  the server issue for its own writes.
+- **Filed** (owner, 2026-12-14): [aehrc/parquet-on-fhir#19](https://github.com/aehrc/parquet-on-fhir/issues/19)
+  on annotations of the wrong type, with a rule for consumers and one for producers, and
+  [#3142](https://github.com/aehrc/pathling/issues/3142) for the server's own writes.
