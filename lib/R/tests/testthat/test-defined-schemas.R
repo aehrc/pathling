@@ -204,7 +204,7 @@ test_that("a set out of order canonicalises to the order an inferred load gives"
   out_of_order <- lapply(canonical, function(schema) {
     as.character(reversed_schema(jsonlite::toJSON(schema, auto_unbox = TRUE, digits = NA)))
   })
-  expect_false(identical(out_of_order, inferred))
+  expect_false(identical(lapply(out_of_order, jsonlite::fromJSON, simplifyVector = FALSE), canonical))
 
   expect_equal(
     lapply(pathling_canonical_schemas(pc, out_of_order), jsonlite::fromJSON, simplifyVector = FALSE),

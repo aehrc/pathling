@@ -194,7 +194,12 @@ class FileSourceDetectionTest {
     assertTrue(missing.startsWith(NO_LAYOUT_COLUMN_MESSAGE_START), missing);
     final String wrongType =
         assertRefused(kind, table("'u1' AS id, 'x' AS __pof_v1"), StorageLayout.NO_LAYOUT_COLUMN);
-    assertTrue(wrongType.startsWith(NO_LAYOUT_COLUMN_MESSAGE_START), wrongType);
+    assertTrue(
+        wrongType.startsWith(
+            "The Patient data has no layout column: it carries __pof_v1 of type string, but "
+                + "__pof_v1, the root column that identifies the Parquet on FHIR layout this "
+                + "release expects, must be a boolean."),
+        wrongType);
     final String higher =
         assertRefused(
             kind,

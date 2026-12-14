@@ -59,6 +59,9 @@ public final class LayoutFields {
   /** The field naming the type of the resource, which every conformant file carries. */
   @Nonnull public static final String RESOURCE_TYPE = "resourceType";
 
+  /** The prefix of the name of a layout column, which its version follows. */
+  @Nonnull public static final String LAYOUT_COLUMN_PREFIX = "__pof_v";
+
   /**
    * The layout column of the version of the layout this release writes and reads, {@code __pof_v1}:
    * a nullable boolean at the root of every resource table, whose every value is null (ADR-0006,
@@ -66,13 +69,15 @@ public final class LayoutFields {
    */
   @Nonnull
   public static final StructField LAYOUT_COLUMN =
-      new StructField("__pof_v1", DataTypes.BooleanType, true, Metadata.empty());
+      new StructField(LAYOUT_COLUMN_PREFIX + "1", DataTypes.BooleanType, true, Metadata.empty());
 
   /**
    * The name of a layout column of any version, {@code __pof_v<n>}, where {@code <n>} is a positive
    * integer (FR-066).
    */
-  @Nonnull private static final Pattern LAYOUT_COLUMN_NAME = Pattern.compile("__pof_v[1-9][0-9]*");
+  @Nonnull
+  private static final Pattern LAYOUT_COLUMN_NAME =
+      Pattern.compile(LAYOUT_COLUMN_PREFIX + "[1-9][0-9]*");
 
   /** The element carrying the resources a resource contains, which this layout does not store. */
   @Nonnull public static final String CONTAINED = "contained";

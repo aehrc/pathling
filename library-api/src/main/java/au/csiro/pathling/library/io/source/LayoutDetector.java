@@ -25,7 +25,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.BiPredicate;
 import java.util.stream.Stream;
 import org.apache.spark.sql.types.ArrayType;
 import org.apache.spark.sql.types.DataType;
@@ -82,8 +81,6 @@ public final class LayoutDetector {
 
   @Nonnull private static final String ID = "id";
 
-  @Nonnull private static final String LAYOUT_COLUMN_PREFIX = "__pof_v";
-
   /** The layout column of the one version of the layout this release supports. */
   @Nonnull private static final String SUPPORTED = LayoutFields.LAYOUT_COLUMN.name();
 
@@ -111,7 +108,7 @@ public final class LayoutDetector {
    */
   @Nonnull
   public static LayoutDetection detect(@Nonnull final StructType schema) {
-    final List<String> previous = markers(schema, "", LayoutDetector::isPreviousLayoutMarker);
+    final List<String> previous = markers(schema, "");
     final List<String> columns =
         Arrays.stream(schema.fields())
             .filter(LayoutFields::isLayoutColumn)
@@ -147,7 +144,7 @@ public final class LayoutDetector {
     final LayoutDetection detection = detect(schema);
     if (!detection.isSupported()) {
       throw new UnsupportedLayoutException(
-          message(resourceType, detection), resourceType, detection);
+          message(resourceType, schema, detection), resourceType, detection);
     }
     return detection;
   }
@@ -168,7 +165,7 @@ public final class LayoutDetector {
           "The "
               + resourceType
               + " data to be written "
-              + finding(detection)
+              + finding(schema, detection)
               + " "
               + batchRemedy(detection),
           resourceType,
@@ -193,12 +190,15 @@ public final class LayoutDetector {
    * that it serves every source and sink without being told where the data lives.
    *
    * @param resourceType the resource type the table holds
+   * @param schema the schema of the table
    * @param detection the classification of its schema
    * @return the message
    */
   @Nonnull
   static String message(
-      @Nonnull final String resourceType, @Nonnull final LayoutDetection detection) {
+      @Nonnull final String resourceType,
+      @Nonnull final StructType schema,
+      @Nonnull final LayoutDetection detection) {
     final String remedy =
         switch (detection.getLayout()) {
           case PREVIOUS ->
@@ -223,12 +223,17 @@ public final class LayoutDetector {
                   + "re-import their data from its source.";
           case PARQUET_ON_FHIR -> throw new IllegalArgumentException("The layout is accepted.");
         };
-    return "The " + resourceType + " data " + finding(detection) + " " + remedy;
+    return "The " + resourceType + " data " + finding(schema, detection) + " " + remedy;
   }
 
-  /** Describes what a refused schema was found to be, following the subject of the sentence. */
+  /**
+   * Describes what a refused schema was found to be, following the subject of the sentence. A
+   * schema without a layout column whose root field is named as the supported one has that field
+   * named with its type, which is not boolean.
+   */
   @Nonnull
-  private static String finding(@Nonnull final LayoutDetection detection) {
+  private static String finding(
+      @Nonnull final StructType schema, @Nonnull final LayoutDetection detection) {
     final List<String> columns = detection.getLayoutColumns();
     return switch (detection.getLayout()) {
       case PREVIOUS ->
@@ -237,18 +242,32 @@ public final class LayoutDetector {
               + cite(detection.getPreviousLayoutMarkers())
               + ".";
       case NO_LAYOUT_COLUMN ->
-          "has no layout column: it does not carry "
-              + SUPPORTED
-              + ", the root column that identifies the Parquet on FHIR layout this release "
-              + "expects.";
+          Arrays.stream(schema.fields())
+              .filter(field -> SUPPORTED.equals(field.name()))
+              .findFirst()
+              .map(
+                  field ->
+                      "has no layout column: it carries "
+                          + SUPPORTED
+                          + " of type "
+                          + field.dataType().simpleString()
+                          + ", but "
+                          + SUPPORTED
+                          + ", the root column that identifies the Parquet on FHIR layout this "
+                          + "release expects, must be a boolean.")
+              .orElse(
+                  "has no layout column: it does not carry "
+                      + SUPPORTED
+                      + ", the root column that identifies the Parquet on FHIR layout this "
+                      + "release expects.");
       case UNSUPPORTED_VERSION ->
           "carries the layout column "
               + columns.get(0)
               + ", which identifies version "
-              + columns.get(0).substring(LAYOUT_COLUMN_PREFIX.length())
+              + columns.get(0).substring(LayoutFields.LAYOUT_COLUMN_PREFIX.length())
               + " of the Parquet on FHIR layout, written by a newer release. This release supports "
               + "version "
-              + SUPPORTED.substring(LAYOUT_COLUMN_PREFIX.length())
+              + SUPPORTED.substring(LayoutFields.LAYOUT_COLUMN_PREFIX.length())
               + " ("
               + SUPPORTED
               + ") only.";
@@ -292,39 +311,33 @@ public final class LayoutDetector {
   }
 
   /**
-   * Finds the fields of a structure, and of every structure nested within it, that satisfy a marker
-   * test, in schema order and depth first.
+   * Finds the fields of a structure, and of every structure nested within it, that are markers of
+   * the previous layout, in schema order and depth first.
    */
   @Nonnull
   private static List<String> markers(
-      @Nonnull final StructType struct,
-      @Nonnull final String prefix,
-      @Nonnull final BiPredicate<StructField, StructType> isMarker) {
+      @Nonnull final StructType struct, @Nonnull final String prefix) {
     final boolean root = prefix.isEmpty();
     return Arrays.stream(struct.fields())
         .flatMap(
             field -> {
               final String path = prefix + field.name();
               final Stream<String> own =
-                  isMarker.test(field, struct) && (root || !isRootOnly(field))
+                  isPreviousLayoutMarker(field, struct) && (root || !isRootOnly(field))
                       ? Stream.of(path)
                       : Stream.empty();
-              return Stream.concat(
-                  own, nested(field.dataType(), path + PATH_SEPARATOR, isMarker).stream());
+              return Stream.concat(own, nested(field.dataType(), path + PATH_SEPARATOR).stream());
             })
         .toList();
   }
 
   /** Descends through arrays and map values to the structures they hold. */
   @Nonnull
-  private static List<String> nested(
-      @Nonnull final DataType type,
-      @Nonnull final String prefix,
-      @Nonnull final BiPredicate<StructField, StructType> isMarker) {
+  private static List<String> nested(@Nonnull final DataType type, @Nonnull final String prefix) {
     return switch (type) {
-      case final StructType struct -> markers(struct, prefix, isMarker);
-      case final ArrayType array -> nested(array.elementType(), prefix, isMarker);
-      case final MapType map -> nested(map.valueType(), prefix, isMarker);
+      case final StructType struct -> markers(struct, prefix);
+      case final ArrayType array -> nested(array.elementType(), prefix);
+      case final MapType map -> nested(map.valueType(), prefix);
       default -> List.of();
     };
   }

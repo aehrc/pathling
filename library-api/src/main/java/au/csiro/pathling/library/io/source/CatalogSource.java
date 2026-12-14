@@ -119,9 +119,10 @@ public class CatalogSource extends AbstractSource {
    * <p>Layout detection is enabled by the other constructors. It classifies each table from its
    * schema, which the catalog already holds, and refuses a table in a layout this release does not
    * read, such as the layout written by earlier releases, with an {@link
-   * UnsupportedLayoutException}. Disabling it is an opt-out for conforming data the detector
-   * misclassifies, and applies to this source alone (FR-040). Data in the earlier layout read with
-   * it disabled is refused by the stored schema check with a {@link
+   * UnsupportedLayoutException}. Disabling it, which applies to this source alone (FR-040), is for
+   * conforming data the detector misclassifies, and for tables written by pre-release builds, which
+   * have no layout column, so that they can be read and upgraded. Data in the earlier layout read
+   * with it disabled is refused by the stored schema check with a {@link
    * au.csiro.pathling.io.NonConformantSchemaException}.
    *
    * @param context the PathlingContext to use
