@@ -304,7 +304,7 @@ the legacy encoder, re-import the result, and compare it with the source data.
   `"given":[["a","b"]]`: not conformant input, handled as FR-063 says, and
   nothing is reported.
 - A source key named like one of the layout's annotations, such as `__start`
-  in `_birthDate`, or like the layout column, `__layout_v1`: neither is
+  in `_birthDate`, or like the layout column, `__pof_v1`: neither is
   read from the source, so the key is undescribed content, and is not reported
   (FR-063).
 - A Bundle: accepted as a transport carrier and exploded to one table per
@@ -591,33 +591,51 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
 ### Reading and writing
 
 - **FR-037**: File-based sources MUST determine the layout of the data they read
-  and refuse the legacy layout at read time, naming the resource type, the
-  detected layout, the expected layout and the remedy.
+  and refuse the legacy layout, and every table FR-039 and FR-066 refuse, at read
+  time, naming the resource type, the detected layout, the expected layout and the
+  remedy.
 - **FR-037a**: File-based sinks MUST determine the layout of the target they
-  append or merge into and refuse the legacy layout before any schema merge, with
+  append or merge into and refuse what FR-037 refuses before any schema merge, with
   the same message. An overwrite is not refused.
 - **FR-038**: Detection MUST be structural and MUST NOT require file access
   beyond the schema metadata the read already obtains.
-- **FR-039**: A fitted but conforming schema, and a schema carrying no marker
-  field, MUST be accepted.
+- **FR-039**: A fitted but conforming schema that carries a supported layout
+  column MUST be accepted, whatever other fields it has. A schema without a
+  layout column MUST be refused, naming the resource type, `__pof_v1` and both
+  remedies (re-import from source, or read with detection disabled and
+  overwrite), unless detection is disabled (FR-040).
 - **FR-040**: Detection MUST be disableable per source, for data the detector
-  misclassifies, without affecting other sources.
+  misclassifies and for tables written by pre-release builds, without affecting
+  other sources. With detection disabled a source MUST make no layout check at
+  all (no layout column, unsupported version, more than one layout column,
+  mixed), and reads the data as the PoF layout; the stored schema check still
+  guards its structure. Sinks have no such switch.
 - **FR-065**: Every dataset ingest produces from FHIR JSON or XML MUST carry a
-  layout column at its root, named `__layout_v<n>` for layout version `<n>` (1 in
-  this release), of a nullable boolean type, with every value null
+  layout column at its root, named `__pof_v<n>` for layout version `<n>` (1 in
+  this release, so `__pof_v1`), of a nullable boolean type, with every value null
   ([ADR-0006](../../docs/adr/0006-layout-identified-by-a-versioned-column.md)).
   It MUST be added whatever the schema mode and the annotation switches, MUST NOT
   be pruned by the fitted schema, and MUST NOT be emitted as FHIR content on
   egress. Everywhere else it is an ordinary column: sinks write it and sources
-  read it unchanged. Its final name and version rule are those of the Parquet on
-  FHIR specification, once amended to require it.
-- **FR-066**: Detection MUST identify the layout by its layout column first, by
-  name and type alone. A version this release supports is the PoF layout. A
-  higher version MUST be refused at read time and before an append or merge, as
-  FR-037 and FR-037a refuse the legacy layout, naming the version found and the
-  version supported. A schema carrying both a layout column and the legacy
-  layout's root marker is refused as mixed. Without a layout column, detection
-  proceeds by markers, and FR-039 still applies.
+  read it unchanged. Its name and version rule are those of the Parquet on FHIR
+  specification.
+- **FR-066**: Detection MUST identify the layout by its layout column, by name
+  and type alone: a root field named `__pof_v<n>` of boolean type. A version this
+  release supports is the PoF layout. A higher version MUST be refused at read
+  time and before an append or merge, as FR-037 and FR-037a refuse the legacy
+  layout, naming the version found and the versions supported. More than one
+  layout column MUST be refused, and so MUST a schema carrying both a layout
+  column and the legacy layout's root marker, as mixed. A schema without a layout
+  column is refused under FR-039, and is the legacy layout where it carries that
+  marker. Structural markers of the PoF layout MUST NOT classify anything. Every
+  refusal is an `UnsupportedLayoutException`.
+- **FR-067**: A sink MUST refuse a batch whose schema has no supported layout
+  column, or has an unsupported version, more than one layout column, or a layout
+  column with the legacy marker, in every save mode and before anything is
+  written, with an `UnsupportedLayoutException`. Sinks have no switch that turns
+  this off. The check on the target (FR-037a) applies to an append or a merge and
+  not to an overwrite, so an overwrite is the way to upgrade a table that lacks
+  the column.
 - **FR-041**: Reading a dataset whose files carry differing schemas MUST return
   the union of their elements, with no resource lost and cardinality preserved.
   Evidence: [merge-cost.md](evidence/merge-cost.md).

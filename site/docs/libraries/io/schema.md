@@ -1141,6 +1141,109 @@ root
  |    |    |    |-- text: string (nullable = true)
 ```
 
+## The layout column
+
+Every table in this layout carries a root column named `__pof_v1`, which says
+that the table follows version 1 of the layout. It is a nullable boolean, and
+every value is null. Pathling adds it to every dataset it produces by ingesting
+FHIR JSON or XML, whatever the schema and the annotation settings, and it is
+written and read like any other column. It is not an annotation, and it is left
+out of the FHIR that Pathling writes as JSON or XML. A FHIR resource that has a
+key of the same name has it reported as content the definitions do not describe.
+
+The column is how Pathling, and any other tool that follows the Parquet on FHIR
+specification, knows which layout a table is in. It is read from the schema
+alone, so it identifies an empty table as well as a full one.
+
+- **Reading** a table is refused, with an `UnsupportedLayoutException`, when it
+  has no layout column, when its layout column is a version that this release
+  does not support (`__pof_v2` or higher), when it has more than one layout
+  column, or when it has a layout column and the `id_versioned` column of the
+  [layout of earlier releases](#data-written-by-earlier-releases). A root field
+  named `__pof_v1` that is not a boolean is not a layout column.
+- **Writing** applies the same refusals to the table that an append or a merge
+  adds to, and not to one that an `overwrite` replaces. In every save mode it
+  also refuses data that has no layout column, such as the result of selecting
+  a few columns from a dataset, so that Pathling never writes a table that
+  other readers would refuse. Writing has no option that turns this off.
+- **Layout detection** can be disabled for a data source, as described under
+  [Reading FHIR data](./index.md#layout-detection). The source then makes none of
+  the checks above. Datasets passed in with the `datasets` method are never
+  checked.
+
+### Upgrading a table without a layout column
+
+Tables written by pre-release builds of Pathling 11.0.0 have no layout column,
+and so are refused. Where the FHIR source still exists, the simplest upgrade is
+to re-import it. Otherwise, read the table with layout detection disabled, add
+the column to each resource type, and overwrite. Spark cannot overwrite a
+location while it is reading from it, so write to a new location and replace
+the old one with it.
+
+<!--suppress CheckEmptyScriptTag -->
+<Tabs>
+<TabItem value="python" label="Python">
+
+```python
+from pathling.datasink import SaveMode
+from pyspark.sql.functions import lit
+
+old = pc.read.parquet("/data/old", layout_detection=False)
+upgraded = pc.read.datasets(
+    {
+        resource_type: old.read(resource_type).withColumn(
+            "__pof_v1", lit(None).cast("boolean")
+        )
+        for resource_type in old.resource_types()
+    }
+)
+upgraded.write.parquet("/data/new", save_mode=SaveMode.OVERWRITE)
+```
+
+The `delta` and `tables` methods take the same `layout_detection` argument.
+
+</TabItem>
+<TabItem value="r" label="R">
+
+```r
+old <- pc %>% pathling_read_parquet("/data/old", layout_detection = FALSE)
+add_layout_column <- function(resource_type) {
+  old %>%
+    ds_read(resource_type) %>%
+    sparklyr::mutate(`__pof_v1` = dbplyr::sql("CAST(NULL AS BOOLEAN)"))
+}
+resource_types <- c("Patient", "Condition")
+upgraded <- pc %>% pathling_read_datasets(
+  setNames(lapply(resource_types, add_layout_column), resource_types)
+)
+upgraded %>% ds_write_parquet("/data/new", save_mode = SaveMode$OVERWRITE)
+```
+
+List every resource type that the table holds in `resource_types`.
+
+</TabItem>
+<TabItem value="java" label="Java">
+
+```java
+QueryableDataSource old = pc.read().withLayoutDetection(false)
+        .parquet("/data/old");
+DatasetSource upgraded = pc.read().datasets();
+for (final String resourceType : old.getResourceTypes()) {
+  upgraded.dataset(resourceType,
+          old.read(resourceType).withColumn("__pof_v1",
+                  functions.lit(null).cast("boolean")));
+}
+upgraded.write().saveMode("overwrite").parquet("/data/new");
+```
+
+</TabItem>
+</Tabs>
+
+A `DECIMAL(38,6)` annotation, as pre-release builds wrote, is accepted while the
+table has no layout column. Once the column is added, a table that still has
+such an annotation is refused as not conforming, because this release never
+writes one.
+
 ## Data written by earlier releases
 
 Earlier releases of Pathling stored resources in a different layout, which this
@@ -1179,10 +1282,9 @@ field the definitions do not describe, such as `id_versioned`, rather than the
 earlier layout. Move the data into the current layout, as described below.
 
 Data is recognised as being in the earlier layout by the `id_versioned` column
-at the root of its schema. If conforming data is misclassified by this check,
-the check can be disabled for a single data source with its layout detection
+at the root of its schema, when it has no [layout column](#the-layout-column).
+The check can be disabled for a single data source with its layout detection
 option, as described under [Reading FHIR data](./index.md#layout-detection).
-That option is intended only for conforming data that is misclassified.
 
 ### Migrating data in the earlier layout
 

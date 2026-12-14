@@ -247,14 +247,46 @@ Pathling's sources detect the previous layout and reject it at read time, naming
 the resource type, the detected layout and the remedy. Its sinks do the same for
 the target they write into, before any schema merge is attempted, so a write
 into a dataset written by an earlier release cannot quietly leave one table
-carrying both layouts. The check can be disabled per source for the case where
-the detector misclassifies conforming data. It does not make previous-layout
-data readable: the engine reads only this layout (ADR-0001, FR-046), and makes
-no layout check beyond detection at read time (decision 132). Previous-layout
-data that bypasses detection (a source with detection disabled, a dataset the
-caller supplies, a dataset built with the previous encoder) is refused by the
-stored schema check, which names a field the definitions do not describe, such
-as `id_versioned` (spec 2884, FR-007, R30).
+carrying both layouts. The engine does not make previous-layout data readable:
+it reads only this layout (ADR-0001, FR-046), and makes no layout check beyond
+detection at read time (decision 132). Previous-layout data that bypasses
+detection (a source with detection disabled, a dataset the caller supplies, a
+dataset built with the previous encoder) is refused by the stored schema check,
+which names a field the definitions do not describe, such as `id_versioned`
+(spec 2884, FR-007, R30).
+
+### The layout column
+
+Every table of this layout carries a root column `__pof_v1`, a nullable boolean
+whose values are all null (ADR-0006, FR-065). Detection identifies the layout by
+it, and the other fields no longer classify anything (FR-066). The policy is
+strict:
+
+- A source refuses a table with no layout column, a table whose layout column
+  has a version this release does not support, a table with more than one layout
+  column, and a table with a layout column and the legacy layout's root
+  `id_versioned`. Each refusal is an `UnsupportedLayoutException`. The refusal
+  for a missing column names the resource type and `__pof_v1`, and gives both
+  remedies: re-import from source, or read with layout detection disabled and
+  overwrite.
+- The per-source switch (FR-040) turns every one of those checks off, and the
+  data is then read as the PoF layout, with the stored schema check still
+  guarding its structure. `datasets()` makes no layout check.
+- A sink applies the same refusals to the table it appends to or merges into,
+  and not to one it overwrites. In every save mode it also refuses a batch
+  without a supported layout column, before anything is written (FR-067). Sinks
+  have no switch.
+- The column is ignored by the stored schema check, and left out of the FHIR
+  that egress emits.
+
+Tables written by pre-release 11.0.0 builds carry no layout column, so a source
+refuses them. To upgrade one without re-importing, read it with detection
+disabled, add `__pof_v1` as `lit(null).cast("boolean")` to each resource type's
+dataset, and overwrite. A stored annotation at `DECIMAL(38,6)`, which those
+builds wrote, is accepted only while the schema has no layout column (DEV-11),
+so the recipe works on such tables and a marked table with one is refused.
+
+### Migration of the previous layout
 
 Migration of data at rest is by re-import. Where the source still exists,
 re-importing it loses nothing. Where it does not, the legacy export (FR-064, the

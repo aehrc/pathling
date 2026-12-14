@@ -112,7 +112,7 @@ marker absence is not evidence of a mismatch.
 
 ### Layout column
 
-A root column, `__layout_v<n>`, that names the version of the PoF layout a
+A root column, `__pof_v<n>`, that names the version of the PoF layout a
 dataset follows (decision 132, ADR-0006).
 
 - **Recognised by name and type alone**: a nullable boolean whose every value is
