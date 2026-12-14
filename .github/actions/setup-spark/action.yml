@@ -6,7 +6,8 @@
 name: Setup Spark
 description: >
   Restores Spark from the GitHub Actions cache, downloading on cache miss.
-  Sets SPARK_HOME for subsequent steps.
+  Sets SPARK_HOME for subsequent steps, and SPARK_CONF_DIR to configure how Spark
+  resolves packages.
 
 runs:
   using: composite
@@ -47,3 +48,28 @@ runs:
         SPARK_HOME="$HOME/spark/spark-${{ steps.versions.outputs.spark }}-bin-hadoop${{ steps.versions.outputs.hadoop }}"
         echo "SPARK_HOME=${SPARK_HOME}" >> "$GITHUB_ENV"
         echo "SPARK_HOME set to ${SPARK_HOME}"
+
+    # Spark's default Ivy chain takes any module whose POM it finds in the local Maven repository
+    # from there, jar included. The Maven build leaves POMs without jars for dependency versions
+    # that lost mediation, such as the Parquet release that Delta Kernel declares, so resolving
+    # Spark packages fails on a fresh runner. Pathling's own artifacts are taken from the local
+    # Maven repository, where the build installs them, and everything else from Maven Central.
+    - name: Configure Spark package resolution
+      shell: bash
+      run: |
+        SPARK_CONF_DIR="${RUNNER_TEMP}/spark-conf"
+        mkdir -p "${SPARK_CONF_DIR}"
+        cat > "${SPARK_CONF_DIR}/ivysettings.xml" <<'IVY'
+        <ivysettings>
+          <settings defaultResolver="central"/>
+          <resolvers>
+            <ibiblio name="central" m2compatible="true" root="https://repo1.maven.org/maven2/"/>
+            <ibiblio name="local-m2" m2compatible="true" root="file://${user.home}/.m2/repository"/>
+          </resolvers>
+          <modules>
+            <module organisation="au.csiro.pathling" resolver="local-m2"/>
+          </modules>
+        </ivysettings>
+        IVY
+        echo "spark.jars.ivySettings ${SPARK_CONF_DIR}/ivysettings.xml" > "${SPARK_CONF_DIR}/spark-defaults.conf"
+        echo "SPARK_CONF_DIR=${SPARK_CONF_DIR}" >> "$GITHUB_ENV"
