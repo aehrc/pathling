@@ -43,3 +43,12 @@ this decision:
   some JSON that is not one object per line is read;
 - [DEV-12](../deviations.md#dev-12-an-integer-of-more-than-38-digits-fails-its-resource-type),
   an integer of more than 38 digits fails its resource type;
+
+## Revisit when
+
+- [#2883](https://github.com/aehrc/pathling/issues/2883), "Rework the ingest
+  mechanism for per-value validation and lossless decimals", chooses the ingest
+  mechanism.
+- Demand recorded on the issues of its costs shows a cost is higher than was accepted: [#3130](https://github.com/aehrc/pathling/issues/3130) (DEV-3),
+  [#3132](https://github.com/aehrc/pathling/issues/3132) (DEV-10) and
+  [#3134](https://github.com/aehrc/pathling/issues/3134) (DEV-12).

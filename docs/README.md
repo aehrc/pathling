@@ -36,7 +36,9 @@ Beside the hierarchy:
 ## Rules for writing them
 
 - An ADR holds one decision, with the options it rejected, and lists its costs
-  under its consequences. It cites no spec requirement.
+  under its consequences. An ADR with costs says under **Revisit when** what
+  would prompt a review of it, demand on its costs' issues included. It cites no
+  spec requirement.
 - A rule does not mention its exceptions: a ruling or a deviation names the rule
   it applies to, never the other way round. The one exception is an ADR's list
   of its own costs.
@@ -58,9 +60,15 @@ behaviour be merged without revisiting any decision?
   `deviations.md` with **Cost of**, and list it in the ADR's consequences.
   Removing it means reassessing the ADR.
 - **No, because it was chosen for itself**: record it in `deviations.md` with
-  **Why**.
+  **Why** and **Revisit when**.
 
-A defect only becomes a deviation when the owner accepts it.
+Either kind of deviation has one issue labelled `deviation`, linked from its
+entry under **Issue**, where reports of the behaviour are closed as duplicates
+and demand for a change collects.
+
+A defect only becomes a deviation when the owner accepts it. Its issue is then
+relabelled from `bug` and `conformance` to `deviation`, and the other way if
+the acceptance is withdrawn.
 
 ## Making a change
 
@@ -81,9 +89,10 @@ It checks:
 
 - that every link to an entry of a register resolves, and that no id heads
   more than one entry;
-- that each deviation has its parts, and is either a cost of an ADR or accepted
-  for a reason;
-- that each ADR lists exactly its costs and cites no spec requirement;
+- that each deviation has its parts, including its issue, and is either a cost
+  of an ADR or accepted for a reason with a revisit trigger;
+- that each ADR lists exactly its costs, says when to revisit it if it has any,
+  and cites no spec requirement;
 - that the principles and the conformance levels mention no exception.
 
 It cannot check meaning. A reviewer still checks that each example gives what

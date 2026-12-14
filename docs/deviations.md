@@ -13,20 +13,32 @@ of two kinds:
 - **A cost of an ADR**: a consequence of a design decision, accepted when the
   decision was. Its entry names the ADR under **Cost of**, and the ADR lists
   it under its consequences, with the options it rejected and what would
-  reassess it. Removing the cost means reassessing the ADR.
+  reassess it under **Revisit when**. Removing the cost means reassessing the
+  ADR.
 - **Accepted on its own**: a behaviour chosen for itself, with its reason under
-  **Why**.
+  **Why**, and under **Revisit when** the events that would prompt a review of
+  it.
 
-A defect that is agreed becomes a deviation, and a deviation that is no longer
-agreed, but is not fixed, becomes a defect.
+Every deviation has one issue, labelled
+[`deviation`](https://github.com/aehrc/pathling/issues?q=is%3Aissue+label%3Adeviation),
+and its entry links it under **Issue**. A report of the behaviour as a bug is
+closed as a duplicate of that issue, so that the cases and votes of everyone it
+affects collect in one place. That demand is evidence for a review: of the ADR,
+for a cost of one, or of the deviation itself.
+
+A defect that is agreed becomes a deviation: its issue is relabelled from `bug`
+and `conformance` to `deviation`, and becomes the deviation's issue. A deviation
+that is no longer agreed, but is not fixed, becomes a defect: its entry is
+deleted, and its issue is relabelled the other way.
 
 The rule a deviation departs from does not mention it, so that a change to the
 rule and a change to its exceptions are seen apart. A deviation ends when the
 behaviour is fixed, and is then deleted, or when the rule is amended to allow
-it.
+it. Either way, its issue is closed.
 
 Each entry names the rule, shows the behaviour on a concrete input beside what
-the rule would give, and says why it is accepted and what tracks its end. An entry
+the rule would give, says why it is accepted and when to revisit it, and links
+its issue. An entry
 does not name the tests that hold it, since a deviation can be agreed when a
 specification is written, before any test exists. Tests and exclusions that
 rely on a deviation cite its id instead. Where a deviation breaks a law a
@@ -77,7 +89,7 @@ Spark infers a string where other rows hold strings.
 **Cost of:** [ADR-0014](adr/0014-ingest-uses-sparks-readers.md). Spark's JSON reader keeps any JSON value in a string
 field as its text.
 
-**Tracked by:** none.
+**Issue:** [#3130](https://github.com/aehrc/pathling/issues/3130).
 
 ## DEV-8. A leap second is read as the second before it
 
@@ -107,7 +119,9 @@ read as the second before it, so a time is read the same way, rather than as
 invalid. `toString()` keeps the stored text, as it does for every stored value,
 so the leap second the data recorded is not lost (spec 2884, R37).
 
-**Tracked by:** none.
+**Revisit when:** FHIRPath or FHIR defines what a leap second in a `time` converts to.
+
+**Issue:** [#3131](https://github.com/aehrc/pathling/issues/3131).
 
 ## DEV-10. Some JSON that is not one object per line is read
 
@@ -129,7 +143,7 @@ schema, which fails on it as not well-formed JSON.
 **Cost of:** [ADR-0014](adr/0014-ingest-uses-sparks-readers.md). Spark's JSON reader accepts both, whatever the parse
 mode.
 
-**Tracked by:** [#2883](https://github.com/aehrc/pathling/issues/2883).
+**Issue:** [#3132](https://github.com/aehrc/pathling/issues/3132).
 
 ## DEV-11. A stored annotation at the legacy decimal type is accepted
 
@@ -143,8 +157,9 @@ layout gives `DECIMAL(38,8)`, passes the check, and is widened to
 **Why:** pre-release 11.0.0 builds wrote annotations at that type, and internal
 test environments still hold them (spec 2884, R35).
 
-**Tracked by:** [#2922](https://github.com/aehrc/pathling/issues/2922), whose
-layout marker could restrict it to data that marks itself as pre-release.
+**Revisit when:** [#2922](https://github.com/aehrc/pathling/issues/2922) adds the layout marker, which could restrict this to data that marks itself as pre-release, or the internal test environments no longer hold data from pre-release builds.
+
+**Issue:** [#3133](https://github.com/aehrc/pathling/issues/3133).
 
 ## DEV-12. An integer of more than 38 digits fails its resource type
 
@@ -166,7 +181,7 @@ inferred as a decimal of scale 0, and is absent.
 encoded integer cannot otherwise have, and accepting `double` would also
 accept `1.0`, which breaks an integer's JSON form.
 
-**Tracked by:** none.
+**Issue:** [#3134](https://github.com/aehrc/pathling/issues/3134).
 
 ## DEV-13. A primitive's metadata groups are kept beyond its values
 
@@ -189,7 +204,9 @@ with no value beside them.
 **Why:** dropping the groups beyond the values would lose ids and extensions
 the source carried, and conformant input is unaffected.
 
-**Tracked by:** none.
+**Revisit when:** Parquet on FHIR states whether a primitive's `_x` list may be longer than `x`.
+
+**Issue:** [#3135](https://github.com/aehrc/pathling/issues/3135).
 
 ## DEV-16. Decimal arithmetic keeps fewer than eight fractional digits
 
@@ -217,8 +234,7 @@ integers keeps eight (`1 / 3` is `0.33333333`).
 **Cost of:** [ADR-0016](adr/0016-decimal-arithmetic-uses-sparks-operators.md). Spark's decimal operators reduce the scale of a result
 that would need more than 38 digits, to six places at least.
 
-**Tracked by:** [#3050](https://github.com/aehrc/pathling/issues/3050), "Make
-FHIRPath decimal arithmetic exact at eight fractional digits".
+**Issue:** [#3136](https://github.com/aehrc/pathling/issues/3136).
 
 ## DEV-18. With partial results off, a value that does not fit inside an array or structure empties the element holding it and those after it
 
@@ -257,7 +273,9 @@ ADR-0012 says.
 which is the user's. Pathling does not set or check it, and it is to be
 documented for users with the JSON read.
 
-**Tracked by:** none.
+**Revisit when:** Spark changes the default of `spark.sql.json.enablePartialResults`, or ingest stops using Spark's JSON reader ([#2883](https://github.com/aehrc/pathling/issues/2883)).
+
+**Issue:** [#3137](https://github.com/aehrc/pathling/issues/3137).
 
 ## DEV-19. An integer or decimal FHIR forbids can be read as a value
 
@@ -291,7 +309,7 @@ types its values.
 **Cost of:** [ADR-0015](adr/0015-values-are-converted-with-sparks-casts.md). Values are read with Spark's `try_cast`, which is more
 lenient than FHIR's grammars.
 
-**Tracked by:** none.
+**Issue:** [#3138](https://github.com/aehrc/pathling/issues/3138).
 
 ## DEV-20. A string FHIRPath cannot convert to a decimal or a boolean can convert
 
@@ -315,4 +333,4 @@ as for a literal.
 **Cost of:** [ADR-0015](adr/0015-values-are-converted-with-sparks-casts.md). The conversions use Spark's `try_cast`, which is more
 lenient than FHIRPath's grammar.
 
-**Tracked by:** none.
+**Issue:** [#3139](https://github.com/aehrc/pathling/issues/3139).
