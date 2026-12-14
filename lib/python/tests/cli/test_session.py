@@ -323,6 +323,8 @@ def _run_logging_probe(verbose: bool, marker: str):
     """
     package_dir = os.path.dirname(os.path.dirname(os.path.abspath(pathling.__file__)))
     env = dict(os.environ)
+    # Use Spark's default stderr appender, not a local Log4j configuration.
+    env.pop("SPARK_CONF_DIR", None)
     env["PYTHONPATH"] = package_dir + os.pathsep + env.get("PYTHONPATH", "")
     probe = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logging_probe.py")
     return subprocess.run(
