@@ -151,8 +151,9 @@ stored schema check ignores it, and egress leaves it out of the FHIR it emits.
 
 - Name `__pof_v<n>`, `<n>` the layout version, 1 in this release. A nullable
   Spark `boolean`, every value null. It is boolean rather than Spark's
-  `NullType`, because the Parquet and Delta writers refuse or drop a `NullType`
-  column (to be shown by the probes).
+  `NullType`, because Delta drops a `NullType` column from the table schema
+  and Parquet and catalog tables carry it only as `void`
+  (`evidence/layout-column.md`).
 - It is not an annotation and not part of any PoF schema. The stored schema
   check already ignores root fields whose names start with `__` that no
   annotation defines, so it needs no change.
@@ -274,7 +275,8 @@ the column is added or in what order the checks run.
   `layout_detection`, run through `scripts/mvn-isolated.sh`.
 - **Probes**, as reproductions in `evidence/layout-column.md` rather than
   tests:
-    - a `NullType` column is refused or dropped by the Parquet and Delta writers;
+    - a `NullType` column is dropped by Delta and kept only as `void` by
+      Parquet and the catalog;
     - an all-null boolean column survives a Parquet write and read, a Delta
       overwrite, append and merge, with and without `mergeSchema`, and a catalog
       table.
