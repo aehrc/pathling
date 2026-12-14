@@ -32,6 +32,7 @@ import au.csiro.pathling.io.NonConformantParquetFixtures;
 import au.csiro.pathling.io.NonConformantSchemaException;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
+import au.csiro.pathling.schema.LayoutFields;
 import jakarta.annotation.Nonnull;
 import java.io.IOException;
 import java.io.InputStream;
@@ -198,8 +199,7 @@ class StoredSchemaCheckTest {
             NonConformantSchemaException.class, () -> read(kind, schemaSet, OBSERVATION, stored));
 
     assertEquals(
-        "Observation: valueQuantity._value.__numeric: expected decimal(38,8) or decimal(38,6),"
-            + " found string",
+        "Observation: valueQuantity._value.__numeric: expected decimal(38,8), found string",
         error.getMessage());
   }
 
@@ -228,7 +228,8 @@ class StoredSchemaCheckTest {
         MessageTypeParser.parseMessageType(
             "message spark_schema { optional binary resourceType (STRING);"
                 + " optional binary id (STRING); optional int32 priority (INTEGER(32,false));"
-                + " optional int32 minutesDuration (INTEGER(32,false)); }");
+                + " optional int32 minutesDuration (INTEGER(32,false));"
+                + " optional boolean __pof_v1; }");
     final Configuration configuration = new Configuration();
     GroupWriteSupport.setSchema(schema, configuration);
     try (final ParquetWriter<Group> writer =
@@ -404,10 +405,15 @@ class StoredSchemaCheckTest {
                 .read()
                 .withSchemas(Map.of(PATIENT, SchemaSetSources.definedPatientSchema(context)))
             : context.read();
+    // The data carries the layout column, so that the read reaches the stored schema check.
+    final Dataset<Row> marked =
+        stored.withColumn(
+            LayoutFields.LAYOUT_COLUMN.name(),
+            lit(null).cast(LayoutFields.LAYOUT_COLUMN.dataType()));
     if (DATASETS.equals(kind)) {
-      return builder.datasets().dataset(resourceType, stored).read(resourceType);
+      return builder.datasets().dataset(resourceType, marked).read(resourceType);
     }
-    SchemaSetSources.write(kind, resourceType, stored, directory, database);
+    SchemaSetSources.write(kind, resourceType, marked, directory, database);
     return SchemaSetSources.open(kind, builder, directory, database).read(resourceType);
   }
 

@@ -262,7 +262,8 @@ class DefinedSchemaSourceTest {
     final Dataset<Row> stored =
         spark.sql(
             "SELECT 'Patient' AS resourceType, 'p1' AS id,"
-                + " array(named_struct('Family', 'Smith')) AS name");
+                + " array(named_struct('Family', 'Smith')) AS name,"
+                + " CAST(NULL AS BOOLEAN) AS __pof_v1");
     store(kind, stored);
     final QueryableDataSource source = open(kind, Map.of(PATIENT, schema));
 

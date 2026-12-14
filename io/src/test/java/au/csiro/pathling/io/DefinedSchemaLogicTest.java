@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import au.csiro.pathling.schema.LayoutFields;
 import au.csiro.pathling.schema.SchemaConfiguration;
 import au.csiro.pathling.test.JobCountingListener;
 import jakarta.annotation.Nonnull;
@@ -149,13 +150,15 @@ class DefinedSchemaLogicTest {
 
     assertEquals(
         base.catalogString(), logic().observedShape("Observation", schema).catalogString());
-    assertEquals(base, logic().layoutSchema("Observation", schema));
+    assertEquals(base.add(LayoutFields.LAYOUT_COLUMN), logic().layoutSchema("Observation", schema));
   }
 
   @Test
   void layoutSchemaEqualsBaseSchema() {
-    assertEquals(PATIENT, logic().layoutSchema("Patient", PATIENT));
-    assertEquals(OBSERVATION, logic().layoutSchema("Observation", ANNOTATED_OBSERVATION));
+    assertEquals(PATIENT.add(LayoutFields.LAYOUT_COLUMN), logic().layoutSchema("Patient", PATIENT));
+    assertEquals(
+        OBSERVATION.add(LayoutFields.LAYOUT_COLUMN),
+        logic().layoutSchema("Observation", ANNOTATED_OBSERVATION));
   }
 
   @Test
@@ -173,7 +176,7 @@ class DefinedSchemaLogicTest {
                 + " id: STRING>,"
                 + " active BOOLEAN");
 
-    assertEquals(schema, logic().layoutSchema("Patient", schema));
+    assertEquals(schema.add(LayoutFields.LAYOUT_COLUMN), logic().layoutSchema("Patient", schema));
   }
 
   @Test
@@ -199,7 +202,8 @@ class DefinedSchemaLogicTest {
             + "_effectiveDateTime:struct<__start:timestamp,__end:timestamp>,resourceType:string,"
             + "valueQuantity:struct<unit:string,value:string,_value:struct<__numeric:decimal(38,8)>,"
             + "code:string,system:string,__canonical_code:string,"
-            + "__canonical_value_exact:struct<value:decimal(38,0),scale:int>>,status:string>",
+            + "__canonical_value_exact:struct<value:decimal(38,0),scale:int>>,status:string,"
+            + "__pof_v1:boolean>",
         annotated.catalogString());
   }
 
@@ -230,7 +234,7 @@ class DefinedSchemaLogicTest {
     assertEquals(
         StructType.fromDDL(
             "resourceType STRING, id STRING,"
-                + " name ARRAY<STRUCT<family: STRING, given: ARRAY<STRING>>>"),
+                + " name ARRAY<STRUCT<family: STRING, given: ARRAY<STRING>>>, __pof_v1 BOOLEAN"),
         logic().layoutSchema("Patient", schema));
   }
 
@@ -281,6 +285,7 @@ class DefinedSchemaLogicTest {
                     resourceType,
                     TransformFixtures.spark()
                         .createDataset(new ArrayList<>(documents), Encoders.STRING())))
+        .drop(LayoutFields.LAYOUT_COLUMN.name())
         .schema();
   }
 

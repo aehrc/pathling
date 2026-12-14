@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import au.csiro.pathling.schema.LayoutFields;
 import jakarta.annotation.Nonnull;
 import java.util.List;
 import java.util.concurrent.TimeoutException;
@@ -99,7 +100,7 @@ class DefinedSchemaStreamingReadTest {
     final Dataset<Row> result = read(route, stream.toDS());
 
     assertTrue(result.isStreaming());
-    assertEquals(SCHEMA, result.schema());
+    assertEquals(SCHEMA.add(LayoutFields.LAYOUT_COLUMN), result.schema());
     final String table = "defined_" + route;
     final StreamingQuery query =
         result.writeStream().format("memory").queryName(table).outputMode("append").start();
@@ -109,7 +110,7 @@ class DefinedSchemaStreamingReadTest {
       query.stop();
     }
     final List<Row> rows = TransformFixtures.spark().table(table).collectAsList();
-    assertEquals(List.of(RowFactory.create("Patient", "p1", "female", null)), rows);
+    assertEquals(List.of(RowFactory.create("Patient", "p1", "female", null, null)), rows);
   }
 
   /**
