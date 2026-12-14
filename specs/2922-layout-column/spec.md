@@ -258,7 +258,7 @@ the column is added or in what order the checks run.
       empty one. A table with no column, a higher version, two columns, or mixed
       is refused with the expected message. A root `__pof_v1` of another type is
       treated as no column.
-    - With detection disabled, every one of those refused tables reads.
+    - With detection disabled, every one of those refused tables reads, except a mixed one, which the stored schema check still refuses.
     - Sinks, for each of Parquet, Delta and catalog and each save mode: an
       unmarked target is refused for append and merge and accepted for
       overwrite. An unmarked batch is refused in every mode.
