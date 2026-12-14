@@ -114,9 +114,9 @@ are created, so they store the bounds as `int64` with
 Gregorian calendar, before the Gregorian cutover as after it. A session the user
 supplies, or one already active or default where Pathling would otherwise build
 one, keeps its own setting, `int96` by default. Where it is not
-`TIMESTAMP_MICROS`, Pathling's Parquet, Delta and catalog sinks write the data
-that carries the bounds from a copy of the session at microseconds, so the
-user's session is not changed. At milliseconds the stored upper bound would
+`TIMESTAMP_MICROS`, Pathling's Parquet, Delta and catalog sinks write from a
+copy of the session at microseconds, whatever the data, so the user's session
+is not changed. At milliseconds the stored upper bound would
 disagree with the one the engine computes, and change the results of
 comparisons. Data written through Pathling's sinks therefore stores the bounds
 as the specification gives them from any session (decision 138, amended by
