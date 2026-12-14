@@ -17,22 +17,18 @@
 # layout requires, when the connection the user supplied writes timestamps as
 # INT96.
 
-# Connects to Spark as a user would, with INT96 as the Parquet timestamp type.
-int96_spark <- function() {
-  sparklyr::spark_connect(
-    master = "local[1]",
-    config = list(
-      "sparklyr.shell.driver-memory" = "4G",
-      "sparklyr.shell.conf" = c(
-        "spark.sql.parquet.outputTimestampType=INT96",
-        "spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension",
-        "spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog",
-        "spark.databricks.delta.snapshotPartitions=1",
-        "spark.databricks.delta.writeChecksumFile.enabled=false",
-        "spark.databricks.delta.stats.collect=false"
-      )
-    )
-  )
+# Sets INT96 as the Parquet timestamp type of the shared test connection, as a
+# user's own connection would have it, and returns a function that restores the
+# previous setting. The connection is shared by every test, so it is neither
+# created with its own settings nor disconnected here.
+set_int96 <- function(spark) {
+  conf <- spark %>%
+    sparklyr::spark_session() %>%
+    sparklyr::invoke("conf")
+  key <- "spark.sql.parquet.outputTimestampType"
+  previous <- conf %>% sparklyr::invoke("get", key)
+  conf %>% sparklyr::invoke("set", key, "INT96")
+  function() conf %>% sparklyr::invoke("set", key, previous)
 }
 
 # Lists the Parquet files of a resource type that a sink wrote to a directory,
@@ -77,8 +73,9 @@ expect_micros <- function(leaves) {
 }
 
 test_that("a plain Spark write from the connection stores INT96", {
-  spark <- int96_spark()
-  on.exit(sparklyr::spark_disconnect(spark))
+  spark <- def_spark()
+  restore <- set_int96(spark)
+  on.exit(restore(), add = TRUE)
 
   path <- file.path(tempdir(), "int96-control")
   spark %>%
@@ -91,8 +88,9 @@ test_that("a plain Spark write from the connection stores INT96", {
 })
 
 test_that("the sinks store the range annotations at microseconds", {
-  spark <- int96_spark()
-  on.exit(sparklyr::spark_disconnect(spark))
+  spark <- def_spark()
+  restore <- set_int96(spark)
+  on.exit(restore(), add = TRUE)
   pc <- pathling_connect(spark = spark)
 
   parquet_dir <- file.path(tempdir(), "stored-parquet")
