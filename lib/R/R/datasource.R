@@ -224,9 +224,11 @@ pathling_read_datasets <- function(pc, resources, schemas = NULL) {
 #'   not name are read as usual.
 #' @param layout_detection Whether to classify the layout of each resource type's data as it is
 #'   read, refusing data in the layout written by earlier releases of Pathling. Defaults to
-#'   \code{TRUE}. Set it to \code{FALSE} only for conforming data that the detector misclassifies;
-#'   it applies to this data source alone. Data in the earlier layout read with it disabled is
-#'   refused by the stored schema check, with an error naming the field that does not comply.
+#'   \code{TRUE}. Set it to \code{FALSE} for conforming data that the detector misclassifies, or
+#'   for tables written by pre-release builds that have no layout column, to read them so that
+#'   they can be upgraded; it applies to this data source alone. Data in the earlier layout read
+#'   with it disabled is refused by the stored schema check, with an error naming the field that
+#'   does not comply.
 #' @return A DataSource object that can be used to run queries against the data.
 #'
 #' @seealso \href{https://pathling.csiro.au/docs/libraries/io#parquet}{Pathling documentation - Reading Parquet}
@@ -304,9 +306,11 @@ to_java_schema_map <- function(sc, schemas) {
 #'   not name are read as usual.
 #' @param layout_detection Whether to classify the layout of each resource type's data as it is
 #'   read, refusing data in the layout written by earlier releases of Pathling. Defaults to
-#'   \code{TRUE}. Set it to \code{FALSE} only for conforming data that the detector misclassifies;
-#'   it applies to this data source alone. Data in the earlier layout read with it disabled is
-#'   refused by the stored schema check, with an error naming the field that does not comply.
+#'   \code{TRUE}. Set it to \code{FALSE} for conforming data that the detector misclassifies, or
+#'   for tables written by pre-release builds that have no layout column, to read them so that
+#'   they can be upgraded; it applies to this data source alone. Data in the earlier layout read
+#'   with it disabled is refused by the stored schema check, with an error naming the field that
+#'   does not comply.
 #' @return A DataSource object that can be used to run queries against the data.
 #'
 #' @seealso \href{https://pathling.csiro.au/docs/libraries/io#delta-lake}{Pathling documentation - Reading Delta}
@@ -350,9 +354,11 @@ pathling_read_delta <- function(pc, path, schemas = NULL, layout_detection = TRU
 #'   not name are read as usual.
 #' @param layout_detection Whether to classify the layout of each resource type's data as it is
 #'   read, refusing data in the layout written by earlier releases of Pathling. Defaults to
-#'   \code{TRUE}. Set it to \code{FALSE} only for conforming data that the detector misclassifies;
-#'   it applies to this data source alone. Data in the earlier layout read with it disabled is
-#'   refused by the stored schema check, with an error naming the field that does not comply.
+#'   \code{TRUE}. Set it to \code{FALSE} for conforming data that the detector misclassifies, or
+#'   for tables written by pre-release builds that have no layout column, to read them so that
+#'   they can be upgraded; it applies to this data source alone. Data in the earlier layout read
+#'   with it disabled is refused by the stored schema check, with an error naming the field that
+#'   does not comply.
 #' @return A DataSource object that can be used to run queries against the data.
 #'
 #' @seealso \href{https://pathling.csiro.au/docs/libraries/io#managed-tables}{Pathling documentation - Reading managed tables}

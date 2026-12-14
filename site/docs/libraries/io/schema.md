@@ -1177,8 +1177,10 @@ Tables written by pre-release builds of Pathling 11.0.0 have no layout column,
 and so are refused. Where the FHIR source still exists, the simplest upgrade is
 to re-import it. Otherwise, read the table with layout detection disabled, add
 the column to each resource type, and overwrite. Spark cannot overwrite a
-location while it is reading from it, so write to a new location and replace
-the old one with it.
+Parquet location while it is reading from it, so the recipes below write to a
+new location, which you then replace the old one with. A Delta table can be
+overwritten in place: use `delta` in place of `parquet`, and write back to the
+location that was read.
 
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>

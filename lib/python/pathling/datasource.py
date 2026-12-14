@@ -293,9 +293,11 @@ class DataSources(SparkConversionsMixin):
                null. Resource types it does not name are read as usual.
         :param layout_detection: Whether to classify the layout of each resource type's data as
                it is read, refusing data in the layout written by earlier releases of Pathling.
-               Defaults to True. Set it to False only for conforming data that the detector
-               misclassifies; it applies to this data source alone. Data in the earlier
-               layout read with it disabled is refused by the stored schema check, with a
+               Defaults to True. Set it to False for conforming data that the detector
+               misclassifies, or for tables written by pre-release builds that have no layout
+               column, to read them so that they can be upgraded; it applies to this data
+               source alone. Data in the earlier layout read with it disabled is refused by
+               the stored schema check, with a
                ``pyspark.errors.IllegalArgumentException`` raised from the Java
                ``NonConformantSchemaException``.
         :return: A DataSource object that can be used to run queries against the data.
@@ -326,9 +328,11 @@ class DataSources(SparkConversionsMixin):
                null. Resource types it does not name are read as usual.
         :param layout_detection: Whether to classify the layout of each resource type's data as
                it is read, refusing data in the layout written by earlier releases of Pathling.
-               Defaults to True. Set it to False only for conforming data that the detector
-               misclassifies; it applies to this data source alone. Data in the earlier
-               layout read with it disabled is refused by the stored schema check, with a
+               Defaults to True. Set it to False for conforming data that the detector
+               misclassifies, or for tables written by pre-release builds that have no layout
+               column, to read them so that they can be upgraded; it applies to this data
+               source alone. Data in the earlier layout read with it disabled is refused by
+               the stored schema check, with a
                ``pyspark.errors.IllegalArgumentException`` raised from the Java
                ``NonConformantSchemaException``.
         :return: A DataSource object that can be used to run queries against the data.
@@ -360,9 +364,11 @@ class DataSources(SparkConversionsMixin):
                data lacks are null. Resource types it does not name are read as usual.
         :param layout_detection: Whether to classify the layout of each resource type's data as
                it is read, refusing data in the layout written by earlier releases of Pathling.
-               Defaults to True. Set it to False only for conforming data that the detector
-               misclassifies; it applies to this data source alone. Data in the earlier
-               layout read with it disabled is refused by the stored schema check, with a
+               Defaults to True. Set it to False for conforming data that the detector
+               misclassifies, or for tables written by pre-release builds that have no layout
+               column, to read them so that they can be upgraded; it applies to this data
+               source alone. Data in the earlier layout read with it disabled is refused by
+               the stored schema check, with a
                ``pyspark.errors.IllegalArgumentException`` raised from the Java
                ``NonConformantSchemaException``.
         :return: A DataSource object that can be used to run queries against the data.
