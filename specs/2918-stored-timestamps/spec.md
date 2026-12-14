@@ -208,6 +208,15 @@ says what a plain Spark write produces.
       `createDataFrame(javaRDD, schema)`) gives the same footers and values in a probe. It converts every row
       and does not carry the current catalog and database.
 - **The internal calls can change in any Spark release.** `SessionOverridesTest` is the guard.
+- **Spark 4.2 makes the copy unnecessary.** From Spark 4.2.0 a write option sets
+  `spark.sql.parquet.outputTimestampType` for that write
+  ([SPARK-56414](https://issues.apache.org/jira/browse/SPARK-56414), commit `ff7da372d0`: `ParquetUtils`
+  uses `setConfIfAbsent` at v4.2.0 and sets the session's value unconditionally at v4.1.1). It is not
+  backported to 4.1, and `cloneSession()` is still `private[sql]` in 4.2. Delta supports Spark 4.2 from
+  Delta 4.4.0. The owner chose to build on Spark 4.1 as specified (2026-12-14). When Pathling moves to
+  Spark 4.2 or later, the sinks can pass the option and `SessionOverrides` can be removed, provided the key's
+  casing survives ([SPARK-60887](https://github.com/apache/spark/pull/60101), open) and the runtime's
+  Spark is 4.2 or later, since on 4.1 the option is ignored.
 - **Branch.** `issue/2918`, from and targeting `release/11.0.0`, separate from #2922 (Identify the Parquet
   on FHIR layout with a versioned layout column).
 - **Filed** (owner, 2026-12-14): [aehrc/parquet-on-fhir#19](https://github.com/aehrc/parquet-on-fhir/issues/19)
