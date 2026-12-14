@@ -70,15 +70,22 @@ both.
 
 - **Decision**: a String converts to a Time when, for each component present:
 
-    | Component | Valid                                    | Basis                                                      |
-    | --------- | ---------------------------------------- | ---------------------------------------------------------- |
-    | hour      | 00–23                                    | Time range; **hh** (but see R3 for 24)                     |
-    | minute    | 00–59                                    | **mm**; Time range                                         |
-    | second    | 00–59 (see open question O1 for 60)      | **ss**; Time range                                         |
-    | fraction  | any number of digits                     | "Implementations can provide support for higher precision" |
-    | precision | `hh`, `hh:mm`, `hh:mm:ss`, `hh:mm:ss.f…` | partial times convert                                      |
+    | Component | Valid                                    | Basis                                                               |
+    | --------- | ---------------------------------------- | ------------------------------------------------------------------- |
+    | hour      | 00–23                                    | Time range; **hh** (but see R3 for 24)                              |
+    | minute    | 00–59                                    | **mm**; Time range                                                  |
+    | second    | 00–59; 60 is read as 59 (R5)             | **ss**; Time range; DEV-8                                           |
+    | fraction  | 1–9 digits (to the nanosecond)           | **fff**; "Implementations can provide support for higher precision" |
+    | precision | `hh`, `hh:mm`, `hh:mm:ss`, `hh:mm:ss.f…` | partial times convert                                               |
 
     `'25:61:00'` and `'99:99'` are outside this, so `toTime()` gives empty and `convertsToTime()` false.
+
+    A fraction longer than 9 digits does not convert (owner, 2026-12-14). FHIRPath requires only
+    millisecond precision (**fff** 0..999) and leaves higher precision to the implementation, so the
+    limit is allowed. Pathling already reads a stored `time` through `FhirPathTime`, whose Java time
+    parser takes at most 9 fraction digits: `LocalTime.parse("14:34:28.123456789")` parses and
+    `LocalTime.parse("14:34:28.1234567890")` fails. A String is judged by the same parser, so
+    `'14:34:28.1234567890'` gives empty and false, as a stored time with that text does.
 
 - **Evidence**: JS rejects them by the same ranges, `hourFormat = '(?:[0-1][0-9]|2[0-3])'` and
   `minuteFormat = '[0-5][0-9]'` ([`src/types.js` L18–L19](https://github.com/HL7/fhirpath.js/blob/5.1.0/src/types.js#L18-L19)),
@@ -89,6 +96,9 @@ both.
 - **Rejected**: the digit pattern alone, which is what Pathling's `TIME_REGEX`
   `^\d{2}(:\d{2}(:\d{2}(\.\d+)?)?)?$` checks today (`ConversionLogic.java`, used by `convertToTime` and
   `ValidationLogic.validateConversionToTime`). It is the defect.
+- **Rejected**: accepting a fraction of any length, as JS does (JS-run: `'14:34:28.123456789'` converts,
+  and its `timeRE` allows `(\.[0-9]+)?`). Pathling would have to truncate the fraction before parsing,
+  for Strings and stored times alike, or a String and a stored time with the same text would disagree.
 
 ## R3. Hour 24 does not convert
 
@@ -142,5 +152,6 @@ both.
 
 No conformance case covers an out-of-range time, either in JS 5.1.0 (`test/cases/5.5_conversion.yaml`
 L253–L319) or in Pathling's copy, so the fix needs its own cases. From R2 and R3: `'25:61:00'`,
-`'99:99'`, `'24:00'`, `'24:00:00'`, `'23:60'` and `'12:30:61'` give empty and false; `'00:00'`,
-`'23:59:59.999'`, `'14'` and `'14:34:28.123456789'` convert; `'23:59:60'` converts to `23:59:59` (R5).
+`'99:99'`, `'24:00'`, `'24:00:00'`, `'23:60'`, `'12:30:61'` and `'14:34:28.1234567890'` give empty and
+false; `'00:00'`, `'23:59:59.999'`, `'14'` and `'14:34:28.123456789'` convert; `'23:59:60'` converts to
+`23:59:59` (R5).
