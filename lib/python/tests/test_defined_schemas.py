@@ -315,7 +315,13 @@ def reversed_at_every_depth(type_):
 
 def test_canonical_schemas_gives_the_order_of_an_inferred_load(pathling_ctx, inferred):
     """A set out of order canonicalises to the order an inferred load gives (FR-027, SC-009)."""
-    canonical = schemas_of(inferred, ["Patient", "Condition"])
+    # The canonical order leaves out the layout column, which the FHIR definitions do not describe.
+    canonical = {
+        type_: StructType(
+            [field for field in schema.fields if field.name != "__pof_v1"]
+        )
+        for type_, schema in schemas_of(inferred, ["Patient", "Condition"]).items()
+    }
     out_of_order = {
         type_: reversed_at_every_depth(schema) for type_, schema in canonical.items()
     }

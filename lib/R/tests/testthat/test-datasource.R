@@ -132,8 +132,14 @@ test_that("datasource parquet", {
 
 write_divergent_parquet <- function(spark, warehouse) {
   table <- file.path(warehouse, "Patient.parquet")
-  first <- sparklyr::copy_to(spark, data.frame(id = "p1", gender = "male"), "first_batch", overwrite = TRUE)
-  second <- sparklyr::copy_to(spark, data.frame(id = "p2", birthDate = "1990-01-01"), "second_batch", overwrite = TRUE)
+  # Both batches carry the layout column.
+  with_layout_column <- function(df) {
+    df %>% sparklyr::mutate(`__pof_v1` = dbplyr::sql("CAST(NULL AS BOOLEAN)"))
+  }
+  first <- sparklyr::copy_to(spark, data.frame(id = "p1", gender = "male"), "first_batch", overwrite = TRUE) %>%
+    with_layout_column()
+  second <- sparklyr::copy_to(spark, data.frame(id = "p2", birthDate = "1990-01-01"), "second_batch", overwrite = TRUE) %>%
+    with_layout_column()
   sparklyr::spark_write_parquet(sparklyr::sdf_coalesce(first, 1), table, mode = "overwrite")
   sparklyr::spark_write_parquet(sparklyr::sdf_coalesce(second, 1), table, mode = "append")
   table
@@ -449,6 +455,45 @@ test_that("layout detection opt-out is scoped to one source", {
   # The opted-out source is refused by the stored schema check, the detecting one by the detector.
   expect_error(opted_out %>% ds_read("Patient"), previous_layout_check_failure, fixed = TRUE)
   expect_error(detecting %>% ds_read("Patient"), previous_layout_refusal)
+})
+
+# Follows the recipe in the documentation for upgrading a table written without the layout column:
+# read it with layout detection disabled, add the column and write to a new location.
+test_that("a table without a layout column can be upgraded", {
+  spark <- def_spark()
+  pc <- def_pathling_context(spark)
+  old_dir <- file.path(tempdir(), "upgrade-old")
+  new_dir <- file.path(tempdir(), "upgrade-new")
+  fixture_count <- pc %>%
+    pathling_read_parquet(parquet_test_data_dir()) %>%
+    ds_read("Patient") %>%
+    sparklyr::sdf_nrow()
+  pc %>%
+    pathling_read_parquet(parquet_test_data_dir()) %>%
+    ds_read("Patient") %>%
+    select(-`__pof_v1`) %>%
+    sparklyr::spark_write_parquet(file.path(old_dir, "Patient.parquet"))
+
+  expect_error(pc %>% pathling_read_parquet(old_dir) %>% ds_read("Patient"), "__pof_v1", fixed = TRUE)
+
+  old <- pc %>% pathling_read_parquet(old_dir, layout_detection = FALSE)
+  expect_equal(old %>% ds_read("Patient") %>% sparklyr::sdf_nrow(), fixture_count)
+
+  add_layout_column <- function(resource_type) {
+    old %>%
+      ds_read(resource_type) %>%
+      sparklyr::mutate(`__pof_v1` = dbplyr::sql("CAST(NULL AS BOOLEAN)"))
+  }
+  resource_types <- c("Patient")
+  upgraded <- pc %>% pathling_read_datasets(
+    setNames(lapply(resource_types, add_layout_column), resource_types)
+  )
+  upgraded %>% ds_write_parquet(new_dir, save_mode = SaveMode$OVERWRITE)
+
+  expect_equal(
+    pc %>% pathling_read_parquet(new_dir) %>% ds_read("Patient") %>% sparklyr::sdf_nrow(),
+    fixture_count
+  )
 })
 
 for (layout_detection in c(TRUE, FALSE)) {

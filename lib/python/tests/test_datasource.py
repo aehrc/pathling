@@ -25,9 +25,11 @@ from flask import Response
 from py4j.protocol import Py4JJavaError
 from pyspark.errors import IllegalArgumentException
 from pyspark.sql import DataFrame, Row
+from pyspark.sql.functions import lit
 from pyspark.sql.types import StructType
 from pytest import fixture, mark, raises
 
+from pathling.datasink import SaveMode
 from pathling.datasource import DataSource
 from tests.schema_equality import same_schema
 
@@ -198,15 +200,16 @@ def test_datasource_parquet(parquet_test_data_dir, temp_parquet_dir, pathling_ct
 def write_divergent_parquet(spark, warehouse: str) -> str:
     """
     Writes two batches of Patient rows whose schemas diverge in both directions into one Parquet
-    directory, as two appends of one file each, and returns the directory's path.
+    directory, as two appends of one file each, and returns the directory's path. Both carry the
+    layout column.
     """
     table = os.path.join(warehouse, "Patient.parquet")
-    spark.createDataFrame([Row(id="p1", gender="male")]).coalesce(1).write.mode(
-        "overwrite"
-    ).parquet(table)
-    spark.createDataFrame([Row(id="p2", birthDate="1990-01-01")]).coalesce(
-        1
-    ).write.mode("append").parquet(table)
+    spark.createDataFrame([Row(id="p1", gender="male")]).withColumn(
+        "__pof_v1", lit(None).cast("boolean")
+    ).coalesce(1).write.mode("overwrite").parquet(table)
+    spark.createDataFrame([Row(id="p2", birthDate="1990-01-01")]).withColumn(
+        "__pof_v1", lit(None).cast("boolean")
+    ).coalesce(1).write.mode("append").parquet(table)
     return table
 
 
@@ -349,6 +352,43 @@ def test_layout_detection_opt_out_is_scoped_to_one_source(func_temp_dir, pathlin
     assert PREVIOUS_LAYOUT_CHECK_FAILURE in str(error.value)
     with raises(Py4JJavaError):
         pathling_ctx.read.parquet(func_temp_dir).read("Patient")
+
+
+def test_upgrading_a_table_without_a_layout_column(
+    parquet_test_data_dir, func_temp_dir, pathling_ctx
+):
+    """
+    Follows the recipe in the documentation for upgrading a table written without the layout
+    column: read it with layout detection disabled, add the column and write to a new location.
+    """
+    old_dir = os.path.join(func_temp_dir, "old")
+    new_dir = os.path.join(func_temp_dir, "new")
+    fixture_patients = pathling_ctx.read.parquet(parquet_test_data_dir).read("Patient")
+    fixture_patients.drop("__pof_v1").write.parquet(
+        os.path.join(old_dir, "Patient.parquet")
+    )
+
+    with raises(Py4JJavaError) as error:
+        pathling_ctx.read.parquet(old_dir).read("Patient")
+    assert "__pof_v1" in str(error.value)
+
+    old = pathling_ctx.read.parquet(old_dir, layout_detection=False)
+    assert old.read("Patient").count() == fixture_patients.count()
+
+    upgraded = pathling_ctx.read.datasets(
+        {
+            resource_type: old.read(resource_type).withColumn(
+                "__pof_v1", lit(None).cast("boolean")
+            )
+            for resource_type in old.resource_types()
+        }
+    )
+    upgraded.write.parquet(new_dir, save_mode=SaveMode.OVERWRITE)
+
+    assert (
+        pathling_ctx.read.parquet(new_dir).read("Patient").count()
+        == fixture_patients.count()
+    )
 
 
 @mark.parametrize("layout_detection", [True, False])

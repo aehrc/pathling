@@ -193,11 +193,23 @@ reversed_schema <- function(json) {
 }
 
 test_that("a set out of order canonicalises to the order an inferred load gives", {
-  canonical <- schemas_of(inferred_source(pc), c("Patient", "Condition"))
-  out_of_order <- lapply(canonical, function(schema) as.character(reversed_schema(schema)))
-  expect_false(identical(out_of_order, canonical))
+  # The canonical order leaves out the layout column, which the FHIR definitions do not describe.
+  without_layout_column <- function(schema) {
+    parsed <- jsonlite::fromJSON(schema, simplifyVector = FALSE)
+    parsed$fields <- Filter(function(field) field$name != "__pof_v1", parsed$fields)
+    parsed
+  }
+  inferred <- schemas_of(inferred_source(pc), c("Patient", "Condition"))
+  canonical <- lapply(inferred, without_layout_column)
+  out_of_order <- lapply(canonical, function(schema) {
+    as.character(reversed_schema(jsonlite::toJSON(schema, auto_unbox = TRUE, digits = NA)))
+  })
+  expect_false(identical(out_of_order, inferred))
 
-  expect_equal(pathling_canonical_schemas(pc, out_of_order), canonical)
+  expect_equal(
+    lapply(pathling_canonical_schemas(pc, out_of_order), jsonlite::fromJSON, simplifyVector = FALSE),
+    canonical
+  )
 })
 
 # The schemas a source reports for Patient and Condition, which every source holds.
