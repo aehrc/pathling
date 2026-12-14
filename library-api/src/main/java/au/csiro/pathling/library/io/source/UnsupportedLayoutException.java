@@ -21,9 +21,11 @@ import java.io.Serial;
 import lombok.Getter;
 
 /**
- * Thrown when a resource table is stored in a layout this release does not read, such as the layout
- * written by earlier releases. The message names the resource type, the detected layout, the
- * expected layout, the evidence and the remedy.
+ * Thrown when a resource table is stored in a layout this release does not read, or data a sink is
+ * about to write is not in a layout this release writes: data without a layout column, with a
+ * layout column of a version this release does not support, with more than one layout column, with
+ * a layout column and the root marker of the layout written by earlier releases, or in that layout
+ * alone. The message names the resource type, what was found, the evidence and the remedy.
  *
  * <p>The remedy is a re-import of the data from its source, which loses nothing. Where there is no
  * source, the legacy export, the separate {@code au.csiro.pathling:legacy-export} artifact,

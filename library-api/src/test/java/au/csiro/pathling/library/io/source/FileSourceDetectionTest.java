@@ -52,7 +52,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * Tests layout detection as data is read through the Parquet, Delta and catalog sources (US7,
- * FR-037 to FR-040, T041 to T044).
+ * FR-037 to FR-040, FR-066, T041 to T044).
  *
  * <p>The previous-layout data is written by the previous encoder, and the conforming data by
  * encoding FHIR JSON, so that each source is exercised on what is actually stored.
@@ -70,13 +70,17 @@ class FileSourceDetectionTest {
   /** The remedy the message closes with, for data in the previous layout alone. */
   private static final String REMEDY =
       ". Re-import the data from its source with this release, into a new location or "
-          + "by overwriting this one; "
-          + "data in the earlier layout cannot be converted in place.";
+          + "by overwriting this one. Where there is no source, the legacy export, the "
+          + "au.csiro.pathling:legacy-export artifact, converts the data to NDJSON for "
+          + "re-import. Data in the earlier layout cannot be converted in place.";
+
+  /** The opening of the message refusing Patients without a layout column. */
+  private static final String NO_LAYOUT_COLUMN_MESSAGE_START =
+      "The Patient data has no layout column: it does not carry __pof_v1, ";
 
   /** The remedy for data mixing the two layouts. */
   private static final String MIXED_REMEDY =
-      "so it mixes the two layouts, as appending new data to earlier data does. "
-          + "Re-import the data from its source with this release, into a new location or "
+      "Re-import the data from its source with this release, into a new location or "
           + "by overwriting this one, because appending to or merging into this data is "
           + "refused, and data in the "
           + "earlier layout cannot be converted in place. Where the data is a directory of "
@@ -86,6 +90,9 @@ class FileSourceDetectionTest {
   /** The refusal of data in the previous layout by the stored schema check (R30). */
   private static final String PREVIOUS_LAYOUT_CHECK_FAILURE =
       "Patient: id_versioned: expected no field (not described by the definitions), found string";
+
+  /** The SQL that gives a table the layout column. */
+  private static final String MARKED = "CAST(NULL AS BOOLEAN) AS __pof_v1";
 
   @TempDir static Path root;
 
@@ -142,7 +149,7 @@ class FileSourceDetectionTest {
     spark.stop();
   }
 
-  // T041: conforming, sparse and unclassifiable data is read unchanged.
+  // T041: data with a supported layout column is read unchanged.
 
   /** Data in the Parquet on FHIR layout is read, and is the data that was written. */
   @ParameterizedTest
@@ -155,22 +162,76 @@ class FileSourceDetectionTest {
         patients.select("id").as(org.apache.spark.sql.Encoders.STRING()).collectAsList());
   }
 
-  /** A sparse but conforming schema, carrying only the root resource type, is read (FR-039). */
+  /**
+   * A sparse schema carrying the layout column and no other field the layout alone writes is read,
+   * and keeps the column (FR-039, FR-066).
+   */
   @ParameterizedTest
   @EnumSource(Kind.class)
-  void sparseConformingDataIsRead(@Nonnull final Kind kind) {
-    final Dataset<Row> sparse = spark.sql("SELECT 'Patient' AS resourceType, 's1' AS id");
+  void sparseMarkedDataIsRead(@Nonnull final Kind kind) {
+    final Dataset<Row> patients = read(kind, true, table("'s1' AS id, " + MARKED));
 
-    assertEquals(1, read(kind, sparse).count());
+    assertEquals(1, patients.count());
+    assertTrue(List.of(patients.columns()).contains("__pof_v1"));
   }
 
-  /** A schema carrying no marker of either layout is read (FR-039). */
+  /** An empty table carrying the layout column is read, since identifying it needs no data. */
   @ParameterizedTest
   @EnumSource(Kind.class)
-  void unclassifiableDataIsRead(@Nonnull final Kind kind) {
-    final Dataset<Row> unclassifiable = spark.sql("SELECT 'u1' AS id, 'male' AS gender");
+  void emptyMarkedTableIsRead(@Nonnull final Kind kind) {
+    assertEquals(0, read(kind, true, newPatients(context, "e1").limit(0)).count());
+  }
 
-    assertEquals(1, read(kind, unclassifiable).count());
+  /**
+   * A table without a supported, single, unmixed layout column is refused when it is read, with the
+   * message for what it carries. A root {@code __pof_v1} that is not a boolean is no layout column.
+   */
+  @ParameterizedTest
+  @EnumSource(Kind.class)
+  void tablesWithoutOneSupportedLayoutColumnAreRefused(@Nonnull final Kind kind) {
+    final String missing =
+        assertRefused(kind, table("'u1' AS id, 'male' AS gender"), StorageLayout.NO_LAYOUT_COLUMN);
+    assertTrue(missing.startsWith(NO_LAYOUT_COLUMN_MESSAGE_START), missing);
+    final String wrongType =
+        assertRefused(kind, table("'u1' AS id, 'x' AS __pof_v1"), StorageLayout.NO_LAYOUT_COLUMN);
+    assertTrue(wrongType.startsWith(NO_LAYOUT_COLUMN_MESSAGE_START), wrongType);
+    final String higher =
+        assertRefused(
+            kind,
+            table("'u1' AS id, CAST(NULL AS BOOLEAN) AS __pof_v2"),
+            StorageLayout.UNSUPPORTED_VERSION);
+    assertTrue(higher.contains("__pof_v2, which identifies version 2"), higher);
+    final String two =
+        assertRefused(
+            kind,
+            table("'u1' AS id, " + MARKED + ", CAST(NULL AS BOOLEAN) AS __pof_v2"),
+            StorageLayout.MULTIPLE_LAYOUT_COLUMNS);
+    assertTrue(two.contains("more than one layout column (__pof_v1, __pof_v2)"), two);
+    final String mixed =
+        assertRefused(
+            kind, table("'u1' AS id, 'u1' AS id_versioned, " + MARKED), StorageLayout.MIXED);
+    assertTrue(mixed.contains("so it mixes the two layouts"), mixed);
+  }
+
+  /**
+   * With detection disabled, a source makes no layout check at all, so a table without a layout
+   * column, with a higher version, with two layout columns or with a layout column that is not a
+   * boolean is read (FR-040). A mixed table carries the previous layout's {@code id_versioned},
+   * which the stored schema check still refuses.
+   */
+  @ParameterizedTest
+  @EnumSource(Kind.class)
+  void optOutSkipsEveryLayoutCheck(@Nonnull final Kind kind) {
+    for (final Dataset<Row> table :
+        List.of(
+            table("'u1' AS id, 'male' AS gender"),
+            table("'u1' AS id, 'x' AS __pof_v1"),
+            table("'u1' AS id, CAST(NULL AS BOOLEAN) AS __pof_v2"),
+            table("'u1' AS id, " + MARKED + ", CAST(NULL AS BOOLEAN) AS __pof_v2"))) {
+      assertEquals(1, read(kind, false, table).count(), table.schema()::treeString);
+    }
+    final Dataset<Row> mixed = table("'u1' AS id, 'u1' AS id_versioned, " + MARKED);
+    assertThrows(NonConformantSchemaException.class, () -> read(kind, false, mixed));
   }
 
   // T042: data in the previous layout is refused at read time with the actionable message.
@@ -232,12 +293,13 @@ class FileSourceDetectionTest {
     final UnsupportedLayoutException error =
         assertThrows(UnsupportedLayoutException.class, () -> source.read("Patient"));
 
-    assertTrue(error.getDetection().isMixed());
+    assertSame(StorageLayout.MIXED, error.getDetection().getLayout());
     assertTrue(error.getMessage().endsWith(MIXED_REMEDY), error.getMessage());
     assertTrue(
         error
             .getMessage()
-            .contains("It also carries fields of the Parquet on FHIR layout (resourceType), "),
+            .startsWith(
+                "The Patient data carries the layout column __pof_v1 and also id_versioned"),
         error.getMessage());
   }
 
@@ -365,9 +427,37 @@ class FileSourceDetectionTest {
     return source.filterByResourceType("Patient"::equals).read("Patient");
   }
 
-  /** Writes the data where a detecting source of the given kind reads it, and reads it back. */
+  /** Returns a table of one Patient holding the given SQL columns. */
   @Nonnull
-  private static Dataset<Row> read(@Nonnull final Kind kind, @Nonnull final Dataset<Row> data) {
+  private static Dataset<Row> table(@Nonnull final String columns) {
+    return spark.sql("SELECT 'Patient' AS resourceType, " + columns);
+  }
+
+  /**
+   * Reads a table through a detecting source of the given kind, and asserts that it is refused with
+   * the given layout.
+   *
+   * @return the message of the refusal
+   */
+  @Nonnull
+  private static String assertRefused(
+      @Nonnull final Kind kind,
+      @Nonnull final Dataset<Row> data,
+      @Nonnull final StorageLayout layout) {
+    final UnsupportedLayoutException error =
+        assertThrows(UnsupportedLayoutException.class, () -> read(kind, true, data));
+    assertSame(layout, error.getDetection().getLayout(), error::getMessage);
+    assertEquals("Patient", error.getResourceType());
+    return error.getMessage();
+  }
+
+  /**
+   * Writes the data where a source of the given kind reads it, and reads it back through a source
+   * with layout detection enabled or disabled.
+   */
+  @Nonnull
+  private static Dataset<Row> read(
+      @Nonnull final Kind kind, final boolean layoutDetection, @Nonnull final Dataset<Row> data) {
     final Path directory = root.resolve(UUID.randomUUID().toString());
     final Function<DataSourceBuilder, QueryableDataSource> open =
         switch (kind) {
@@ -385,7 +475,7 @@ class FileSourceDetectionTest {
             yield builder -> builder.tables(database);
           }
         };
-    return open.apply(context.read()).read("Patient");
+    return open.apply(context.read().withLayoutDetection(layoutDetection)).read("Patient");
   }
 
   /**

@@ -20,7 +20,6 @@ import au.csiro.pathling.encoders.ExtensionSupport;
 import au.csiro.pathling.encoders.QuantitySupport;
 import au.csiro.pathling.encoders.datatypes.DecimalCustomCoder;
 import au.csiro.pathling.schema.LayoutFields;
-import au.csiro.pathling.utilities.AnnotationNames;
 import jakarta.annotation.Nonnull;
 import java.util.Arrays;
 import java.util.List;
@@ -37,44 +36,35 @@ import org.apache.spark.sql.types.StructField;
 import org.apache.spark.sql.types.StructType;
 
 /**
- * Classifies a resource table by its layout, from its schema alone (US7, FR-037 to FR-039).
+ * Classifies a resource table by its layout, from its schema alone (US7, FR-037 to FR-039, FR-066).
  *
- * <p>Classification is by structural markers rather than by a full comparison with an expected
- * schema, because a fitted schema carries only the elements its data populates and so has no single
- * expected shape. A marker is a field that only one layout ever writes, recognised by its name and
- * type together:
+ * <p>The layout is identified by its layout column: a root field named {@code __pof_v<n>}, where
+ * {@code <n>} is the version of the layout, of boolean type (ADR-0006). A field of that name and
+ * another type is not a layout column. A schema with exactly one layout column, of a version this
+ * release supports, and without the previous layout's root versioned id, is the Parquet on FHIR
+ * layout, whatever other fields it has. Every other schema is refused:
  *
  * <ul>
- *   <li>The previous layout's markers are the {@code _fid} beside every complex element, the {@code
- *       _extension} map at the root, the {@code _scale} companion beside a decimal, the {@code
- *       id_versioned} companion beside the id, and the {@code _value_canonicalized} and {@code
- *       _code_canonicalized} fields of a quantity. With extensions disabled the previous encoder
- *       writes no {@code _fid} or {@code _extension}, but the versioned id is still present.
- *   <li>The Parquet on FHIR layout's markers are {@code resourceType} at the root, a primitive's
- *       metadata group and an annotation. Only the first is written before the metadata groups and
- *       annotations are populated, so a sparse new-layout table is recognised by it alone.
+ *   <li>a schema with more than one layout column, because its layout is ambiguous;
+ *   <li>a schema with a layout column and the previous layout's root versioned id, as mixing the
+ *       two layouts;
+ *   <li>a schema whose layout column is of a version this release does not support, as written by a
+ *       newer release;
+ *   <li>a schema without a layout column, as the previous layout where it carries the root
+ *       versioned id, and otherwise as lacking a layout column.
  * </ul>
  *
- * <p>A leading underscore is not a marker on its own, since the metadata groups and annotations of
- * the new layout begin with one too.
- *
- * <p>The decisive marker of the previous layout is the {@code id_versioned} beside a string {@code
- * id} at the root, which the previous encoder writes for every resource, with extensions enabled or
- * not (decision 100). Where it is present the table is the previous layout, whatever else it
- * carries: a table holding both layouts, as an append of new data into an earlier table produces,
- * keeps it, and is the case the engine assumes never arises (decision 47), so it is refused rather
- * than read. The other previous-layout markers are evidence, cited in a refusal, but do not
- * classify a table by themselves. The root versioned id is present in every previous-layout table,
- * whether or not the previous encoder stored extensions, so the other markers would add no table it
- * misses, and each of them would add a way to misclassify a conforming table that happens to carry
- * a field of that name.
- *
- * <p>Without the root versioned id, a schema is the Parquet on FHIR layout where it carries a
- * marker of that layout, and is otherwise unclassifiable and accepted, because marker absence is
- * not evidence of an unsupported layout.
+ * <p>The previous layout's markers are collected as evidence, so that a refusal can cite them. A
+ * marker is a field that only the previous layout writes, recognised by its name and type together:
+ * the {@code _fid} beside every complex element, the {@code _extension} map at the root, the {@code
+ * _scale} companion beside a decimal, the {@code id_versioned} companion beside the id, and the
+ * {@code _value_canonicalized} and {@code _code_canonicalized} fields of a quantity. Only the
+ * {@code id_versioned} beside a string {@code id} at the root, which the previous encoder writes
+ * for every resource, with extensions enabled or not (decision 100), takes part in the
+ * classification.
  *
  * <p>Detection reads nothing but the schema it is given, so it needs no file access beyond the
- * schema the read already obtains (FR-038).
+ * schema the read already obtains, and it identifies an empty table as well as a full one (FR-038).
  *
  * @author Piotr Szul
  */
@@ -83,9 +73,19 @@ public final class LayoutDetector {
   /** The largest number of markers a refusal cites before abbreviating the rest. */
   public static final int MAX_CITED_MARKERS = 5;
 
+  /** The page of the documentation that describes how to add a layout column to a table. */
+  @Nonnull
+  static final String UPGRADE_RECIPE =
+      "https://pathling.csiro.au/docs/libraries/io/schema#upgrading-a-table-without-a-layout-column";
+
   @Nonnull private static final String VERSIONED_ID = "id_versioned";
 
   @Nonnull private static final String ID = "id";
+
+  @Nonnull private static final String LAYOUT_COLUMN_PREFIX = "__pof_v";
+
+  /** The layout column of the one version of the layout this release supports. */
+  @Nonnull private static final String SUPPORTED = LayoutFields.LAYOUT_COLUMN.name();
 
   @Nonnull
   private static final Set<String> QUANTITY_CANONICAL_FIELDS =
@@ -95,36 +95,51 @@ public final class LayoutDetector {
 
   @Nonnull private static final String PATH_SEPARATOR = ".";
 
+  /** The remedy of re-importing data, which every refusal of stored data but one offers. */
+  @Nonnull
+  private static final String REIMPORT =
+      "Re-import the data from its source with this release, into a new location or by "
+          + "overwriting this one";
+
   private LayoutDetector() {}
 
   /**
    * Classifies a schema by its layout.
    *
    * @param schema the schema of a resource table
-   * @return the layout, and the markers of each layout that were found
+   * @return the layout, the previous layout's markers that were found, and the layout columns
    */
   @Nonnull
   public static LayoutDetection detect(@Nonnull final StructType schema) {
     final List<String> previous = markers(schema, "", LayoutDetector::isPreviousLayoutMarker);
-    final List<String> current = markers(schema, "", LayoutDetector::isNewLayoutMarker);
+    final List<String> columns =
+        Arrays.stream(schema.fields())
+            .filter(LayoutFields::isLayoutColumn)
+            .map(StructField::name)
+            .toList();
+    final boolean versionedId = hasRootVersionedId(schema);
     final StorageLayout layout;
-    if (hasRootVersionedId(schema)) {
-      layout = StorageLayout.PREVIOUS;
-    } else if (!current.isEmpty()) {
+    if (columns.size() > 1) {
+      layout = StorageLayout.MULTIPLE_LAYOUT_COLUMNS;
+    } else if (columns.isEmpty()) {
+      layout = versionedId ? StorageLayout.PREVIOUS : StorageLayout.NO_LAYOUT_COLUMN;
+    } else if (versionedId) {
+      layout = StorageLayout.MIXED;
+    } else if (SUPPORTED.equals(columns.get(0))) {
       layout = StorageLayout.PARQUET_ON_FHIR;
     } else {
-      layout = StorageLayout.UNCLASSIFIABLE;
+      layout = StorageLayout.UNSUPPORTED_VERSION;
     }
-    return new LayoutDetection(layout, previous, current);
+    return new LayoutDetection(layout, previous, columns);
   }
 
   /**
-   * Classifies a schema and refuses it if its layout is not accepted.
+   * Classifies the schema of a stored table and refuses it if its layout is not accepted.
    *
    * @param resourceType the resource type the table holds, for the message
    * @param schema the schema of the table
    * @return the classification, where the layout is accepted
-   * @throws UnsupportedLayoutException if the schema is in a layout this release does not read
+   * @throws UnsupportedLayoutException if the schema is not in a layout this release reads
    */
   @Nonnull
   public static LayoutDetection check(
@@ -138,11 +153,39 @@ public final class LayoutDetector {
   }
 
   /**
-   * Builds the message refusing a table, naming the resource type, the detected layout, the
-   * expected layout, the evidence and the remedy. The remedy is a re-import from source, into a new
-   * location or by overwriting the existing one, because no in-place conversion exists and any
-   * rewrite of the previous layout's fixed-precision decimals would be lossy where a re-import is
-   * not. An overwrite is not refused, since it leaves one layout behind (decision 105).
+   * Classifies the schema of data a sink is about to write and refuses it if its layout is not
+   * accepted, so that every table Pathling writes identifies its layout (FR-067).
+   *
+   * @param resourceType the resource type of the data, for the message
+   * @param schema the schema of the data
+   * @throws UnsupportedLayoutException if the schema is not in a layout this release writes
+   */
+  public static void checkBatch(
+      @Nonnull final String resourceType, @Nonnull final StructType schema) {
+    final LayoutDetection detection = detect(schema);
+    if (!detection.isSupported()) {
+      throw new UnsupportedLayoutException(
+          "The "
+              + resourceType
+              + " data to be written "
+              + finding(detection)
+              + " "
+              + batchRemedy(detection),
+          resourceType,
+          detection);
+    }
+  }
+
+  /**
+   * Builds the message refusing a stored table, naming the resource type, what was found and the
+   * remedy.
+   *
+   * <p>The remedy is a re-import from source, into a new location or by overwriting the existing
+   * one. A table without a layout column, as pre-release builds wrote, can also be read with layout
+   * detection disabled, given the column and overwritten. Data in the previous layout cannot be
+   * converted in place, because any rewrite of its fixed-precision decimals would be lossy where a
+   * re-import is not, so where there is no source the legacy export converts it to NDJSON for
+   * re-import. An overwrite is not refused, since it leaves one layout behind (decision 105).
    *
    * <p>Where the data mixes the two layouts, a re-import cannot append to or merge into the data,
    * which is refused too (decision 99), so it goes to a new location or overwrites. The message
@@ -156,36 +199,88 @@ public final class LayoutDetector {
   @Nonnull
   static String message(
       @Nonnull final String resourceType, @Nonnull final LayoutDetection detection) {
-    final String expected = StorageLayout.PARQUET_ON_FHIR.getDescription();
-    final StringBuilder message =
-        new StringBuilder()
-            .append("The ")
-            .append(resourceType)
-            .append(" data is stored in ")
-            .append(detection.getLayout().getDescription())
-            .append(", not ")
-            .append(expected)
-            .append(" this release expects. Fields identifying the earlier layout: ")
-            .append(cite(detection.getPreviousLayoutMarkers()))
-            .append(". ");
-    if (detection.isMixed()) {
-      return message
-          .append("It also carries fields of the Parquet on FHIR layout (")
-          .append(cite(detection.getNewLayoutMarkers()))
-          .append("), so it mixes the two layouts, as appending new data to earlier data does. ")
-          .append("Re-import the data from its source with this release, into a new location or ")
-          .append("by overwriting this one, because appending to or merging into this data is ")
-          .append("refused, and data in the ")
-          .append("earlier layout cannot be converted in place. Where the data is a directory of ")
-          .append("files, the directory holds files of the earlier layout: remove them, or ")
-          .append("re-import their data from its source.")
-          .toString();
-    }
-    return message
-        .append("Re-import the data from its source with this release, into a new location or ")
-        .append("by overwriting this one; ")
-        .append("data in the earlier layout cannot be converted in place.")
-        .toString();
+    final String remedy =
+        switch (detection.getLayout()) {
+          case PREVIOUS ->
+              REIMPORT
+                  + ". Where there is no source, the legacy export, the "
+                  + "au.csiro.pathling:legacy-export artifact, converts the data to NDJSON for "
+                  + "re-import. Data in the earlier layout cannot be converted in place.";
+          case NO_LAYOUT_COLUMN ->
+              REIMPORT
+                  + ", or read it with layout detection disabled, add "
+                  + SUPPORTED
+                  + " as a null boolean column and overwrite it, as described at "
+                  + UPGRADE_RECIPE
+                  + ".";
+          case UNSUPPORTED_VERSION -> "Read it with a release that supports that version.";
+          case MULTIPLE_LAYOUT_COLUMNS -> REIMPORT + ".";
+          case MIXED ->
+              REIMPORT
+                  + ", because appending to or merging into this data is refused, and data in the "
+                  + "earlier layout cannot be converted in place. Where the data is a directory of "
+                  + "files, the directory holds files of the earlier layout: remove them, or "
+                  + "re-import their data from its source.";
+          case PARQUET_ON_FHIR -> throw new IllegalArgumentException("The layout is accepted.");
+        };
+    return "The " + resourceType + " data " + finding(detection) + " " + remedy;
+  }
+
+  /** Describes what a refused schema was found to be, following the subject of the sentence. */
+  @Nonnull
+  private static String finding(@Nonnull final LayoutDetection detection) {
+    final List<String> columns = detection.getLayoutColumns();
+    return switch (detection.getLayout()) {
+      case PREVIOUS ->
+          "is stored in the layout written by earlier releases of Pathling, not the Parquet on FHIR"
+              + " layout this release expects. Fields identifying the earlier layout: "
+              + cite(detection.getPreviousLayoutMarkers())
+              + ".";
+      case NO_LAYOUT_COLUMN ->
+          "has no layout column: it does not carry "
+              + SUPPORTED
+              + ", the root column that identifies the Parquet on FHIR layout this release "
+              + "expects.";
+      case UNSUPPORTED_VERSION ->
+          "carries the layout column "
+              + columns.get(0)
+              + ", which identifies version "
+              + columns.get(0).substring(LAYOUT_COLUMN_PREFIX.length())
+              + " of the Parquet on FHIR layout, written by a newer release. This release supports "
+              + "version "
+              + SUPPORTED.substring(LAYOUT_COLUMN_PREFIX.length())
+              + " ("
+              + SUPPORTED
+              + ") only.";
+      case MULTIPLE_LAYOUT_COLUMNS ->
+          "carries more than one layout column ("
+              + String.join(", ", columns)
+              + "), so its layout cannot be identified.";
+      case MIXED ->
+          "carries the layout column "
+              + columns.get(0)
+              + " and also "
+              + VERSIONED_ID
+              + ", which identifies the layout written by earlier releases of Pathling, so it "
+              + "mixes the two layouts, as appending new data to earlier data does. Fields "
+              + "identifying the earlier layout: "
+              + cite(detection.getPreviousLayoutMarkers())
+              + ".";
+      case PARQUET_ON_FHIR -> throw new IllegalArgumentException("The layout is accepted.");
+    };
+  }
+
+  /** Describes what data a sink writes, for the refusal of data that it does not. */
+  @Nonnull
+  private static String batchRemedy(@Nonnull final LayoutDetection detection) {
+    return detection.getLayout() == StorageLayout.NO_LAYOUT_COLUMN
+        ? "Pathling writes only data that identifies its layout: keep "
+            + SUPPORTED
+            + " when selecting columns from data that Pathling encoded or read, or add it as a "
+            + "null boolean column."
+        : "Pathling writes only data that carries exactly one layout column, "
+            + SUPPORTED
+            + ", and no field of the layout written by earlier releases.";
   }
 
   @Nonnull
@@ -236,8 +331,7 @@ public final class LayoutDetector {
 
   /** The markers that are only markers at the root of a table. */
   private static boolean isRootOnly(@Nonnull final StructField field) {
-    return ExtensionSupport.EXTENSIONS_FIELD_NAME().equals(field.name())
-        || LayoutFields.RESOURCE_TYPE.equals(field.name());
+    return ExtensionSupport.EXTENSIONS_FIELD_NAME().equals(field.name());
   }
 
   private static boolean isPreviousLayoutMarker(
@@ -283,44 +377,6 @@ public final class LayoutDetector {
             .map(StructField::dataType)
             .filter(LayoutDetector::holdsDecimals)
             .isPresent();
-  }
-
-  private static boolean isNewLayoutMarker(
-      @Nonnull final StructField field, @Nonnull final StructType parent) {
-    final String name = field.name();
-    final boolean resourceType =
-        LayoutFields.RESOURCE_TYPE.equals(name) && DataTypes.StringType.equals(field.dataType());
-    return resourceType || AnnotationNames.isAnnotation(name) || isMetadataGroup(field, parent);
-  }
-
-  /**
-   * A metadata group is a structure, or an array of them, carrying nothing but the group's fields,
-   * named for the primitive it accompanies, which is present beside it.
-   */
-  private static boolean isMetadataGroup(
-      @Nonnull final StructField field, @Nonnull final StructType parent) {
-    final String name = field.name();
-    final String prefix = LayoutFields.METADATA_GROUP_PREFIX;
-    return name.startsWith(prefix)
-        && !AnnotationNames.isAnnotation(name)
-        && sibling(parent, name.substring(prefix.length())).isPresent()
-        && groupStruct(field.dataType())
-            .filter(struct -> struct.fields().length > 0)
-            .filter(
-                struct ->
-                    Arrays.stream(struct.fieldNames())
-                        .allMatch(LayoutFields.METADATA_GROUP_FIELDS::contains))
-            .isPresent();
-  }
-
-  @Nonnull
-  private static Optional<StructType> groupStruct(@Nonnull final DataType type) {
-    return switch (type) {
-      case final StructType struct -> Optional.of(struct);
-      case final ArrayType array when array.elementType() instanceof final StructType struct ->
-          Optional.of(struct);
-      default -> Optional.empty();
-    };
   }
 
   @Nonnull
