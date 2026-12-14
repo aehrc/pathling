@@ -30,6 +30,8 @@ import au.csiro.pathling.encoders.AnsiTestSupport;
 import au.csiro.pathling.io.NonConformantSchemaException;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
+import au.csiro.pathling.library.io.source.DatasetSource;
+import au.csiro.pathling.library.io.source.QueryableDataSource;
 import au.csiro.pathling.schema.SchemaConfiguration;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -251,6 +253,40 @@ class LayoutColumnTest {
                 NonConformantSchemaException.class,
                 () -> context.read().parquet(markedFiles.toString()).read("Observation"))
             .getMessage());
+  }
+
+  /**
+   * The upgrade recipe, which recomputes the annotations before it adds the layout column, upgrades
+   * a table whose numeric annotation is at the type pre-release builds stored it at, so that the
+   * table then reads with layout detection on.
+   */
+  @Test
+  void upgradeRecipeRecomputesLegacyAnnotations() {
+    final Path oldFiles = directory.resolve("legacy-old");
+    final Path newFiles = directory.resolve("legacy-new");
+    LayoutFixtures.writeParquet(
+        spark.sql(LEGACY_ANNOTATED_OBSERVATION), oldFiles, "Observation.parquet");
+    final PathlingContext pc =
+        PathlingContext.builder(spark)
+            .schemaConfiguration(SchemaConfiguration.builder().recomputeAnnotations(true).build())
+            .build();
+
+    final QueryableDataSource old =
+        pc.read().withLayoutDetection(false).parquet(oldFiles.toString());
+    final DatasetSource upgraded = pc.read().datasets();
+    for (final String resourceType : old.getResourceTypes()) {
+      upgraded.dataset(
+          resourceType,
+          pc.annotate(old.read(resourceType), resourceType)
+              .withColumn(COLUMN, functions.lit(null).cast(DataTypes.BooleanType)));
+    }
+    upgraded.write().saveMode("overwrite").parquet(newFiles.toString());
+
+    final Dataset<Row> read = context.read().parquet(newFiles.toString()).read("Observation");
+    assertEquals(1, read.count());
+    assertEquals(
+        DataTypes.createDecimalType(38, 8),
+        read.select("valueQuantity._value.__numeric").schema().fields()[0].dataType());
   }
 
   @Nonnull

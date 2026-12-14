@@ -230,10 +230,11 @@ canonicalise it, as described under
 
 **Stored.** Stored data is checked by the same rule as a defined schema, with or
 without a schema set. A known [annotation](#annotations) stored at another type
-fails, except a numeric annotation at the `DECIMAL(38,6)` of pre-release builds,
-which is read as described under
-[Rounding of the numeric annotation](#rounding-of-the-numeric-annotation). A
-field whose name begins with `__` but that is not a known annotation is ignored.
+fails, except a numeric annotation at the `DECIMAL(38,6)` of pre-release builds
+in data without a layout column, which is read as described under
+[Rounding of the numeric annotation](#rounding-of-the-numeric-annotation). Data
+with the layout column gets no such exception. A field whose name begins with
+`__` but that is not a known annotation is ignored.
 
 A column that the definitions do not describe fails, wherever it came from. This
 includes the columns that other tools add to a table, such as the
@@ -670,9 +671,10 @@ A proposal to change the specification is
 [aehrc/parquet-on-fhir#17](https://github.com/aehrc/parquet-on-fhir/issues/17).
 
 Pre-release builds of Pathling stored the numeric annotation as a
-`DECIMAL(38,6)`. Such data is still read: its annotation is widened to a
-`DECIMAL(38,8)` where it is read, so values are computed with the six fractional
-digits it holds, and a value with more than 30 integer digits has no number.
+`DECIMAL(38,6)`. Such data is still read while it has no layout column: its
+annotation is widened to a `DECIMAL(38,8)` where it is read, so values are
+computed with the six fractional digits it holds, and a value with more than 30
+integer digits has no number.
 Query results over a table that mixes it with data stored as a `DECIMAL(38,8)`
 are not supported. To compute with eight digits, encode the data again, or pass
 it through `annotate` with `recompute_annotations`.
@@ -1175,27 +1177,31 @@ alone, so it identifies an empty table as well as a full one.
 
 Tables written by pre-release builds of Pathling 11.0.0 have no layout column,
 and so are refused. Where the FHIR source still exists, the simplest upgrade is
-to re-import it. Otherwise, read the table with layout detection disabled, add
-the column to each resource type, and overwrite. Spark cannot overwrite a
-Parquet location while it is reading from it, so the recipes below write to a
-new location, which you then replace the old one with. A Delta table can be
-overwritten in place: use `delta` in place of `parquet`, and write back to the
-location that was read.
+to re-import it. Otherwise, read the table with layout detection disabled,
+recompute the annotations of each resource type, add the column, and overwrite.
+Spark cannot overwrite a Parquet location while it is reading from it, so the
+recipes below write to a new location, which you then replace the old one with.
+A Delta table at a path can be overwritten in place: use `delta` in place of
+`parquet`, and write back to the location that was read. A managed catalog
+table, read with `tables`, cannot: overwriting it drops the table before the
+data read from it is written, so write it to a new table or database.
 
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>
 <TabItem value="python" label="Python">
 
 ```python
+from pathling import PathlingContext
 from pathling.datasink import SaveMode
 from pyspark.sql.functions import lit
 
+pc = PathlingContext.create(spark, recompute_annotations=True)
 old = pc.read.parquet("/data/old", layout_detection=False)
 upgraded = pc.read.datasets(
     {
-        resource_type: old.read(resource_type).withColumn(
-            "__pof_v1", lit(None).cast("boolean")
-        )
+        resource_type: pc.annotate(
+            old.read(resource_type), resource_type
+        ).withColumn("__pof_v1", lit(None).cast("boolean"))
         for resource_type in old.resource_types()
     }
 )
@@ -1208,10 +1214,11 @@ The `delta` and `tables` methods take the same `layout_detection` argument.
 <TabItem value="r" label="R">
 
 ```r
+pc <- pathling_connect(spark, recompute_annotations = TRUE)
 old <- pc %>% pathling_read_parquet("/data/old", layout_detection = FALSE)
 add_layout_column <- function(resource_type) {
-  old %>%
-    ds_read(resource_type) %>%
+  pc %>%
+    pathling_annotate(ds_read(old, resource_type), resource_type) %>%
     sparklyr::mutate(`__pof_v1` = dbplyr::sql("CAST(NULL AS BOOLEAN)"))
 }
 resource_types <- c("Patient", "Condition")
@@ -1227,13 +1234,18 @@ List every resource type that the table holds in `resource_types`.
 <TabItem value="java" label="Java">
 
 ```java
+PathlingContext pc = PathlingContext.builder(spark)
+        .schemaConfiguration(SchemaConfiguration.builder()
+                .recomputeAnnotations(true).build())
+        .build();
 QueryableDataSource old = pc.read().withLayoutDetection(false)
         .parquet("/data/old");
 DatasetSource upgraded = pc.read().datasets();
 for (final String resourceType : old.getResourceTypes()) {
   upgraded.dataset(resourceType,
-          old.read(resourceType).withColumn("__pof_v1",
-                  functions.lit(null).cast("boolean")));
+          pc.annotate(old.read(resourceType), resourceType)
+                  .withColumn("__pof_v1",
+                          functions.lit(null).cast("boolean")));
 }
 upgraded.write().saveMode("overwrite").parquet("/data/new");
 ```
@@ -1241,10 +1253,12 @@ upgraded.write().saveMode("overwrite").parquet("/data/new");
 </TabItem>
 </Tabs>
 
-A `DECIMAL(38,6)` annotation, as pre-release builds wrote, is accepted while the
-table has no layout column. Once the column is added, a table that still has
-such an annotation is refused as not conforming, because this release never
-writes one.
+The recipes recompute the annotations because a `DECIMAL(38,6)` numeric
+annotation, as pre-release builds wrote, is accepted only while the table has no
+layout column. A context built with recompute annotations on stores every
+annotation at the type this release writes, so the upgraded table conforms.
+Without that step, a table that has such an annotation is refused as not
+conforming once the column is added.
 
 ## Data written by earlier releases
 

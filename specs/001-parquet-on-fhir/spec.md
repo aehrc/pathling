@@ -234,8 +234,12 @@ source and sink, and assert the error.
    and the remedy: the legacy export, or re-import from source.
 2. **Given** a table in the legacy layout, **When** new data is appended or
    merged into it, **Then** the write is refused before anything is written.
-3. **Given** data in the PoF layout that is merely narrow, or carries no marker
-   field, **When** it is read, **Then** the read succeeds.
+3. **Given** data that carries no layout column, a layout column of an
+   unsupported version, more than one layout column, or a layout column
+   together with the legacy layout's root `id_versioned`, **When** it is read
+   through a source with layout detection enabled, **Then** it is refused;
+   with detection disabled the source makes no layout check. Data in the PoF
+   layout that is merely narrow reads, because it carries the layout column.
 4. **Given** detection disabled for one source, **When** data is read through
    it, **Then** the read proceeds, and other sources are unaffected.
 5. _Withdrawn by decision 132._ Legacy-layout data that bypasses detection is
@@ -304,9 +308,12 @@ the legacy encoder, re-import the result, and compare it with the source data.
   `"given":[["a","b"]]`: not conformant input, handled as FR-063 says, and
   nothing is reported.
 - A source key named like one of the layout's annotations, such as `__start`
-  in `_birthDate`, or like the layout column, `__pof_v1`: neither is
-  read from the source, so the key is undescribed content, and is not reported
-  (FR-063).
+  in `_birthDate`: it is not read from the source, so the key is undescribed
+  content, and is not reported (FR-063).
+- A source key named like the layout column, `__pof_v1`: it is not read from
+  the source and does not supply the column, which stays null. The key is
+  undescribed content, and is reported as any other undescribed key is (spec
+  2922).
 - A Bundle: accepted as a transport carrier and exploded to one table per
   resource type, never stored as a resource type. References between its
   entries are resolved to relative references.
