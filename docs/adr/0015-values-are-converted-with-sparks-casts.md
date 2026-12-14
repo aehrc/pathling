@@ -31,3 +31,11 @@ these departs from a rule and is accepted as a cost of this decision:
   an integer or decimal FHIR forbids can be read as a value;
 - [DEV-20](../deviations.md#dev-20-a-string-fhirpath-cannot-convert-to-a-decimal-or-a-boolean-can-convert),
   a string FHIRPath cannot convert to a decimal or a boolean can convert.
+
+## Revisit when
+
+- [#2883](https://github.com/aehrc/pathling/issues/2883), "Rework the ingest
+  mechanism for per-value validation and lossless decimals", adds a grammar
+  check for dates and decimals at ingest.
+- Demand recorded on the issues of its costs shows a cost is higher than was accepted: [#3138](https://github.com/aehrc/pathling/issues/3138) (DEV-19) and
+  [#3139](https://github.com/aehrc/pathling/issues/3139) (DEV-20).

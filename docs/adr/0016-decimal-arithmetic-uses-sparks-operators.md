@@ -22,12 +22,18 @@ simplicity on 2026-12-07, at the review of #3046 (ADR-0009, D1).
   allow it, is unresolved. Contributing it would remove the cost without either
   rejected option.
 
-[#3050](https://github.com/aehrc/pathling/issues/3050), "Make FHIRPath decimal
-arithmetic exact at eight fractional digits", reassesses this decision.
-
 ## Consequences
 
 Arithmetic can keep fewer than eight fractional digits. This departs from
 FHIRPath and is accepted as a cost of this decision:
 [DEV-16](../deviations.md#dev-16-decimal-arithmetic-keeps-fewer-than-eight-fractional-digits),
 decimal arithmetic keeps fewer than eight fractional digits.
+
+## Revisit when
+
+- [#3050](https://github.com/aehrc/pathling/issues/3050), "Make FHIRPath
+  decimal arithmetic exact at eight fractional digits", finds a way to keep
+  eight places.
+- [SPARK-26664](https://issues.apache.org/jira/browse/SPARK-26664) makes the
+  minimum scale configurable in Spark.
+- Demand recorded on the issues of its costs shows a cost is higher than was accepted: [#3136](https://github.com/aehrc/pathling/issues/3136) (DEV-16).

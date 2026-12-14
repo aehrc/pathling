@@ -79,12 +79,25 @@ def main() -> int:
                 if anchor not in anchors[doc.name]:
                     problems.append(f"{doc}: broken link to #{anchor}")
 
-    # Each deviation has its parts, and is either a cost of an ADR or accepted on its own.
+    # Each deviation has its parts, and is either a cost of an ADR or accepted on its own. Its
+    # issue is where reports and demand collect, and one accepted on its own says when to revisit
+    # it, as an ADR does for its costs.
     costs: dict[str, set[str]] = {number: set() for number in adrs}
     for dev, text in deviations.items():
-        for part in ("**Departs from:**", "**Example:**", "**Tracked by:**"):
+        for part in ("**Departs from:**", "**Example:**"):
             if part not in text:
                 problems.append(f"{dev}: no {part}")
+        if not re.search(
+            r"\*\*Issue:\*\* \[#\d+\]\(https://github\.com/aehrc/pathling/issues/\d+\)",
+            text,
+        ):
+            problems.append(f"{dev}: no **Issue:** linking its issue")
+        if "**Tracked by:**" in text:
+            problems.append(f"{dev}: **Tracked by:** is replaced by **Issue:**")
+        if ("**Why:**" in text) != ("**Revisit when:**" in text):
+            problems.append(
+                f"{dev}: **Revisit when:** goes with **Why:**; a cost's triggers are its ADR's"
+            )
         cost = re.search(r"\*\*Cost of:\*\* \[ADR-(\d{4})\]", text)
         if bool(cost) == ("**Why:**" in text):
             problems.append(
@@ -98,9 +111,12 @@ def main() -> int:
             else:
                 costs[cost.group(1)].add(dev)
 
-    # An ADR cites no requirement of a spec, and mentions a deviation only as one of its costs.
+    # An ADR cites no requirement of a spec, mentions a deviation only as one of its costs, and says
+    # when to revisit it if it has any.
     for number, path in adrs.items():
         text = path.read_text()
+        if costs[number] and not re.search(r"^## Revisit when$", text, flags=re.M):
+            problems.append(f"{path}: has costs but no Revisit when section")
         if re.search(r"\bFR-\d", text):
             problems.append(f"{path}: cites a spec requirement")
         cited = set(re.findall(r"\bDEV-\d+\b", text))
