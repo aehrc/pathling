@@ -670,6 +670,7 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
                 sb.timeArray("timeArray", "10:30:00", "12:00:00")
                     .stringArray("stringArray", "10:30:00", "12:00:00")
                     .string("invalidTimeString", "25:61:00")
+                    .stringArray("mixedTimeStrings", "10:30:00", "25:61:00")
                     .integerArray("intArray", 1, 2, 3)
                     .timeEmpty("emptyTime")
                     .stringEmpty("emptyStr")
@@ -696,6 +697,9 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testFalse(
             "invalidTimeString.toTime().exists()",
             "toTime() gives no item for a time that does not exist, from a string element")
+        .testTrue(
+            "mixedTimeStrings.select($this.toTime()).count() = 1",
+            "toTime() excludes a time that does not exist from a plural string element")
         .group("toTime() with times that exist")
         .testTrue("'00:00'.toTime() = @T00:00", "toTime() converts the earliest time of day")
         .testTrue("'14'.toTime() = @T14", "toTime() converts a time with only an hour")
@@ -734,6 +738,7 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
                 sb.timeArray("timeArray", "10:30:00", "12:00:00")
                     .stringArray("stringArray", "10:30:00", "12:00:00")
                     .string("invalidTimeString", "25:61:00")
+                    .stringArray("mixedTimeStrings", "10:30:00", "25:61:00")
                     .integerArray("intArray", 1, 2, 3)
                     .timeEmpty("emptyTime")
                     .stringEmpty("emptyStr")
@@ -756,6 +761,9 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testFalse(
             "invalidTimeString.convertsToTime()",
             "convertsToTime() is false for a time that does not exist, from a string element")
+        .testTrue(
+            "mixedTimeStrings.where($this.convertsToTime()).count() = 1",
+            "convertsToTime() excludes a time that does not exist from a plural string element")
         .group("convertsToTime() with times that exist")
         .testTrue("'00:00'.convertsToTime()", "convertsToTime() is true for the earliest time")
         .testTrue("'14'.convertsToTime()", "convertsToTime() is true for an hour only")
