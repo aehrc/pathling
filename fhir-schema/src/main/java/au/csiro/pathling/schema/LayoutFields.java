@@ -77,7 +77,7 @@ public final class LayoutFields {
    */
   @Nonnull
   private static final Pattern LAYOUT_COLUMN_NAME =
-      Pattern.compile(LAYOUT_COLUMN_PREFIX + "[1-9][0-9]*");
+      Pattern.compile(LAYOUT_COLUMN_PREFIX + "[1-9]\\d*");
 
   /** The element carrying the resources a resource contains, which this layout does not store. */
   @Nonnull public static final String CONTAINED = "contained";

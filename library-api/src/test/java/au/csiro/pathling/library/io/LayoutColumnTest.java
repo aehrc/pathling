@@ -241,17 +241,16 @@ class LayoutColumnTest {
 
     final String expected =
         "Observation: valueQuantity._value.__numeric: expected decimal(38,8), found decimal(38,6)";
+    final DatasetSource datasets = context.read().datasets();
     assertEquals(
         expected,
         assertThrows(
-                NonConformantSchemaException.class,
-                () -> context.read().datasets().dataset("Observation", marked))
+                NonConformantSchemaException.class, () -> datasets.dataset("Observation", marked))
             .getMessage());
+    final QueryableDataSource markedSource = context.read().parquet(markedFiles.toString());
     assertEquals(
         expected,
-        assertThrows(
-                NonConformantSchemaException.class,
-                () -> context.read().parquet(markedFiles.toString()).read("Observation"))
+        assertThrows(NonConformantSchemaException.class, () -> markedSource.read("Observation"))
             .getMessage());
   }
 

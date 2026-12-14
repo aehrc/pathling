@@ -418,10 +418,10 @@ class LayoutDetectorTest {
    */
   @Test
   void missingLayoutColumnIsRefusedWithBothRemedies() {
+    final StructType schema = struct(string("id"));
     final UnsupportedLayoutException error =
         assertThrows(
-            UnsupportedLayoutException.class,
-            () -> LayoutDetector.check("Patient", struct(string("id"))));
+            UnsupportedLayoutException.class, () -> LayoutDetector.check("Patient", schema));
 
     assertEquals(NO_LAYOUT_COLUMN_MESSAGE, error.getMessage());
     assertEquals("Patient", error.getResourceType());
@@ -431,10 +431,10 @@ class LayoutDetectorTest {
   /** An unsupported version is refused naming the version found and the version supported. */
   @Test
   void unsupportedVersionIsRefusedNamingBothVersions() {
+    final StructType schema = struct(string("id"), bool("__pof_v10"));
     final UnsupportedLayoutException error =
         assertThrows(
-            UnsupportedLayoutException.class,
-            () -> LayoutDetector.check("Patient", struct(string("id"), bool("__pof_v10"))));
+            UnsupportedLayoutException.class, () -> LayoutDetector.check("Patient", schema));
 
     assertEquals(
         "The Patient data carries the layout column __pof_v10, which identifies version 10 of the "
@@ -446,10 +446,10 @@ class LayoutDetectorTest {
   /** More than one layout column is refused naming each of them. */
   @Test
   void moreThanOneLayoutColumnIsRefusedNamingThem() {
+    final StructType schema = marked(bool("__pof_v2"));
     final UnsupportedLayoutException error =
         assertThrows(
-            UnsupportedLayoutException.class,
-            () -> LayoutDetector.check("Patient", marked(bool("__pof_v2"))));
+            UnsupportedLayoutException.class, () -> LayoutDetector.check("Patient", schema));
 
     assertEquals(
         "The Patient data carries more than one layout column (__pof_v2, __pof_v1), so its "
@@ -461,10 +461,10 @@ class LayoutDetectorTest {
   /** A mixed schema's message says the data mixes both layouts, citing the earlier layout. */
   @Test
   void mixedLayoutIsRefusedWithAMessageCitingTheEarlierLayout() {
+    final StructType schema = marked(string("id"), string("id_versioned"));
     final UnsupportedLayoutException error =
         assertThrows(
-            UnsupportedLayoutException.class,
-            () -> LayoutDetector.check("Condition", marked(string("id"), string("id_versioned"))));
+            UnsupportedLayoutException.class, () -> LayoutDetector.check("Condition", schema));
 
     assertEquals(
         "The Condition data carries the layout column __pof_v1 and also id_versioned, which "
@@ -535,10 +535,10 @@ class LayoutDetectorTest {
    */
   @Test
   void unmarkedBatchIsRefusedSayingHowToKeepTheColumn() {
+    final StructType schema = struct(string("id"), string("gender"));
     final UnsupportedLayoutException error =
         assertThrows(
-            UnsupportedLayoutException.class,
-            () -> LayoutDetector.checkBatch("Patient", struct(string("id"), string("gender"))));
+            UnsupportedLayoutException.class, () -> LayoutDetector.checkBatch("Patient", schema));
 
     assertEquals(
         "The Patient data to be written has no layout column: it does not carry __pof_v1, the "

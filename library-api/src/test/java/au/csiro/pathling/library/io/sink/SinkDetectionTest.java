@@ -397,9 +397,8 @@ class SinkDetectionTest {
     final Path old = directory.resolve("old");
     writeParquet(newPatients(context, "p1", "p2").drop("__pof_v1"), old, PATIENT_TABLE);
     final Path upgradedPath = directory.resolve("new");
-    assertThrows(
-        UnsupportedLayoutException.class,
-        () -> context.read().parquet(old.toString()).read("Patient"));
+    final QueryableDataSource oldDetected = context.read().parquet(old.toString());
+    assertThrows(UnsupportedLayoutException.class, () -> oldDetected.read("Patient"));
 
     final QueryableDataSource oldSource =
         context.read().withLayoutDetection(false).parquet(old.toString());
@@ -493,8 +492,7 @@ class SinkDetectionTest {
 
   /** Writes a table where the given sink writes the Patients, and returns its location. */
   @Nonnull
-  private String target(@Nonnull final String sink, @Nonnull final Dataset<Row> table)
-      throws IOException {
+  private String target(@Nonnull final String sink, @Nonnull final Dataset<Row> table) {
     if (sink.equals("catalog")) {
       final String database = database();
       table.write().format("delta").saveAsTable(database + ".Patient");
