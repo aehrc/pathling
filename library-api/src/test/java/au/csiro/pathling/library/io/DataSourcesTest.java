@@ -49,6 +49,7 @@ import java.util.function.Predicate;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FileUtils;
 import org.apache.spark.sql.Dataset;
+import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.RowFactory;
 import org.apache.spark.sql.SparkSession;
@@ -755,6 +756,29 @@ class DataSourcesTest {
 
     // Query the merged data.
     queryNdjsonData(mergedData);
+  }
+
+  @Test
+  void tablesMergeRejectsAnExistingParquetTable() {
+    final QueryableDataSource original =
+        pathlingContext.read().datasets().dataset("Patient", spark.sql("SELECT 'original' AS id"));
+    original.write().saveMode("overwrite").tables("test", "parquet");
+    final QueryableDataSource replacement =
+        pathlingContext
+            .read()
+            .datasets()
+            .dataset("Patient", spark.sql("SELECT 'replacement' AS id"));
+
+    final IllegalArgumentException error =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> replacement.write().saveMode("merge").tables("test", "delta"));
+
+    assertTrue(error.getMessage().contains("Cannot merge into table test.Patient"));
+    assertTrue(error.getMessage().contains("Delta table"));
+    assertEquals(
+        List.of("original"),
+        spark.table("test.Patient").select("id").as(Encoders.STRING()).collectAsList());
   }
 
   @Test
