@@ -124,7 +124,6 @@ class CatalogSink implements DataSink {
       datasets.keySet().forEach(this::checkTargetLayout);
     }
 
-    final MicrosecondWrites writes = MicrosecondWrites.from(context.getSpark());
     final List<FileInformation> fileInfos = new ArrayList<>();
     for (final Map.Entry<String, Dataset<Row>> entry : datasets.entrySet()) {
       final String resourceType = entry.getKey();
@@ -135,9 +134,9 @@ class CatalogSink implements DataSink {
 
       switch (saveMode) {
         case ERROR_IF_EXISTS, IGNORE ->
-            writes.write(
+            MicrosecondWrites.write(
                 resourceType, dataset, (data, session) -> writeDataset(data, tableName, saveMode));
-        case APPEND -> append(writes, resourceType, dataset, tableName);
+        case APPEND -> append(resourceType, dataset, tableName);
         case OVERWRITE -> {
           if (format.isPresent() && "delta".equals(format.get())) {
             // This is to work around a bug relating to Delta tables not being able to be
@@ -145,13 +144,13 @@ class CatalogSink implements DataSink {
             // due to their inability to handle the truncate operation that Spark performs when
             // overwriting a table.
             context.getSpark().sql("DROP TABLE IF EXISTS " + tableName);
-            writes.write(
+            MicrosecondWrites.write(
                 resourceType,
                 dataset,
                 (data, session) -> writeDataset(data, tableName, SaveMode.ERROR_IF_EXISTS));
           } else {
             // Use standard overwrite for non-Delta formats.
-            writes.write(
+            MicrosecondWrites.write(
                 resourceType, dataset, (data, session) -> writeDataset(data, tableName, saveMode));
           }
         }
@@ -159,14 +158,14 @@ class CatalogSink implements DataSink {
           if (deltaTableExists(tableName)) {
             // If the table already exists, merge the data in, binding the table to the session
             // the merge is written from.
-            writes.write(
+            MicrosecondWrites.write(
                 resourceType,
                 dataset,
                 (data, session) ->
                     merge(context, resourceType, DeltaTable.forName(session, tableName), data));
           } else {
             // If the table does not exist, create it.
-            writes.write(
+            MicrosecondWrites.write(
                 resourceType,
                 dataset,
                 (data, session) -> writeDataset(data, tableName, SaveMode.ERROR_IF_EXISTS));
@@ -189,7 +188,6 @@ class CatalogSink implements DataSink {
    * message naming the difference and the remedy. Field order is not a difference, because an
    * append places fields by name.
    *
-   * @param writes the writes of the operation, which store timestamps as microseconds
    * @param resourceType the resource type of the batch
    * @param dataset the batch to append
    * @param tableName the name of the table to append to
@@ -197,13 +195,12 @@ class CatalogSink implements DataSink {
    *     differs from the batch's
    */
   private void append(
-      @Nonnull final MicrosecondWrites writes,
       @Nonnull final String resourceType,
       @Nonnull final Dataset<Row> dataset,
       @Nonnull final String tableName) {
     if (context.getSpark().catalog().tableExists(tableName)) {
       if (deltaTableExists(tableName)) {
-        writes.write(
+        MicrosecondWrites.write(
             resourceType,
             dataset,
             (data, session) -> writeDataset(data, tableName, SaveMode.APPEND, true));
@@ -223,7 +220,7 @@ class CatalogSink implements DataSink {
                 + " merges the schemas of its files.");
       }
     }
-    writes.write(
+    MicrosecondWrites.write(
         resourceType, dataset, (data, session) -> writeDataset(data, tableName, SaveMode.APPEND));
   }
 

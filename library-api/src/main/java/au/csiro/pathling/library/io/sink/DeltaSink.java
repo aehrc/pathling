@@ -120,7 +120,6 @@ final class DeltaSink implements DataSink {
       datasets.keySet().forEach(this::checkTargetLayout);
     }
 
-    final MicrosecondWrites writes = MicrosecondWrites.from(context.getSpark());
     final List<FileInformation> fileInfos = new ArrayList<>();
     for (final Map.Entry<String, Dataset<Row>> entry : datasets.entrySet()) {
       final String resourceType = entry.getKey();
@@ -131,13 +130,13 @@ final class DeltaSink implements DataSink {
 
       switch (saveMode) {
         case ERROR_IF_EXISTS, APPEND, IGNORE, OVERWRITE ->
-            writes.write(
+            MicrosecondWrites.write(
                 resourceType, dataset, (data, session) -> writeDataset(data, tablePath, saveMode));
         case MERGE -> {
           if (deltaTableExists(tablePath)) {
             // If the table already exists, merge the data in, binding the table to the session
             // the merge is written from.
-            writes.write(
+            MicrosecondWrites.write(
                 resourceType,
                 dataset,
                 (data, session) ->
@@ -145,7 +144,7 @@ final class DeltaSink implements DataSink {
           } else {
             // If the table does not exist, create it. If an error occurs here, there must be a
             // pre-existing file at the path that is not a Delta table.
-            writes.write(
+            MicrosecondWrites.write(
                 resourceType,
                 dataset,
                 (data, session) -> writeDataset(data, tablePath, SaveMode.ERROR_IF_EXISTS));

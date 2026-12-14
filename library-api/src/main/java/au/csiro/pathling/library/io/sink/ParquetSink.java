@@ -126,7 +126,6 @@ final class ParquetSink implements DataSink {
       existing.forEach(this::checkTargetLayout);
     }
 
-    final MicrosecondWrites writes = MicrosecondWrites.from(context.getSpark());
     final List<FileInformation> fileInfos = new ArrayList<>();
     for (final Map.Entry<String, Dataset<Row>> entry : datasets.entrySet()) {
       final String resourceType = entry.getKey();
@@ -141,7 +140,7 @@ final class ParquetSink implements DataSink {
 
       switch (saveMode) {
         case ERROR_IF_EXISTS, OVERWRITE, APPEND, IGNORE ->
-            writes.write(
+            MicrosecondWrites.write(
                 resourceType, dataset, (data, session) -> writeDataset(data, tablePath, saveMode));
         case MERGE ->
             throw new UnsupportedOperationException(

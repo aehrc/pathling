@@ -31,14 +31,15 @@ import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
 
 /**
- * Runs the writes of one sink operation so that they store timestamps as {@code INT64} microseconds
- * adjusted to UTC, the type the range annotations of a date are stored as (decision 138), whatever
- * the user's session writes timestamps as.
+ * Runs the writes of a sink so that they store timestamps as {@code INT64} microseconds adjusted to
+ * UTC, the type the range annotations of a date are stored as (decision 138), whatever the session
+ * that writes the data writes timestamps as.
  *
- * <p>Whether a write needs a copy of the session is decided once, from the session, when the
- * operation starts. A session already at {@code TIMESTAMP_MICROS} is written from directly. Any
- * other is left as it is, and each write runs from a copy of it with only {@link
- * TimestampStorage#OUTPUT_TIMESTAMP_TYPE} set to {@code TIMESTAMP_MICROS}.
+ * <p>Whether a write needs a copy of the session is decided for each write, from the session of the
+ * dataset written, as that is the session whose setting governs the write. A session already at
+ * {@code TIMESTAMP_MICROS} is written from directly. Any other is left as it is, and the write runs
+ * from a copy of it with only {@link TimestampStorage#OUTPUT_TIMESTAMP_TYPE} set to {@code
+ * TIMESTAMP_MICROS}.
  */
 @Slf4j
 final class MicrosecondWrites {
@@ -47,49 +48,30 @@ final class MicrosecondWrites {
   @Nonnull
   private static final Map<String, String> MICROS = Map.of(OUTPUT_TIMESTAMP_TYPE, TIMESTAMP_MICROS);
 
-  /** The user's session, which the writes are made from or copied from. */
-  @Nonnull private final SparkSession spark;
-
-  /** Whether the user's session already writes timestamps as microseconds. */
-  private final boolean direct;
-
-  private MicrosecondWrites(@Nonnull final SparkSession spark) {
-    this.spark = spark;
-    this.direct = TimestampStorage.writesMicros(spark);
-  }
+  private MicrosecondWrites() {}
 
   /**
-   * Decides how the writes of one sink operation are made from a session.
-   *
-   * @param spark the user's session
-   * @return the writes of the operation
-   */
-  @Nonnull
-  static MicrosecondWrites from(@Nonnull final SparkSession spark) {
-    return new MicrosecondWrites(spark);
-  }
-
-  /**
-   * Runs a write of a resource type's data, from the user's session where it writes microseconds,
-   * and otherwise from a copy of it that does.
+   * Runs a write of a resource type's data, from the data's own session where it writes
+   * microseconds, and otherwise from a copy of it that does.
    *
    * @param resourceType the resource type written, for the log
-   * @param dataset the data to write, from the user's session
+   * @param dataset the data to write
    * @param write the write, which receives the data and the session to write it from, and must
    *     finish before it returns
    */
-  void write(
+  static void write(
       @Nonnull final String resourceType,
       @Nonnull final Dataset<Row> dataset,
       @Nonnull final BiConsumer<Dataset<Row>, SparkSession> write) {
-    if (direct) {
-      write.accept(dataset, spark);
+    final SparkSession session = dataset.sparkSession();
+    if (TimestampStorage.writesMicros(session)) {
+      write.accept(dataset, session);
       return;
     }
     log.debug(
         "Writing {} from a copy of the session, which {}",
         resourceType,
-        TimestampStorage.describe(spark));
+        TimestampStorage.describe(session));
     SessionOverrides.withOverrides(
         dataset,
         MICROS,

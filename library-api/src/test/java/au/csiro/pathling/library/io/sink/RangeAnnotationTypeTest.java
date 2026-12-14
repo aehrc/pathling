@@ -351,6 +351,42 @@ class RangeAnnotationTypeTest {
     assertDoesNotThrow(() -> new DataSinkBuilder(context, source).parquet(directory.toString()));
   }
 
+  @Test
+  void parquetStoresMicrosecondsFromDataInAnotherSessionAtInt96() throws IOException {
+    final SparkSession other = anotherSessionAtInt96();
+
+    new DataSinkBuilder(context, patients(context, other, "p1:1980")).parquet(directory.toString());
+
+    assertBounds(directory, MICROS);
+    assertEquals("INT96", other.conf().get(OUTPUT_TIMESTAMP_TYPE));
+    assertSessionUnchanged(TIMESTAMP_MICROS);
+  }
+
+  @Test
+  void deltaStoresMicrosecondsFromDataInAnotherSessionAtInt96() throws IOException {
+    final SparkSession other = anotherSessionAtInt96();
+
+    new DataSinkBuilder(context, patients(context, other, "p1:1980"))
+        .delta(directory.resolve("delta").toString());
+
+    assertBounds(directory.resolve("delta"), MICROS);
+    assertEquals("INT96", other.conf().get(OUTPUT_TIMESTAMP_TYPE));
+    assertSessionUnchanged(TIMESTAMP_MICROS);
+  }
+
+  @Test
+  void deltaTablesStoreMicrosecondsFromDataInAnotherSessionAtInt96() throws IOException {
+    final String database = createDatabase();
+    final SparkSession other = anotherSessionAtInt96();
+
+    new DataSinkBuilder(context, patients(context, other, "p1:1980")).tables(database, "delta");
+
+    assertBounds(databaseDirectory(database), MICROS);
+    assertEquals(Set.of("p1"), ids(table(database).select("id")));
+    assertEquals("INT96", other.conf().get(OUTPUT_TIMESTAMP_TYPE));
+    assertSessionUnchanged(TIMESTAMP_MICROS);
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"INT96", "TIMESTAMP_MILLIS", "TIMESTAMP_MICROS"})
   void aSuppliedSessionIsNotWarnedOfWhateverItWritesTimestampsAs(@Nonnull final String type) {
@@ -431,6 +467,17 @@ class RangeAnnotationTypeTest {
     final String tableName = database + ".Patient";
     spark.catalog().refreshTable(tableName);
     return spark.table(tableName);
+  }
+
+  /**
+   * Returns a session of its own that shares the test's SparkContext and catalog, and writes
+   * timestamps to Parquet as INT96.
+   */
+  @Nonnull
+  private static SparkSession anotherSessionAtInt96() {
+    final SparkSession other = spark.newSession();
+    other.conf().set(OUTPUT_TIMESTAMP_TYPE, "INT96");
+    return other;
   }
 
   /** Sets a time zone and a codec of its own on the session, which writes timestamps as INT96. */
@@ -552,14 +599,25 @@ class RangeAnnotationTypeTest {
   @Nonnull
   private static DatasetSource patients(
       @Nonnull final PathlingContext pathling, @Nonnull final String... patients) {
+    return patients(pathling, pathling.getSpark(), patients);
+  }
+
+  /**
+   * Returns Patients, each given as its id and its birth date, separated by a colon, encoded by the
+   * given context from data in the given session.
+   */
+  @Nonnull
+  private static DatasetSource patients(
+      @Nonnull final PathlingContext pathling,
+      @Nonnull final SparkSession session,
+      @Nonnull final String... patients) {
     return pathling
         .read()
         .datasets()
         .dataset(
             "Patient",
             pathling.encode(
-                pathling
-                    .getSpark()
+                session
                     .createDataset(
                         Stream.of(patients)
                             .map(patient -> patient.split(":"))
