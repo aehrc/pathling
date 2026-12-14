@@ -18,6 +18,7 @@
 package au.csiro.pathling.io;
 
 import au.csiro.pathling.definition.ResourceDefinition;
+import au.csiro.pathling.schema.LayoutFields;
 import jakarta.annotation.Nonnull;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
@@ -65,6 +66,10 @@ public final class SchemaCheck {
    * but that no annotation defines; and, when {@code checkAnnotations} is false, an annotation
    * given as a structure where its kind stores a single value.
    *
+   * <p>A stored schema without a layout column also accepts a known annotation at a type an earlier
+   * build stored it at, such as a numeric annotation at {@code DECIMAL(38,6)}, which pre-release
+   * builds wrote; a stored schema with a layout column does not (DEV-11).
+   *
    * @param resource the definition of the resource type the schema describes
    * @param schema the schema
    * @param checkAnnotations true for a stored schema, where a known annotation of the wrong type
@@ -76,7 +81,8 @@ public final class SchemaCheck {
       @Nonnull final ResourceDefinition resource,
       @Nonnull final StructType schema,
       final boolean checkAnnotations) {
-    SchemaWalk.layout(resource, checkAnnotations).walk(schema);
+    SchemaWalk.layout(resource, checkAnnotations, LayoutFields.hasLayoutColumn(schema))
+        .walk(schema);
   }
 
   /**

@@ -19,12 +19,15 @@ package au.csiro.pathling.library.io;
 
 import static au.csiro.pathling.library.PathlingContext.FHIR_JSON;
 import static au.csiro.pathling.library.PathlingContext.FHIR_XML;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import au.csiro.pathling.encoders.AnsiTestSupport;
+import au.csiro.pathling.io.NonConformantSchemaException;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
 import au.csiro.pathling.schema.SchemaConfiguration;
@@ -33,6 +36,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import jakarta.annotation.Nonnull;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -47,6 +51,8 @@ import org.apache.spark.sql.types.StructField;
 import org.apache.spark.sql.types.StructType;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -55,7 +61,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Tests the layout column, {@code __pof_v1}, through the public library API: that ingest adds it,
- * that egress leaves it out, and that a document cannot supply it (ADR-0006, FR-065).
+ * that egress leaves it out, that a document cannot supply it, and that it decides whether a stored
+ * annotation at the type pre-release builds wrote is accepted (ADR-0006, FR-065, DEV-11).
  *
  * @author Piotr Szul
  */
@@ -70,6 +77,13 @@ class LayoutColumnTest {
   private static final String PATIENT_XML =
       "<Patient xmlns=\"http://hl7.org/fhir\"><id value=\"p1\"/><gender value=\"male\"/>"
           + "<birthDate value=\"2000-01-01\"/></Patient>";
+
+  /** An Observation whose numeric annotation is at the type pre-release builds stored it at. */
+  private static final String LEGACY_ANNOTATED_OBSERVATION =
+      "SELECT 'Observation' AS resourceType, 'o1' AS id, named_struct('value', '1.5', '_value',"
+          + " named_struct('__numeric', CAST(1.5 AS DECIMAL(38,6)))) AS valueQuantity";
+
+  @TempDir static Path directory;
 
   private static SparkSession spark;
   private static PathlingContext context;
@@ -196,6 +210,47 @@ class LayoutColumnTest {
         List.of("Patient: dropped fields not defined by FHIR R4: __pof_v1"),
         events.stream().map(ILoggingEvent::getFormattedMessage).toList());
     assertEquals(0, encoded.filter(functions.col(COLUMN).isNotNull()).count());
+  }
+
+  /**
+   * A numeric annotation at the type pre-release builds stored it at is accepted in a schema
+   * without a layout column, through a dataset or a source with detection disabled, and refused by
+   * the stored schema check in a schema with one (DEV-11).
+   */
+  @Test
+  void legacyAnnotationTypeIsAcceptedOnlyWithoutALayoutColumn() {
+    final Dataset<Row> unmarked = spark.sql(LEGACY_ANNOTATED_OBSERVATION);
+    final Dataset<Row> marked =
+        unmarked.withColumn(COLUMN, functions.lit(null).cast(DataTypes.BooleanType));
+    final Path unmarkedFiles = directory.resolve("unmarked");
+    final Path markedFiles = directory.resolve("marked");
+    LayoutFixtures.writeParquet(unmarked, unmarkedFiles, "Observation.parquet");
+    LayoutFixtures.writeParquet(marked, markedFiles, "Observation.parquet");
+
+    assertDoesNotThrow(() -> context.read().datasets().dataset("Observation", unmarked));
+    assertEquals(
+        1,
+        context
+            .read()
+            .withLayoutDetection(false)
+            .parquet(unmarkedFiles.toString())
+            .read("Observation")
+            .count());
+
+    final String expected =
+        "Observation: valueQuantity._value.__numeric: expected decimal(38,8), found decimal(38,6)";
+    assertEquals(
+        expected,
+        assertThrows(
+                NonConformantSchemaException.class,
+                () -> context.read().datasets().dataset("Observation", marked))
+            .getMessage());
+    assertEquals(
+        expected,
+        assertThrows(
+                NonConformantSchemaException.class,
+                () -> context.read().parquet(markedFiles.toString()).read("Observation"))
+            .getMessage());
   }
 
   @Nonnull
