@@ -61,6 +61,7 @@ sc <- sparklyr::spark_connect(
     "sparklyr.connect.enablehivesupport" = FALSE,
     "sparklyr.shell.conf" = c(
       "spark.sql.catalogImplementation=in-memory",
+      "spark.sql.parquet.outputTimestampType=TIMESTAMP_MICROS",
       paste0("spark.sql.warehouse.dir=", file.path(tempdir(), "warehouse")),
       "spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension",
       "spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog"
