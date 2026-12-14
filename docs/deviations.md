@@ -37,9 +37,9 @@ behaviour is fixed, and is then deleted, or when the rule is amended to allow
 it. Either way, its issue is closed.
 
 Each entry names the rule, shows the behaviour on a concrete input beside what
-the rule would give, says why it is accepted and when to revisit it, and links
-its issue. An entry
-does not name the tests that hold it, since a deviation can be agreed when a
+the rule would give, and says why it is accepted: under **Cost of**, the ADR
+whose cost it is, or under **Why**, its own reason, with **Revisit when**. It
+links its issue under **Issue**. An entry does not name the tests that hold it, since a deviation can be agreed when a
 specification is written, before any test exists. Tests and exclusions that
 rely on a deviation cite its id instead. Where a deviation breaks a law a
 reader would expect beyond the rule it departs from, its entry says so under
