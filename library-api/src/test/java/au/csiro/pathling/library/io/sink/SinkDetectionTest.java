@@ -376,7 +376,7 @@ class SinkDetectionTest {
    */
   @ParameterizedTest
   @ValueSource(strings = {"parquet", "delta", "catalog"})
-  void overwriteReplacesATableWithoutALayoutColumn(@Nonnull final String sink) throws IOException {
+  void overwriteReplacesATableWithoutALayoutColumn(@Nonnull final String sink) {
     final String target = target(sink, newPatients(context, "t1").drop("__pof_v1"));
 
     write(sink, newPatientSource("n1").write().saveMode("overwrite"), target);
