@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import au.csiro.pathling.encoders.AnsiTestSupport;
 import au.csiro.pathling.library.PathlingContext;
@@ -352,6 +353,80 @@ class RangeAnnotationTypeTest {
   }
 
   @Test
+  void anAppendToAParquetTableIsSeenByTheSessionThatReadItBefore() {
+    final String database = createDatabase();
+    spark.conf().set(OUTPUT_TIMESTAMP_TYPE, "INT96");
+    new DataSinkBuilder(context, patients(context, "p1:1980")).tables(database, "parquet");
+    assertEquals(Set.of("p1"), ids(table(database).select("id")));
+
+    new DataSinkBuilder(context, patients(context, "p2:1980-06"))
+        .saveMode("append")
+        .tables(database, "parquet");
+
+    assertEquals(Set.of("p1", "p2"), ids(table(database).select("id")));
+  }
+
+  @Test
+  void anOverwriteOfAParquetTableIsSeenByTheSessionThatReadItBefore() {
+    final String database = createDatabase();
+    spark.conf().set(OUTPUT_TIMESTAMP_TYPE, "INT96");
+    new DataSinkBuilder(context, patients(context, "p1:1980")).tables(database, "parquet");
+    assertEquals(Set.of("p1"), ids(table(database).select("id")));
+
+    new DataSinkBuilder(context, patients(context, "p2:1980-06"))
+        .saveMode("overwrite")
+        .tables(database, "parquet");
+
+    assertEquals(Set.of("p2"), ids(table(database).select("id")));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"append", "overwrite"})
+  void aWriteToParquetFilesIsSeenByTheSessionThatReadThemBefore(@Nonnull final String mode) {
+    spark.conf().set(OUTPUT_TIMESTAMP_TYPE, "INT96");
+    new DataSinkBuilder(context, patients(context, "p1:1980")).parquet(directory.toString());
+    assertEquals(Set.of("p1"), ids(spark.read().parquet(directory.toString()).select("id")));
+
+    new DataSinkBuilder(context, patients(context, "p2:1980-06"))
+        .saveMode(mode)
+        .parquet(directory.toString());
+
+    assertEquals(expectedIds(mode), ids(spark.read().parquet(directory.toString()).select("id")));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"append", "overwrite", "merge"})
+  void aWriteToDeltaFilesIsSeenByTheSessionThatReadThemBefore(@Nonnull final String mode) {
+    spark.conf().set(OUTPUT_TIMESTAMP_TYPE, "INT96");
+    final String path = directory.resolve("delta").toString();
+    new DataSinkBuilder(context, patients(context, "p1:1980")).delta(path);
+    final Dataset<Row> before = spark.read().format("delta").load(path + "/Patient.parquet");
+    assertEquals(Set.of("p1"), ids(before.select("id")));
+
+    new DataSinkBuilder(context, patients(context, "p2:1980-06")).saveMode(mode).delta(path);
+
+    assertEquals(
+        expectedIds(mode),
+        ids(spark.read().format("delta").load(path + "/Patient.parquet").select("id")));
+  }
+
+  @Test
+  void tablesWithoutASchemaAreWrittenToTheCurrentDatabaseOfTheSession() {
+    final String database = createDatabase();
+    spark.conf().set(OUTPUT_TIMESTAMP_TYPE, "INT96");
+    spark.sql("USE " + database);
+    try {
+      new DataSinkBuilder(context, patients(context, "p1:1980")).tables();
+    } finally {
+      spark.sql("USE default");
+    }
+
+    assertTrue(spark.catalog().tableExists(database, "Patient"));
+    assertFalse(spark.catalog().tableExists("default", "Patient"));
+    assertEquals(Set.of("p1"), ids(table(database).select("id")));
+  }
+
+  @Test
   void parquetStoresMicrosecondsFromDataInAnotherSessionAtInt96() throws IOException {
     final SparkSession other = anotherSessionAtInt96();
 
@@ -461,12 +536,10 @@ class RangeAnnotationTypeTest {
     return warehouse.resolve("spark-warehouse").resolve(database + ".db");
   }
 
-  /** Returns the Patient table of a database, as it is now. */
+  /** Returns the Patient table of a database, as the user's session reads it. */
   @Nonnull
   private static Dataset<Row> table(@Nonnull final String database) {
-    final String tableName = database + ".Patient";
-    spark.catalog().refreshTable(tableName);
-    return spark.table(tableName);
+    return spark.table(database + ".Patient");
   }
 
   /**
