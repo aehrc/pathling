@@ -17,6 +17,7 @@
 package au.csiro.pathling.sql.misc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.List;
@@ -32,7 +33,16 @@ class TimeBoundaryTest {
   void aTextThatIsNotATimeHasNoBoundaries() throws Exception {
     final LowBoundaryForTime low = new LowBoundaryForTime();
     final HighBoundaryForTime high = new HighBoundaryForTime();
-    for (final String text : List.of("25:61:00", "abc")) {
+    for (final String text :
+        List.of(
+            "25:61:00",
+            "abc",
+            "99:99",
+            "24:00",
+            "24:00:00",
+            "23:60",
+            "12:30:61",
+            "14:34:28.1234567890")) {
       assertNull(low.call(text), text);
       assertNull(high.call(text), text);
     }
@@ -48,5 +58,16 @@ class TimeBoundaryTest {
     final HighBoundaryForTime high = new HighBoundaryForTime();
     assertEquals(low.call("23:59:59"), low.call("23:59:60"));
     assertEquals(high.call("23:59:59"), high.call("23:59:60"));
+  }
+
+  @Test
+  void aTextThatIsATimeHasBoundaries() throws Exception {
+    final LowBoundaryForTime low = new LowBoundaryForTime();
+    final HighBoundaryForTime high = new HighBoundaryForTime();
+    for (final String text :
+        List.of("00:00", "14", "23:59:59.999", "14:34:28.123456789", "23:59:60")) {
+      assertNotNull(low.call(text), text);
+      assertNotNull(high.call(text), text);
+    }
   }
 }

@@ -19,6 +19,7 @@ package au.csiro.pathling.fhirpath.function.provider;
 
 import static au.csiro.pathling.sql.SqlFunctions.isDeterministic;
 import static au.csiro.pathling.sql.SqlFunctions.let;
+import static org.apache.spark.sql.functions.callUDF;
 import static org.apache.spark.sql.functions.coalesce;
 import static org.apache.spark.sql.functions.lit;
 import static org.apache.spark.sql.functions.when;
@@ -32,6 +33,7 @@ import au.csiro.pathling.fhirpath.column.DefaultRepresentation;
 import au.csiro.pathling.fhirpath.column.QuantityValue;
 import au.csiro.pathling.fhirpath.column.StoredDecimal;
 import au.csiro.pathling.schema.annotation.kinds.DateRangeKind;
+import au.csiro.pathling.sql.misc.LowBoundaryForTime;
 import jakarta.annotation.Nonnull;
 import java.util.Map;
 import java.util.function.BiFunction;
@@ -334,7 +336,8 @@ class ValidationLogic {
    * Validates if a value can be converted to Time.
    *
    * <ul>
-   *   <li>STRING: Check if matches time pattern (hh:mm:ss with optional milliseconds)
+   *   <li>STRING: Check if matches time pattern (hh:mm:ss with optional milliseconds) and names a
+   *       time that exists, as {@code toTime()} requires
    * </ul>
    *
    * @param sourceType The source FHIRPath type
@@ -346,7 +349,11 @@ class ValidationLogic {
     if (sourceType == FhirPathType.STRING) {
       // String can be converted only if it matches time format.
       // Supports partial precision: hh, hh:mm, hh:mm:ss, hh:mm:ss.fff
-      return value.rlike(TIME_REGEX);
+      // It must also name a time that exists, as judged for a stored time. The value is bound
+      // once, as the pattern and the time both read it.
+      return let(
+          value,
+          v -> v.rlike(TIME_REGEX).and(callUDF(LowBoundaryForTime.FUNCTION_NAME, v).isNotNull()));
     }
     // Other types cannot be converted.
     return lit(false);

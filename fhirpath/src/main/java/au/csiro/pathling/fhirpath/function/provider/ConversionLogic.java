@@ -44,6 +44,7 @@ import au.csiro.pathling.fhirpath.encoding.QuantityEncoding;
 import au.csiro.pathling.schema.annotation.kinds.DecimalNumericKind;
 import au.csiro.pathling.sql.misc.CodingToLiteral;
 import au.csiro.pathling.sql.misc.DecimalToLiteral;
+import au.csiro.pathling.sql.misc.LowBoundaryForTime;
 import au.csiro.pathling.sql.misc.QuantityToLiteral;
 import au.csiro.pathling.sql.misc.StringToQuantity;
 import jakarta.annotation.Nonnull;
@@ -438,7 +439,8 @@ class ConversionLogic {
    * Converts a value to Time based on source type.
    *
    * <ul>
-   *   <li>STRING: Validates format (supports partial precision) and returns the string value
+   *   <li>STRING: Validates format (supports partial precision) and that the text names a time that
+   *       exists, and returns the string value
    * </ul>
    *
    * @param sourceType The source FHIRPath type
@@ -450,7 +452,14 @@ class ConversionLogic {
     if (sourceType == FhirPathType.STRING) {
       // Time values are stored as strings in FHIR. Validate using simplified pattern.
       // Supports partial precision: hh, hh:mm, hh:mm:ss, hh:mm:ss.fff
-      return let(value, v -> when(v.rlike(TIME_REGEX), v));
+      // The text must also name a time that exists, as judged for a stored time, and is kept as
+      // written. The value is bound once, as the pattern and the time both read it.
+      return let(
+          value,
+          v ->
+              when(
+                  v.rlike(TIME_REGEX).and(callUDF(LowBoundaryForTime.FUNCTION_NAME, v).isNotNull()),
+                  v));
     }
     return lit(null);
   }
