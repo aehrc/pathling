@@ -256,7 +256,7 @@ public final class FhirXmlReader implements FhirFormatReader {
       @Nullable final Column references) {
     final XmlIngestShape shape =
         XmlIngestShape.of(resource, resourceType, inferred(resourceType, documents));
-    return toLayout(resourceType, documents, references, shape, transformer);
+    return FhirReader.marked(toLayout(resourceType, documents, references, shape, transformer));
   }
 
   /** Infers the schema of documents of one type, prepared for Spark. */

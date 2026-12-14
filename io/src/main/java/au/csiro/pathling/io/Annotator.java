@@ -156,7 +156,7 @@ public final class Annotator {
         new LinkedHashMap<>();
     for (final StructField stored : observed.fields()) {
       final String name = stored.name();
-      if (!AnnotationNames.isAnnotation(name)) {
+      if (!isAnnotation(name)) {
         node.entry(name)
             .flatMap(entry -> replaced(node, entry, observed, stored))
             .ifPresent(replacement -> replacements.put(name, replacement));
@@ -173,7 +173,7 @@ public final class Annotator {
           for (final StructField stored : observed.fields()) {
             final String name = stored.name();
             // The annotations of a structure are placed at its end.
-            if (!AnnotationNames.isAnnotation(name)) {
+            if (!isAnnotation(name)) {
               result.addAll(
                   Optional.ofNullable(replacements.get(name))
                       .map(replacement -> replacement.apply(field))
@@ -319,8 +319,7 @@ public final class Annotator {
     if (extensions.isEmpty() && !annotationsChange(observed, derived, kept)) {
       return Optional.empty();
     }
-    final boolean holdsContent =
-        fieldNames(observed).anyMatch(n -> !AnnotationNames.isAnnotation(n));
+    final boolean holdsContent = fieldNames(observed).anyMatch(n -> !isAnnotation(n));
     if (!holdsContent && derived.isEmpty() && kept.isEmpty()) {
       return Optional.of(field -> List.of());
     }
@@ -433,7 +432,7 @@ public final class Annotator {
           final Column stored = group.orElseThrow();
           for (final StructField field : structure.fields()) {
             final String name = field.name();
-            if (!AnnotationNames.isAnnotation(name)) {
+            if (!isAnnotation(name)) {
               final Column column = stored.getField(name);
               result.add(
                   extensions
@@ -547,7 +546,7 @@ public final class Annotator {
             .map(LayoutEntry::getName)
             .collect(Collectors.toSet());
     return fieldNames(observed)
-        .filter(AnnotationNames::isAnnotation)
+        .filter(Annotator::isAnnotation)
         .filter(name -> !derived.containsKey(name))
         .filter(
             name ->
@@ -570,7 +569,7 @@ public final class Annotator {
     final List<String> stored = fieldNames(observed).toList();
     final List<String> rebuilt =
         Stream.of(
-                stored.stream().filter(name -> !AnnotationNames.isAnnotation(name)),
+                stored.stream().filter(name -> !isAnnotation(name)),
                 derived.keySet().stream(),
                 kept.stream())
             .flatMap(Function.identity())
@@ -599,6 +598,15 @@ public final class Annotator {
   @Nonnull
   private static Stream<String> fieldNames(@Nonnull final Optional<StructType> observed) {
     return observed.stream().flatMap(structure -> Stream.of(structure.fieldNames()));
+  }
+
+  /**
+   * Returns whether a field is an annotation, by its name. The layout column is not one, although
+   * its name begins as an annotation's does, so it keeps its place and is never left out, whatever
+   * the configuration says (FR-065).
+   */
+  private static boolean isAnnotation(@Nonnull final String name) {
+    return AnnotationNames.isAnnotation(name) && !LayoutFields.isLayoutColumnName(name);
   }
 
   /** Returns the type a primitive is stored as. */

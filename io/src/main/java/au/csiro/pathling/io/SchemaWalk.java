@@ -499,10 +499,14 @@ final class SchemaWalk {
   /**
    * Deals with a field the definitions do not describe: a field whose name starts with {@code __}
    * is dropped; otherwise it fails where this walk fails such fields, is dropped and its path
-   * recorded under the inferred-JSON rule, and is dropped when canonicalising.
+   * recorded under the inferred-JSON rule, and is dropped when canonicalising. The exception is a
+   * key named as the layout column in a document, which is recorded under the inferred-JSON rule as
+   * any other key the definitions do not describe, so that the documents cannot supply the column
+   * (FR-065).
    */
   private void undescribed(@Nonnull final StructField field, @Nonnull final String path) {
-    if (field.name().startsWith(LayoutFields.ANNOTATION_PREFIX)) {
+    if (field.name().startsWith(LayoutFields.ANNOTATION_PREFIX)
+        && !(inferredJson && isLayoutColumnKey(field.name()))) {
       return;
     }
     if (failUndescribed) {
@@ -511,6 +515,11 @@ final class SchemaWalk {
     if (inferredJson) {
       dropped.add(path);
     }
+  }
+
+  /** Returns whether a key of a document is named as the layout column. */
+  private static boolean isLayoutColumnKey(@Nonnull final String name) {
+    return LayoutFields.LAYOUT_COLUMN.name().equals(name);
   }
 
   /**
@@ -539,6 +548,12 @@ final class SchemaWalk {
       @Nonnull final StructField field,
       @Nonnull final String parentPath) {
     final String name = field.name();
+    if (isLayoutColumnKey(name)) {
+      // An element named as the layout column cannot supply it, and is reported as any other
+      // element the definitions do not describe (FR-065).
+      dropped.add(path(parentPath, name));
+      return;
+    }
     if (name.startsWith(LayoutFields.ANNOTATION_PREFIX)) {
       return;
     }
