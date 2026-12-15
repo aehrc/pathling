@@ -83,6 +83,10 @@ public class UnitTestDependencies {
             .config("spark.network.timeout", "600s")
             .config("spark.ui.enabled", false)
             .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
+            // Spark 4.1 binds SQL parameters in its parser, and Delta's parser does not carry them
+            // through, so every parameterised query would fail as unbound. Binding them during
+            // analysis instead matches the server's session, which shares this configuration.
+            .config("spark.sql.legacy.parameterSubstitution.constantsOnly", "true")
             .config(
                 "spark.sql.catalog.spark_catalog",
                 "org.apache.spark.sql.delta.catalog.DeltaCatalog")

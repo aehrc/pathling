@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Copyright © 2018-2026 Commonwealth Scientific and Industrial Research
+    Organisation (CSIRO) ABN 41 687 119 230.
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+-->
+<!--
+  Ivy settings for the Spark sessions started by the language library tests.
+
+  Spark's default resolver chain consults the local Maven repository first, and once it finds a
+  module's POM there it downloads the module's jar from the same place only. A Maven build leaves
+  POMs without their jars for dependency versions that lost mediation, such as the Parquet release
+  that Delta Kernel declares, so the default chain fails to retrieve them. Pathling's own artifacts
+  are therefore taken from the local Maven repository, where the build installs them, and
+  everything else from Maven Central.
+-->
+<ivysettings>
+  <settings defaultResolver="central"/>
+  <resolvers>
+    <ibiblio name="central" m2compatible="true" root="https://repo1.maven.org/maven2/"/>
+    <ibiblio name="local-m2" m2compatible="true" root="file://${user.home}/.m2/repository"/>
+  </resolvers>
+  <modules>
+    <module organisation="au.csiro.pathling" resolver="local-m2"/>
+  </modules>
+</ivysettings>

@@ -11,7 +11,7 @@ You are an expert in using the Pathling Python API for working with FHIR data in
 
 Prerequisites:
 
-- Python 3.9+ with pip
+- Python 3.11+ with pip
 
 ```bash
 pip install pathling
