@@ -25,8 +25,8 @@ invalid values as empty".
   which local checks stay.
 - **A CI failure is reproduced locally before the next push** (AC2). Infrastructure
   failures are re-run, not re-pushed.
-- **A protected change needs the owner's approval before the commit.** The owner approves
-  each slice once, by merging.
+- **A change to an ask-first path in `.github/protected-paths.yml` needs the owner's
+  approval before the commit.** The owner approves each slice once, by merging.
 - **The floor is CI, and the largest gains left are two cache fixes in CI,** not design
   changes (section 7).
 
@@ -121,7 +121,8 @@ Named with `-Dtest` it ran 124 tests with no failures under each ANSI setting, i
 
 ## 5. Failures, approval and the ready check
 
-Unchanged from [research.md](research.md), sections 4 and 5, except the ready check:
+Unchanged from [research.md](research.md), sections 4 and 5, except the protected-path
+list and the ready check:
 
 - An infrastructure failure in CI is re-run after a short wait, failed jobs only, twice at
   most, then it goes to the owner. Maven Central rate limiting was 5 of 14 failed runs
@@ -133,10 +134,27 @@ Unchanged from [research.md](research.md), sections 4 and 5, except the ready ch
   for a suspected flaky test and the test is left alone. If not, it goes to the owner.
 - The same class failing on three CI runs, or review findings open after three rounds, go
   to the owner.
-- A change to a protected path needs an approval file written before the commit and a
-  commit trailer naming it. A `pre-commit` hook and the CI gate both check. Agents and the
-  owner share one GitHub identity (E34), so this guards against forgetting, not forgery;
-  the owner's reading of the summary before merging is the control.
+- **The protected paths are the ones in `.github/protected-paths.yml`,** the list the
+  repository already has, with its three levels. Round 4's `.github/protected-paths.txt`
+  and its E12 candidate list are dropped, so agents, hooks and CI read one list:
+    - **frozen:** never changed. The existing "Check protected paths" CI job already fails
+      a pull request that changes one; nothing is added.
+    - **ask-first:** any change needs the owner's approval before the commit. The approval
+      is recorded as round 4 describes: an approval file under
+      `specs/expectation-approvals/`, and a commit trailer
+      `Expectation-Approval: <file>` naming it. A `pre-commit` hook and the "Check
+      protected paths" job both check that each commit touching an ask-first path has a
+      trailer naming an approval file that covers the paths and precedes the commit. The
+      level includes `.github/**`, so the gate files under A2 and the list itself are
+      covered.
+    - **review-at-merge:** changed freely. The ready summary lists the modified and
+      deleted tests, as the pull request description does today.
+
+    Changes to existing tests under `fhirpath/src/test/java/` are therefore listed at merge,
+    not approved before the commit, which narrows A1 to the list's ask-first level. Agents
+    and the owner share one GitHub identity (E34), so this guards against forgetting, not
+    forgery; the owner's reading of the summary before merging is the control.
+
 - The ready check confirms CI is green on the head commit, the review has no open findings
   and the telemetry is complete, then marks the pull request ready and posts one summary. The
   owner's merge is the approval. Agents never merge.
@@ -219,11 +237,19 @@ alone, since development runs include failures that are part of normal test-firs
 Dependency download failures, such as Maven Central rate limiting, are counted in the same
 telemetry under the kind `infrastructure`, with the failing step.
 
-The rule for acting on the telemetry (round 4's D25, kept): a local check is dropped when its
-cost over the recorded pushes exceeds what its catches saved, and a dependent module's
-tests are added to the local check when they fail in CI on three slices. The first review
-is after 10 slices or 30 pushes, whichever is later. A check the owner asked for (TP1,
-TP2) is dropped only with the owner's agreement.
+The rule for acting on the telemetry is round 4's D25, with two amendments:
+
+- **A check is added** to the local check when its failure rate per push, times about 25
+  minutes per CI round **(estimate)**, exceeds its local cost. The rate is taken where
+  each failure is first seen, local plus CI, over the pushes that changed the upstream
+  module. Round 4 used the CI rate alone, which the first rule above rules out.
+- **A check is dropped** when the 95% upper bound of its local failure rate, by the rule
+  of three (3/_n_ with no failures), falls below its cost divided by 25 minutes. For the
+  view tests, at about 1.5 minutes, that needs about 50 pushes with no failure.
+- **A check the owner asked for** (TP1, TP2) is dropped only with the owner's agreement,
+  even when the rule says to drop it.
+
+The first review is after 10 slices or 30 pushes, whichever is later.
 
 The telemetry lives in one file per machine, shared by all worktrees. It starts when the
 script lands, before any other change, so that a baseline exists under today's practice.
@@ -264,7 +290,10 @@ As in [research.md](research.md), section 6, with these differences:
 
 - **C1** also carries the three added telemetry fields, the `report` by relation, and the
   ready check's test for complete telemetry on the head commit.
-- **C2** also carries the list of wrapper-called Java source paths, seeded from E41.
+- **C2** creates no list of its own. It adds `specs/expectation-approvals/`, the trailer
+  check for ask-first paths to the `pre-commit` hook and to the existing "Check protected
+  paths" job, and the list of wrapper-called Java source paths, seeded from E41. The job
+  and the list are under `.github/**`, so C2 is itself an ask-first change.
 - **C6** (the pre-push check) includes the Python slice and R tests, behind their trigger.
 - **C10** is replaced: fix the R package cache and the Maven repository cache in CI, after
   confirming the causes. Sharding the R tests is dropped.
@@ -283,13 +312,16 @@ on a branch only after the ANSI-off CI pass has been seen green there.
 
 ## 9. Decisions changed from round 4
 
-| Round 4 decision                                                                     | Now                                                                                                                            | Why                                                                                                                                                                                                      |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D9, D15, D16, D28: Python and R are not run locally except to reproduce a CI failure | A Python slice and the R tests run locally when a wrapper-called class, a wrapper or its tests change                          | TP2; E40. Round 4's reasons rested on failure counts taken after a full local build (E35) and on an R time that was mostly package installation (E39). Measured cost: about 85–98 s and 113–162 s (E42). |
-| D14: telemetry fields                                                                | Three fields added: commit (with a dirty flag), changed modules, failing module                                                | The commit ties a record to the code it tested; the other two count failures in dependent modules (section 6)                                                                                            |
-| Stage 4: ready check and summary                                                     | Complete means a passing record for the head commit, on a clean tree, for every selected check; the summary quotes the records | Local results from an earlier commit were reported as covering the pushed code, and a skipped suite left no trace (comment on this pull request, 2026-12-15)                                             |
-| D31: lower the floor by splitting the R tests                                        | Fix the R package cache and the Maven cache                                                                                    | E39, E37                                                                                                                                                                                                 |
-| Expected effect: floor of about 21 min from the R job                                | About 14–15 min on a cache hit, 20–30 on a miss                                                                                | E39                                                                                                                                                                                                      |
+| Round 4 decision                                                                                                                     | Now                                                                                                                                                                                              | Why                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| D9, D28: Python and R are not run locally except to reproduce a CI failure                                                           | A Python slice and the R tests run locally when a wrapper-called class, a wrapper or its tests change                                                                                            | TP2; E40. Round 4's reasons rested on failure counts taken after a full local build (E35) and on an R time that was mostly package installation (E39). Measured cost: about 85–98 s and 113–162 s (E42).           |
+| D15: only runs made through `slice-check.sh` are recorded                                                                            | Every `mvn-isolated.sh` invocation that runs tests is recorded; development runs are marked `development`                                                                                        | A dependent test fixed by hand before the script runs would otherwise leave no trace, and the rates would understate how often upstream changes break it (section 6)                                               |
+| D19, D20 and A1's list: `.github/protected-paths.txt`, seeded from E12; a change is any modified or deleted line in a protected test | `.github/protected-paths.yml` is the list. Any change to an ask-first path needs an approval file and trailer; review-at-merge changes are listed in the ready summary; frozen paths stay frozen | The repository already has this list and a CI job that checks it, and two lists would drift apart. It is the owner's list, which closes N15. The owner chose it on 2026-12-16, narrowing A1 to the ask-first level |
+| D25: rule for moving checks in or out of the local check                                                                             | Same thresholds; the add rate counts failures where first seen, local plus CI; owner-requested checks are dropped only with the owner's agreement                                                | Counting CI failures alone understates the rate once a check runs locally (section 6); TP1 and TP2 are the owner's                                                                                                 |
+| D14: telemetry fields                                                                                                                | Three fields added: commit (with a dirty flag), changed modules, failing module                                                                                                                  | The commit ties a record to the code it tested; the other two count failures in dependent modules (section 6)                                                                                                      |
+| Stage 4: ready check and summary                                                                                                     | Complete means a passing record for the head commit, on a clean tree, for every selected check; the summary quotes the records                                                                   | Local results from an earlier commit were reported as covering the pushed code, and a skipped suite left no trace (comment on this pull request, 2026-12-15)                                                       |
+| D31: lower the floor by splitting the R tests                                                                                        | Fix the R package cache and the Maven cache                                                                                                                                                      | E39, E37                                                                                                                                                                                                           |
+| Expected effect: floor of about 21 min from the R job                                                                                | About 14–15 min on a cache hit, 20–30 on a miss                                                                                                                                                  | E39                                                                                                                                                                                                                |
 
 ## 10. Not verified
 
@@ -297,7 +329,6 @@ on a branch only after the ANSI-off CI pass has been seen green there.
   `io` and `library-api` suites, and of `fhirpath` with ANSI off, is not measured.
 - Whether today's 25–28 minutes is for one build or both (E08).
 - The cause of the R cache misses and of the rate limiting (E37, E39).
-- The protected-path list: it is a candidate list (E12), not the owner's.
 - How often a push fails any local check. The test telemetry in section 6 exists to find out.
 
 ## Parked follow-ups
