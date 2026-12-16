@@ -30,6 +30,7 @@ import java.util.Optional;
 import org.apache.spark.sql.DataFrameWriter;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
+import org.apache.spark.sql.delta.DeltaAnalysisException;
 
 /**
  * A data sink that writes data to a managed table within the Spark catalog.
@@ -120,16 +121,7 @@ class CatalogSink implements DataSink {
             writeDataset(dataset, tableName, saveMode);
           }
         }
-        case MERGE -> {
-          if (deltaTableExists(tableName)) {
-            // If the table already exists, merge the data in.
-            final DeltaTable table = DeltaTable.forName(tableName);
-            merge(table, dataset);
-          } else {
-            // If the table does not exist, create it.
-            writeDataset(dataset, tableName, SaveMode.ERROR_IF_EXISTS);
-          }
-        }
+        case MERGE -> mergeDataset(dataset, tableName);
         default -> throw new IllegalStateException("Unexpected save mode: " + saveMode);
       }
     }
@@ -163,20 +155,24 @@ class CatalogSink implements DataSink {
     return schema.map(s -> String.join(".", s, resourceType)).orElse(resourceType);
   }
 
-  /**
-   * Checks if a Delta table exists by attempting to access it via DeltaTable.forName. This method
-   * catches any exceptions that occur during table access to determine existence.
-   *
-   * @param tableName the name of the table to check
-   * @return true if the Delta table exists, false otherwise
-   */
-  private boolean deltaTableExists(@Nonnull final String tableName) {
-    try {
-      DeltaTable.forName(tableName);
-      return true;
-    } catch (final Exception e) {
-      // Table does not exist or is not a Delta table.
-      return false;
+  private void mergeDataset(@Nonnull final Dataset<Row> dataset, @Nonnull final String tableName) {
+    final var spark = context.getSpark();
+    if (!spark.catalog().tableExists(tableName)) {
+      writeDataset(dataset, tableName, SaveMode.ERROR_IF_EXISTS);
+      return;
     }
+
+    final DeltaTable table;
+    try {
+      table = DeltaTable.forName(spark, tableName);
+    } catch (final Exception e) {
+      if (e instanceof final DeltaAnalysisException deltaError
+          && "DELTA_MISSING_DELTA_TABLE".equals(deltaError.getCondition())) {
+        throw new IllegalArgumentException(
+            "Cannot merge into table " + tableName + ": only Delta tables support merge.", e);
+      }
+      throw e;
+    }
+    merge(table, dataset);
   }
 }
