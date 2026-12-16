@@ -18,7 +18,12 @@
 package au.csiro.pathling.io;
 
 import au.csiro.pathling.definition.ResourceDefinition;
+import com.fasterxml.jackson.core.JsonFactory;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonToken;
 import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -29,6 +34,7 @@ import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
+import org.apache.spark.sql.api.java.UDF1;
 import org.apache.spark.sql.expressions.UserDefinedFunction;
 import org.apache.spark.sql.functions;
 import org.apache.spark.sql.types.DataTypes;
@@ -137,6 +143,18 @@ public final class FhirJsonReader implements FhirFormatReader {
   @Nonnull
   private static final String NOT_JSON =
       "Malformed record in parsing: a FHIR JSON document is not well-formed JSON.";
+
+  /** The message a read fails with when the JSON document is not an object. */
+  @Nonnull
+  private static final String NOT_OBJECT =
+      "Malformed record in parsing: a FHIR JSON document is not a JSON object.";
+
+  @Nonnull private static final JsonFactory JSON_FACTORY = new JsonFactory();
+
+  /** Classifies documents only after the struct parser rejected them. */
+  @Nonnull
+  private static final UserDefinedFunction IS_NON_OBJECT =
+      functions.udf((UDF1<String, Boolean>) FhirJsonReader::isJsonNonObject, DataTypes.BooleanType);
 
   /**
    * The reader option that leaves out of an inferred schema a field holding only {@code null},
@@ -496,9 +514,28 @@ public final class FhirJsonReader implements FhirFormatReader {
   private static Column notJson(@Nonnull final Column corrupt) {
     final Column syntaxError =
         functions.from_json(corrupt, SYNTAX_ONLY, PARSE_OPTIONS).getField(CORRUPT).isNotNull();
+    final Column message =
+        functions.when(IS_NON_OBJECT.apply(corrupt), NOT_OBJECT).otherwise(NOT_JSON);
     return functions
-        .when(corrupt.isNotNull().and(syntaxError), functions.raise_error(functions.lit(NOT_JSON)))
+        .when(corrupt.isNotNull().and(syntaxError), functions.raise_error(message))
         .otherwise(functions.lit(true));
+  }
+
+  /** Returns whether the document is valid JSON with a root other than an object. */
+  private static boolean isJsonNonObject(@Nullable final String text) {
+    if (text == null) {
+      return false;
+    }
+    try (final JsonParser parser = JSON_FACTORY.createParser(text)) {
+      final JsonToken first = parser.nextToken();
+      if (first == null || first == JsonToken.START_OBJECT) {
+        return false;
+      }
+      parser.skipChildren();
+      return parser.nextToken() == null;
+    } catch (final IOException e) {
+      return false;
+    }
   }
 
   /**
