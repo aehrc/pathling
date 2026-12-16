@@ -19,8 +19,10 @@ readonly PACKAGES="${1:?Usage: resolve-spark-packages.sh <comma-separated Maven 
 readonly ATTEMPTS=4
 readonly CENTRAL_URL="https://repo1.maven.org/maven2"
 
-# Prints the status that Maven Central returns for the POM of each package outside Pathling, which
-# is taken from the local Maven repository.
+# Prints the status that Maven Central returns for the POM of each requested package, as a check
+# that the runner can reach Central. Pathling's packages are skipped, because they come from the
+# local Maven repository. Transitive dependencies are not checked: Ivy's log above names the
+# dependency that it could not resolve.
 report_central_status() {
   local coordinates group artifact version url
   IFS=',' read -ra coordinates <<<"${PACKAGES}"
