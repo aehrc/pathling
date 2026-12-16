@@ -121,7 +121,7 @@ Named with `-Dtest` it ran 124 tests with no failures under each ANSI setting, i
 
 ## 5. Failures, approval and the ready check
 
-Unchanged from [research.md](research.md), sections 4 and 5:
+Unchanged from [research.md](research.md), sections 4 and 5, except the ready check:
 
 - An infrastructure failure in CI is re-run after a short wait, failed jobs only, twice at
   most, then it goes to the owner. Maven Central rate limiting was 5 of 14 failed runs
@@ -140,6 +140,15 @@ Unchanged from [research.md](research.md), sections 4 and 5:
 - The ready check confirms CI is green on the head commit, the review has no open findings
   and the telemetry is complete, then marks the pull request ready and posts one summary. The
   owner's merge is the approval. Agents never merge.
+- **The telemetry is complete** when every check `slice-check.sh` would select for the head
+  commit has a passing record for that commit, made on a clean working tree, and every
+  failed CI run of the pull request is recorded. A record from an earlier commit of the
+  branch does not count: a dependent module's tests that passed before a later slice
+  changed a module they depend on say nothing about the pushed code. A check that was
+  skipped, or run outside the script without a record, shows up as a missing record.
+- **The summary quotes those records** (check, ANSI setting, result and short commit hash)
+  instead of describing the checks in prose, so that the owner can see that each one ran on
+  the head commit.
 
 ## 6. Test telemetry, and how often a dependent module fails
 
@@ -147,7 +156,16 @@ Unchanged from [research.md](research.md), sections 4 and 5:
 ran and how it ended, automatically, to one place, from which failures can be counted by
 kind. Round 4 called it the AC1 log. Each record
 holds the stage, the check, the ANSI setting, the result, the kind and the failing
-classes. Two fields are added so that failures in dependent modules can be counted:
+classes. Three fields are added. The first ties each record to the code it tested:
+
+- **commit:** `git rev-parse HEAD` at the start of the run, with a dirty flag when the
+  working tree has uncommitted changes.
+
+Without it, records cannot be grouped by push, a failure cannot be matched with the push
+where it was first seen, and the ready check cannot tell a run on the head commit from one
+on an earlier commit of the branch (section 5).
+
+The other two are there so that failures in dependent modules can be counted:
 
 - **changed modules:** the modules the slice's diff touches, from `module_graph.py`;
 - **failing module:** the module (or `python`, `r`) the failing check belongs to.
@@ -188,8 +206,8 @@ telemetry usable:
   check script.** An agent that runs the view tests by hand while developing, fixes them,
   and then runs the script would leave no trace. All local Maven runs already go through
   `scripts/mvn-isolated.sh` (E15), so that script writes a record for every invocation
-  that runs tests: the modules and test selection, the ANSI setting, the result, and the
-  failing classes from the Surefire reports. This replaces round 4's D15, which recorded
+  that runs tests: the commit, the modules and test selection, the ANSI setting, the result,
+  and the failing classes from the Surefire reports. This replaces round 4's D15, which recorded
   script-run checks only. Python and R tests started outside Maven are not covered by
   this; they would need a small recording hook in the test set-up (a pytest plugin and a
   testthat reporter), which is left as a later step.
@@ -244,7 +262,8 @@ tests take 3–5 minutes (E39). The changes that would lower the floor are:
 
 As in [research.md](research.md), section 6, with these differences:
 
-- **C1** also carries the two added telemetry fields and the `report` by relation.
+- **C1** also carries the three added telemetry fields, the `report` by relation, and the
+  ready check's test for complete telemetry on the head commit.
 - **C2** also carries the list of wrapper-called Java source paths, seeded from E41.
 - **C6** (the pre-push check) includes the Python slice and R tests, behind their trigger.
 - **C10** is replaced: fix the R package cache and the Maven repository cache in CI, after
@@ -264,12 +283,13 @@ on a branch only after the ANSI-off CI pass has been seen green there.
 
 ## 9. Decisions changed from round 4
 
-| Round 4 decision                                                                     | Now                                                                                                   | Why                                                                                                                                                                                                      |
-| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D9, D15, D16, D28: Python and R are not run locally except to reproduce a CI failure | A Python slice and the R tests run locally when a wrapper-called class, a wrapper or its tests change | TP2; E40. Round 4's reasons rested on failure counts taken after a full local build (E35) and on an R time that was mostly package installation (E39). Measured cost: about 85–98 s and 113–162 s (E42). |
-| D14: telemetry fields                                                                | Two fields added: changed modules, failing module                                                     | To count failures in dependent modules (section 6)                                                                                                                                                       |
-| D31: lower the floor by splitting the R tests                                        | Fix the R package cache and the Maven cache                                                           | E39, E37                                                                                                                                                                                                 |
-| Expected effect: floor of about 21 min from the R job                                | About 14–15 min on a cache hit, 20–30 on a miss                                                       | E39                                                                                                                                                                                                      |
+| Round 4 decision                                                                     | Now                                                                                                                            | Why                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D9, D15, D16, D28: Python and R are not run locally except to reproduce a CI failure | A Python slice and the R tests run locally when a wrapper-called class, a wrapper or its tests change                          | TP2; E40. Round 4's reasons rested on failure counts taken after a full local build (E35) and on an R time that was mostly package installation (E39). Measured cost: about 85–98 s and 113–162 s (E42). |
+| D14: telemetry fields                                                                | Three fields added: commit (with a dirty flag), changed modules, failing module                                                | The commit ties a record to the code it tested; the other two count failures in dependent modules (section 6)                                                                                            |
+| Stage 4: ready check and summary                                                     | Complete means a passing record for the head commit, on a clean tree, for every selected check; the summary quotes the records | Local results from an earlier commit were reported as covering the pushed code, and a skipped suite left no trace (comment on this pull request, 2026-12-15)                                             |
+| D31: lower the floor by splitting the R tests                                        | Fix the R package cache and the Maven cache                                                                                    | E39, E37                                                                                                                                                                                                 |
+| Expected effect: floor of about 21 min from the R job                                | About 14–15 min on a cache hit, 20–30 on a miss                                                                                | E39                                                                                                                                                                                                      |
 
 ## 10. Not verified
 
