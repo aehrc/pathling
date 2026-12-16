@@ -456,12 +456,15 @@ jobs:
       # parent POM imports, from Maven Central through Ivy. Ivy's cache is kept between runs, so that
       # a run with a warm cache does not need Central. Pathling's own modules are left out, because
       # the tests must resolve the SNAPSHOT that this run has just installed. Ivy's jars directory is
-      # left out for the same reason: a SNAPSHOT JAR there is reused without being checked.
+      # left out for the same reason: a SNAPSHOT JAR there is reused without being checked, as is
+      # one in the cache. The cache's entries are listed rather than the cache itself, because the
+      # action archives each listed directory whole, and an excluded path only removes an entry
+      # from that list.
       - name: Restore Spark package cache
         uses: actions/cache@v4
         with:
           path: |
-            ~/.ivy2-ci/cache
+            ~/.ivy2-ci/cache/*
             !~/.ivy2-ci/cache/au.csiro.pathling
           key: r-spark-packages-${{ hashFiles('pom.xml', 'lib/R/pom.xml') }}
           restore-keys: r-spark-packages-
