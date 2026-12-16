@@ -275,13 +275,18 @@ abstract class FhirViewTest {
     log.debug("Created temporary directory: {}", tempDir);
   }
 
+  /**
+   * Finds the test files matching a location pattern.
+   *
+   * @param testLocationGlob the location pattern of the test files
+   * @return the matching test files
+   * @throws IOException if the files cannot be resolved
+   */
   @Nonnull
-  Stream<TestParameters> requests() throws IOException {
-    final ObjectMapper mapper = new ObjectMapper();
+  static Resource[] findTestFiles(@Nonnull final String testLocationGlob) throws IOException {
     final ResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
-    final Resource[] resources;
     try {
-      resources = resolver.getResources(testLocationGlob);
+      return resolver.getResources(testLocationGlob);
     } catch (final FileNotFoundException e) {
       // A fresh checkout or git worktree does not populate the sql-on-fhir submodule.
       throw new IllegalStateException(
@@ -291,6 +296,12 @@ abstract class FhirViewTest {
               + " update --init`.",
           e);
     }
+  }
+
+  @Nonnull
+  Stream<TestParameters> requests() throws IOException {
+    final ObjectMapper mapper = new ObjectMapper();
+    final Resource[] resources = findTestFiles(testLocationGlob);
     return Stream.of(resources)
         // Get each test file.
         .map(
