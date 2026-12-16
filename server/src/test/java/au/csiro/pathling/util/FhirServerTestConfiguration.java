@@ -25,6 +25,7 @@ import au.csiro.pathling.async.StageMap;
 import au.csiro.pathling.cache.CacheableDatabase;
 import au.csiro.pathling.config.ServerConfiguration;
 import au.csiro.pathling.io.JobDirectoryFileSystem;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.source.DataSourceBuilder;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
@@ -88,6 +89,12 @@ public class FhirServerTestConfiguration {
                 "spark.sql.catalog.spark_catalog",
                 "org.apache.spark.sql.delta.catalog.DeltaCatalog")
             .config("spark.sql.catalogImplementation", "hive")
+            // Matches the server's session: the Parquet on FHIR layout stores timestamps as
+            // microsecond-precision int64, and ${...} references in SQL text are left unchanged.
+            .config("spark.sql.parquet.outputTimestampType", "TIMESTAMP_MICROS")
+            .config("spark.sql.variable.substitute", "false")
+            // Matches the server's default, which keeps writes fast on small tables.
+            .config("spark.databricks.delta.snapshotPartitions", "2")
             .config(
                 "spark.sql.warehouse.dir",
                 "file://"
@@ -153,10 +160,8 @@ public class FhirServerTestConfiguration {
   @ConditionalOnMissingBean
   @Bean
   public CacheableDatabase cacheableDatabase(
-      SparkSession sparkSession,
-      @Value("${pathling.storage.warehouseUrl}") String warehouseUrl,
-      ThreadPoolTaskExecutor threadPoolTaskExecutor) {
-    return new CacheableDatabase(sparkSession, warehouseUrl, threadPoolTaskExecutor);
+      SparkSession sparkSession, @Value("${pathling.storage.warehouseUrl}") String warehouseUrl) {
+    return new CacheableDatabase(sparkSession, new PathTableStore(sparkSession, warehouseUrl));
   }
 
   @Primary

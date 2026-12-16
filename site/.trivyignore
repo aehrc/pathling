@@ -94,3 +94,15 @@ CVE-2026-97058
 # files via Docusaurus postcss plugins, not deployed. The fix needs a broad lock refresh, and a
 # bun override would force 7.x onto cssnano plugins that require ^6.
 CVE-2026-104844
+
+# websocket-driver crashes and memory exhaustion from a malicious WebSocket client — reached
+# only via sockjs in webpack-dev-server, which is the local dev server and is not deployed.
+# sockjs 0.3.24 (the latest) requires ^0.7.4, and the fixes are only in 0.8.x.
+CVE-2026-140000
+CVE-2026-140001
+CVE-2026-140002
+CVE-2026-140003
+CVE-2026-140004
+CVE-2026-140005
+CVE-2026-144302
+CVE-2026-144303

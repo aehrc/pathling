@@ -43,6 +43,7 @@ import au.csiro.pathling.operations.bulksubmit.BulkSubmitProvider;
 import au.csiro.pathling.operations.bulksubmit.BulkSubmitStatusProvider;
 import au.csiro.pathling.operations.create.CreateProviderFactory;
 import au.csiro.pathling.operations.delete.DeleteProviderFactory;
+import au.csiro.pathling.operations.invalidatecache.InvalidateCacheProvider;
 import au.csiro.pathling.operations.sql.SqlExportProvider;
 import au.csiro.pathling.operations.sql.SqlRunProvider;
 import au.csiro.pathling.operations.update.BatchProvider;
@@ -82,6 +83,7 @@ import org.springframework.web.cors.CorsConfiguration;
  * The main FHIR server servlet that handles all FHIR REST interactions.
  *
  * @author Felix Naumann
+ * @author John Grimes
  */
 @WebServlet(urlPatterns = "/fhir/*")
 @Slf4j
@@ -173,6 +175,8 @@ public class FhirServer extends RestfulServer {
 
   @Nonnull private final transient SqlExportProvider sqlExportProvider;
 
+  @Nonnull private final transient InvalidateCacheProvider invalidateCacheProvider;
+
   /**
    * Constructs a new FhirServer.
    *
@@ -201,6 +205,8 @@ public class FhirServer extends RestfulServer {
    * @param readProviderFactory the read provider factory
    * @param batchProvider the batch provider
    * @param sqlRunProvider the system-level $sql-run provider
+   * @param sqlExportProvider the system-level $sql-export provider
+   * @param invalidateCacheProvider the $invalidate-cache provider
    */
   @SuppressWarnings("java:S107")
   public FhirServer(
@@ -229,7 +235,8 @@ public class FhirServer extends RestfulServer {
       @Nonnull final ReadProviderFactory readProviderFactory,
       @Nonnull final BatchProvider batchProvider,
       @Nonnull final SqlRunProvider sqlRunProvider,
-      @Nonnull final SqlExportProvider sqlExportProvider) {
+      @Nonnull final SqlExportProvider sqlExportProvider,
+      @Nonnull final InvalidateCacheProvider invalidateCacheProvider) {
     // Pass the FhirContext to the RestfulServer superclass to ensure custom types like
     // ViewDefinitionResource are recognized when parsing request bodies.
     super(fhirContext);
@@ -258,6 +265,7 @@ public class FhirServer extends RestfulServer {
     this.batchProvider = batchProvider;
     this.sqlRunProvider = sqlRunProvider;
     this.sqlExportProvider = sqlExportProvider;
+    this.invalidateCacheProvider = invalidateCacheProvider;
   }
 
   @Override
@@ -368,6 +376,11 @@ public class FhirServer extends RestfulServer {
       }
       if (ops.isSqlExportEnabled()) {
         registerProvider(sqlExportProvider);
+      }
+
+      // Register the cache invalidation operation.
+      if (ops.isInvalidateCacheEnabled()) {
+        registerProvider(invalidateCacheProvider);
       }
 
       // CORS configuration.

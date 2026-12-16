@@ -1,0 +1,25 @@
+{
+  "resourceType": "OperationDefinition",
+  "name": "invalidate-cache",
+  "title": "Pathling Invalidate Cache Operation",
+  "status": "active",
+  "kind": "operation",
+  "experimental": false,
+  "publisher": "Australian e-Health Research Centre, CSIRO",
+  "description": "This operation tells the server that the data in the warehouse has changed outside the server, e.g. through a Spark job using the Pathling library API. It refreshes the datasets served for each resource type, clears the Spark cache and recomputes the cache key used for ETags, and responds once this is complete. When authorisation is enabled, the caller must hold the 'pathling:invalidate-cache' authority.",
+  "affectsState": true,
+  "code": "invalidate-cache",
+  "system": true,
+  "type": false,
+  "instance": false,
+  "parameter": [
+    {
+      "name": "etag",
+      "use": "out",
+      "min": 0,
+      "max": "1",
+      "type": "string",
+      "documentation": "The ETag that responses will carry following invalidation, e.g. W/\"mi3k2x0g-1k9xq2f\". Absent when the warehouse contains no tables."
+    }
+  ]
+}

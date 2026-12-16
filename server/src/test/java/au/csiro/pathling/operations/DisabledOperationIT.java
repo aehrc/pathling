@@ -58,6 +58,7 @@ class DisabledOperationIT {
     registry.add("pathling.operations.importEnabled", () -> "false");
     registry.add("pathling.operations.sqlRunEnabled", () -> "false");
     registry.add("pathling.operations.sqlExportEnabled", () -> "false");
+    registry.add("pathling.operations.invalidateCacheEnabled", () -> "false");
   }
 
   @BeforeEach
@@ -176,6 +177,17 @@ class DisabledOperationIT {
         """);
 
     log.info("The $sql-export operation correctly returned a client error when disabled");
+  }
+
+  @Test
+  void invalidateCacheReturnsClientErrorWhenDisabled() {
+    postExpectingClientError(
+        "/fhir/$invalidate-cache",
+        """
+        {"resourceType": "Parameters", "parameter": []}
+        """);
+
+    log.info("The $invalidate-cache operation correctly returned a client error when disabled");
   }
 
   // The four operations these two replaced are gone outright, so they fail as unknown operations

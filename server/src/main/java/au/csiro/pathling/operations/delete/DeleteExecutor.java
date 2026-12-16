@@ -17,17 +17,14 @@
 
 package au.csiro.pathling.operations.delete;
 
-import static au.csiro.pathling.library.io.FileSystemPersistence.safelyJoinPaths;
 import static org.apache.spark.sql.functions.col;
 
 import au.csiro.pathling.cache.CacheableDatabase;
 import au.csiro.pathling.errors.ResourceNotFoundError;
-import au.csiro.pathling.library.PathlingContext;
+import au.csiro.pathling.io.TableStore;
 import io.delta.tables.DeltaTable;
 import jakarta.annotation.Nonnull;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.spark.sql.SparkSession;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -39,26 +36,19 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class DeleteExecutor {
 
-  @Nonnull private final PathlingContext pathlingContext;
-
-  @Nonnull private final String databasePath;
+  @Nonnull private final TableStore store;
 
   @Nonnull private final CacheableDatabase cacheableDatabase;
 
   /**
    * Constructs a new DeleteExecutor.
    *
-   * @param pathlingContext the Pathling context for Spark operations
-   * @param databasePath the path to the Delta database
+   * @param store the store holding the Delta table for each resource type
    * @param cacheableDatabase the cacheable database for cache invalidation
    */
   public DeleteExecutor(
-      @Nonnull final PathlingContext pathlingContext,
-      @Value("${pathling.storage.warehouseUrl}/${pathling.storage.databaseName}") @Nonnull
-          final String databasePath,
-      @Nonnull final CacheableDatabase cacheableDatabase) {
-    this.pathlingContext = pathlingContext;
-    this.databasePath = databasePath;
+      @Nonnull final TableStore store, @Nonnull final CacheableDatabase cacheableDatabase) {
+    this.store = store;
     this.cacheableDatabase = cacheableDatabase;
   }
 
@@ -70,15 +60,12 @@ public class DeleteExecutor {
    * @throws ResourceNotFoundError if the resource does not exist
    */
   public void delete(@Nonnull final String resourceCode, @Nonnull final String resourceId) {
-    final SparkSession spark = pathlingContext.getSpark();
-    final String tablePath = getTablePath(resourceCode);
-
     // Check if Delta table exists.
-    if (!DeltaTable.isDeltaTable(spark, tablePath)) {
+    if (!store.exists(resourceCode)) {
       throw new ResourceNotFoundError("Resource not found: " + resourceCode + "/" + resourceId);
     }
 
-    final DeltaTable table = DeltaTable.forPath(spark, tablePath);
+    final DeltaTable table = store.deltaTable(resourceCode);
 
     // Check if resource exists before deleting.
     final long count = table.toDF().filter(col("id").equalTo(resourceId)).count();
@@ -92,17 +79,6 @@ public class DeleteExecutor {
 
     // Invalidate the cache to ensure subsequent requests see the updated data. Use the optimised
     // single-table invalidation since we know exactly which table was modified.
-    cacheableDatabase.invalidate(tablePath);
-  }
-
-  /**
-   * Gets the path to the Delta table for a given resource type.
-   *
-   * @param resourceCode the resource type code
-   * @return the table path
-   */
-  @Nonnull
-  private String getTablePath(@Nonnull final String resourceCode) {
-    return safelyJoinPaths(databasePath, resourceCode + ".parquet");
+    cacheableDatabase.invalidate(resourceCode);
   }
 }

@@ -24,6 +24,7 @@ import static org.mockito.Mockito.mock;
 import au.csiro.pathling.cache.CacheableDatabase;
 import au.csiro.pathling.config.ServerConfiguration;
 import au.csiro.pathling.io.DynamicDeltaSource;
+import au.csiro.pathling.io.PathTableStore;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.SaveMode;
 import au.csiro.pathling.test.SpringBootUnitTest;
@@ -80,7 +81,7 @@ class ImportLockTest {
         new ImportExecutor(
             Optional.empty(), // No access rules for tests
             pathlingContext,
-            databasePath,
+            new PathTableStore(pathlingContext.getSpark(), databasePath),
             serverConfiguration,
             cacheableDatabase,
             true,

@@ -143,7 +143,8 @@ public class ConformanceProvider
    * canonical and Pathling does not serve an OperationDefinition for them.
    */
   private static final List<String> BASE_SYSTEM_OPERATIONS =
-      Arrays.asList("job", "jobs", "result", EXPORT_OPERATION, "import", "import-pnp");
+      Arrays.asList(
+          "job", "jobs", "result", EXPORT_OPERATION, "import", "import-pnp", "invalidate-cache");
 
   /** Bulk submit operations, added when bulk submit is configured. */
   private static final List<String> BULK_SUBMIT_OPERATIONS =
@@ -543,6 +544,9 @@ public class ConformanceProvider
       addOperationIfEnabled(operations, "bulk-submit", true);
       addOperationIfEnabled(operations, "bulk-submit-status", true);
     }
+
+    // Add the cache invalidation operation.
+    addOperationIfEnabled(operations, "invalidate-cache", ops.isInvalidateCacheEnabled());
 
     return operations;
   }
