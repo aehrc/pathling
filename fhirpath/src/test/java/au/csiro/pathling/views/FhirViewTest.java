@@ -44,6 +44,7 @@ import com.google.gson.Gson;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.FileReader;
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
@@ -278,7 +279,18 @@ abstract class FhirViewTest {
   Stream<TestParameters> requests() throws IOException {
     final ObjectMapper mapper = new ObjectMapper();
     final ResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
-    final Resource[] resources = resolver.getResources(testLocationGlob);
+    final Resource[] resources;
+    try {
+      resources = resolver.getResources(testLocationGlob);
+    } catch (final FileNotFoundException e) {
+      // A fresh checkout or git worktree does not populate the sql-on-fhir submodule.
+      throw new IllegalStateException(
+          "No view tests found at "
+              + testLocationGlob
+              + ". The SQL on FHIR tests come from the sql-on-fhir submodule: run `git submodule"
+              + " update --init`.",
+          e);
+    }
     return Stream.of(resources)
         // Get each test file.
         .map(
