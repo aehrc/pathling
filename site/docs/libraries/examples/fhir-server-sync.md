@@ -111,7 +111,7 @@ def sync_fhir_to_delta(
 ):
     """
     Synchronise FHIR data from bulk export endpoint to Delta tables.
-    
+
     Args:
         fhir_endpoint: FHIR server bulk export endpoint URL
         delta_path: Base path for Delta tables
@@ -244,7 +244,7 @@ provides a basic wrapper:
 # /usr/local/bin/fhir-sync.sh
 
 # Set up environment.
-export JAVA_HOME=/usr/lib/jvm/java-11-openjdk
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk
 export SPARK_HOME=/opt/spark
 
 # Run the sync script.

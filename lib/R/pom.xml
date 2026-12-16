@@ -117,6 +117,47 @@
             </fileset>
           </filesets>
         </configuration>
+        <executions>
+          <!-- Remove the unpacked test data before copy-test-data unpacks it again, so that Parquet
+               part files from earlier fixtures, whose names Spark randomises, do not remain beside
+               the current ones. -->
+          <execution>
+            <id>clean-test-data</id>
+            <phase>generate-test-resources</phase>
+            <goals>
+              <goal>clean</goal>
+            </goals>
+            <configuration>
+              <excludeDefaultDirectories>true</excludeDefaultDirectories>
+              <!-- Without override, Maven merges this fileset with the first plugin-level one and
+                   it inherits that fileset's includes. -->
+              <filesets combine.self="override">
+                <fileset>
+                  <directory>${project.basedir}/tests/testthat/testdata</directory>
+                </fileset>
+              </filesets>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-source-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>attach-sources</id>
+            <configuration>
+              <!-- The source directory is the module folder, so leave out build output and
+                   generated test data, which would otherwise include the sources jar itself. -->
+              <excludes>
+                <exclude>target/**</exclude>
+                <exclude>tests/testthat/testdata/**</exclude>
+                <exclude>**/*.Rcheck/**</exclude>
+                <exclude>spark-warehouse/**</exclude>
+              </excludes>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -159,6 +200,9 @@
               <includeGroupIds>${project.groupId}</includeGroupIds>
               <includeScope>test</includeScope>
               <excludeTransitive>true</excludeTransitive>
+              <!-- Unpack on every build, because clean-test-data has removed the earlier copy. -->
+              <overWriteReleases>true</overWriteReleases>
+              <overWriteSnapshots>true</overWriteSnapshots>
               <includes>/test-data/**,/data/**</includes>
               <fileMappers>
                 <org.codehaus.plexus.components.io.filemappers.RegExpFileMapper>
