@@ -288,7 +288,11 @@ abstract class FhirViewTest {
     try {
       return resolver.getResources(testLocationGlob);
     } catch (final FileNotFoundException e) {
-      // A fresh checkout or git worktree does not populate the sql-on-fhir submodule.
+      // Only the SQL on FHIR corpus comes from a submodule, which a fresh checkout or git worktree
+      // does not populate.
+      if (!testLocationGlob.contains("sql-on-fhir")) {
+        throw e;
+      }
       throw new IllegalStateException(
           "No view tests found at "
               + testLocationGlob

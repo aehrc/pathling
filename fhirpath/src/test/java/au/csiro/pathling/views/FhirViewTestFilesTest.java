@@ -19,6 +19,7 @@ package au.csiro.pathling.views;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.FileNotFoundException;
 import org.junit.jupiter.api.Test;
 
 /** Tests the location of the view test files. */
@@ -30,5 +31,11 @@ class FhirViewTestFilesTest {
             () -> FhirViewTest.findTestFiles("classpath:tests/sql-on-fhir/missing/*.json"))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("git submodule update --init");
+  }
+
+  @Test
+  void otherMissingLocationIsReportedAsIs() {
+    assertThatThrownBy(() -> FhirViewTest.findTestFiles("classpath:noSuchViewTests/*.json"))
+        .isInstanceOf(FileNotFoundException.class);
   }
 }
