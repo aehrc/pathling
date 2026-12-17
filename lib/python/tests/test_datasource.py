@@ -23,13 +23,11 @@ from uuid import uuid4
 
 from flask import Response
 from py4j.protocol import Py4JJavaError
-from pyspark.errors import IllegalArgumentException
 from pyspark.sql import DataFrame, Row
 from pyspark.sql.functions import lit
 from pyspark.sql.types import StructType
 from pytest import fixture, mark, raises
 
-from pathling.datasink import SaveMode
 from pathling.datasource import DataSource
 from tests.schema_equality import same_schema
 
@@ -275,39 +273,38 @@ PREVIOUS_LAYOUT_REFUSAL = (
     "The Patient data is stored in the layout written by earlier releases of Pathling"
 )
 
-PREVIOUS_LAYOUT_CHECK_FAILURE = (
-    "Patient: id_versioned: expected no field (not described by the definitions), "
-    "found string"
-)
+NO_LAYOUT_COLUMN_REFUSAL = "The Patient data has no layout column"
+
+
+def write_stored_patients(pathling_ctx, kind: str, warehouse: str, patients):
+    """
+    Writes Patients through the given kind of storage, and returns a function that opens a data
+    source over them.
+    """
+    spark = pathling_ctx.spark
+    table = os.path.join(warehouse, "Patient.parquet")
+    if kind == "parquet":
+        patients.write.parquet(table)
+        return lambda: pathling_ctx.read.parquet(warehouse)
+    if kind == "delta":
+        patients.write.format("delta").save(table)
+        return lambda: pathling_ctx.read.delta(warehouse)
+    database = "layout_" + uuid4().hex
+    spark.sql(f"CREATE DATABASE {database}")
+    patients.write.format("delta").saveAsTable(f"{database}.Patient")
+    return lambda: pathling_ctx.read.tables(schema=database)
 
 
 def write_previous_layout(pathling_ctx, kind: str, warehouse: str):
     """
     Writes Patients carrying the root versioned id that the layout of earlier releases stores
     beside every resource id, through the given kind of storage, and returns a function that
-    opens a data source over them, taking the layout detection setting.
+    opens a data source over them.
     """
-    spark = pathling_ctx.spark
-    patients = spark.createDataFrame(
+    patients = pathling_ctx.spark.createDataFrame(
         [Row(id="p1", id_versioned="Patient/p1/_history/1", gender="female")]
     )
-    table = os.path.join(warehouse, "Patient.parquet")
-    if kind == "parquet":
-        patients.write.parquet(table)
-        return lambda detection: pathling_ctx.read.parquet(
-            warehouse, layout_detection=detection
-        )
-    if kind == "delta":
-        patients.write.format("delta").save(table)
-        return lambda detection: pathling_ctx.read.delta(
-            warehouse, layout_detection=detection
-        )
-    database = "previous_" + uuid4().hex
-    spark.sql(f"CREATE DATABASE {database}")
-    patients.write.format("delta").saveAsTable(f"{database}.Patient")
-    return lambda detection: pathling_ctx.read.tables(
-        schema=database, layout_detection=detection
-    )
+    return write_stored_patients(pathling_ctx, kind, warehouse, patients)
 
 
 @mark.parametrize("kind", ["parquet", "delta", "tables"])
@@ -315,7 +312,7 @@ def test_previous_layout_is_refused(kind, func_temp_dir, pathling_ctx):
     open_source = write_previous_layout(pathling_ctx, kind, func_temp_dir)
 
     with raises(Py4JJavaError) as error:
-        open_source(True).read("Patient")
+        open_source().read("Patient")
 
     assert "UnsupportedLayoutException" in str(error.value)
     assert PREVIOUS_LAYOUT_REFUSAL in str(error.value)
@@ -323,87 +320,20 @@ def test_previous_layout_is_refused(kind, func_temp_dir, pathling_ctx):
 
 
 @mark.parametrize("kind", ["parquet", "delta", "tables"])
-def test_layout_detection_opt_out_leaves_previous_layout_to_stored_check(
-    kind, func_temp_dir, pathling_ctx
-):
+def test_table_without_a_layout_column_is_refused(kind, func_temp_dir, pathling_ctx):
     """
-    With layout detection disabled, data in the previous layout is refused by the stored
-    schema check instead, with its generic message (R30).
+    A table without the layout column, as pre-release builds wrote, is refused by every source,
+    with re-import from source as the remedy.
     """
-    open_source = write_previous_layout(pathling_ctx, kind, func_temp_dir)
-
-    with raises(IllegalArgumentException) as error:
-        open_source(False).read("Patient")
-
-    assert PREVIOUS_LAYOUT_CHECK_FAILURE in str(error.value)
-
-
-def test_layout_detection_opt_out_is_scoped_to_one_source(func_temp_dir, pathling_ctx):
-    """
-    Disabling layout detection for one source leaves another source over the same data
-    detecting: the opted-out source is refused by the stored schema check, the detecting one
-    by the detector.
-    """
-    open_source = write_previous_layout(pathling_ctx, "parquet", func_temp_dir)
-    opted_out = open_source(False)
-
-    with raises(IllegalArgumentException) as error:
-        opted_out.read("Patient")
-    assert PREVIOUS_LAYOUT_CHECK_FAILURE in str(error.value)
-    with raises(Py4JJavaError):
-        pathling_ctx.read.parquet(func_temp_dir).read("Patient")
-
-
-def test_upgrading_a_table_without_a_layout_column(
-    parquet_test_data_dir, func_temp_dir, pathling_ctx
-):
-    """
-    Follows the recipe in the documentation for upgrading a table written without the layout
-    column: read it with layout detection disabled, add the column and write to a new location.
-    """
-    old_dir = os.path.join(func_temp_dir, "old")
-    new_dir = os.path.join(func_temp_dir, "new")
-    fixture_patients = pathling_ctx.read.parquet(parquet_test_data_dir).read("Patient")
-    fixture_patients.drop("__pof_v1").write.parquet(
-        os.path.join(old_dir, "Patient.parquet")
-    )
+    patients = pathling_ctx.spark.createDataFrame([Row(id="p1", gender="female")])
+    open_source = write_stored_patients(pathling_ctx, kind, func_temp_dir, patients)
 
     with raises(Py4JJavaError) as error:
-        pathling_ctx.read.parquet(old_dir).read("Patient")
-    assert "__pof_v1" in str(error.value)
+        open_source().read("Patient")
 
-    old = pathling_ctx.read.parquet(old_dir, layout_detection=False)
-    assert old.read("Patient").count() == fixture_patients.count()
-
-    upgraded = pathling_ctx.read.datasets(
-        {
-            resource_type: old.read(resource_type).withColumn(
-                "__pof_v1", lit(None).cast("boolean")
-            )
-            for resource_type in old.resource_types()
-        }
-    )
-    upgraded.write.parquet(new_dir, save_mode=SaveMode.OVERWRITE)
-
-    assert (
-        pathling_ctx.read.parquet(new_dir).read("Patient").count()
-        == fixture_patients.count()
-    )
-
-
-@mark.parametrize("layout_detection", [True, False])
-def test_conforming_data_reads_alike_with_and_without_layout_detection(
-    layout_detection, parquet_test_data_dir, delta_test_data_dir, pathling_ctx
-):
-    parquet = pathling_ctx.read.parquet(
-        parquet_test_data_dir, layout_detection=layout_detection
-    )
-    delta = pathling_ctx.read.delta(
-        delta_test_data_dir, layout_detection=layout_detection
-    )
-
-    assert parquet_query(parquet).collect() == [ResultRow(71)]
-    assert delta_query(delta).collect() == [ResultRow(71)]
+    assert "UnsupportedLayoutException" in str(error.value)
+    assert NO_LAYOUT_COLUMN_REFUSAL in str(error.value)
+    assert "Re-import the data from its source" in str(error.value)
 
 
 def test_datasource_tables(ndjson_test_data_dir, pathling_ctx):

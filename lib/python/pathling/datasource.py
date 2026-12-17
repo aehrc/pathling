@@ -146,25 +146,19 @@ class DataSources(SparkConversionsMixin):
     def _wrap_ds(self, jds: JavaObject) -> DataSource:
         return DataSource(jds, self._pc)
 
-    def _sources(
-        self,
-        schemas: Optional[Dict[str, StructType]] = None,
-        layout_detection: bool = True,
-    ) -> JavaObject:
+    def _sources(self, schemas: Optional[Dict[str, StructType]] = None) -> JavaObject:
         """
         Returns the Java builder for the sources a reader creates, reading each resource type the
-        schema set names with its schema, and with layout detection enabled or disabled.
+        schema set names with its schema.
 
         :param schemas: An optional dictionary of the schema to read each resource type with,
                keyed by resource type code.
-        :param layout_detection: Whether the sources classify the layout of the data they read.
         :return: The Java data source builder.
         :raises TypeError: If a schema in the set is not a StructType, naming its key.
         """
-        sources = self._jdataSources.withLayoutDetection(layout_detection)
         if schemas is None:
-            return sources
-        return sources.withSchemas(self._java_schemas(schemas))
+            return self._jdataSources
+        return self._jdataSources.withSchemas(self._java_schemas(schemas))
 
     def _java_schemas(self, schemas: Dict[str, StructType]) -> JavaObject:
         """
@@ -270,7 +264,6 @@ class DataSources(SparkConversionsMixin):
         self,
         path: str,
         schemas: Optional[Dict[str, StructType]] = None,
-        layout_detection: bool = True,
     ) -> DataSource:
         """
         Creates a data source from a directory containing Parquet tables. Each table must be named
@@ -291,24 +284,14 @@ class DataSources(SparkConversionsMixin):
                by resource type code. Each resource type it names is read with its schema, in
                its order: elements the schema lacks are dropped, and elements the data lacks are
                null. Resource types it does not name are read as usual.
-        :param layout_detection: Whether to classify the layout of each resource type's data as
-               it is read, refusing data in the layout written by earlier releases of Pathling.
-               Defaults to True. Set it to False for conforming data that the detector
-               misclassifies, or for tables written by pre-release builds that have no layout
-               column, to read them so that they can be upgraded; it applies to this data
-               source alone. Data in the earlier layout read with it disabled is refused by
-               the stored schema check, with a
-               ``pyspark.errors.IllegalArgumentException`` raised from the Java
-               ``NonConformantSchemaException``.
         :return: A DataSource object that can be used to run queries against the data.
         """
-        return self._wrap_ds(self._sources(schemas, layout_detection).parquet(path))
+        return self._wrap_ds(self._sources(schemas).parquet(path))
 
     def delta(
         self,
         path: str,
         schemas: Optional[Dict[str, StructType]] = None,
-        layout_detection: bool = True,
     ) -> DataSource:
         """
         Creates a data source from a directory containing Delta tables, as used by Pathling Server
@@ -326,24 +309,14 @@ class DataSources(SparkConversionsMixin):
                by resource type code. Each resource type it names is read with its schema, in
                its order: elements the schema lacks are dropped, and elements the data lacks are
                null. Resource types it does not name are read as usual.
-        :param layout_detection: Whether to classify the layout of each resource type's data as
-               it is read, refusing data in the layout written by earlier releases of Pathling.
-               Defaults to True. Set it to False for conforming data that the detector
-               misclassifies, or for tables written by pre-release builds that have no layout
-               column, to read them so that they can be upgraded; it applies to this data
-               source alone. Data in the earlier layout read with it disabled is refused by
-               the stored schema check, with a
-               ``pyspark.errors.IllegalArgumentException`` raised from the Java
-               ``NonConformantSchemaException``.
         :return: A DataSource object that can be used to run queries against the data.
         """
-        return self._wrap_ds(self._sources(schemas, layout_detection).delta(path))
+        return self._wrap_ds(self._sources(schemas).delta(path))
 
     def tables(
         self,
         schema: Optional[str] = None,
         schemas: Optional[Dict[str, StructType]] = None,
-        layout_detection: bool = True,
     ) -> DataSource:
         """
         Creates a data source from a set of Spark tables, where the table names are the resource
@@ -362,18 +335,9 @@ class DataSources(SparkConversionsMixin):
                type with, keyed by resource type code. Each resource type it names is read with
                its schema, in its order: elements the schema lacks are dropped, and elements the
                data lacks are null. Resource types it does not name are read as usual.
-        :param layout_detection: Whether to classify the layout of each resource type's data as
-               it is read, refusing data in the layout written by earlier releases of Pathling.
-               Defaults to True. Set it to False for conforming data that the detector
-               misclassifies, or for tables written by pre-release builds that have no layout
-               column, to read them so that they can be upgraded; it applies to this data
-               source alone. Data in the earlier layout read with it disabled is refused by
-               the stored schema check, with a
-               ``pyspark.errors.IllegalArgumentException`` raised from the Java
-               ``NonConformantSchemaException``.
         :return: A DataSource object that can be used to run queries against the data.
         """
-        sources = self._sources(schemas, layout_detection)
+        sources = self._sources(schemas)
         if schema:
             return self._wrap_ds(sources.tables(schema))
         else:
