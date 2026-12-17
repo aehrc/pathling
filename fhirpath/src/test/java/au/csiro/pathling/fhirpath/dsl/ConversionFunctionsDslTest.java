@@ -739,10 +739,33 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
                     .stringArray("stringArray", "10:30:00", "12:00:00")
                     .string("invalidTimeString", "25:61:00")
                     .stringArray("mixedTimeStrings", "10:30:00", "25:61:00")
+                    .stringArray(
+                        "timeTexts",
+                        "10:30:00",
+                        "not-a-time",
+                        "25:61:00",
+                        "99:99",
+                        "24",
+                        "24:00",
+                        "24:00:00",
+                        "23:60",
+                        "12:30:61",
+                        "14:00\n",
+                        "14:34:28.1234567890",
+                        "00:00",
+                        "14",
+                        "23:59:59.999",
+                        "14:34:28.123456789",
+                        "23:59:60",
+                        "23:59:60.5")
                     .integerArray("intArray", 1, 2, 3)
                     .timeEmpty("emptyTime")
                     .stringEmpty("emptyStr")
                     .integerEmpty("emptyInt"))
+        .group("convertsToTime() agrees with toTime()")
+        .testTrue(
+            "timeTexts.all($this.convertsToTime() = $this.toTime().exists())",
+            "convertsToTime() is true exactly where toTime() gives a time, for every input")
         .group("convertsToTime() with convertible types")
         .testTrue("'10:30:00'.convertsToTime()", "convertsToTime() returns true for time string")
         .testFalse(
