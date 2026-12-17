@@ -41,12 +41,10 @@ else, and follows the specification strictly:
 - A sink refuses a batch without a layout column in every save mode, so that
   Pathling never writes an unmarked table.
 
-A user with a table from a pre-release build has two ways forward. They can
-re-import it from source. Or they can read it with layout detection disabled,
-recompute its annotations, add the column, and overwrite a new location with
-the result, or the table itself where it is a Delta table at a path: a recipe
-documented in the layout page and the release notes. The refusal names both
-routes.
+Layout detection cannot be disabled: no source has an option that skips these
+checks. A user with a table from a pre-release build re-imports it from source,
+which the refusal names, and the refusal says that a migration for such tables
+is to come. That migration is #3161, "Migrate tables written by pre-release 11.0.0 builds (no layout column) to the 11.0.0 layout", a release blocker for 11.0.0.
 
 The column is ordinary everywhere else. Sinks write it, sources read it, the
 stored schema check ignores it, and egress leaves it out of the FHIR it emits.
@@ -85,8 +83,9 @@ stored schema check ignores it, and egress leaves it out of the FHIR it emits.
 12. As a library user reading an empty table that carries `__pof_v1`, I want
     it recognised as the PoF layout, so that identification needs no data.
 13. As a library user reading a table without a layout column, I want the read
-    refused with a message naming the resource type, the missing `__pof_v1`,
-    both remedies and a link to the recipe, so that I know what to do.
+    refused with a message naming the resource type, the missing `__pof_v1` and
+    re-import from source as the remedy, and saying that a migration for tables
+    from pre-release builds is to come, so that I know what to do.
 14. As a library user reading a table whose layout column is `__pof_v2` or
     higher, I want the read refused with a message naming the version found and
     the versions supported, so that I do not read data from a newer release as
@@ -108,7 +107,7 @@ stored schema check ignores it, and egress leaves it out of the FHIR it emits.
     layout version, I want the write refused, naming the version found and the
     versions supported.
 21. As a library user overwriting a table without a layout column, I want the
-    write to succeed, so that overwriting is a way to upgrade it.
+    write to succeed, so that a re-import can overwrite it.
 22. As a library user writing a batch without a layout column, for example
     after `select("id", "gender")`, I want the write refused in every save mode,
     so that I never produce a table that other readers would refuse.
@@ -118,24 +117,23 @@ stored schema check ignores it, and egress leaves it out of the FHIR it emits.
 24. As a library user passing in-memory datasets through `datasets()`, I want
     them queryable without a layout check, so that data I build in memory is
     not refused for not being a stored table.
-25. As a library user with a pre-release table, I want to read it with layout
-    detection disabled, so that I can still get at my data.
-26. As a library user with layout detection disabled on a source, I want every
-    layout check skipped (missing column, unsupported version, more than one
-    column, mixed) and the data read as PoF, with the stored schema check still
-    guarding its structure, so that the switch has one meaning.
-27. As a library user with a pre-release table, I want a documented recipe
-    (read with detection disabled, recompute the annotations, add `__pof_v1` as
-    a null boolean, overwrite a new location, or the table itself where it is a
-    Delta table at a path) that works in Java, Python and R, so that I can
-    upgrade without re-importing.
-28. As a Python user, I want the recipe to work through `layout_detection=False`,
-    so that I do not have to drop to Java.
-29. As an R user, I want the recipe to work through `layout_detection = FALSE`,
-    so that I do not have to drop to Java.
-30. As a library user whose pre-release table carries a `DECIMAL(38,6)`
-    annotation, I want it still accepted when I read the table with detection
-    disabled, so that the recipe works on such tables.
+25. As a library user, I want every source of stored data to make every layout
+    check, with no option that skips them, so that a table Pathling reads always
+    identifies its layout as the specification requires.
+26. As a library user reading through a source given a schema set, I want a
+    table without one supported layout column refused before it is projected,
+    so that the projection never gives it a layout column it did not carry.
+27. _Withdrawn 2026-12-17_: a documented recipe for upgrading a pre-release
+    table through a source with detection disabled. The owner removed the
+    opt-out and the recipe with it; the migration is #3161, "Migrate tables written by pre-release 11.0.0 builds (no layout column) to the 11.0.0 layout".
+28. _Withdrawn 2026-12-17_: the recipe through Python's `layout_detection`,
+    which is removed.
+29. _Withdrawn 2026-12-17_: the recipe through R's `layout_detection`, which is
+    removed.
+30. _Withdrawn 2026-12-17_: acceptance of a `DECIMAL(38,6)` annotation when a
+    table is read with detection disabled, which can no longer happen. DEV-11
+    still accepts it in a dataset without a layout column given to
+    `datasets()`; whether it is retired is decided in #3161.
 31. As a library user, I want a marked table with a `DECIMAL(38,6)` annotation
     refused as non-conformant, because Pathling 11.0.0 never writes one.
 32. As a user of another Parquet on FHIR producer, I want Pathling's tables to
@@ -196,17 +194,17 @@ stored schema check ignores it, and egress leaves it out of the FHIR it emits.
   layout, with today's refusal, which now names the legacy export too.
 - `check(resourceType, schema)` throws `UnsupportedLayoutException` for every
   refused outcome. The message for a missing column names the resource type
-  and `__pof_v1`, gives both remedies (re-import from source, or read with
-  layout detection disabled and overwrite) and links to the recipe on the
-  layout page.
+  and `__pof_v1`, gives re-import from source as the remedy, and says that a
+  migration for tables written by pre-release builds is to come, without
+  naming an issue.
 
 ### Sources
 
 - Parquet, Delta and catalog sources call `check` when they read, as today.
-- With layout detection disabled (FR-040), a source makes no layout check at
-  all and reads the data as PoF. The Javadoc, Python docstrings and R docs of
-  the switch name pre-release tables as one of its uses, beside
-  misclassification.
+- Layout detection cannot be disabled (FR-040). The builder has no
+  `withLayoutDetection`, the sources no detection-flag constructors, and the
+  Python and R readers no `layout_detection` argument. A source given a schema
+  set classifies each table before projecting it.
 - `datasets()` makes no layout check, as today.
 
 ### Sinks
@@ -224,7 +222,7 @@ stored schema check ignores it, and egress leaves it out of the FHIR it emits.
 
 - The acceptance of a stored annotation at `DECIMAL(38,6)` applies only to
   schemas without a layout column, which reach the stored schema check only
-  through a source with detection disabled or through `datasets()`. A schema
+  through `datasets()`, since every source refuses them first. A schema
   with a layout column and such an annotation fails the check. The entry's
   revisit trigger changes to "the internal test environments no longer hold
   data from pre-release builds".
@@ -232,15 +230,17 @@ stored schema check ignores it, and egress leaves it out of the FHIR it emits.
 ### Norms and documentation
 
 - ADR-0006 is amended in place, because it has never been released. Its
-  decision paragraph says that data without a layout column is refused, and its
-  last consequence is replaced to match. No new ADR, no deviation.
-- FR-039 is rewritten: a schema without a layout column is refused unless
-  detection is disabled. FR-066 loses its fallback to markers. FR-065 takes the
+  decision paragraph says that data without a layout column is refused by every
+  source, which cannot be told otherwise, and its last consequence is replaced
+  to match. No new ADR, no deviation.
+- FR-039 is rewritten: a schema without a layout column is refused. FR-040 is
+  rewritten: detection cannot be disabled. FR-066 loses its fallback to markers. FR-065 takes the
   name `__pof_v1`.
-- The storage-layout and library-API contracts state the policy, the batch
-  check and the switch.
-- The layout page states the column, the refusals and the upgrade recipe in
-  Java, Python and R. The release notes carry the recipe.
+- The storage-layout and library-API contracts state the policy and the batch
+  check, and that no switch turns them off.
+- The layout page states the column and the refusals, and that a table from a
+  pre-release build is re-imported, with a migration to come. The 11.0.0 release
+  notes point at the route that #3161 chooses.
 - `python3 scripts/check-norms.py` passes after the changes in `docs/`.
 
 ## Testing Decisions
@@ -262,21 +262,20 @@ the column is added or in what order the checks run.
       empty one. A table with no column, a higher version, two columns, or mixed
       is refused with the expected message. A root `__pof_v1` of another type is
       treated as no column.
-    - With detection disabled, every one of those refused tables reads, except a mixed one, which the stored schema check still refuses.
+    - A source given a schema set refuses a table with no column or a higher
+      version too, before projecting it.
     - Sinks, for each of Parquet, Delta and catalog and each save mode: an
       unmarked target is refused for append and merge and accepted for
       overwrite. An unmarked batch is refused in every mode.
-    - The upgrade recipe end to end: write an unmarked table, read it with
-      detection disabled, add the column, overwrite, then read it with detection
-      on.
-    - DEV-11: a `DECIMAL(38,6)` annotation is accepted without a layout column
-      and refused with one.
+    - DEV-11: a `DECIMAL(38,6)` annotation is accepted in a dataset without a
+      layout column, a source refuses a table without one for its lack of the
+      column, and the annotation is refused with a layout column.
 - **Seam 2, `LayoutDetector.detect(schema)`**, as in `LayoutDetectorTest`:
   the full classification matrix over schemas, including the wrong-type case,
   versions 1, 2 and 10, two columns, the column with `id_versioned`, and no
   column with and without legacy markers.
-- **Python and R**: one test each of the upgrade recipe through
-  `layout_detection`, run through `scripts/mvn-isolated.sh`.
+- **Python and R**: a table without a layout column is refused by the Parquet,
+  Delta and catalog sources, run through `scripts/mvn-isolated.sh`.
 - **Probes**, as reproductions in `evidence/layout-column.md` rather than
   tests:
     - a `NullType` column is dropped by Delta and kept only as `void` by
@@ -284,15 +283,15 @@ the column is added or in what order the checks run.
     - an all-null boolean column survives a Parquet write and read, a Delta
       overwrite, append and merge, with and without `mergeSchema`, and a catalog
       table.
-- Existing tests that read or write unmarked data will need the column or
-  detection disabled. Any such test that is modified is listed in the pull
+- Existing tests that read or write unmarked data will need the column. Any
+  such test that is modified is listed in the pull
   request, as review-at-merge files require. YAML conformance and FHIRPath
   tests evaluate in-memory datasets and are not expected to change.
 
 ## Out of Scope
 
-- A public API or command that upgrades a table in place. The recipe is the
-  upgrade path.
+- Any migration of tables written by pre-release builds, which is #3161, "Migrate tables written by pre-release 11.0.0 builds (no layout column) to the 11.0.0 layout".
+- Any option that disables layout detection on a source.
 - A switch on sinks that turns off the target or batch check.
 - Any layout check on `datasets()`.
 - Layout versions above 1, and any change to the layout itself.
@@ -304,8 +303,12 @@ the column is added or in what order the checks run.
 - The decisions on data without the column were made in a grilling session on
   2026-12-14 and are recorded in the body of #2922.
 - Strict refusal of unmarked data follows the specification as written.
-  Whether anyone outside the team holds pre-release tables is not known; the
-  switch and the recipe are their route.
+  Whether anyone outside the team holds pre-release tables is not known; until
+  #3161 chooses a migration, re-import is their route.
+- _Amended 2026-12-17_: the owner removed the per-source layout detection
+  opt-out (FR-040) and the upgrade recipe built on it, so that
+  every refusal always applies and the questions of how the opt-out should
+  behave do not arise. Migration of pre-release tables moved to #3161.
 - The probes run before detection is built. If an all-null boolean column does
   not survive one of the writes, the column's type is revisited before going
   further.

@@ -133,8 +133,8 @@ Point each file-based source at data written by a current release.
 the expected layout and the remedy. A conforming but narrow schema with the
 layout column reads successfully. A schema with no layout column, an unsupported
 version, more than one layout column, or a layout column together with
-`id_versioned` is refused. Disabling detection for one source permits the read
-and leaves other sources unaffected.
+`id_versioned` is refused. No source offers an option that disables
+detection.
 
 Then append to the same dataset through a file-based sink.
 

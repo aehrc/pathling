@@ -42,7 +42,9 @@ library API carries no legacy-layout surface.
   ([ADR-0006](0006-layout-identified-by-a-versioned-column.md)). _Amended
   2026-12-02_: every stored source checks the stored schema against
   the layout before reading, so data that bypasses detection is refused with an
-  error naming a field the definitions do not describe.
+  error naming a field the definitions do not describe. _Amended 2026-12-17_:
+  the per-source opt-out is removed, so only data given as a dataset bypasses
+  detection.
 - The before-and-after oracle the legacy-layout test arm provided is gone.
   Expected values are literals or come from the conformance suites.
 - The server's existing startup migration (additive schema drift against the

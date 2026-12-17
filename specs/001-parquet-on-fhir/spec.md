@@ -237,11 +237,11 @@ source and sink, and assert the error.
 3. **Given** data that carries no layout column, a layout column of an
    unsupported version, more than one layout column, or a layout column
    together with the legacy layout's root `id_versioned`, **When** it is read
-   through a source with layout detection enabled, **Then** it is refused;
-   with detection disabled the source makes no layout check. Data in the PoF
+   through any source of stored data, **Then** it is refused. Data in the PoF
    layout that is merely narrow reads, because it carries the layout column.
-4. **Given** detection disabled for one source, **When** data is read through
-   it, **Then** the read proceeds, and other sources are unaffected.
+4. _Amended by spec 2922, 2026-12-17_: **Given** any source of stored data,
+   **When** it is created, **Then** it offers no way to disable layout
+   detection.
 5. _Withdrawn by decision 132._ Legacy-layout data that bypasses detection is
    unsupported, and the engine makes no further check.
 6. **Given** a dataset written by this release, **When** it is read back,
@@ -608,15 +608,16 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
   beyond the schema metadata the read already obtains.
 - **FR-039**: A fitted but conforming schema that carries a supported layout
   column MUST be accepted, whatever other fields it has. A schema without a
-  layout column MUST be refused, naming the resource type, `__pof_v1` and both
-  remedies (re-import from source, or read with detection disabled and
-  overwrite), unless detection is disabled (FR-040).
-- **FR-040**: Detection MUST be disableable per source, for data the detector
-  misclassifies and for tables written by pre-release builds, without affecting
-  other sources. With detection disabled a source MUST make no layout check at
-  all (no layout column, unsupported version, more than one layout column,
-  mixed), and reads the data as the PoF layout; the stored schema check still
-  guards its structure. Sinks have no such switch.
+  layout column MUST be refused, naming the resource type, `__pof_v1` and the
+  remedy, re-import from source, and saying that a migration for tables written
+  by pre-release builds is to come
+  ([#3161](https://github.com/aehrc/pathling/issues/3161)).
+- **FR-040**: Detection MUST NOT be disableable. Every source of stored data
+  (Parquet, Delta and catalog) MUST make every layout check of FR-037, FR-039
+  and FR-066, and offers no option to skip them; a source given a schema set
+  makes them before it projects the data. Sinks have no such switch either.
+  _Amended by spec 2922, 2026-12-17_: this requirement made detection
+  disableable per source; the owner removed that opt-out.
 - **FR-065**: Every dataset ingest produces from FHIR JSON or XML MUST carry a
   layout column at its root, named `__pof_v<n>` for layout version `<n>` (1 in
   this release, so `__pof_v1`), of a nullable boolean type, with every value null

@@ -110,7 +110,7 @@ full comparison. Only the new layout, exactly one supported layout column and no
 `id_versioned`, is readable. Every other outcome is refused with an actionable
 message: the previous layout, no layout column, an unsupported version, more
 than one layout column, and mixed, a layout column together with
-`id_versioned`. A source with layout detection disabled makes no layout check.
+`id_versioned`. Layout detection cannot be disabled (FR-040).
 
 ### Layout column
 

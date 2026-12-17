@@ -24,12 +24,11 @@ streaming dataset fails until the dense schema arrives, after #2367 (owner,
 
 ## Options added
 
-| Option                   | Meaning                                                                                                                                                                            | Default                      |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| Schema mode              | Whether the stored schema is fitted to the data or comprises every defined element. Dense arrives in M6; until then fitted is the only value and the option is not offered.        | Fitted                       |
-| Annotation toggles       | Enable or disable each annotation individually.                                                                                                                                    | All enabled                  |
-| Layout detection opt-out | Per source, for conforming data the detector misclassifies and for tables from pre-release builds; every layout check is then skipped and the data read as it is. Sinks have none. | Detection enabled            |
-| Read schema supply       | Per source. Supplies the schema a read uses instead of merging every file's.                                                                                                       | Unset, so schemas are merged |
+| Option             | Meaning                                                                                                                                                                     | Default                      |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| Schema mode        | Whether the stored schema is fitted to the data or comprises every defined element. Dense arrives in M6; until then fitted is the only value and the option is not offered. | Fitted                       |
+| Annotation toggles | Enable or disable each annotation individually.                                                                                                                             | All enabled                  |
+| Read schema supply | Per source. Supplies the schema a read uses instead of merging every file's.                                                                                                | Unset, so schemas are merged |
 
 All are surfaced in Java, Python and R.
 
@@ -65,14 +64,13 @@ A source refuses a table with no layout column, with a version it does not
 support, with more than one layout column, or with a layout column and the
 legacy layout's root `id_versioned`. Every refusal is an
 `UnsupportedLayoutException`. A table written by a pre-release 11.0.0 build has
-no layout column and is refused. Its owner re-imports it, or reads it with the
-per-source opt-out, recomputes its annotations, adds `__pof_v1` as a null
-boolean and writes the result to a new location, or in place where the table is
-a Delta table at a path.
+no layout column and is refused. Its owner re-imports it; a migration for such
+tables is [#3161](https://github.com/aehrc/pathling/issues/3161). Layout
+detection cannot be disabled: no source offers an option that skips it
+(FR-040).
 
 This is the intended improvement, but it is a behaviour change and belongs in
-the release notes. With the opt-out, a source makes no layout check at all, and
-the data is read as it is. `datasets()` makes none either.
+the release notes. `datasets()` makes no layout check.
 
 ### Writing into a dataset written by an earlier release now fails
 

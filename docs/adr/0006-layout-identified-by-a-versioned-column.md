@@ -12,8 +12,8 @@ and identifies an empty table as well as a full one. A version the release
 supports is read; a higher version is refused as written by a newer release;
 more than one layout column is refused; and so is a layout column together with
 the legacy layout's `id_versioned`. Data without a layout column is refused:
-structural markers no longer classify it. A source with layout detection
-disabled makes none of these checks. A sink applies them to the table it
+structural markers no longer classify it. Every source of stored data makes
+these checks, and none can be disabled. A sink applies them to the table it
 appends to or merges into, and refuses a batch without a layout column in every
 save mode, so that Pathling never writes an unmarked table.
 
@@ -62,7 +62,8 @@ is unsupported (amending
 - A projection that leaves the column out, and data written by other tools or
   by pre-release builds, carry no layout column. A source refuses them, and a
   sink refuses to write them, so that every table Pathling writes identifies its
-  layout. A user with such a table re-imports it, or reads it with layout
-  detection disabled, recomputes its annotations, adds the column and writes
-  the result to a new location, or in place where the table is a Delta table at
-  a path.
+  layout, and no source can be told to read them. A user with such a table
+  re-imports it. A migration for tables written by pre-release builds is the
+  subject of [#3161](https://github.com/aehrc/pathling/issues/3161), "Migrate
+  tables written by pre-release 11.0.0 builds (no layout column) to the 11.0.0
+  layout".

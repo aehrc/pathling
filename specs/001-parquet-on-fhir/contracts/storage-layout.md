@@ -252,8 +252,8 @@ into a dataset written by an earlier release cannot quietly leave one table
 carrying both layouts. The engine does not make previous-layout data readable:
 it reads only this layout (ADR-0001, FR-046), and makes no layout check beyond
 detection at read time (decision 132). Previous-layout data that bypasses
-detection (a source with detection disabled, a dataset the caller supplies, a
-dataset built with the previous encoder) is refused by the stored schema check,
+detection (a dataset the caller supplies, a dataset built with the previous
+encoder) is refused by the stored schema check,
 which names a field the definitions do not describe, such as `id_versioned`
 (spec 2884, FR-007, R30).
 
@@ -268,12 +268,11 @@ strict:
   has a version this release does not support, a table with more than one layout
   column, and a table with a layout column and the legacy layout's root
   `id_versioned`. Each refusal is an `UnsupportedLayoutException`. The refusal
-  for a missing column names the resource type and `__pof_v1`, and gives both
-  remedies: re-import from source, or read with layout detection disabled and
-  overwrite.
-- The per-source switch (FR-040) turns every one of those checks off, and the
-  data is then read as the PoF layout, with the stored schema check still
-  guarding its structure. `datasets()` makes no layout check.
+  for a missing column names the resource type and `__pof_v1`, gives re-import
+  from source as the remedy, and says that a migration for tables written by
+  pre-release builds is to come.
+- No switch turns those checks off (FR-040). `datasets()` makes no layout
+  check.
 - A sink applies the same refusals to the table it appends to or merges into,
   and not to one it overwrites. In every save mode it also refuses a batch
   without a supported layout column, before anything is written (FR-067). Sinks
@@ -282,16 +281,11 @@ strict:
   that egress emits.
 
 Tables written by pre-release 11.0.0 builds carry no layout column, so a source
-refuses them. To upgrade one without re-importing, read it with detection
-disabled, pass each resource type's dataset through `annotate` with a context
-built with recompute annotations on, add `__pof_v1` as
-`lit(null).cast("boolean")`, and write the result to a new location, or in
-place where the table is a Delta table at a path. Overwriting a Parquet
-directory or a managed Delta table in place deletes the data before it is read.
-A stored annotation at `DECIMAL(38,6)`, which those builds wrote, is accepted
-only while the schema has no layout column (DEV-11), and a marked table with one
-is refused, so the recipe recomputes the annotations to store them at the type
-this release writes.
+refuses them, and they are re-imported from source. A migration for them is
+[#3161](https://github.com/aehrc/pathling/issues/3161). A stored annotation at
+`DECIMAL(38,6)`, which those builds wrote, is accepted only while the schema has
+no layout column (DEV-11), which only a dataset given to `datasets()` can have,
+and a marked table with one is refused.
 
 ### Migration of the previous layout
 
