@@ -669,6 +669,8 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
             sb ->
                 sb.timeArray("timeArray", "10:30:00", "12:00:00")
                     .stringArray("stringArray", "10:30:00", "12:00:00")
+                    .string("invalidTimeString", "25:61:00")
+                    .stringArray("mixedTimeStrings", "10:30:00", "25:61:00")
                     .integerArray("intArray", 1, 2, 3)
                     .timeEmpty("emptyTime")
                     .stringEmpty("emptyStr")
@@ -677,6 +679,45 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testEquals("10:30:00", "'10:30:00'.toTime()", "toTime() converts valid time string")
         .testEquals("12:00:00", "@T12:00:00.toTime()", "toTime() returns time as-is")
         .testEmpty("'not-a-time'.toTime()", "toTime() returns empty for invalid time string")
+        .group("toTime() with a time that does not exist")
+        .testEmpty("'25:61:00'.toTime()", "toTime() returns empty for hour 25 and minute 61")
+        .testEmpty("'99:99'.toTime()", "toTime() returns empty for hour and minute out of range")
+        .testEmpty("'24'.toTime()", "toTime() returns empty for hour 24 alone")
+        .testEmpty("'24:00'.toTime()", "toTime() returns empty for hour 24")
+        .testEmpty("'24:00:00'.toTime()", "toTime() returns empty for hour 24 with seconds")
+        .testEmpty("'23:60'.toTime()", "toTime() returns empty for minute 60")
+        .testEmpty("'12:30:61'.toTime()", "toTime() returns empty for second 61")
+        .testEmpty("'14:00\\n'.toTime()", "toTime() returns empty for a trailing line terminator")
+        // More than 9 fraction digits gives empty today; #3153 truncates them to microseconds.
+        .testEmpty(
+            "'14:34:28.1234567890'.toTime()",
+            "toTime() returns empty for a fraction of more than 9 digits")
+        .testEmpty(
+            "invalidTimeString.toTime()",
+            "toTime() returns empty for a time that does not exist, from a string element")
+        .testTrue(
+            "mixedTimeStrings.select($this.toTime()).count() = 1",
+            "toTime() excludes a time that does not exist from a plural string element")
+        .group("toTime() with times that exist")
+        .testTrue("'00:00'.toTime() = @T00:00", "toTime() converts the earliest time of day")
+        .testTrue("'14'.toTime() = @T14", "toTime() converts a time with only an hour")
+        .testTrue(
+            "'23:59:59.999'.toTime() = @T23:59:59.999",
+            "toTime() converts the latest millisecond of the day")
+        .testTrue(
+            "'14:34:28.123456789'.toTime() = @T14:34:28.123456",
+            "toTime() converts a fraction of 9 digits, compared to the microsecond")
+        .testFalse(
+            "'14:34:28.123456789'.toTime() = @T14:34:28.123457",
+            "toTime() drops the digits beyond the microsecond rather than rounding")
+        .testTrue(
+            "'23:59:60'.toTime() = @T23:59:59", "toTime() reads a leap second as the second before")
+        .testTrue(
+            "'23:59:60.5'.toTime() = @T23:59:59.5",
+            "toTime() reads a leap second with a fraction as the second before")
+        .group("toTime() compared with other times")
+        .testTrue("'14:30'.toTime() < @T15:00", "a converted time is before a later time")
+        .testFalse("'15:30'.toTime() < @T15:00", "a converted time is not before an earlier time")
         .group("toTime() with invalid types")
         .testEmpty("42.toTime()", "toTime() returns empty for non-string")
         .group("toTime() with empty values")
@@ -699,14 +740,73 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
             sb ->
                 sb.timeArray("timeArray", "10:30:00", "12:00:00")
                     .stringArray("stringArray", "10:30:00", "12:00:00")
+                    .string("invalidTimeString", "25:61:00")
+                    .stringArray("mixedTimeStrings", "10:30:00", "25:61:00")
+                    .stringArray(
+                        "timeTexts",
+                        "10:30:00",
+                        "not-a-time",
+                        "25:61:00",
+                        "99:99",
+                        "24",
+                        "24:00",
+                        "24:00:00",
+                        "23:60",
+                        "12:30:61",
+                        "14:00\n",
+                        "14:34:28.1234567890",
+                        "00:00",
+                        "14",
+                        "23:59:59.999",
+                        "14:34:28.123456789",
+                        "23:59:60",
+                        "23:59:60.5")
                     .integerArray("intArray", 1, 2, 3)
                     .timeEmpty("emptyTime")
                     .stringEmpty("emptyStr")
                     .integerEmpty("emptyInt"))
+        .group("convertsToTime() agrees with toTime()")
+        .testTrue(
+            "timeTexts.all($this.convertsToTime() = $this.toTime().exists())",
+            "convertsToTime() is true exactly where toTime() gives a time, for every input")
         .group("convertsToTime() with convertible types")
         .testTrue("'10:30:00'.convertsToTime()", "convertsToTime() returns true for time string")
         .testFalse(
             "'non-time'.convertsToTime()", "convertsToTime() returns false for non-time string")
+        .group("convertsToTime() with a time that does not exist")
+        .testFalse(
+            "'25:61:00'.convertsToTime()", "convertsToTime() is false for hour 25 and minute 61")
+        .testFalse("'99:99'.convertsToTime()", "convertsToTime() is false for hour and minute 99")
+        .testFalse("'24'.convertsToTime()", "convertsToTime() is false for hour 24 alone")
+        .testFalse("'24:00'.convertsToTime()", "convertsToTime() is false for hour 24")
+        .testFalse(
+            "'24:00:00'.convertsToTime()", "convertsToTime() is false for hour 24 and seconds")
+        .testFalse("'23:60'.convertsToTime()", "convertsToTime() is false for minute 60")
+        .testFalse("'12:30:61'.convertsToTime()", "convertsToTime() is false for second 61")
+        .testFalse(
+            "'14:00\\n'.convertsToTime()",
+            "convertsToTime() is false for a trailing line terminator")
+        // More than 9 fraction digits is false today; #3153 truncates them to microseconds.
+        .testFalse(
+            "'14:34:28.1234567890'.convertsToTime()",
+            "convertsToTime() is false for a fraction of more than 9 digits")
+        .testFalse(
+            "invalidTimeString.convertsToTime()",
+            "convertsToTime() is false for a time that does not exist, from a string element")
+        .testTrue(
+            "mixedTimeStrings.where($this.convertsToTime()).count() = 1",
+            "convertsToTime() excludes a time that does not exist from a plural string element")
+        .group("convertsToTime() with times that exist")
+        .testTrue("'00:00'.convertsToTime()", "convertsToTime() is true for the earliest time")
+        .testTrue("'14'.convertsToTime()", "convertsToTime() is true for an hour only")
+        .testTrue("'23:59:59.999'.convertsToTime()", "convertsToTime() is true for milliseconds")
+        .testTrue(
+            "'14:34:28.123456789'.convertsToTime()",
+            "convertsToTime() is true for a fraction of 9 digits")
+        .testTrue("'23:59:60'.convertsToTime()", "convertsToTime() is true for a leap second")
+        .testTrue(
+            "'23:59:60.5'.convertsToTime()",
+            "convertsToTime() is true for a leap second with a fraction")
         .testTrue("@T12:00:00.convertsToTime()", "convertsToTime() returns true for time")
         .group("convertsToTime() with non-convertible types")
         .testFalse("42.convertsToTime()", "convertsToTime() returns false for integer")

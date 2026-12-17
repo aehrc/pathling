@@ -70,7 +70,6 @@ class ValidationLogic {
   private static final String INTEGER_REGEX = ConversionLogic.INTEGER_REGEX;
   private static final String DATE_REGEX = ConversionLogic.DATE_REGEX;
   private static final String DATETIME_REGEX = ConversionLogic.DATETIME_REGEX;
-  private static final String TIME_REGEX = ConversionLogic.TIME_REGEX;
   private static final String QUANTITY_REGEX = ConversionLogic.QUANTITY_REGEX;
 
   // Registry mapping target types to their validation functions
@@ -334,7 +333,7 @@ class ValidationLogic {
    * Validates if a value can be converted to Time.
    *
    * <ul>
-   *   <li>STRING: Check if matches time pattern (hh:mm:ss with optional milliseconds)
+   *   <li>STRING: Check if {@code toTime()} gives a time for it
    * </ul>
    *
    * @param sourceType The source FHIRPath type
@@ -344,9 +343,8 @@ class ValidationLogic {
   Column validateConversionToTime(
       @Nonnull final FhirPathType sourceType, @Nonnull final Column value) {
     if (sourceType == FhirPathType.STRING) {
-      // String can be converted only if it matches time format.
-      // Supports partial precision: hh, hh:mm, hh:mm:ss, hh:mm:ss.fff
-      return value.rlike(TIME_REGEX);
+      // A String converts exactly where toTime() gives a time for it, so the two always agree.
+      return ConversionLogic.convertToTime(sourceType, value).isNotNull();
     }
     // Other types cannot be converted.
     return lit(false);

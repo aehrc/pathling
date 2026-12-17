@@ -44,6 +44,7 @@ import au.csiro.pathling.fhirpath.encoding.QuantityEncoding;
 import au.csiro.pathling.schema.annotation.kinds.DecimalNumericKind;
 import au.csiro.pathling.sql.misc.CodingToLiteral;
 import au.csiro.pathling.sql.misc.DecimalToLiteral;
+import au.csiro.pathling.sql.misc.LowBoundaryForTime;
 import au.csiro.pathling.sql.misc.QuantityToLiteral;
 import au.csiro.pathling.sql.misc.StringToQuantity;
 import jakarta.annotation.Nonnull;
@@ -114,22 +115,6 @@ class ConversionLogic {
    */
   static final String DATETIME_REGEX =
       "^\\d{4}(-\\d{2}(-\\d{2}(T\\d{2}(:\\d{2}(:\\d{2}(\\.\\d+)?)?)?(Z|[+\\-]\\d{2}:\\d{2})?)?)?)?$";
-
-  /**
-   * Regex pattern for validating FHIR time strings with partial precision support.
-   *
-   * <p>Matches three valid formats:
-   *
-   * <ul>
-   *   <li>hh - Hour only (e.g., "14")
-   *   <li>hh:mm - Hour and minute (e.g., "14:30")
-   *   <li>hh:mm:ss - Hour, minute, and second (e.g., "14:30:45")
-   *   <li>hh:mm:ss.fff - Hour, minute, second with fractional seconds (e.g., "14:30:45.123")
-   * </ul>
-   *
-   * <p>Pattern: ^\d{2}(:\d{2}(:\d{2}(\.\d+)?)?)?$
-   */
-  static final String TIME_REGEX = "^\\d{2}(:\\d{2}(:\\d{2}(\\.\\d+)?)?)?$";
 
   /**
    * Regex pattern for validating FHIRPath quantity literal strings.
@@ -438,7 +423,8 @@ class ConversionLogic {
    * Converts a value to Time based on source type.
    *
    * <ul>
-   *   <li>STRING: Validates format (supports partial precision) and returns the string value
+   *   <li>STRING: Returns the string value where it names a time that exists, in the grammar of a
+   *       FHIR time (supports partial precision), as judged for a stored time
    * </ul>
    *
    * @param sourceType The source FHIRPath type
@@ -448,9 +434,12 @@ class ConversionLogic {
   @Nonnull
   Column convertToTime(@Nonnull final FhirPathType sourceType, @Nonnull final Column value) {
     if (sourceType == FhirPathType.STRING) {
-      // Time values are stored as strings in FHIR. Validate using simplified pattern.
-      // Supports partial precision: hh, hh:mm, hh:mm:ss, hh:mm:ss.fff
-      return let(value, v -> when(v.rlike(TIME_REGEX), v));
+      // Time values are stored as strings in FHIR. A String converts where the time parser that
+      // reads a stored time gives it a boundary, which rejects text outside the grammar (hh,
+      // hh:mm, hh:mm:ss, hh:mm:ss.fff) and times that do not exist. This is the one rule for a
+      // String time: convertsToTime() is defined by it. The value is bound once, as the guard and
+      // the result both read it.
+      return let(value, v -> when(callUDF(LowBoundaryForTime.FUNCTION_NAME, v).isNotNull(), v));
     }
     return lit(null);
   }
