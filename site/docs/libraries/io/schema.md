@@ -15,8 +15,9 @@ Pathling [data sources](./index.md#reading-fhir-data).
 
 Files written by Pathling conform to the
 [Parquet on FHIR](https://github.com/aehrc/parquet-on-fhir) specification. That
-specification requires only that `resourceType` be present, and states that a
-consuming application must tolerate the absence of any other field.
+specification requires that `resourceType` and the
+[layout column](#the-layout-column) be present, and states that a consuming
+application must tolerate the absence of any other field.
 
 Pathling stores [FHIR R4](https://hl7.org/fhir/R4) resources. Every R4 resource
 type can be stored except `Bundle`, which is treated as a carrier of other
