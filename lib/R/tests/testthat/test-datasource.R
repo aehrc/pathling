@@ -259,7 +259,7 @@ test_that("datasource tables with schema", {
   expect_equal(collect(result), tibble::tibble(count = 71))
 })
 
-# Tests for layout detection and its opt-out.
+# Tests for layout detection.
 
 # Writes the given Patient resources, as JSON strings, to an NDJSON file in a new directory, and
 # returns the directory's path.
@@ -381,133 +381,64 @@ previous_layout_refusal <- paste0(
   "The Patient data is stored in the layout written by earlier releases of Pathling"
 )
 
-previous_layout_check_failure <- paste0(
-  "Patient: id_versioned: expected no field (not described by the definitions), found string"
-)
+no_layout_column_refusal <- "The Patient data has no layout column"
 
-# Writes Patients carrying the root versioned id that the layout of earlier releases stores beside
-# every resource id, through the given kind of storage, and returns a function that opens a data
-# source over them, taking the layout detection setting.
-write_previous_layout <- function(spark, pc, kind) {
-  warehouse <- file.path(tempdir(), paste0("previous-", kind, "-", as.integer(runif(1, 0, 1e9))))
-  patients <- sparklyr::copy_to(
-    spark,
-    data.frame(id = "p1", id_versioned = "Patient/p1/_history/1", gender = "female"),
-    "previous_patients",
-    overwrite = TRUE
-  )
-  writer <- patients %>%
+# Writes the given Patients through the given kind of storage, and returns a function that opens a
+# data source over them.
+write_stored_patients <- function(spark, pc, kind, patients) {
+  warehouse <- file.path(tempdir(), paste0("layout-", kind, "-", as.integer(runif(1, 0, 1e9))))
+  writer <- sparklyr::copy_to(spark, patients, "stored_patients", overwrite = TRUE) %>%
     sparklyr::spark_dataframe() %>%
     sparklyr::invoke("write")
   table <- file.path(warehouse, "Patient.parquet")
   if (kind == "parquet") {
     writer %>% sparklyr::invoke("parquet", table)
-    return(function(detection) pathling_read_parquet(pc, warehouse, layout_detection = detection))
+    return(function() pathling_read_parquet(pc, warehouse))
   }
   if (kind == "delta") {
     writer %>%
       sparklyr::invoke("format", "delta") %>%
       sparklyr::invoke("save", table)
-    return(function(detection) pathling_read_delta(pc, warehouse, layout_detection = detection))
+    return(function() pathling_read_delta(pc, warehouse))
   }
-  database <- paste0("previous_", as.integer(runif(1, 0, 1e9)))
+  database <- paste0("layout_", as.integer(runif(1, 0, 1e9)))
   spark %>%
     sparklyr::spark_session() %>%
     sparklyr::invoke("sql", paste("CREATE DATABASE", database))
   writer %>%
     sparklyr::invoke("format", "delta") %>%
     sparklyr::invoke("saveAsTable", paste0(database, ".Patient"))
-  function(detection) pathling_read_tables(pc, schema = database, layout_detection = detection)
+  function() pathling_read_tables(pc, schema = database)
 }
 
 for (kind in c("parquet", "delta", "tables")) {
+  # Patients carrying the root versioned id that the layout of earlier releases stores beside every
+  # resource id are refused.
   test_that(paste("previous layout is refused from", kind), {
     spark <- def_spark()
     pc <- def_pathling_context(spark)
-    open_source <- write_previous_layout(spark, pc, kind)
+    open_source <- write_stored_patients(
+      spark, pc, kind,
+      data.frame(id = "p1", id_versioned = "Patient/p1/_history/1", gender = "female")
+    )
 
-    expect_error(open_source(TRUE) %>% ds_read("Patient"), previous_layout_refusal)
+    expect_error(open_source() %>% ds_read("Patient"), previous_layout_refusal)
   })
 
-  # With layout detection disabled, the stored schema check refuses the previous layout (R30).
-  test_that(paste(
-    "layout detection opt-out leaves the previous layout to the stored check from", kind
-  ), {
+  # A table without the layout column, as pre-release builds wrote, is refused by every source,
+  # with re-import from source as the remedy.
+  test_that(paste("a table without a layout column is refused from", kind), {
     spark <- def_spark()
     pc <- def_pathling_context(spark)
-    open_source <- write_previous_layout(spark, pc, kind)
+    open_source <- write_stored_patients(
+      spark, pc, kind, data.frame(id = "p1", gender = "female")
+    )
 
+    expect_error(open_source() %>% ds_read("Patient"), no_layout_column_refusal, fixed = TRUE)
     expect_error(
-      open_source(FALSE) %>% ds_read("Patient"),
-      previous_layout_check_failure,
+      open_source() %>% ds_read("Patient"), "Re-import the data from its source",
       fixed = TRUE
     )
-  })
-}
-
-test_that("layout detection opt-out is scoped to one source", {
-  spark <- def_spark()
-  pc <- def_pathling_context(spark)
-  open_source <- write_previous_layout(spark, pc, "parquet")
-  opted_out <- open_source(FALSE)
-  detecting <- open_source(TRUE)
-
-  # The opted-out source is refused by the stored schema check, the detecting one by the detector.
-  expect_error(opted_out %>% ds_read("Patient"), previous_layout_check_failure, fixed = TRUE)
-  expect_error(detecting %>% ds_read("Patient"), previous_layout_refusal)
-})
-
-# Follows the recipe in the documentation for upgrading a table written without the layout column:
-# read it with layout detection disabled, add the column and write to a new location.
-test_that("a table without a layout column can be upgraded", {
-  spark <- def_spark()
-  pc <- def_pathling_context(spark)
-  old_dir <- file.path(tempdir(), "upgrade-old")
-  new_dir <- file.path(tempdir(), "upgrade-new")
-  fixture_count <- pc %>%
-    pathling_read_parquet(parquet_test_data_dir()) %>%
-    ds_read("Patient") %>%
-    sparklyr::sdf_nrow()
-  pc %>%
-    pathling_read_parquet(parquet_test_data_dir()) %>%
-    ds_read("Patient") %>%
-    select(-`__pof_v1`) %>%
-    sparklyr::spark_write_parquet(file.path(old_dir, "Patient.parquet"))
-
-  expect_error(pc %>% pathling_read_parquet(old_dir) %>% ds_read("Patient"), "__pof_v1", fixed = TRUE)
-
-  old <- pc %>% pathling_read_parquet(old_dir, layout_detection = FALSE)
-  expect_equal(old %>% ds_read("Patient") %>% sparklyr::sdf_nrow(), fixture_count)
-
-  add_layout_column <- function(resource_type) {
-    old %>%
-      ds_read(resource_type) %>%
-      sparklyr::mutate(`__pof_v1` = dbplyr::sql("CAST(NULL AS BOOLEAN)"))
-  }
-  resource_types <- c("Patient")
-  upgraded <- pc %>% pathling_read_datasets(
-    setNames(lapply(resource_types, add_layout_column), resource_types)
-  )
-  upgraded %>% ds_write_parquet(new_dir, save_mode = SaveMode$OVERWRITE)
-
-  expect_equal(
-    pc %>% pathling_read_parquet(new_dir) %>% ds_read("Patient") %>% sparklyr::sdf_nrow(),
-    fixture_count
-  )
-})
-
-for (layout_detection in c(TRUE, FALSE)) {
-  test_that(paste("conforming data reads alike with layout detection", layout_detection), {
-    spark <- def_spark()
-    pc <- def_pathling_context(spark)
-
-    parquet <- pc %>%
-      pathling_read_parquet(parquet_test_data_dir(), layout_detection = layout_detection)
-    delta <- pc %>%
-      pathling_read_delta(delta_test_data_dir(), layout_detection = layout_detection)
-
-    expect_equal(collect(parquet_query(parquet)), tibble::tibble(count = 71))
-    expect_equal(collect(delta_query(delta)), tibble::tibble(count = 71))
   })
 }
 
