@@ -255,9 +255,9 @@ patients = spark.read.format("delta").load("/data/patients").drop("_rescued_data
 data = pc.read.datasets({"Patient": patients})
 ```
 
-Data in the [layout of earlier releases](#data-written-by-earlier-releases) read
-with layout detection disabled is refused by this check, with its general
-message, such as
+Data in the [layout of earlier releases](#data-written-by-earlier-releases)
+passed in with the `datasets` method, which detects no layout, is refused by
+this check, with its general message, such as
 `Patient: id_versioned: expected no field (not described by the definitions), found string`,
 rather than the message that names the earlier layout.
 
@@ -672,8 +672,9 @@ A proposal to change the specification is
 [aehrc/parquet-on-fhir#17](https://github.com/aehrc/parquet-on-fhir/issues/17).
 
 Pre-release builds of Pathling stored the numeric annotation as a
-`DECIMAL(38,6)`. Such data is still read while it has no layout column: its
-annotation is widened to a `DECIMAL(38,8)` where it is read, so values are
+`DECIMAL(38,6)`. Such data is still accepted from a dataset passed in with the
+`datasets` method while it has no layout column, although a Parquet, Delta or
+managed table source refuses a table without one: its annotation is widened to a `DECIMAL(38,8)` where it is read, so values are
 computed with the six fractional digits it holds, and a value with more than 30
 integer digits has no number.
 Query results over a table that mixes it with data stored as a `DECIMAL(38,8)`
@@ -1169,100 +1170,14 @@ alone, so it identifies an empty table as well as a full one.
   also refuses data that has no layout column, such as the result of selecting
   a few columns from a dataset, so that Pathling never writes a table that
   other readers would refuse. Writing has no option that turns this off.
-- **Layout detection** can be disabled for a data source, as described under
-  [Reading FHIR data](./index.md#layout-detection). The source then makes none of
-  the checks above. Datasets passed in with the `datasets` method are never
-  checked.
+- **Datasets** passed in with the `datasets` method are never checked. The
+  checks of the Parquet, Delta and managed table sources cannot be disabled.
 
-### Upgrading a table without a layout column
+### Tables written by pre-release builds
 
 Tables written by pre-release builds of Pathling 11.0.0 have no layout column,
-and so are refused. Where the FHIR source still exists, the simplest upgrade is
-to re-import it. Otherwise, read the table with layout detection disabled,
-recompute the annotations of each resource type, add the column, and overwrite.
-Overwriting a Parquet location while reading from it can delete its files
-before they are read: a resource type stored as a directory, such as
-`Patient.parquet`, is lost that way. So the recipes below write to a new
-location, which you then replace the old one with. A Delta table at a path can
-be overwritten in place: use `delta` in place of `parquet`, and write back to
-the location that was read. A managed catalog table, read with `tables`,
-cannot: overwriting a Delta table drops it before the data read from it is
-written, so that the data is lost, and Spark refuses to overwrite a table in
-another format that is being read. Write it to a new table or database.
-
-<!--suppress CheckEmptyScriptTag -->
-<Tabs>
-<TabItem value="python" label="Python">
-
-```python
-from pathling import PathlingContext
-from pathling.datasink import SaveMode
-from pyspark.sql.functions import lit
-
-pc = PathlingContext.create(spark, recompute_annotations=True)
-old = pc.read.parquet("/data/old", layout_detection=False)
-upgraded = pc.read.datasets(
-    {
-        resource_type: pc.annotate(
-            old.read(resource_type), resource_type
-        ).withColumn("__pof_v1", lit(None).cast("boolean"))
-        for resource_type in old.resource_types()
-    }
-)
-upgraded.write.parquet("/data/new", save_mode=SaveMode.OVERWRITE)
-```
-
-The `delta` and `tables` methods take the same `layout_detection` argument.
-
-</TabItem>
-<TabItem value="r" label="R">
-
-```r
-pc <- pathling_connect(spark, recompute_annotations = TRUE)
-old <- pc %>% pathling_read_parquet("/data/old", layout_detection = FALSE)
-add_layout_column <- function(resource_type) {
-  pc %>%
-    pathling_annotate(ds_read(old, resource_type), resource_type) %>%
-    sparklyr::mutate(`__pof_v1` = dbplyr::sql("CAST(NULL AS BOOLEAN)"))
-}
-resource_types <- c("Patient", "Condition")
-upgraded <- pc %>% pathling_read_datasets(
-  setNames(lapply(resource_types, add_layout_column), resource_types)
-)
-upgraded %>% ds_write_parquet("/data/new", save_mode = SaveMode$OVERWRITE)
-```
-
-List every resource type that the table holds in `resource_types`.
-
-</TabItem>
-<TabItem value="java" label="Java">
-
-```java
-PathlingContext pc = PathlingContext.builder(spark)
-        .schemaConfiguration(SchemaConfiguration.builder()
-                .recomputeAnnotations(true).build())
-        .build();
-QueryableDataSource old = pc.read().withLayoutDetection(false)
-        .parquet("/data/old");
-DatasetSource upgraded = pc.read().datasets();
-for (final String resourceType : old.getResourceTypes()) {
-  upgraded.dataset(resourceType,
-          pc.annotate(old.read(resourceType), resourceType)
-                  .withColumn("__pof_v1",
-                          functions.lit(null).cast("boolean")));
-}
-upgraded.write().saveMode("overwrite").parquet("/data/new");
-```
-
-</TabItem>
-</Tabs>
-
-The recipes recompute the annotations because a `DECIMAL(38,6)` numeric
-annotation, as pre-release builds wrote, is accepted only while the table has no
-layout column. A context built with recompute annotations on stores every
-annotation at the type this release writes, so the upgraded table conforms.
-Without that step, a table that has such an annotation is refused as not
-conforming once the column is added.
+and so are refused. Re-import them from their source with this release. A
+migration for such tables is to come.
 
 ## Data written by earlier releases
 
@@ -1294,17 +1209,14 @@ carries the resource type and the classification of its schema. It is not
 reported as a fault of the caller's input, because the library cannot tell
 whose data it is: an application that knows can report it as it sees fit.
 
-Data in the earlier layout that bypasses detection, because layout detection
-was disabled for its data source, or because it was supplied as a Spark dataset
-of your own, such as one built with the encoder of earlier releases, is refused
-by the [schema check](#the-schema-check) instead, with an error that names a
+Data in the earlier layout supplied as a Spark dataset of your own, such as one
+built with the encoder of earlier releases, bypasses detection, and is refused by
+the [schema check](#the-schema-check) instead, with an error that names a
 field the definitions do not describe, such as `id_versioned`, rather than the
 earlier layout. Move the data into the current layout, as described below.
 
 Data is recognised as being in the earlier layout by the `id_versioned` column
 at the root of its schema, when it has no [layout column](#the-layout-column).
-The check can be disabled for a single data source with its layout detection
-option, as described under [Reading FHIR data](./index.md#layout-detection).
 
 ### Migrating data in the earlier layout
 

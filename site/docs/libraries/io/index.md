@@ -578,59 +578,9 @@ with the legacy export and re-import that, which loses what the earlier layout
 did not store. Both are described under
 [Migrating data in the earlier layout](./schema.md#migrating-data-in-the-earlier-layout).
 
-Tables written by pre-release builds of 11.0.0 have no layout column, so they
-are refused. Re-import them, or
-[add the column](./schema.md#upgrading-a-table-without-a-layout-column).
-
-The check can be disabled for a single data source. Every other data source,
-including others created from the same context, keeps checking. A data source
-with the check disabled makes none of the layout checks above, and reads the
-data as it is, so the option is for tables from pre-release builds and for
-conforming data that is misclassified. The
-[schema check](./schema.md#the-schema-check) still guards the structure of what
-is read: data in the earlier layout read with the check disabled is refused by
-it, with an error that names a field the definitions do not describe rather than
-the earlier layout.
-
-<!--suppress CheckEmptyScriptTag -->
-<Tabs>
-<TabItem value="python" label="Python">
-
-```python
-data = pc.read.parquet("/usr/share/staging/parquet", layout_detection=False)
-```
-
-The `delta` and `tables` methods take the same `layout_detection` argument.
-
-</TabItem>
-<TabItem value="r" label="R">
-
-```r
-data <- pc %>% pathling_read_parquet("/usr/share/staging/parquet",
-                                     layout_detection = FALSE)
-```
-
-The `pathling_read_delta` and `pathling_read_tables` functions take the same
-`layout_detection` argument.
-
-</TabItem>
-<TabItem value="scala" label="Scala">
-
-```scala
-val data = pc.read().withLayoutDetection(false)
-        .parquet("/usr/share/staging/parquet")
-```
-
-</TabItem>
-<TabItem value="java" label="Java">
-
-```java
-QueryableDataSource data = pc.read().withLayoutDetection(false)
-        .parquet("/usr/share/staging/parquet");
-```
-
-</TabItem>
-</Tabs>
+The check cannot be disabled. Tables written by pre-release builds of 11.0.0
+have no layout column, so they are refused: re-import them from their source. A
+migration for such tables is to come.
 
 ### Defined schemas
 
