@@ -36,15 +36,14 @@ import org.apache.spark.sql.types.StructType;
  * <p>The sources that read stored data (Parquet, Delta and catalog tables) classify the layout of
  * each resource type's data as it is read, and refuse data in a layout this release does not read,
  * such as the layout written by earlier releases, with an {@link UnsupportedLayoutException}
- * (FR-037). {@link #withLayoutDetection(boolean)} disables this for the sources a builder creates,
- * as an opt-out for conforming data the detector misclassifies (FR-040).
+ * (FR-037). Detection cannot be disabled, so a stored table is read only when it carries the layout
+ * column {@code __pof_v1} (FR-040).
  *
- * <p>Data in the earlier layout that bypasses layout detection, through a source with layout
- * detection disabled or through {@link #datasets()}, is refused by the stored schema check with a
- * {@link au.csiro.pathling.io.NonConformantSchemaException}. Such data is migrated by re-importing
- * it from its source or, where there is none, by converting it to NDJSON with the legacy export,
- * the separate {@code au.csiro.pathling:legacy-export} artifact, and reading that with {@link
- * #ndjson(String)}.
+ * <p>Data in the earlier layout given to {@link #datasets()}, which classifies nothing, is refused
+ * by the stored schema check with a {@link au.csiro.pathling.io.NonConformantSchemaException}. Such
+ * data is migrated by re-importing it from its source or, where there is none, by converting it to
+ * NDJSON with the legacy export, the separate {@code au.csiro.pathling:legacy-export} artifact, and
+ * reading that with {@link #ndjson(String)}.
  *
  * <p>Every argument to the methods of this builder must be non-null. A null argument is rejected
  * with an {@link IllegalArgumentException}.
@@ -53,25 +52,19 @@ import org.apache.spark.sql.types.StructType;
  * names with the set's schema, in every source it creates, and infers every other type as usual.
  *
  * @param context the {@link PathlingContext} to use for creating the data sources
- * @param layoutDetection whether the Parquet, Delta and catalog sources this builder creates
- *     classify the layout of the data they read
  * @param schemaSet the schema of each resource type the sources this builder creates read with,
  *     keyed by resource type code; an empty set means no schemas
  * @author Piotr Szul
  * @author John Grimes
  */
 public record DataSourceBuilder(
-    @Nonnull PathlingContext context,
-    boolean layoutDetection,
-    @Nonnull Map<String, StructType> schemaSet) {
+    @Nonnull PathlingContext context, @Nonnull Map<String, StructType> schemaSet) {
 
   /**
    * Creates a builder, refusing a schema set that names something other than a resource type, or
    * that has a null schema.
    *
    * @param context the {@link PathlingContext} to use for creating the data sources
-   * @param layoutDetection whether the Parquet, Delta and catalog sources this builder creates
-   *     classify the layout of the data they read
    * @param schemaSet the schema of each resource type, keyed by resource type code
    * @throws IllegalArgumentException if a key is not a resource type code, or its schema is null,
    *     naming the key
@@ -87,34 +80,12 @@ public record DataSourceBuilder(
   }
 
   /**
-   * Creates a builder whose sources classify the layout of the data they read, with no schema set.
+   * Creates a builder with no schema set.
    *
    * @param context the {@link PathlingContext} to use for creating the data sources
    */
   public DataSourceBuilder(@Nonnull final PathlingContext context) {
-    this(context, true, Map.of());
-  }
-
-  /**
-   * Returns a builder whose Parquet, Delta and catalog sources classify the layout of the data they
-   * read, or do not. Each source keeps the setting it was created with, so disabling detection for
-   * one source leaves every other source, including those created from this builder, unaffected.
-   *
-   * <p>A source with detection disabled makes no layout check at all, and reads the data as the
-   * Parquet on FHIR layout, while the stored schema check still guards its structure (FR-040). It
-   * is for data the detector misclassifies, and for tables written by pre-release builds, which
-   * have no layout column: such a table is read with detection disabled, its annotations are
-   * recomputed, it is given the column {@code __pof_v1} as a null boolean, and the result is
-   * written to a new location, or in place where the table is a Delta table at a path, as the
-   * upgrade recipe on the storage layout page describes.
-   *
-   * @param layoutDetection false to skip layout detection in the sources the returned builder
-   *     creates
-   * @return a builder with the given setting
-   */
-  @Nonnull
-  public DataSourceBuilder withLayoutDetection(final boolean layoutDetection) {
-    return new DataSourceBuilder(context, layoutDetection, schemaSet);
+    this(context, Map.of());
   }
 
   /**
@@ -134,7 +105,7 @@ public record DataSourceBuilder(
    */
   @Nonnull
   public DataSourceBuilder withSchemas(@Nonnull final Map<String, StructType> schemaSet) {
-    return new DataSourceBuilder(context, layoutDetection, schemaSet);
+    return new DataSourceBuilder(context, schemaSet);
   }
 
   /** Returns the schema set of this builder in the form the sources take it. */
@@ -269,8 +240,7 @@ public record DataSourceBuilder(
         context,
         checkArgumentNotNull(path),
         FileSource::resourceNameWithQualifierMapper,
-        schemas(),
-        layoutDetection);
+        schemas());
   }
 
   /**
@@ -285,11 +255,7 @@ public record DataSourceBuilder(
   public QueryableDataSource parquet(
       @Nonnull final String path, @Nonnull final Function<String, Set<String>> fileNameMapper) {
     return new ParquetSource(
-        context,
-        checkArgumentNotNull(path),
-        checkArgumentNotNull(fileNameMapper),
-        schemas(),
-        layoutDetection);
+        context, checkArgumentNotNull(path), checkArgumentNotNull(fileNameMapper), schemas());
   }
 
   /**
@@ -300,7 +266,7 @@ public record DataSourceBuilder(
    */
   @Nonnull
   public QueryableDataSource delta(@Nonnull final String path) {
-    return new DeltaSource(context, checkArgumentNotNull(path), schemas(), layoutDetection);
+    return new DeltaSource(context, checkArgumentNotNull(path), schemas());
   }
 
   /**
@@ -312,13 +278,7 @@ public record DataSourceBuilder(
   @Nonnull
   public QueryableDataSource tables() {
     return new CatalogSource(
-        context,
-        Optional.empty(),
-        Optional.empty(),
-        Optional.empty(),
-        Optional.empty(),
-        schemas(),
-        layoutDetection);
+        context, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), schemas());
   }
 
   /**
@@ -337,8 +297,7 @@ public record DataSourceBuilder(
         Optional.empty(),
         Optional.empty(),
         Optional.empty(),
-        schemas(),
-        layoutDetection);
+        schemas());
   }
 
   /**

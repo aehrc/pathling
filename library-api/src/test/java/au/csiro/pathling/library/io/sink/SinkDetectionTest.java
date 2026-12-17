@@ -35,7 +35,6 @@ import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
 import au.csiro.pathling.library.io.source.DatasetSource;
 import au.csiro.pathling.library.io.source.LayoutDetector;
-import au.csiro.pathling.library.io.source.QueryableDataSource;
 import au.csiro.pathling.library.io.source.StorageLayout;
 import au.csiro.pathling.library.io.source.UnsupportedLayoutException;
 import io.delta.tables.DeltaTable;
@@ -50,7 +49,6 @@ import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
-import org.apache.spark.sql.functions;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -383,58 +381,6 @@ class SinkDetectionTest {
 
     final Dataset<Row> patients = read(sink, target);
     assertEquals(List.of("n1"), ids(patients));
-    assertEquals(
-        StorageLayout.PARQUET_ON_FHIR, LayoutDetector.detect(patients.schema()).getLayout());
-  }
-
-  /**
-   * The upgrade recipe works end to end: a table without a layout column is read with detection
-   * disabled, given the column as a null boolean, and overwritten, after which it is read with
-   * detection enabled and holds the same resources.
-   */
-  @Test
-  void upgradeRecipeMakesATableReadable() {
-    final Path old = directory.resolve("old");
-    writeParquet(newPatients(context, "p1", "p2").drop("__pof_v1"), old, PATIENT_TABLE);
-    final Path upgradedPath = directory.resolve("new");
-    final QueryableDataSource oldDetected = context.read().parquet(old.toString());
-    assertThrows(UnsupportedLayoutException.class, () -> oldDetected.read("Patient"));
-
-    final QueryableDataSource oldSource =
-        context.read().withLayoutDetection(false).parquet(old.toString());
-    final DatasetSource upgraded = context.read().datasets();
-    for (final String resourceType : oldSource.getResourceTypes()) {
-      upgraded.dataset(
-          resourceType,
-          oldSource.read(resourceType).withColumn("__pof_v1", functions.lit(null).cast("boolean")));
-    }
-    upgraded.write().saveMode("overwrite").parquet(upgradedPath.toString());
-
-    final Dataset<Row> patients = context.read().parquet(upgradedPath.toString()).read("Patient");
-    assertEquals(List.of("p1", "p2"), ids(patients));
-    assertTrue(List.of(patients.columns()).contains("__pof_v1"));
-  }
-
-  /**
-   * The upgrade recipe can write a Delta table at a path back to where it was read: the overwrite
-   * keeps every resource the table held, and the table is then read with detection enabled.
-   */
-  @Test
-  void upgradeRecipeOverwritesADeltaTableInPlace() {
-    writeDelta(newPatients(context, "p1", "p2", "p3").drop("__pof_v1"), directory, PATIENT_TABLE);
-    final String location = directory.toString();
-
-    final QueryableDataSource oldSource = context.read().withLayoutDetection(false).delta(location);
-    final DatasetSource upgraded = context.read().datasets();
-    for (final String resourceType : oldSource.getResourceTypes()) {
-      upgraded.dataset(
-          resourceType,
-          oldSource.read(resourceType).withColumn("__pof_v1", functions.lit(null).cast("boolean")));
-    }
-    upgraded.write().saveMode("overwrite").delta(location);
-
-    final Dataset<Row> patients = context.read().delta(location).read("Patient");
-    assertEquals(List.of("p1", "p2", "p3"), ids(patients));
     assertEquals(
         StorageLayout.PARQUET_ON_FHIR, LayoutDetector.detect(patients.schema()).getLayout());
   }

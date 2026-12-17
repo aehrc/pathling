@@ -139,7 +139,6 @@ public class NdjsonSource extends FileSource {
         // Encode each line of input as a JSON FHIR resource, with its schema if the set has one.
         DefinedSchemaReads.of(context, schemaSet)::encode,
         resourceType -> true,
-        false,
         schemaSet);
   }
 }

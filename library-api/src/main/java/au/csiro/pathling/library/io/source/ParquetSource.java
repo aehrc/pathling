@@ -40,7 +40,7 @@ import org.apache.spark.sql.DataFrameReader;
  *
  * <p>The layout of each resource type's data is classified from its schema as it is first read, and
  * data in a layout this release does not read, such as the layout written by earlier releases, is
- * refused with an {@link UnsupportedLayoutException} (FR-037). This can be disabled per source.
+ * refused with an {@link UnsupportedLayoutException} (FR-037). This cannot be disabled (FR-040).
  *
  * @author John Grimes
  * @author Piotr Szul
@@ -85,8 +85,7 @@ public class ParquetSource extends FileSource {
         // Apply no transformations on the data - we assume it has already been processed using the
         // Pathling FHIR encoders.
         (sourceData, resourceType) -> sourceData,
-        additionalResourceTypeFilter,
-        true);
+        additionalResourceTypeFilter);
   }
 
   /**
@@ -109,8 +108,7 @@ public class ParquetSource extends FileSource {
         // Apply no transformations on the data - we assume it has already been processed using the
         // Pathling FHIR encoders.
         (sourceData, resourceType) -> sourceData,
-        resourceType -> true,
-        true);
+        resourceType -> true);
   }
 
   /**
@@ -135,8 +133,7 @@ public class ParquetSource extends FileSource {
         // Apply no transformations on the data - we assume it has already been processed using the
         // Pathling FHIR encoders.
         (sourceData, resourceType) -> sourceData,
-        additionalResourceTypeFilter,
-        true);
+        additionalResourceTypeFilter);
   }
 
   /**
@@ -159,38 +156,24 @@ public class ParquetSource extends FileSource {
         // Apply no transformations on the data - we assume it has already been processed using the
         // Pathling FHIR encoders.
         (sourceData, resourceType) -> sourceData,
-        resourceType -> true,
-        true);
+        resourceType -> true);
   }
 
   /**
    * Constructs a ParquetSource with the specified PathlingContext and path, with full control over
-   * how files are mapped to resource types, which resource types are projected onto a schema and
-   * whether the layout of the stored data is classified.
-   *
-   * <p>Layout detection is enabled by every other constructor. It classifies each resource type's
-   * data from the schema the read already resolves, and refuses data in a layout this release does
-   * not read, such as the layout written by earlier releases, with an {@link
-   * UnsupportedLayoutException}. Disabling it, which applies to this source alone (FR-040), is for
-   * conforming data the detector misclassifies, and for tables written by pre-release builds, which
-   * have no layout column, so that they can be read and upgraded. Data in the earlier layout read
-   * with it disabled is refused by the stored schema check with a {@link
-   * au.csiro.pathling.io.NonConformantSchemaException}.
+   * how files are mapped to resource types and which resource types are projected onto a schema.
    *
    * @param context the PathlingContext to use
    * @param path the path to the Parquet file or directory
    * @param fileNameMapper a function that maps a file name to a set of resource types
    * @param schemaSet the schema set, whose types are projected onto their schemas as they are read;
    *     types it does not name are read as stored
-   * @param layoutDetection whether the layout of each resource type's data is classified as it is
-   *     read
    */
   ParquetSource(
       @Nonnull final PathlingContext context,
       @Nonnull final String path,
       @Nonnull final Function<String, Set<String>> fileNameMapper,
-      @Nonnull final SchemaSet schemaSet,
-      final boolean layoutDetection) {
+      @Nonnull final SchemaSet schemaSet) {
     super(
         context,
         retrieveFilesFromPath(path, context, fileNameMapper),
@@ -200,45 +183,7 @@ public class ParquetSource extends FileSource {
         // transformed, by projecting it onto the set's schema.
         DefinedSchemaReads.of(context, schemaSet)::project,
         resourceType -> true,
-        layoutDetection,
         schemaSet);
-  }
-
-  /**
-   * Constructs a ParquetSource with the specified PathlingContext and map of resource types to
-   * files, saying whether the layout of the stored data is classified as it is read.
-   *
-   * <p>Layout detection is enabled by every other constructor. It classifies each resource type's
-   * data from the schema the read already resolves, and refuses data in a layout this release does
-   * not read, such as the layout written by earlier releases, with an {@link
-   * UnsupportedLayoutException}. Disabling it, which applies to this source alone (FR-040), is for
-   * conforming data the detector misclassifies, and for tables written by pre-release builds, which
-   * have no layout column, so that they can be read and upgraded. Data in the earlier layout read
-   * with it disabled is refused by the stored schema check with a {@link
-   * au.csiro.pathling.io.NonConformantSchemaException}.
-   *
-   * @param context the PathlingContext to use
-   * @param files a map where keys are resource type names and values are collections of file paths
-   * @param additionalResourceTypeFilter predicate to filter resource types to be loaded, receives
-   *     the resource type code as a string
-   * @param layoutDetection whether the layout of each resource type's data is classified as it is
-   *     read
-   */
-  public ParquetSource(
-      @Nonnull final PathlingContext context,
-      @Nonnull final Map<String, Collection<String>> files,
-      @Nonnull final Predicate<String> additionalResourceTypeFilter,
-      final boolean layoutDetection) {
-    super(
-        context,
-        files,
-        PARQUET_FILE_EXTENSION,
-        mergingReader(context),
-        // Apply no transformations on the data - we assume it has already been processed using the
-        // Pathling FHIR encoders.
-        (sourceData, resourceType) -> sourceData,
-        additionalResourceTypeFilter,
-        layoutDetection);
   }
 
   /** Parquet files hold stored data, whose schema is checked as each type is read. */

@@ -88,13 +88,6 @@ public abstract class FileSource extends DatasetSource {
   @Nonnull private final Map<String, Collection<String>> files;
 
   /**
-   * Whether the layout of each resource type's stored data is classified as it is loaded, and an
-   * earlier layout refused (FR-037). Only a source reading a stored layout enables it: a source
-   * encoding FHIR JSON produces the Parquet on FHIR layout itself, so there is nothing to classify.
-   */
-  private final boolean layoutDetection;
-
-  /**
    * Path-based constructor that scans a directory to discover FHIR data files.
    *
    * <p>Use this constructor when you have a directory containing FHIR files and want Pathling to
@@ -133,7 +126,7 @@ public abstract class FileSource extends DatasetSource {
         reader,
         transformer,
         additionalResourceTypeFilter,
-        false);
+        DefinedSchemaReads.noSchemas());
   }
 
   /**
@@ -172,35 +165,6 @@ public abstract class FileSource extends DatasetSource {
       @Nonnull final DataFrameReader reader,
       @Nonnull final BiFunction<Dataset<Row>, String, Dataset<Row>> transformer,
       @Nonnull final Predicate<String> additionalResourceTypeFilter) {
-    this(context, files, extension, reader, transformer, additionalResourceTypeFilter, false);
-  }
-
-  /**
-   * Map-based constructor for programmatically specifying which files contain which resource types,
-   * as {@link #FileSource(PathlingContext, Map, String, DataFrameReader, BiFunction, Predicate)}
-   * does, and saying whether the layout of the stored data is classified as it is read.
-   *
-   * @param context the Pathling context
-   * @param files a map where keys are resource type codes (e.g., "Patient", "Observation") and
-   *     values are collections of file paths containing data for that resource type
-   * @param extension the file extension that this source expects for its source files
-   * @param reader a {@link DataFrameReader} that can be used to read the source files
-   * @param transformer a function that transforms a Dataset containing raw source data of a
-   *     specified resource type into a Dataset containing the imported data
-   * @param additionalResourceTypeFilter filter to filter out specific resource types if desired,
-   *     receives the resource type code as a string
-   * @param layoutDetection whether the layout of each resource type's stored data is classified as
-   *     it is read, refusing a layout this release does not read with an {@link
-   *     UnsupportedLayoutException}
-   */
-  protected FileSource(
-      @Nonnull final PathlingContext context,
-      @Nonnull final Map<String, Collection<String>> files,
-      @Nonnull final String extension,
-      @Nonnull final DataFrameReader reader,
-      @Nonnull final BiFunction<Dataset<Row>, String, Dataset<Row>> transformer,
-      @Nonnull final Predicate<String> additionalResourceTypeFilter,
-      final boolean layoutDetection) {
     this(
         context,
         files,
@@ -208,15 +172,14 @@ public abstract class FileSource extends DatasetSource {
         reader,
         transformer,
         additionalResourceTypeFilter,
-        layoutDetection,
         DefinedSchemaReads.noSchemas());
   }
 
   /**
    * Map-based constructor as {@link #FileSource(PathlingContext, Map, String, DataFrameReader,
-   * BiFunction, Predicate, boolean)}, for a source read with a schema set. The transformer reads
-   * each type the set names with its schema; the set is kept so that a dataset added later, to this
-   * source or to one derived from it, is projected onto its type's schema as well.
+   * BiFunction, Predicate)}, for a source read with a schema set. The transformer reads each type
+   * the set names with its schema; the set is kept so that a dataset added later, to this source or
+   * to one derived from it, is projected onto its type's schema as well.
    *
    * @param context the Pathling context
    * @param files a map where keys are resource type codes (e.g., "Patient", "Observation") and
@@ -227,14 +190,8 @@ public abstract class FileSource extends DatasetSource {
    *     specified resource type into a Dataset containing the imported data
    * @param additionalResourceTypeFilter filter to filter out specific resource types if desired,
    *     receives the resource type code as a string
-   * @param layoutDetection whether the layout of each resource type's stored data is classified as
-   *     it is read
    * @param schemaSet the schema set, which may be empty
    */
-  // This constructor is package-private and is called only by the subclasses in this package, which
-  // are expected to check their arguments with more care than users of the class. Its parameters
-  // all have distinct types, so a wrong argument is hard to pass by mistake.
-  @SuppressWarnings("java:S107")
   FileSource(
       @Nonnull final PathlingContext context,
       @Nonnull final Map<String, Collection<String>> files,
@@ -242,10 +199,8 @@ public abstract class FileSource extends DatasetSource {
       @Nonnull final DataFrameReader reader,
       @Nonnull final BiFunction<Dataset<Row>, String, Dataset<Row>> transformer,
       @Nonnull final Predicate<String> additionalResourceTypeFilter,
-      final boolean layoutDetection,
       @Nonnull final SchemaSet schemaSet) {
     super(context, schemaSet);
-    this.layoutDetection = layoutDetection;
     this.extension = extension;
     this.reader = reader;
     this.transformer = transformer;
@@ -360,9 +315,10 @@ public abstract class FileSource extends DatasetSource {
   }
 
   /**
-   * Builds the dataset of a resource type from its files, refusing it first if layout detection is
-   * enabled and the stored data is in a layout this release does not read, or if the source reads
-   * stored data whose schema does not comply with the layout.
+   * Builds the dataset of a resource type from its files, refusing it first if the source reads
+   * stored data that is in a layout this release does not read (FR-037), or whose schema does not
+   * comply with the layout. A source encoding FHIR JSON or XML produces the Parquet on FHIR layout
+   * itself, so there is nothing to classify.
    *
    * <p>The classification reads only the schema the load has already resolved, so it adds no file
    * access to the read (FR-038). A refused type is not cached, so every read of it is refused.
@@ -378,18 +334,17 @@ public abstract class FileSource extends DatasetSource {
     log.debug("Resolving resource type: {}", resourceType);
     final String[] paths = files.get(resourceType).toArray(new String[0]);
     final Dataset<Row> stored = reader.load(paths);
-    if (layoutDetection) {
-      LayoutDetector.check(resourceType, stored.schema());
-    }
     if (readsStoredData()) {
+      LayoutDetector.check(resourceType, stored.schema());
       checkStoredSchema(resourceType, stored.schema());
     }
     return transformer.apply(stored, resourceType);
   }
 
   /**
-   * Says whether this source reads stored data, whose schema is checked by the layout rule as each
-   * type's dataset is built, rather than text whose columns are encoded by the transformer.
+   * Says whether this source reads stored data, whose layout is classified and whose schema is
+   * checked by the layout rule as each type's dataset is built, rather than text whose columns are
+   * encoded by the transformer.
    *
    * @return true if the files hold stored data
    */

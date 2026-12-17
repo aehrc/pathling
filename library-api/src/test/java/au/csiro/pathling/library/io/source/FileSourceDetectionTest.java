@@ -22,23 +22,23 @@ import static au.csiro.pathling.library.io.LayoutFixtures.previousPatients;
 import static au.csiro.pathling.library.io.LayoutFixtures.writeDelta;
 import static au.csiro.pathling.library.io.LayoutFixtures.writeParquet;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import au.csiro.pathling.encoders.AnsiTestSupport;
-import au.csiro.pathling.io.NonConformantSchemaException;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
 import jakarta.annotation.Nonnull;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import org.apache.hadoop.fs.FileSystem;
 import org.apache.hadoop.fs.StorageStatistics;
+import org.apache.spark.sql.DataFrameReader;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
@@ -52,7 +52,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * Tests layout detection as data is read through the Parquet, Delta and catalog sources (US7,
- * FR-037 to FR-040, FR-066, T041 to T044).
+ * FR-037 to FR-040, FR-066, T041 to T044). Detection cannot be disabled, so every refusal applies
+ * to every source (FR-040).
  *
  * <p>The previous-layout data is written by the previous encoder, and the conforming data by
  * encoding FHIR JSON, so that each source is exercised on what is actually stored.
@@ -86,10 +87,6 @@ class FileSourceDetectionTest {
           + "earlier layout cannot be converted in place. Where the data is a directory of "
           + "files, the directory holds files of the earlier layout: remove them, or "
           + "re-import their data from its source.";
-
-  /** The refusal of data in the previous layout by the stored schema check (R30). */
-  private static final String PREVIOUS_LAYOUT_CHECK_FAILURE =
-      "Patient: id_versioned: expected no field (not described by the definitions), found string";
 
   /** The SQL that gives a table the layout column. */
   private static final String MARKED = "CAST(NULL AS BOOLEAN) AS __pof_v1";
@@ -155,7 +152,7 @@ class FileSourceDetectionTest {
   @ParameterizedTest
   @EnumSource(Kind.class)
   void conformingDataIsRead(@Nonnull final Kind kind) {
-    final Dataset<Row> patients = source(kind, false, true).read("Patient");
+    final Dataset<Row> patients = source(kind, false).read("Patient");
 
     assertEquals(
         List.of("n1"),
@@ -169,7 +166,7 @@ class FileSourceDetectionTest {
   @ParameterizedTest
   @EnumSource(Kind.class)
   void sparseMarkedDataIsRead(@Nonnull final Kind kind) {
-    final Dataset<Row> patients = read(kind, true, table("'s1' AS id, " + MARKED));
+    final Dataset<Row> patients = read(kind, table("'s1' AS id, " + MARKED));
 
     assertEquals(1, patients.count());
     assertTrue(List.of(patients.columns()).contains("__pof_v1"));
@@ -179,7 +176,7 @@ class FileSourceDetectionTest {
   @ParameterizedTest
   @EnumSource(Kind.class)
   void emptyMarkedTableIsRead(@Nonnull final Kind kind) {
-    assertEquals(0, read(kind, true, newPatients(context, "e1").limit(0)).count());
+    assertEquals(0, read(kind, newPatients(context, "e1").limit(0)).count());
   }
 
   /**
@@ -219,24 +216,28 @@ class FileSourceDetectionTest {
   }
 
   /**
-   * With detection disabled, a source makes no layout check at all, so a table without a layout
-   * column, with a higher version, with two layout columns or with a layout column that is not a
-   * boolean is read (FR-040). A mixed table carries the previous layout's {@code id_versioned},
-   * which the stored schema check still refuses.
+   * A source with a schema set classifies each table before projecting it onto the set's schema, so
+   * a table it cannot identify is refused rather than given the supported layout column by the
+   * projection (FR-040, FR-065).
    */
   @ParameterizedTest
   @EnumSource(Kind.class)
-  void optOutSkipsEveryLayoutCheck(@Nonnull final Kind kind) {
-    for (final Dataset<Row> table :
-        List.of(
-            table("'u1' AS id, 'male' AS gender"),
-            table("'u1' AS id, 'x' AS __pof_v1"),
-            table("'u1' AS id, CAST(NULL AS BOOLEAN) AS __pof_v2"),
-            table("'u1' AS id, " + MARKED + ", CAST(NULL AS BOOLEAN) AS __pof_v2"))) {
-      assertEquals(1, read(kind, false, table).count(), table.schema()::treeString);
-    }
-    final Dataset<Row> mixed = table("'u1' AS id, 'u1' AS id_versioned, " + MARKED);
-    assertThrows(NonConformantSchemaException.class, () -> read(kind, false, mixed));
+  void schemaSetDoesNotRelabelATableItCannotIdentify(@Nonnull final Kind kind) {
+    final Function<DataSourceBuilder, DataSourceBuilder> withSchemas =
+        builder -> builder.withSchemas(Map.of("Patient", newPatients(context, "s1").schema()));
+    final Dataset<Row> higher = table("'u1' AS id, CAST(NULL AS BOOLEAN) AS __pof_v2");
+    final Dataset<Row> unmarked = table("'u1' AS id, 'male' AS gender");
+
+    assertSame(
+        StorageLayout.UNSUPPORTED_VERSION,
+        assertThrows(UnsupportedLayoutException.class, () -> read(kind, withSchemas, higher))
+            .getDetection()
+            .getLayout());
+    assertSame(
+        StorageLayout.NO_LAYOUT_COLUMN,
+        assertThrows(UnsupportedLayoutException.class, () -> read(kind, withSchemas, unmarked))
+            .getDetection()
+            .getLayout());
   }
 
   // T042: data in the previous layout is refused at read time with the actionable message.
@@ -248,7 +249,7 @@ class FileSourceDetectionTest {
   @ParameterizedTest
   @EnumSource(Kind.class)
   void previousLayoutIsRefusedAtReadTime(@Nonnull final Kind kind) {
-    final QueryableDataSource source = source(kind, true, true);
+    final QueryableDataSource source = source(kind, true);
     // The refusal is made when the data is read, not when the source is created.
     assertEquals(Set.of("Patient"), source.getResourceTypes());
 
@@ -268,7 +269,7 @@ class FileSourceDetectionTest {
   @ParameterizedTest
   @EnumSource(Kind.class)
   void everyReadOfARefusedTypeIsRefused(@Nonnull final Kind kind) {
-    final QueryableDataSource source = source(kind, true, true);
+    final QueryableDataSource source = source(kind, true);
 
     assertThrows(UnsupportedLayoutException.class, () -> source.read("Patient"));
     assertThrows(UnsupportedLayoutException.class, () -> source.read("Patient"));
@@ -278,7 +279,7 @@ class FileSourceDetectionTest {
   @ParameterizedTest
   @EnumSource(Kind.class)
   void operationsOverEveryTypeAreRefused(@Nonnull final Kind kind) {
-    final QueryableDataSource source = source(kind, true, true);
+    final QueryableDataSource source = source(kind, true);
 
     assertThrows(UnsupportedLayoutException.class, () -> readThroughCache(source));
   }
@@ -308,85 +309,37 @@ class FileSourceDetectionTest {
         error.getMessage());
   }
 
-  // T043: the opt-out is scoped to one source; the stored check still refuses the previous layout.
-
-  /**
-   * With detection disabled, data in the previous layout is refused by the stored schema check
-   * instead, with its generic message (R30).
-   */
-  @ParameterizedTest
-  @EnumSource(Kind.class)
-  void optOutLeavesThePreviousLayoutToTheStoredCheck(@Nonnull final Kind kind) {
-    final QueryableDataSource source = source(kind, true, false);
-
-    final NonConformantSchemaException error =
-        assertThrows(NonConformantSchemaException.class, () -> source.read("Patient"));
-
-    assertEquals(PREVIOUS_LAYOUT_CHECK_FAILURE, error.getMessage());
-  }
-
-  /**
-   * Disabling detection for one source leaves another source over the same data, and the builder it
-   * came from, detecting: the opted-out source is refused by the stored schema check, the detecting
-   * one by the detector.
-   */
-  @ParameterizedTest
-  @EnumSource(Kind.class)
-  void optOutIsScopedToOneSource(@Nonnull final Kind kind) {
-    final QueryableDataSource optedOut = source(kind, true, false);
-    final QueryableDataSource detecting = source(kind, true, true);
-
-    final NonConformantSchemaException error =
-        assertThrows(NonConformantSchemaException.class, () -> optedOut.read("Patient"));
-    assertEquals(PREVIOUS_LAYOUT_CHECK_FAILURE, error.getMessage());
-    assertThrows(UnsupportedLayoutException.class, () -> detecting.read("Patient"));
-  }
-
-  /**
-   * The opt-out survives the operations that build a new source from an existing one: a derived
-   * source is refused by the stored schema check rather than by the detector.
-   */
-  @ParameterizedTest
-  @EnumSource(Kind.class)
-  void optOutSurvivesDerivedSources(@Nonnull final Kind kind) {
-    final QueryableDataSource source = source(kind, true, false);
-
-    final NonConformantSchemaException cached =
-        assertThrows(NonConformantSchemaException.class, () -> readThroughCache(source));
-    final NonConformantSchemaException filtered =
-        assertThrows(NonConformantSchemaException.class, () -> readThroughFilter(source));
-
-    assertEquals(PREVIOUS_LAYOUT_CHECK_FAILURE, cached.getMessage());
-    assertEquals(PREVIOUS_LAYOUT_CHECK_FAILURE, filtered.getMessage());
-  }
-
-  /** The builder detects by default, and disabling detection returns a new builder. */
-  @Test
-  void builderDetectsByDefault() {
-    final DataSourceBuilder builder = context.read();
-
-    assertTrue(builder.layoutDetection());
-    assertNotSame(builder, builder.withLayoutDetection(false));
-    assertTrue(builder.layoutDetection());
-  }
-
   // T044: detection adds no file access to the read.
 
   /**
-   * A read with detection enabled performs exactly the file access that the same read with it
-   * disabled performs, because detection classifies the schema the read has already resolved
-   * (FR-038).
+   * A read that detection refuses performs exactly the file access that resolving the schema of the
+   * same files with the source's reader performs, because detection classifies the schema the read
+   * has already resolved (FR-038).
    */
   @ParameterizedTest
   @EnumSource(
       value = Kind.class,
       names = {"PARQUET", "DELTA"})
   void detectionAddsNoFileAccess(@Nonnull final Kind kind) {
+    final String[] files =
+        FileSource.retrieveFilesFromPath(
+                (kind == Kind.PARQUET ? previousParquet : previousDelta).toString(),
+                context,
+                FileSource::resourceNameWithQualifierMapper)
+            .get("Patient")
+            .toArray(new String[0]);
+    final DataFrameReader reader =
+        kind == Kind.PARQUET
+            ? spark.read().format("parquet").option("mergeSchema", "true")
+            : spark.read().format("delta");
     // A first read warms whatever the session caches, so that both measured reads start alike.
-    measureRead(kind, false);
+    final QueryableDataSource warming = source(kind, true);
+    measure(() -> assertThrows(UnsupportedLayoutException.class, () -> warming.read("Patient")));
 
-    final List<Long> withoutDetection = measureRead(kind, false);
-    final List<Long> withDetection = measureRead(kind, true);
+    final List<Long> withoutDetection = measure(() -> reader.load(files).schema());
+    final QueryableDataSource source = source(kind, true);
+    final List<Long> withDetection =
+        measure(() -> assertThrows(UnsupportedLayoutException.class, () -> source.read("Patient")));
 
     assertTrue(withDetection.get(0) > 0, "The measurement observed no file access.");
     assertEquals(withoutDetection, withDetection);
@@ -399,13 +352,11 @@ class FileSourceDetectionTest {
    *
    * @param kind the kind of source
    * @param previous whether to read the previous layout's data rather than the new layout's
-   * @param layoutDetection whether the source classifies the layout of what it reads
    * @return the source
    */
   @Nonnull
-  private static QueryableDataSource source(
-      @Nonnull final Kind kind, final boolean previous, final boolean layoutDetection) {
-    final DataSourceBuilder builder = context.read().withLayoutDetection(layoutDetection);
+  private static QueryableDataSource source(@Nonnull final Kind kind, final boolean previous) {
+    final DataSourceBuilder builder = context.read();
     return switch (kind) {
       case PARQUET -> builder.parquet((previous ? previousParquet : newParquet).toString());
       case DELTA -> builder.delta((previous ? previousDelta : newDelta).toString());
@@ -439,8 +390,8 @@ class FileSourceDetectionTest {
   }
 
   /**
-   * Reads a table through a detecting source of the given kind, and asserts that it is refused with
-   * the given layout.
+   * Reads a table through a source of the given kind, and asserts that it is refused with the given
+   * layout.
    *
    * @return the message of the refusal
    */
@@ -450,19 +401,27 @@ class FileSourceDetectionTest {
       @Nonnull final Dataset<Row> data,
       @Nonnull final StorageLayout layout) {
     final UnsupportedLayoutException error =
-        assertThrows(UnsupportedLayoutException.class, () -> read(kind, true, data));
+        assertThrows(UnsupportedLayoutException.class, () -> read(kind, data));
     assertSame(layout, error.getDetection().getLayout(), error::getMessage);
     assertEquals("Patient", error.getResourceType());
     return error.getMessage();
   }
 
+  /** Writes the data where a source of the given kind reads it, and reads it back. */
+  @Nonnull
+  private static Dataset<Row> read(@Nonnull final Kind kind, @Nonnull final Dataset<Row> data) {
+    return read(kind, Function.identity(), data);
+  }
+
   /**
    * Writes the data where a source of the given kind reads it, and reads it back through a source
-   * with layout detection enabled or disabled.
+   * created by the builder the given function makes of a new one.
    */
   @Nonnull
   private static Dataset<Row> read(
-      @Nonnull final Kind kind, final boolean layoutDetection, @Nonnull final Dataset<Row> data) {
+      @Nonnull final Kind kind,
+      @Nonnull final Function<DataSourceBuilder, DataSourceBuilder> configure,
+      @Nonnull final Dataset<Row> data) {
     final Path directory = root.resolve(UUID.randomUUID().toString());
     final Function<DataSourceBuilder, QueryableDataSource> open =
         switch (kind) {
@@ -480,25 +439,20 @@ class FileSourceDetectionTest {
             yield builder -> builder.tables(database);
           }
         };
-    return open.apply(context.read().withLayoutDetection(layoutDetection)).read("Patient");
+    return open.apply(configure.apply(context.read())).read("Patient");
   }
 
   /**
-   * Reads the previous layout's Patients through a new source and returns the local file system's
-   * bytes read, read operations and large read operations over the read.
+   * Performs an action and returns the local file system's bytes read, read operations and large
+   * read operations over it.
    */
   @Nonnull
-  private static List<Long> measureRead(@Nonnull final Kind kind, final boolean layoutDetection) {
+  private static List<Long> measure(@Nonnull final Runnable action) {
     // Delta keeps the snapshot of a table it has read, so it is dropped, or the read would find
     // the schema without touching a file and there would be nothing to compare.
     DeltaLog.clearCache();
     final List<Long> before = fileStatistics();
-    try {
-      source(kind, true, layoutDetection).read("Patient");
-    } catch (final UnsupportedLayoutException | NonConformantSchemaException ignored) {
-      // The refusal is the expected outcome, by the detector with detection enabled and by the
-      // stored check with it disabled (R30); only the access is measured.
-    }
+    action.run();
     final List<Long> after = fileStatistics();
     return List.of(
         after.get(0) - before.get(0), after.get(1) - before.get(1), after.get(2) - before.get(2));

@@ -63,12 +63,9 @@ class LayoutDetectorTest {
   private static final String NO_LAYOUT_COLUMN_MESSAGE =
       "The Patient data has no layout column: it does not carry __pof_v1, the root column that"
           + " identifies the Parquet on FHIR layout this release expects. Re-import the data from"
-          + " its source with this release, into a new location or by overwriting this one, or read"
-          + " it with layout detection disabled, recompute its annotations, add __pof_v1 as a null"
-          + " boolean column and overwrite a new location with the result, or this one where it is"
-          + " a Delta table at a path, as described at "
-          + "https://pathling.csiro.au/docs/libraries/io/schema"
-          + "#upgrading-a-table-without-a-layout-column.";
+          + " its source with this release, into a new location or by overwriting this one. A"
+          + " migration for tables written by pre-release builds of this release, which have no"
+          + " layout column, is to come.";
 
   private static SparkSession spark;
   private static PathlingContext context;

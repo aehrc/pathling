@@ -22,6 +22,7 @@ import static au.csiro.pathling.library.PathlingContext.FHIR_XML;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
@@ -32,6 +33,8 @@ import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
 import au.csiro.pathling.library.io.source.DatasetSource;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
+import au.csiro.pathling.library.io.source.StorageLayout;
+import au.csiro.pathling.library.io.source.UnsupportedLayoutException;
 import au.csiro.pathling.schema.SchemaConfiguration;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -256,8 +259,9 @@ class LayoutColumnTest {
 
   /**
    * A numeric annotation at the type pre-release builds stored it at is accepted in a schema
-   * without a layout column, through a dataset or a source with detection disabled, and refused by
-   * the stored schema check in a schema with one (DEV-11).
+   * without a layout column, which only a dataset can give, since a source refuses a table without
+   * one before its schema is checked, and refused by the stored schema check in a schema with one
+   * (DEV-11).
    */
   @Test
   void legacyAnnotationTypeIsAcceptedOnlyWithoutALayoutColumn() {
@@ -270,14 +274,12 @@ class LayoutColumnTest {
     LayoutFixtures.writeParquet(marked, markedFiles, "Observation.parquet");
 
     assertDoesNotThrow(() -> context.read().datasets().dataset("Observation", unmarked));
-    assertEquals(
-        1,
-        context
-            .read()
-            .withLayoutDetection(false)
-            .parquet(unmarkedFiles.toString())
-            .read("Observation")
-            .count());
+    final QueryableDataSource unmarkedSource = context.read().parquet(unmarkedFiles.toString());
+    assertSame(
+        StorageLayout.NO_LAYOUT_COLUMN,
+        assertThrows(UnsupportedLayoutException.class, () -> unmarkedSource.read("Observation"))
+            .getDetection()
+            .getLayout());
 
     final String expected =
         "Observation: valueQuantity._value.__numeric: expected decimal(38,8), found decimal(38,6)";
@@ -292,40 +294,6 @@ class LayoutColumnTest {
         expected,
         assertThrows(NonConformantSchemaException.class, () -> markedSource.read("Observation"))
             .getMessage());
-  }
-
-  /**
-   * The upgrade recipe, which recomputes the annotations before it adds the layout column, upgrades
-   * a table whose numeric annotation is at the type pre-release builds stored it at, so that the
-   * table then reads with layout detection on.
-   */
-  @Test
-  void upgradeRecipeRecomputesLegacyAnnotations() {
-    final Path oldFiles = directory.resolve("legacy-old");
-    final Path newFiles = directory.resolve("legacy-new");
-    LayoutFixtures.writeParquet(
-        spark.sql(LEGACY_ANNOTATED_OBSERVATION), oldFiles, "Observation.parquet");
-    final PathlingContext pc =
-        PathlingContext.builder(spark)
-            .schemaConfiguration(SchemaConfiguration.builder().recomputeAnnotations(true).build())
-            .build();
-
-    final QueryableDataSource old =
-        pc.read().withLayoutDetection(false).parquet(oldFiles.toString());
-    final DatasetSource upgraded = pc.read().datasets();
-    for (final String resourceType : old.getResourceTypes()) {
-      upgraded.dataset(
-          resourceType,
-          pc.annotate(old.read(resourceType), resourceType)
-              .withColumn(COLUMN, functions.lit(null).cast(DataTypes.BooleanType)));
-    }
-    upgraded.write().saveMode("overwrite").parquet(newFiles.toString());
-
-    final Dataset<Row> read = context.read().parquet(newFiles.toString()).read("Observation");
-    assertEquals(1, read.count());
-    assertEquals(
-        DataTypes.createDecimalType(38, 8),
-        read.select("valueQuantity._value.__numeric").schema().fields()[0].dataType());
   }
 
   @Nonnull

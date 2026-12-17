@@ -151,8 +151,8 @@ final class SchemaWalk {
    *
    * <p>A stored schema without a layout column also accepts a known annotation at a type an earlier
    * build stored it at, which pre-release builds wrote and which such a schema can only reach
-   * through a source with layout detection disabled or a dataset the caller supplies (DEV-11). A
-   * stored schema with a layout column accepts each annotation at its type alone.
+   * through a dataset the caller supplies (DEV-11). A stored schema with a layout column accepts
+   * each annotation at its type alone.
    *
    * @param resource the resource type the schema describes
    * @param checkAnnotations whether the schema is stored, where a known annotation of the wrong

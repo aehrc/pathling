@@ -22,9 +22,9 @@ import lombok.Getter;
  * The outcomes of classifying a stored resource table by its layout, from its schema alone
  * (FR-066).
  *
- * <p>Only {@link #PARQUET_ON_FHIR} is accepted. Every other outcome is refused, by a source with
- * layout detection enabled and by a sink, for the table it appends to or merges into and for the
- * data it writes.
+ * <p>Only {@link #PARQUET_ON_FHIR} is accepted. Every other outcome is refused, by a source that
+ * reads stored data and by a sink, for the table it appends to or merges into and for the data it
+ * writes.
  *
  * @author Piotr Szul
  */
