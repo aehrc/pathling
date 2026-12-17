@@ -415,6 +415,30 @@ class SinkDetectionTest {
     assertTrue(List.of(patients.columns()).contains("__pof_v1"));
   }
 
+  /**
+   * The upgrade recipe can write a Delta table at a path back to where it was read: the overwrite
+   * keeps every resource the table held, and the table is then read with detection enabled.
+   */
+  @Test
+  void upgradeRecipeOverwritesADeltaTableInPlace() {
+    writeDelta(newPatients(context, "p1", "p2", "p3").drop("__pof_v1"), directory, PATIENT_TABLE);
+    final String location = directory.toString();
+
+    final QueryableDataSource oldSource = context.read().withLayoutDetection(false).delta(location);
+    final DatasetSource upgraded = context.read().datasets();
+    for (final String resourceType : oldSource.getResourceTypes()) {
+      upgraded.dataset(
+          resourceType,
+          oldSource.read(resourceType).withColumn("__pof_v1", functions.lit(null).cast("boolean")));
+    }
+    upgraded.write().saveMode("overwrite").delta(location);
+
+    final Dataset<Row> patients = context.read().delta(location).read("Patient");
+    assertEquals(List.of("p1", "p2", "p3"), ids(patients));
+    assertEquals(
+        StorageLayout.PARQUET_ON_FHIR, LayoutDetector.detect(patients.schema()).getLayout());
+  }
+
   // The source boundary.
 
   /**

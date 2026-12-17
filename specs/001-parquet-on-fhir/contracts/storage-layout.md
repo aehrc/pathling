@@ -283,10 +283,13 @@ Tables written by pre-release 11.0.0 builds carry no layout column, so a source
 refuses them. To upgrade one without re-importing, read it with detection
 disabled, pass each resource type's dataset through `annotate` with a context
 built with recompute annotations on, add `__pof_v1` as
-`lit(null).cast("boolean")`, and overwrite. A stored annotation at
-`DECIMAL(38,6)`, which those builds wrote, is accepted only while the schema has
-no layout column (DEV-11), and a marked table with one is refused, so the recipe
-recomputes the annotations to store them at the type this release writes.
+`lit(null).cast("boolean")`, and write the result to a new location, or in
+place where the table is a Delta table at a path. Overwriting a Parquet
+directory or a managed Delta table in place deletes the data before it is read.
+A stored annotation at `DECIMAL(38,6)`, which those builds wrote, is accepted
+only while the schema has no layout column (DEV-11), and a marked table with one
+is refused, so the recipe recomputes the annotations to store them at the type
+this release writes.
 
 ### Migration of the previous layout
 

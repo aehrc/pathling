@@ -1179,12 +1179,15 @@ Tables written by pre-release builds of Pathling 11.0.0 have no layout column,
 and so are refused. Where the FHIR source still exists, the simplest upgrade is
 to re-import it. Otherwise, read the table with layout detection disabled,
 recompute the annotations of each resource type, add the column, and overwrite.
-Spark cannot overwrite a Parquet location while it is reading from it, so the
-recipes below write to a new location, which you then replace the old one with.
-A Delta table at a path can be overwritten in place: use `delta` in place of
-`parquet`, and write back to the location that was read. A managed catalog
-table, read with `tables`, cannot: overwriting it drops the table before the
-data read from it is written, so write it to a new table or database.
+Overwriting a Parquet location while reading from it can delete its files
+before they are read: a resource type stored as a directory, such as
+`Patient.parquet`, is lost that way. So the recipes below write to a new
+location, which you then replace the old one with. A Delta table at a path can
+be overwritten in place: use `delta` in place of `parquet`, and write back to
+the location that was read. A managed catalog table, read with `tables`,
+cannot: overwriting a Delta table drops it before the data read from it is
+written, so that the data is lost, and Spark refuses to overwrite a table in
+another format that is being read. Write it to a new table or database.
 
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>
