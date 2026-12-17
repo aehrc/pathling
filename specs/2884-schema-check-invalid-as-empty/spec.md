@@ -332,8 +332,8 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   is still rendered from its parsed value, so `1.50` is stored as `1.5` under a defined schema too. The
   exception is `io`'s read of a file path under a defined schema, which keeps `1.50` (FR-017, R28).
 - **Legacy-layout data read with layout detection off** fails the check with its generic message rather
-  than the legacy-layout message. Recognising the layout by its marker is #2922's, once the Parquet on FHIR
-  specification approves the marker.
+  than the legacy-layout message. This stands: #2922 identifies the layout by a layout column rather than
+  a marker, and a source with layout detection off makes no layout check at all (001 FR-040).
 - **Arrays of nulls only.** A field that is `[null]` in every row of a batch is left out by inference, and
   its nulls would be dropped anyway (FR-013). With primitive metadata stored, a metadata array holding
   content rebuilds an item with no value for each group with an id or extensions (FR-014).
