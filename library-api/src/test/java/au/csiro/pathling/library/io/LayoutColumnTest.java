@@ -41,6 +41,7 @@ import jakarta.annotation.Nonnull;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.apache.spark.sql.Dataset;
@@ -212,6 +213,25 @@ class LayoutColumnTest {
         List.of("Patient: dropped fields not defined by FHIR R4: __pof_v1"),
         events.stream().map(ILoggingEvent::getFormattedMessage).toList());
     assertEquals(0, encoded.filter(functions.col(COLUMN).isNotNull()).count());
+  }
+
+  /**
+   * Canonicalising a schema set leaves the layout column out, as it leaves out every field the FHIR
+   * definitions do not describe, and a read with the canonical schema adds the column back.
+   */
+  @Test
+  void canonicalSchemaLeavesTheColumnOut() {
+    final Dataset<Row> encoded = context.encode(documents(PATIENT_JSON), "Patient");
+
+    final StructType canonical =
+        context.canonicalSchemas(Map.of("Patient", encoded.schema())).get("Patient");
+
+    assertEquals(List.of(encoded.drop(COLUMN).columns()), List.of(canonical.fieldNames()));
+    final String[] reread =
+        context
+            .encodeWithSchema(documents(PATIENT_JSON), "Patient", FHIR_JSON, canonical)
+            .columns();
+    assertEquals(COLUMN, reread[reread.length - 1]);
   }
 
   /**
