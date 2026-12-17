@@ -38,24 +38,6 @@ not available, so `PathlingContext.create` fails, and in Scala and Java,
 `spark.sparkContext` is not available. See
 [Standard compute requirements and limitations](https://docs.databricks.com/aws/en/compute/standard-limitations).
 
-## Spark configuration
-
-Spark writes timestamps to Parquet as `INT96` by default. Pathling stores
-the range annotations of dates as `INT64` microsecond timestamps (see
-[Timestamps](../io/schema.md#timestamps)), so writing to Parquet, Delta or a
-catalog table fails unless `spark.sql.parquet.outputTimestampType` is set to
-`TIMESTAMP_MICROS`. Add the following line to the Spark config of the cluster:
-
-```text
-spark.sql.parquet.outputTimestampType TIMESTAMP_MICROS
-```
-
-Alternatively, set it in the notebook before writing:
-
-```python
-spark.conf.set("spark.sql.parquet.outputTimestampType", "TIMESTAMP_MICROS")
-```
-
 ## Unity Catalog
 
 ### Tables

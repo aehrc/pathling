@@ -44,11 +44,8 @@ StorageType <- list(
 #' your own cluster, make sure it is on the list of packages.
 #'
 #' @param spark A pre-configured SparkSession instance, use this if you need to control the way
-#'   that the session is set up. Its settings are used as they are: where range annotations are
-#'   enabled and it does not set \code{spark.sql.parquet.outputTimestampType} to
-#'   \code{TIMESTAMP_MICROS}, as the session Pathling creates does, a warning is logged, and
-#'   writing data that carries the range annotations of dates to Parquet, Delta or a catalog table
-#'   fails, because Pathling stores them as INT64 microseconds adjusted to UTC.
+#'   that the session is set up. A session you supply keeps its own settings, and Pathling's
+#'   sinks store the range annotations at microseconds whatever its timestamp setting.
 #' @param max_nesting_level Controls the maximum depth of nested element data that is encoded
 #'   upon import. This affects certain elements within FHIR resources that contain recursive
 #'   references, e.g., QuestionnaireResponse.item.

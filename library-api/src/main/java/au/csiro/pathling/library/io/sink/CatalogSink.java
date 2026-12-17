@@ -30,9 +30,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import org.apache.spark.sql.DataFrameWriter;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
+import org.apache.spark.sql.SparkSession;
 
 /**
  * A data sink that writes data to a managed table within the Spark catalog.
@@ -105,10 +107,13 @@ class CatalogSink implements DataSink {
    * classified, before anything is written, so that a refusal of either kind leaves every table as
    * it was rather than some written and some not (FR-037a).
    *
+   * <p>The tables are written, and merged into, so that they store timestamps as {@code INT64}
+   * microseconds adjusted to UTC, whatever the session writes timestamps as (decision 138).
+   * Dropping a table, and reading the tables that exist, stay on the user's session, which is made
+   * to see each table as it is after the write.
+   *
    * @param source the data to write
    * @return the tables written
-   * @throws IllegalStateException if the data carries the range annotations of dates and the
-   *     session does not write timestamps to Parquet as INT64 microseconds (decision 138)
    * @throws au.csiro.pathling.library.io.source.UnsupportedLayoutException if a table the write
    *     would append to or merge into is in a layout this release does not read, or the source
    *     refuses its own data
@@ -118,7 +123,6 @@ class CatalogSink implements DataSink {
   public WriteDetails write(@Nonnull final DataSource source) {
     final Map<String, Dataset<Row>> datasets = new LinkedHashMap<>();
     source.getResourceTypes().forEach(type -> datasets.put(type, source.read(type)));
-    StoredTimestamps.requireMicros(context.getSpark(), datasets);
     if (saveMode == SaveMode.APPEND || saveMode == SaveMode.MERGE) {
       datasets.keySet().forEach(this::checkTargetLayout);
     }
@@ -132,8 +136,13 @@ class CatalogSink implements DataSink {
       fileInfos.add(new FileInformation(resourceType, tableName));
 
       switch (saveMode) {
-        case ERROR_IF_EXISTS, IGNORE -> writeDataset(dataset, tableName, saveMode);
-        case APPEND -> append(dataset, tableName);
+        case ERROR_IF_EXISTS, IGNORE ->
+            writeTable(
+                tableName,
+                resourceType,
+                dataset,
+                (data, session) -> writeDataset(data, tableName, saveMode));
+        case APPEND -> append(resourceType, dataset, tableName);
         case OVERWRITE -> {
           if (format.isPresent() && "delta".equals(format.get())) {
             // This is to work around a bug relating to Delta tables not being able to be
@@ -141,20 +150,37 @@ class CatalogSink implements DataSink {
             // due to their inability to handle the truncate operation that Spark performs when
             // overwriting a table.
             context.getSpark().sql("DROP TABLE IF EXISTS " + tableName);
-            writeDataset(dataset, tableName, SaveMode.ERROR_IF_EXISTS);
+            writeTable(
+                tableName,
+                resourceType,
+                dataset,
+                (data, session) -> writeDataset(data, tableName, SaveMode.ERROR_IF_EXISTS));
           } else {
             // Use standard overwrite for non-Delta formats.
-            writeDataset(dataset, tableName, saveMode);
+            writeTable(
+                tableName,
+                resourceType,
+                dataset,
+                (data, session) -> writeDataset(data, tableName, saveMode));
           }
         }
         case MERGE -> {
           if (deltaTableExists(tableName)) {
-            // If the table already exists, merge the data in.
-            final DeltaTable table = DeltaTable.forName(tableName);
-            merge(context, resourceType, table, dataset);
+            // If the table already exists, merge the data in, binding the table to the session
+            // the merge is written from.
+            writeTable(
+                tableName,
+                resourceType,
+                dataset,
+                (data, session) ->
+                    merge(context, resourceType, DeltaTable.forName(session, tableName), data));
           } else {
             // If the table does not exist, create it.
-            writeDataset(dataset, tableName, SaveMode.ERROR_IF_EXISTS);
+            writeTable(
+                tableName,
+                resourceType,
+                dataset,
+                (data, session) -> writeDataset(data, tableName, SaveMode.ERROR_IF_EXISTS));
           }
         }
         default -> throw new IllegalStateException("Unexpected save mode: " + saveMode);
@@ -174,15 +200,23 @@ class CatalogSink implements DataSink {
    * message naming the difference and the remedy. Field order is not a difference, because an
    * append places fields by name.
    *
+   * @param resourceType the resource type of the batch
    * @param dataset the batch to append
    * @param tableName the name of the table to append to
    * @throws IllegalArgumentException if the table exists, is not a Delta table, and its schema
    *     differs from the batch's
    */
-  private void append(@Nonnull final Dataset<Row> dataset, @Nonnull final String tableName) {
+  private void append(
+      @Nonnull final String resourceType,
+      @Nonnull final Dataset<Row> dataset,
+      @Nonnull final String tableName) {
     if (context.getSpark().catalog().tableExists(tableName)) {
       if (deltaTableExists(tableName)) {
-        writeDataset(dataset, tableName, SaveMode.APPEND, true);
+        writeTable(
+            tableName,
+            resourceType,
+            dataset,
+            (data, session) -> writeDataset(data, tableName, SaveMode.APPEND, true));
         return;
       }
       final List<String> differences =
@@ -199,7 +233,35 @@ class CatalogSink implements DataSink {
                 + " merges the schemas of its files.");
       }
     }
-    writeDataset(dataset, tableName, SaveMode.APPEND);
+    writeTable(
+        tableName,
+        resourceType,
+        dataset,
+        (data, session) -> writeDataset(data, tableName, SaveMode.APPEND));
+  }
+
+  /**
+   * Runs a write or a merge into a table so that it stores timestamps as microseconds, then
+   * refreshes the user's session's view of the table.
+   *
+   * <p>The write may run from a copy of the user's session, and a session keeps its own cache of
+   * the tables it has read, which the copy does not share. Without the refresh, the user's session
+   * would go on reading the table as it was before the write: missing appended rows, or failing on
+   * files an overwrite removed. The refresh only invalidates cached metadata, so it is made after
+   * every write, whichever session it ran from.
+   *
+   * @param tableName the name of the table written
+   * @param resourceType the resource type written, for the log
+   * @param dataset the data to write
+   * @param write the write, which receives the data and the session to write it from
+   */
+  private void writeTable(
+      @Nonnull final String tableName,
+      @Nonnull final String resourceType,
+      @Nonnull final Dataset<Row> dataset,
+      @Nonnull final BiConsumer<Dataset<Row>, SparkSession> write) {
+    MicrosecondWrites.write(resourceType, dataset, write);
+    context.getSpark().catalog().refreshTable(tableName);
   }
 
   private void writeDataset(
@@ -261,15 +323,16 @@ class CatalogSink implements DataSink {
   }
 
   /**
-   * Checks if a Delta table exists by attempting to access it via DeltaTable.forName. This method
-   * catches any exceptions that occur during table access to determine existence.
+   * Checks if a Delta table exists by attempting to access it via DeltaTable.forName, from the
+   * user's session. This method catches any exceptions that occur during table access to determine
+   * existence.
    *
    * @param tableName the name of the table to check
    * @return true if the Delta table exists, false otherwise
    */
   private boolean deltaTableExists(@Nonnull final String tableName) {
     try {
-      DeltaTable.forName(tableName);
+      DeltaTable.forName(context.getSpark(), tableName);
       return true;
     } catch (final Exception e) {
       // Table does not exist or is not a Delta table.

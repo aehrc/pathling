@@ -113,12 +113,16 @@ are created, so they store the bounds as `int64` with
 `TIMESTAMP(isAdjustedToUTC=true, MICROS)`, the true instant on the proleptic
 Gregorian calendar, before the Gregorian cutover as after it. A session the user
 supplies, or one already active or default where Pathling would otherwise build
-one, keeps its own setting, `int96` by default. Where it is not `TIMESTAMP_MICROS`, a
-warning is logged when the context is created, if range annotations are enabled, and Pathling's Parquet, Delta and
-catalog sinks refuse to write data that carries the bounds. At milliseconds the
-stored upper bound would disagree with the one the engine computes, and change
-the results of comparisons. Data written from Pathling's own sessions therefore
-stores the bounds as the specification gives them (decision 138).
+one, keeps its own setting, `int96` by default. Where it is not
+`TIMESTAMP_MICROS`, Pathling's Parquet, Delta and catalog sinks write from a
+copy of the session at microseconds, whatever the data, so the user's session
+is not changed. At milliseconds the stored upper bound would
+disagree with the one the engine computes, and change the results of
+comparisons. Data written through Pathling's sinks therefore stores the bounds
+as the specification gives them from any session (decision 138, amended by
+[spec 2918](../../2918-stored-timestamps/spec.md)). A plain Spark write of a
+dataset Pathling returned, from a session at the default, stores them as
+`int96`, which does not comply.
 
 ### The quantity annotation
 

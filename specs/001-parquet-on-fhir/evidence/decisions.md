@@ -476,7 +476,7 @@ Decision 68 removes the strictness switch entirely. Ignoring is not the default
 any more, it is the only mode: content the definitions do not describe is nulled
 and one warning names it. `SchemaConfiguration.failOnNonConformantContent` goes,
 and with it the option T070 would have threaded onto `PathlingContext`, Python
-and R. The reasoning for ignoring *by default* survives intact — a fail-by-default
+and R. The reasoning for ignoring _by default_ survives intact — a fail-by-default
 ingest would break working pipelines on upgrade — and what is withdrawn is only
 the opt-in half. The schema-mode half of this decision is unaffected.
 
@@ -1372,7 +1372,7 @@ precision. Both remain numerically equal to the source.
 Storage stays conformant, because `PrimitiveTypes` keeps `decimal -> StringType`.
 Query-time precision is unaffected, because the engine still reads text and
 decodes to `DECIMAL(32,6)`: decision 16 and FR-035 stand exactly as written. An
-earlier reading of this change, in which a decimal was *stored* as a double,
+earlier reading of this change, in which a decimal was _stored_ as a double,
 would have broken both; that is not what was decided.
 
 `DecimalTransform` is deleted in full — the `primitivesAsString` read option, the
@@ -2152,7 +2152,7 @@ The omission cost three things, which this decision restores:
   `FhirEncoders.forR4()`, run in round 6 on the same inputs, stores the lone
   `name` holding only `_family`, `contact.name` holding `_family`, and
   `Encounter.period` holding only `_start`: `size(name)` is 1 and `period is not
-  null` is true. The layout omitted all three, so `name.count()` would have
+null` is true. The layout omitted all three, so `name.count()` would have
   answered 0 against 1. Decision 71's addendum makes that parity M1's criterion.
 - **The addendum's principle**, to prune a structure by why it is empty and never
   by where it sits. Whether the structure survived depended on its neighbours.
@@ -2846,7 +2846,6 @@ reason, so that it canonicalises the stored text (decision 77).
 `evidence/m2-review-perf.md` has the measurements.
 
 _Amends_ decision 78 by stating its scope.
-
 
 ## 81. An `instant` is text at query time, on both layouts
 
@@ -3994,7 +3993,6 @@ identity fast path. Concurrent tasks decoding Coding columns of different schema
 other's entry and fall back to the existing lookup by field names. Rejected: suppressing the rule
 in the code, for which the repository has no precedent, or in SonarCloud's interface.
 
-
 ## 129. A file Databricks names is renamed as one Spark names
 
 Raised by the automated review of the M4 pull request; owner decision (2026-10-13).
@@ -4132,11 +4130,11 @@ The scope of this programme is:
 - **The policies `fail`, which is the default, and `drop`.** They apply alike to invalid values and to content
   the definitions do not describe. `keep` is a follow-up.
 - **Datatype-level checks wherever the layout or the engine depends on them.**
-  - Checked: dates, times and instants (the regex and a successful parse), decimals, the integer family,
-    `boolean` and `base64Binary`.
-  - Passed through unvalidated: the text-only types. Their regex checks are a follow-up.
-  - Never checked: element-level constraints (bindings, minimum cardinality, invariants, profiles). Those are a
-    validator's concern.
+    - Checked: dates, times and instants (the regex and a successful parse), decimals, the integer family,
+      `boolean` and `base64Binary`.
+    - Passed through unvalidated: the text-only types. Their regex checks are a follow-up.
+    - Never checked: element-level constraints (bindings, minimum cardinality, invariants, profiles). Those are a
+      validator's concern.
 - **Empty values.** `null`, `{}`, `[]` and `""` are invalid, except a `null` that aligns a repeating primitive with
   its `_x` partner.
 - **A `dateTime` or `instant` with a time but no timezone** is invalid, per the regex.
@@ -4212,14 +4210,14 @@ make three simplifying assumptions.
   generated from the definitions, with `to_xml` on egress. It is the route phase 1 prototyped and measured. It
   stores what the JSON route stores, value for value. Bundles leave HAPI too (ticket 32).
 - **The losses OQ-1 lists are accepted for now.** They are stated as interim exceptions rather than removed:
-  - a decimal passes through a double, on ingest and on egress, so its lexical form, and precision beyond a
-    double, are lost;
-  - empty values are handled as Spark's reader handles them: `null`, `{}` and `[]` are dropped silently, `""`
-    is stored, and an empty structure in a batch can be stored as a present structure holding nothing;
-  - validation is by column type, not per value. A contradicting value costs its element for every resource
-    read with it. _Amended (owner, 2026-10-22)_ by ticket 37: it is not reported, where this said it was
-    reported once per column, as a log line, and ingest no longer checks column types either;
-  - an integer out of range and malformed base64 become null without a finding.
+    - a decimal passes through a double, on ingest and on egress, so its lexical form, and precision beyond a
+      double, are lost;
+    - empty values are handled as Spark's reader handles them: `null`, `{}` and `[]` are dropped silently, `""`
+      is stored, and an empty structure in a batch can be stored as a present structure holding nothing;
+    - validation is by column type, not per value. A contradicting value costs its element for every resource
+      read with it. _Amended (owner, 2026-10-22)_ by ticket 37: it is not reported, where this said it was
+      reported once per column, as a log line, and ingest no longer checks column types either;
+    - an integer out of range and malformed base64 become null without a finding.
 
 _Consequences_:
 
@@ -4299,41 +4297,43 @@ _Decision_:
    both reach `fhir-schema` at runtime, and it already fixes the annotations' names and order in
    `LayoutFields`. Its prohibition of `spark-sql` leaves `spark-sql-api`, which carries `Column`,
    `functions` and `UserDefinedFunction`, enough for every kind.
-   - **The concrete kinds live in a separate package beside the API**, so that where an
-     implementation lives can be revisited without touching the API or its clients. Where a kind
-     needs a dependency `fhir-schema` lacks, ticket 12 adds it; the quantity kind needs UCUM, which
-     `encoders` holds and FR-051 does not let move, so `fhir-schema` gains its own. The engine's
-     existing computation moves onto the shared kinds in tickets 12 to 14.
-   - **The set of kinds is closed.** The API is public so that other modules can reach it, not as an
-     extension point. The public entry points, `PathlingContext` and the annotation step's public
-     factory, take a `SchemaConfiguration` alone and always use the built-in kinds. A registry can be
-     built from a list of kinds, so that tests can supply stub kinds, but only through a factory those
-     entry points never expose. Every kind, a stub included, names the switch that governs it. An
-     annotation Pathling does not define is carried, where it is carried at all, as an opaque field
-     (part 3), not as a kind.
-   - **Order has one source.** Annotations are emitted from the canonical structure's annotation
-     entries, whose names and positions `LayoutFields` fixes (part 4). The registry maps an entry to its
-     kind; it does not declare an order of its own.
-   - **The choice between stored and computed takes a resolver.** Applying a kind takes, as a
-     parameter, the means of resolving a field of a structure to the stored field where the schema
-     carries it and to a fallback where it does not. The clients learn the schema at different times,
-     so each supplies its own. The annotation step knows the schema of the dataset it rebuilds, and
-     resolves in Java. The engine builds its columns without a schema and learns presence only when
-     Spark analyses the plan, as `ResolveOrNull` does for an element (FR-054), so it resolves with a
-     Catalyst expression beside `ResolveOrNull`, under FR-052's carve-out for query-time code, which
-     `fhir-schema` may not use (FR-048). The kind, its fields and its switch are one definition either
-     way; only the resolution of presence has two implementations. If ticket 9 binds columns to a
-     schema, the engine's resolver can become a Java one too.
+    - **The concrete kinds live in a separate package beside the API**, so that where an
+      implementation lives can be revisited without touching the API or its clients. Where a kind
+      needs a dependency `fhir-schema` lacks, ticket 12 adds it; the quantity kind needs UCUM, which
+      `encoders` holds and FR-051 does not let move, so `fhir-schema` gains its own. The engine's
+      existing computation moves onto the shared kinds in tickets 12 to 14.
+    - **The set of kinds is closed.** The API is public so that other modules can reach it, not as an
+      extension point. The public entry points, `PathlingContext` and the annotation step's public
+      factory, take a `SchemaConfiguration` alone and always use the built-in kinds. A registry can be
+      built from a list of kinds, so that tests can supply stub kinds, but only through a factory those
+      entry points never expose. Every kind, a stub included, names the switch that governs it. An
+      annotation Pathling does not define is carried, where it is carried at all, as an opaque field
+      (part 3), not as a kind.
+    - **Order has one source.** Annotations are emitted from the canonical structure's annotation
+      entries, whose names and positions `LayoutFields` fixes (part 4). The registry maps an entry to its
+      kind; it does not declare an order of its own.
+    - **The choice between stored and computed takes a resolver.** Applying a kind takes, as a
+      parameter, the means of resolving a field of a structure to the stored field where the schema
+      carries it and to a fallback where it does not. The clients learn the schema at different times,
+      so each supplies its own. The annotation step knows the schema of the dataset it rebuilds, and
+      resolves in Java. The engine builds its columns without a schema and learns presence only when
+      Spark analyses the plan, as `ResolveOrNull` does for an element (FR-054), so it resolves with a
+      Catalyst expression beside `ResolveOrNull`, under FR-052's carve-out for query-time code, which
+      `fhir-schema` may not use (FR-048). The kind, its fields and its switch are one definition either
+      way; only the resolution of presence has two implementations. If ticket 9 binds columns to a
+      schema, the engine's resolver can become a Java one too.
 
-     _Amended (owner, 2026-11-16, from PR #2877's simplification):_ every stored-or-computed choice
-     goes through one method, `AnnotationKind.apply`, which computes the kind and hands the
-     container, the field's name and the computed value to an `AnnotationResolver`. The two
-     strategies are the two clients'. The engine's is dynamic, resolved when Spark analyses the plan
-     (`annotationOrElse` or `resolveOrElse`). Ingest's is static, chosen per node in `Annotator`
-     from the schema it observed: the stored field where the container carries it and annotations
-     are not recomputed, the computed value otherwise. Only the engine applies `AnnotationKind.read` to the result. Ingest never does,
-     so a kept `__numeric` is stored at the type it was found at, not recast.
-   - **The toggles govern what the annotation step stores, never what the engine can compute.**
+        _Amended (owner, 2026-11-16, from PR #2877's simplification):_ every stored-or-computed choice
+        goes through one method, `AnnotationKind.apply`, which computes the kind and hands the
+        container, the field's name and the computed value to an `AnnotationResolver`. The two
+        strategies are the two clients'. The engine's is dynamic, resolved when Spark analyses the plan
+        (`annotationOrElse` or `resolveOrElse`). Ingest's is static, chosen per node in `Annotator`
+        from the schema it observed: the stored field where the container carries it and annotations
+        are not recomputed, the computed value otherwise. Only the engine applies `AnnotationKind.read` to the result. Ingest never does,
+        so a kept `__numeric` is stored at the type it was found at, not recast.
+
+    - **The toggles govern what the annotation step stores, never what the engine can compute.**
+
 2. **A dense schema annotates every element the definitions describe**, subject to the toggles.
    Annotating only the populated elements cannot be known without seeing every row, which rules out the
    streaming encode ticket 18 restores, and it would make the dense schema depend on the data, which is
@@ -4344,94 +4344,94 @@ _Decision_:
 3. **Annotating is a step of its own over data in this layout, not part of reading.** Annotations must
    apply to any input in the layout, including Parquet or Delta written without them, so they cannot
    belong to the reader of JSON and XML.
-   - **The step is public, in `io`**: it takes a dataset of one resource type in this layout and returns
-     it annotated, rebuilding each structure and array to place each annotation where part 4 puts it. The
-     kinds stay in `fhir-schema` (part 1); the dataset-level walk is in `io` because it rebuilds rows as
-     the transform does, and `fhirpath` does not need it. `FhirReader.of(spark, definitions)` stays as
-     decision 84 left it, and the reader produces the layout without annotations.
-   - **Its settings are on `SchemaConfiguration`**, recreated in `fhir-schema` beside
-     `EncodingConfiguration` rather than on it (FR-051); ticket 18 adds the schema mode to it.
-     - One switch per kind, all on by default.
-     - **An annotation already present** for a kind that is on is either kept, computing only the
-       missing ones (*fill*, the default), or replaced (*recompute*). An annotation is worth having only
-       once stored, and recomputing what Pathling's own files already carry would throw that away.
-       Recompute is the repair for annotations from a producer that is not trusted. The data cannot
-       choose the default, because the layout column says which version of the layout a file follows,
-       not who wrote it, and ticket 30 offers that column to other producers.
-     - **Any other annotation in the input**, of a kind that is off or a `__` field Pathling does not
-       define, is either left out (the default) or kept. The specification permits non-standard
-       annotations. One that is kept stays in the structure it was found in, after the fields Pathling
-       derives there. A kept field makes a structure differ between datasets as a fitted schema already
-       does, and converting to a shape the engine builds, such as System.Quantity, leaves it out.
-     - **A Parquet dataset may carry any `__` field (owner, 2026-10-22).** A field whose name begins
-       with `__` is layout, not content, so one Pathling does not define does not make a dataset
-       non-conformant: level 3 for Parquet, in "Conformance levels" of `ingress-strictness/README.md`,
-       compares the schema with the layout the definitions derive apart from such fields. This is the
-       rule ticket 35 proposes for the JSON projection, carried from level 2 to level 3. Without it a
-       kept annotation would put Pathling's own output outside what `trust` promises. What other extra
-       fields are, and where they stand in the levels, is ticket 36.
-   - **Where it runs.** `encode` runs it, so that ingest emits the annotations by default (FR-021).
-     Writing data that is already stored, to Parquet or Delta, never adds annotations: a user who wants
-     them runs the step first. Reading for a query never runs it, because the engine reads a stored
-     annotation where the schema has one and computes it otherwise.
-   - **Egress never writes an annotation.** Annotations belong to this layout and not to FHIR, so JSON
-     and XML carry none. Egress leaves out every `__` field, one Pathling does not define included,
-     rather than failing on it as `ResourceTransformer.storedEntry` does today. This is the JSON
-     projection's rule that a `__` field is layout and left out, which ticket 35 proposes to the
-     specification, applied by Pathling ahead of it. Such a field can never be
-     FHIR content, so this takes nothing from the handling of content the definitions do not describe,
-     which is the follow-up issue that ticket 26 raises (formerly ticket 34).
-   - **Whether the engine trusts a stored annotation** is not a setting of the step. It belongs to the
-     engine's modes for stored data. #2367 delivers only `trust`, which takes a stored annotation as
-     given (ticket 31); recomputing one instead belongs to the other modes, in the follow-up issue that
-     ticket 26 raises.
+    - **The step is public, in `io`**: it takes a dataset of one resource type in this layout and returns
+      it annotated, rebuilding each structure and array to place each annotation where part 4 puts it. The
+      kinds stay in `fhir-schema` (part 1); the dataset-level walk is in `io` because it rebuilds rows as
+      the transform does, and `fhirpath` does not need it. `FhirReader.of(spark, definitions)` stays as
+      decision 84 left it, and the reader produces the layout without annotations.
+    - **Its settings are on `SchemaConfiguration`**, recreated in `fhir-schema` beside
+      `EncodingConfiguration` rather than on it (FR-051); ticket 18 adds the schema mode to it.
+        - One switch per kind, all on by default.
+        - **An annotation already present** for a kind that is on is either kept, computing only the
+          missing ones (_fill_, the default), or replaced (_recompute_). An annotation is worth having only
+          once stored, and recomputing what Pathling's own files already carry would throw that away.
+          Recompute is the repair for annotations from a producer that is not trusted. The data cannot
+          choose the default, because the layout column says which version of the layout a file follows,
+          not who wrote it, and ticket 30 offers that column to other producers.
+        - **Any other annotation in the input**, of a kind that is off or a `__` field Pathling does not
+          define, is either left out (the default) or kept. The specification permits non-standard
+          annotations. One that is kept stays in the structure it was found in, after the fields Pathling
+          derives there. A kept field makes a structure differ between datasets as a fitted schema already
+          does, and converting to a shape the engine builds, such as System.Quantity, leaves it out.
+        - **A Parquet dataset may carry any `__` field (owner, 2026-10-22).** A field whose name begins
+          with `__` is layout, not content, so one Pathling does not define does not make a dataset
+          non-conformant: level 3 for Parquet, in "Conformance levels" of `ingress-strictness/README.md`,
+          compares the schema with the layout the definitions derive apart from such fields. This is the
+          rule ticket 35 proposes for the JSON projection, carried from level 2 to level 3. Without it a
+          kept annotation would put Pathling's own output outside what `trust` promises. What other extra
+          fields are, and where they stand in the levels, is ticket 36.
+    - **Where it runs.** `encode` runs it, so that ingest emits the annotations by default (FR-021).
+      Writing data that is already stored, to Parquet or Delta, never adds annotations: a user who wants
+      them runs the step first. Reading for a query never runs it, because the engine reads a stored
+      annotation where the schema has one and computes it otherwise.
+    - **Egress never writes an annotation.** Annotations belong to this layout and not to FHIR, so JSON
+      and XML carry none. Egress leaves out every `__` field, one Pathling does not define included,
+      rather than failing on it as `ResourceTransformer.storedEntry` does today. This is the JSON
+      projection's rule that a `__` field is layout and left out, which ticket 35 proposes to the
+      specification, applied by Pathling ahead of it. Such a field can never be
+      FHIR content, so this takes nothing from the handling of content the definitions do not describe,
+      which is the follow-up issue that ticket 26 raises (formerly ticket 34).
+    - **Whether the engine trusts a stored annotation** is not a setting of the step. It belongs to the
+      engine's modes for stored data. #2367 delivers only `trust`, which takes a stored annotation as
+      given (ticket 31); recomputing one instead belongs to the other modes, in the follow-up issue that
+      ticket 26 raises.
 4. **An annotation lives in the container its element already owns (owner, 2026-10-22).** A
    primitive's annotations are fields of its metadata group `_<element>`, after `id` and `extension`:
    `_birthDate.__start` and `__end`, `_value.__numeric`. A complex element's annotations are fields of
    its own structure, after its elements: `valueQuantity.__canonical` and then `__canonical_exact`. No
    annotation is a field beside its element any more, so the `__<element>_<annotation>` names go.
-   - **It follows FHIR's JSON.** FHIR serialises a primitive as its value `x` and an element `_x`
-     aligned with it by position, holding everything about the value but the value. An annotation is
-     such a thing, so it belongs in `_x`, and a repeating date carries its bounds per position with
-     nothing else to keep in step. As siblings, each annotation was a further array to align with `x`,
-     and the specification said nothing about repeating annotated elements at all.
-   - **It reuses the support for primitive elements entirely.** The engine is expected to process a
-     primitive by pairing `x` with `_x` by position, so that ids, extensions and values are handled
-     alike for singular and repeating elements. Ticket 11 builds the pairing for annotation fields, and
-     ticket 17 extends it to ids and extensions. Annotations are then fields of what that pairing
-     already yields: one mechanism serves metadata and annotations, with no resolution or
-     alignment of their own. As siblings, the pairing would take one more array per annotation.
-   - **A quantity carries its canonical forms.** In its own structure the canonical forms are the
-     fields ticket 12 gives the engine's System.Quantity, so a stored quantity decodes by reading its
-     structure, and the canonical forms travel with the value through `where()`, unions, arrays and
-     lambdas without a handle on the parent. As a sibling, every such operation would have to carry the
-     parent to find it again.
-   - **The metadata group exists wherever an annotation does,** not only where the source carried an id
-     or extensions. What tests for metadata tests for `id` and `extension` inside the group, not for
-     the group: the JSON projection omits a group left with only
-     `__` fields (ticket 35), and ticket 17's placeholder rules look at its content. Until ticket 17
-     stores ids and extensions, the group can be stored for annotations alone. The reader still does not
-     emit a group nothing populates (decision 60's addendum); the annotation step adds the group where
-     the reader did not emit one, as it must for stored data written without it.
-   - **The specification is amended**, by ticket 35. Its sibling rule, its examples and its Quantity
-     section change; the Quantity example, whose `__valueQuantity_canonical` copies the Quantity shape
-     and contradicts the section's table of `value` and `code`, is corrected with them. Nothing has been
-     published in the old placement: no release of Pathling writes annotations. For a while on 2026-10-22 this part was
-     reversed to siblings, on the measured read cost and on keeping `_x` to its FHIR meaning. The owner
-     restored it: the read cost does not differ through today's engine, and since the engine pairs `x`
-     with `_x` rather than testing `_x`, the meaning of `_x` is not at stake.
-   - **What is read was measured** (`annotation-pruning.md`), and does not decide between the placements.
-     A singular path prunes to the annotation in either. Through the engine today, a path into a
-     repeating element reads the whole element, so both read the same below one. Pairing `x` with `_x`
-     can name only the fields it needs, `arrays_zip(given, _given.__start)`, and still prune. If the
-     engine stops removing nulls before each field read (#2864), siblings would read less in one case:
-     a repeating primitive inside a repeating element, as in `name.given`, where `_given` has to be
-     flattened before its field is read, and is then read whole. In a dense schema that includes its
-     wide `extension`. This was weighed and accepted: the case is narrow, waits on #2864, and costs
-     only I/O.
-   - **The metadata group does not need testing on its own.** Because the engine pairs `x` with `_x`
-     and reads the fields it needs, nothing asks whether `_x` exists. The one place an annotation-only
-     group shows is egress, which leaves out the `__` fields and then a group left empty.
+    - **It follows FHIR's JSON.** FHIR serialises a primitive as its value `x` and an element `_x`
+      aligned with it by position, holding everything about the value but the value. An annotation is
+      such a thing, so it belongs in `_x`, and a repeating date carries its bounds per position with
+      nothing else to keep in step. As siblings, each annotation was a further array to align with `x`,
+      and the specification said nothing about repeating annotated elements at all.
+    - **It reuses the support for primitive elements entirely.** The engine is expected to process a
+      primitive by pairing `x` with `_x` by position, so that ids, extensions and values are handled
+      alike for singular and repeating elements. Ticket 11 builds the pairing for annotation fields, and
+      ticket 17 extends it to ids and extensions. Annotations are then fields of what that pairing
+      already yields: one mechanism serves metadata and annotations, with no resolution or
+      alignment of their own. As siblings, the pairing would take one more array per annotation.
+    - **A quantity carries its canonical forms.** In its own structure the canonical forms are the
+      fields ticket 12 gives the engine's System.Quantity, so a stored quantity decodes by reading its
+      structure, and the canonical forms travel with the value through `where()`, unions, arrays and
+      lambdas without a handle on the parent. As a sibling, every such operation would have to carry the
+      parent to find it again.
+    - **The metadata group exists wherever an annotation does,** not only where the source carried an id
+      or extensions. What tests for metadata tests for `id` and `extension` inside the group, not for
+      the group: the JSON projection omits a group left with only
+      `__` fields (ticket 35), and ticket 17's placeholder rules look at its content. Until ticket 17
+      stores ids and extensions, the group can be stored for annotations alone. The reader still does not
+      emit a group nothing populates (decision 60's addendum); the annotation step adds the group where
+      the reader did not emit one, as it must for stored data written without it.
+    - **The specification is amended**, by ticket 35. Its sibling rule, its examples and its Quantity
+      section change; the Quantity example, whose `__valueQuantity_canonical` copies the Quantity shape
+      and contradicts the section's table of `value` and `code`, is corrected with them. Nothing has been
+      published in the old placement: no release of Pathling writes annotations. For a while on 2026-10-22 this part was
+      reversed to siblings, on the measured read cost and on keeping `_x` to its FHIR meaning. The owner
+      restored it: the read cost does not differ through today's engine, and since the engine pairs `x`
+      with `_x` rather than testing `_x`, the meaning of `_x` is not at stake.
+    - **What is read was measured** (`annotation-pruning.md`), and does not decide between the placements.
+      A singular path prunes to the annotation in either. Through the engine today, a path into a
+      repeating element reads the whole element, so both read the same below one. Pairing `x` with `_x`
+      can name only the fields it needs, `arrays_zip(given, _given.__start)`, and still prune. If the
+      engine stops removing nulls before each field read (#2864), siblings would read less in one case:
+      a repeating primitive inside a repeating element, as in `name.given`, where `_given` has to be
+      flattened before its field is read, and is then read whole. In a dense schema that includes its
+      wide `extension`. This was weighed and accepted: the case is narrow, waits on #2864, and costs
+      only I/O.
+    - **The metadata group does not need testing on its own.** Because the engine pairs `x` with `_x`
+      and reads the fields it needs, nothing asks whether `_x` exists. The one place an annotation-only
+      group shows is egress, which leaves out the `__` fields and then a group left empty.
 
 _Rejected_: package-private processors in `io`, which the engine cannot reach; `io.annotation` with the
 transform's helpers made public, which decision 84 forbids and which has the same reach problem; the
@@ -4478,30 +4478,30 @@ annotation in the input is "either left out (the default) or kept", and settles 
 review item.
 
 - **Three classes of annotation**, by what can compute or use them:
-  1. the kinds the annotation step knows, which it can compute;
-  2. the kinds the engine uses, a subset of the first. The engine reads any stored annotation of a kind
-     it knows, whatever the switches say;
-  3. a `__` field no kind computes where it is found. It cannot be restored once dropped, so it is
-     protected.
+    1. the kinds the annotation step knows, which it can compute;
+    2. the kinds the engine uses, a subset of the first. The engine reads any stored annotation of a kind
+       it knows, whatever the switches say;
+    3. a `__` field no kind computes where it is found. It cannot be restored once dropped, so it is
+       protected.
 - **Three switches on `SchemaConfiguration`, all off by default**, through `PathlingContext`, Python and
   R:
-  - `recomputeAnnotations`: every annotation of a kind that is on is computed again, rather than only the
-    missing ones. *Fill* stays per schema (ticket 38).
-  - `keepUnrequestedAnnotations`: an annotation of a kind that is off is kept, trusting its producer,
-    rather than left out.
-  - `dropUnknownAnnotations`: an annotation of the third class is left out. It is kept by default. This
-    replaces `keepOtherAnnotations`, which dropped both kinds of other annotation by default; it was not
-    released, so the rename is free.
+    - `recomputeAnnotations`: every annotation of a kind that is on is computed again, rather than only the
+      missing ones. _Fill_ stays per schema (ticket 38).
+    - `keepUnrequestedAnnotations`: an annotation of a kind that is off is kept, trusting its producer,
+      rather than left out.
+    - `dropUnknownAnnotations`: an annotation of the third class is left out. It is kept by default. This
+      replaces `keepOtherAnnotations`, which dropped both kinds of other annotation by default; it was not
+      released, so the rename is free.
 - **A missing `x`.** Where the schema carries `_x` but not `x`, `x` is null in every row. An annotation of
-  a kind that is on is computed as for a null value, but only where `_x` already carries it: *recompute*
-  replaces it with the computed value, and *fill* keeps it. Neither adds one, so a pruned schema never
+  a kind that is on is computed as for a null value, but only where `_x` already carries it: _recompute_
+  replaces it with the computed value, and _fill_ keeps it. Neither adds one, so a pruned schema never
   gains a column that can only be null. No conformance rule is added: the specification allows `_x`
   without `x`, and the engine never reads such an annotation, because it pairs an annotation only with a
   value that is not null.
 - **`AnnotationKind.compute(value)` stays a function of the value alone.** A kind derived from extensions
   would also take the metadata group, and for a repeating `x` take positions from it.
-- **What each setting guarantees.** *Recompute* makes every annotation of a kind that is on consistent
-  with its value, unconditionally, including one stored with the wrong value or the wrong type. *Fill*
+- **What each setting guarantees.** _Recompute_ makes every annotation of a kind that is on consistent
+  with its value, unconditionally, including one stored with the wrong value or the wrong type. _Fill_
   does so only where the input's own annotations were consistent and not null. An unknown annotation that
   is kept passes with its value unchanged, though it may move after the derived fields.
 - **The set of kinds stays closed in ticket 11.** An extensible registry, the engine reporting the kinds
@@ -4539,7 +4539,6 @@ _When to revisit_: with the support of extra fields, which the follow-up issue t
 Content the definitions do not describe may need a schema the column cannot derive from the definitions, such as
 user-supplied definitions (D1) or types inferred from the data (D2), and an implementation that needs one may
 require the expression to be bound to the dataset or to that schema.
-
 
 ## 137. The quantity carries only the exact canonical annotation
 
@@ -4621,6 +4620,12 @@ _Decision_:
   said.
   _Amended (2026-11-16, from PR #2877's third review pass):_ the warning at context creation is logged
   only when range annotations are enabled, since a context that stores none has no timestamp to write.
+  _Amended by [spec 2918](../../2918-stored-timestamps/spec.md) (2026-12):_ this bullet is replaced. A session
+  the user supplies keeps its setting, and the Parquet, Delta and catalog sinks write the bounds from a copy of
+  it at microseconds, so they are stored as `int64` `TIMESTAMP(isAdjustedToUTC=true, MICROS)` from any
+  session. The refusal and the warning at context creation are removed. This is consistent with the rule that
+  Pathling never changes a session's settings at run time, because the copy is a different session from the
+  user's.
 - **An `instant` carries the range annotations,** as `date` and `dateTime` do. It compares as a dateTime.
 - **This is a deviation from the specification,** recorded in `contracts/storage-layout.md`, lasting until the
   specification is amended. An amendment proposing `int64` `TIMESTAMP(isAdjustedToUTC=true, MICROS)`, the
@@ -4723,13 +4728,14 @@ _Decision_:
 - **D8: FHIR to System conversion keeps the stored annotation fields** and drops `id` and `extension`
   (`resolve_or_none`). It computes nothing.
 
-  _Clarified (2026-11-09, review gap G-G2): it computes no annotation._ The System value itself may need
-  computing: a decimal, or a quantity's `value`, becomes `numeric(e)`, the stored `__numeric` or else the
-  parsed text, as a deferred expression evaluated only where the value is read.
+    _Clarified (2026-11-09, review gap G-G2): it computes no annotation._ The System value itself may need
+    computing: a decimal, or a quantity's `value`, becomes `numeric(e)`, the stored `__numeric` or else the
+    parsed text, as a deferred expression evaluated only where the value is read.
 
-  _Confirmed (owner, 2026-11-12, decision 153):_ converting a stored quantity computes no canonical
-  annotation either. Ticket 50 had briefly computed it from the stored text at conversion, as an
-  exception to D8 (owner, 2026-11-11); that exception is withdrawn.
+    _Confirmed (owner, 2026-11-12, decision 153):_ converting a stored quantity computes no canonical
+    annotation either. Ticket 50 had briefly computed it from the stored text at conversion, as an
+    exception to D8 (owner, 2026-11-11); that exception is withdrawn.
+
 - **D9: merging different shapes intersects the annotations.** A merge keeps only the annotation fields
   every operand has; the rest are computed on demand. With D14 on, `id` and `extension` are unioned for a
   FHIR result, because they take part in deduplication.
@@ -4880,13 +4886,13 @@ _Decision_:
 - **The rule.** A System type carries the fields its literal can set, and annotations derived from them.
   No other field.
 - **System.Quantity is `{value, unit, code, system}`.**
-  - The literal sets each of them, `system` implicitly: a quoted unit is UCUM, a calendar keyword is a
-    calendar duration, and no unit is UCUM `'1'`.
-  - `unit` is kept beside `code` because it is the unit as written (`days` against `day`), and the
-    exact-unit match reads it.
-  - `value` is a System.Decimal, a bare `DECIMAL(38,6)` (D13, decision 147), with no `_value` group
-    (owner, 2026-11-06).
-  - `id` and `comparator` are dropped. A FHIR quantity with a comparator already has no System form.
+    - The literal sets each of them, `system` implicitly: a quoted unit is UCUM, a calendar keyword is a
+      calendar duration, and no unit is UCUM `'1'`.
+    - `unit` is kept beside `code` because it is the unit as written (`days` against `day`), and the
+      exact-unit match reads it.
+    - `value` is a System.Decimal, a bare `DECIMAL(38,6)` (D13, decision 147), with no `_value` group
+      (owner, 2026-11-06).
+    - `id` and `comparator` are dropped. A FHIR quantity with a comparator already has no System form.
 - **A System.Quantity's annotations are lazy.** `__canonical_code` and `__canonical_value_exact` are
   carried where available without computing: stored, on conversion from FHIR, or constant, for a literal.
   Otherwise an accessor computes them where an operation reads them. They are not always filled, as FR-059
@@ -4898,8 +4904,9 @@ _Decision_:
   quantity with a System one that loses the stored canonical fields computes it from the decimal, which
   differs only beyond six fractional digits, as for every System.Decimal.
 
-  _Superseded (owner, 2026-11-12, decision 153):_ the canonical form is a function of the System.Decimal
-  value and the unit, for stored data, literals and arithmetic alike, so there is no more exact source.
+    _Superseded (owner, 2026-11-12, decision 153):_ the canonical form is a function of the System.Decimal
+    value and the unit, for stored data, literals and arithmetic alike, so there is no more exact source.
+
 - **System.Coding is `{system, code, version, display, userSelected}`.** `id` is dropped; the literal
   builder emits it as null today.
 
@@ -4932,35 +4939,35 @@ _Decision_:
   first occurrence kept. This matches main: `QuantityComparator` and `CodingEquality` ignore `id` and
   `extension`.
 - **Quantity keeps main's semantics:**
-  - Precision is main's. The comparison does not round to `DECIMAL(38,6)`. _Amended (owner, 2026-11-12,
-    decision 153): a UCUM quantity is compared by its canonical form, which is now computed from its
-    `DECIMAL(38,6)` value._
-  - A quantity with a comparator has no System form, so a comparison involving one is empty.
-  - UCUM against non-UCUM is empty. So is a System quantity with a calendar unit against a non-UCUM FHIR
-    quantity.
-  - Two non-UCUM FHIR quantities compare their values where `code` and `system` are identical, and are
-    otherwise empty. A null `system` never matches, so two such quantities without a system are empty under
-    `=` and are both kept by `distinct()` and `|`.
+    - Precision is main's. The comparison does not round to `DECIMAL(38,6)`. _Amended (owner, 2026-11-12,
+      decision 153): a UCUM quantity is compared by its canonical form, which is now computed from its
+      `DECIMAL(38,6)` value._
+    - A quantity with a comparator has no System form, so a comparison involving one is empty.
+    - UCUM against non-UCUM is empty. So is a System quantity with a calendar unit against a non-UCUM FHIR
+      quantity.
+    - Two non-UCUM FHIR quantities compare their values where `code` and `system` are identical, and are
+      otherwise empty. A null `system` never matches, so two such quantities without a system are empty under
+      `=` and are both kept by `distinct()` and `|`.
 - **Other complex FHIR types compare as the element struct.** Their nested primitives are still in the
   stored layout: a plain value beside its stored `_x`.
-  - The struct keeps the annotations the engine recognises, because the value determines them. This assumes
-    `trust`, under which a stored annotation agrees with its value, and an annotation step that fills a whole
-    dataset or none of it. Per-row fill (ticket 38), or a mode stricter than `trust`, would require them to be
-    stripped as well.
-  - Another producer's `__` fields are stripped at every depth, by a projection generated from the schema at
-    plan time. In data Pathling wrote there are none, and the projection does nothing.
-  - Nested primitive `id` and `extension` stay in the struct, as on main.
+    - The struct keeps the annotations the engine recognises, because the value determines them. This assumes
+      `trust`, under which a stored annotation agrees with its value, and an annotation step that fills a whole
+      dataset or none of it. Per-row fill (ticket 38), or a mode stricter than `trust`, would require them to be
+      stripped as well.
+    - Another producer's `__` fields are stripped at every depth, by a projection generated from the schema at
+      plan time. In data Pathling wrote there are none, and the projection does nothing.
+    - Nested primitive `id` and `extension` stay in the struct, as on main.
 - **Primitive `id` and `extension` do not take part.** A top-level primitive compares by its System value
   only, whatever the setting of the switch (D14, decision 141). C10b's fhirpath.js semantics are deferred.
 - **A key is computed once per operation.** Deduplication pairs each element with its key, then deduplicates
   on the key, keeping the first element. A cache that lasts across operations is a candidate under
   "Profiling and optimising query performance" in ticket 26.
 - **Deferred to the equality review in ticket 26,** with main's behaviour kept meanwhile:
-  - primitive `id` and `extension`, at the top level and nested;
-  - option C: FHIR quantities without a System form (non-UCUM, with a comparator, or without a system)
-    compared structurally, as complex elements, as the FHIR binding implies and fhirpath.js does;
-  - nested-primitive deviations inside complex types, such as decimal scale and partial dates;
-  - moving the copied fhirpath.js cases from 3.16.4 to 5.1.0.
+    - primitive `id` and `extension`, at the top level and nested;
+    - option C: FHIR quantities without a System form (non-UCUM, with a comparator, or without a system)
+      compared structurally, as complex elements, as the FHIR binding implies and fhirpath.js does;
+    - nested-primitive deviations inside complex types, such as decimal scale and partial dates;
+    - moving the copied fhirpath.js cases from 3.16.4 to 5.1.0.
 
 ## 152. Every engine value is one flat struct: content fields and `__` annotation fields
 
@@ -5057,13 +5064,13 @@ _Decision_:
   ticket 26). A boundary of a range beyond the System.Decimal's range bounds nothing, so the largest
   value it holds is still found, and a range's half-unit is computed from the value's digits exactly. Owner decisions on the questions this raised
   (2026-11-12):
-  - **A search value outside the range matches nothing, under every prefix, `ne` included,** because a
-    comparison with a value that is not available is not made.
-  - **An integer element's search rounds its search value too,** before the integer rule for `eq` and
-    `ne` applies, so `eq1.0000001` finds the integer 1, `eq1.0000005` (1.000001) finds no integer, and
-    an out-of-range value matches nothing.
-  - **A quantity search value is rounded before it is canonicalised,** as written in its own unit, so
-    `eq0.0002|…|mg`, exactly 0.0000002 g, does not find a stored `0.0000002 g`, which is 0 g.
+    - **A search value outside the range matches nothing, under every prefix, `ne` included,** because a
+      comparison with a value that is not available is not made.
+    - **An integer element's search rounds its search value too,** before the integer rule for `eq` and
+      `ne` applies, so `eq1.0000001` finds the integer 1, `eq1.0000005` (1.000001) finds no integer, and
+      an out-of-range value matches nothing.
+    - **A quantity search value is rounded before it is canonicalised,** as written in its own unit, so
+      `eq0.0002|…|mg`, exactly 0.0000002 g, does not find a stored `0.0000002 g`, which is 0 g.
 - **Conversion computes no annotation again (D8).** A converted stored quantity carries the canonical
   fields its schema has, and otherwise none; the accessor computes them where they are read, from the
   System.Decimal value. Because ingest and the engine compute the same function, annotated and
@@ -5080,7 +5087,6 @@ System.Decimal, which holds only multiples of 0.000001, so a range boundary with
 digits, such as the 0.0000005 either side of a six-digit value, is raised to the next such multiple:
 the range keeps the same values, and Spark does not widen the comparison to a scale at which a value
 with 32 integer digits no longer fits.
-
 
 ## 154. Primitive metadata is always on
 
@@ -5129,4 +5135,3 @@ _Decision_:
 - **Reading a table that uses `INT(32, false)` is not covered.** Spark reads such a column as `LongType`,
   where Pathling expects `IntegerType`; what the engine does with it is untested, and belongs with the
   upstream outcome.
-
