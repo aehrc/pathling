@@ -139,9 +139,9 @@ and leaves other sources unaffected.
 Then append to the same dataset through a file-based sink.
 
 **Expect**: the same error, raised before any schema merge is attempted. The
-append must not succeed and leave one table carrying marker fields from both
-layouts, which is what auto-merge would otherwise do for a resource type whose
-columns happen not to conflict.
+append must not succeed and leave one table carrying both the layout column and
+the legacy layout's root `id_versioned`, a mixed table, which is what auto-merge
+would otherwise do for a resource type whose columns happen not to conflict.
 
 ## QS-009 Confirm the module boundary (US8)
 
