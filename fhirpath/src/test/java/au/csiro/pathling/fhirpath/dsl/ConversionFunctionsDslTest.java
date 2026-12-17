@@ -680,23 +680,21 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testEquals("12:00:00", "@T12:00:00.toTime()", "toTime() returns time as-is")
         .testEmpty("'not-a-time'.toTime()", "toTime() returns empty for invalid time string")
         .group("toTime() with a time that does not exist")
-        .testEmpty("'25:61:00'.toTime()", "toTime() returns empty for an hour and minute too big")
+        .testEmpty("'25:61:00'.toTime()", "toTime() returns empty for hour 25 and minute 61")
         .testEmpty("'99:99'.toTime()", "toTime() returns empty for hour and minute out of range")
+        .testEmpty("'24'.toTime()", "toTime() returns empty for hour 24 alone")
         .testEmpty("'24:00'.toTime()", "toTime() returns empty for hour 24")
         .testEmpty("'24:00:00'.toTime()", "toTime() returns empty for hour 24 with seconds")
         .testEmpty("'23:60'.toTime()", "toTime() returns empty for minute 60")
         .testEmpty("'12:30:61'.toTime()", "toTime() returns empty for second 61")
+        .testEmpty("'14:00\\n'.toTime()", "toTime() returns empty for a trailing line terminator")
+        // More than 9 fraction digits gives empty today; #3153 truncates them to microseconds.
         .testEmpty(
             "'14:34:28.1234567890'.toTime()",
             "toTime() returns empty for a fraction of more than 9 digits")
         .testEmpty(
             "invalidTimeString.toTime()",
             "toTime() returns empty for a time that does not exist, from a string element")
-        .testFalse(
-            "'25:61:00'.toTime().exists()", "toTime() gives no item for a time that does not exist")
-        .testFalse(
-            "invalidTimeString.toTime().exists()",
-            "toTime() gives no item for a time that does not exist, from a string element")
         .testTrue(
             "mixedTimeStrings.select($this.toTime()).count() = 1",
             "toTime() excludes a time that does not exist from a plural string element")
@@ -711,10 +709,16 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
             "toTime() converts a fraction of 9 digits")
         .testTrue(
             "'23:59:60'.toTime() = @T23:59:59", "toTime() reads a leap second as the second before")
+        .testTrue(
+            "'23:59:60.5'.toTime() = @T23:59:59.5",
+            "toTime() reads a leap second with a fraction as the second before")
         .testEquals(
             "23:59:60",
             "'23:59:60'.toTime().toString()",
             "toTime() keeps the text of a leap second")
+        .group("toTime() compared with other times")
+        .testTrue("'14:30'.toTime() < @T15:00", "a converted time is before a later time")
+        .testFalse("'15:30'.toTime() < @T15:00", "a converted time is not before an earlier time")
         .group("toTime() with invalid types")
         .testEmpty("42.toTime()", "toTime() returns empty for non-string")
         .group("toTime() with empty values")
@@ -771,13 +775,19 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testFalse(
             "'non-time'.convertsToTime()", "convertsToTime() returns false for non-time string")
         .group("convertsToTime() with a time that does not exist")
-        .testFalse("'25:61:00'.convertsToTime()", "convertsToTime() is false for hour 25")
+        .testFalse(
+            "'25:61:00'.convertsToTime()", "convertsToTime() is false for hour 25 and minute 61")
         .testFalse("'99:99'.convertsToTime()", "convertsToTime() is false for hour and minute 99")
+        .testFalse("'24'.convertsToTime()", "convertsToTime() is false for hour 24 alone")
         .testFalse("'24:00'.convertsToTime()", "convertsToTime() is false for hour 24")
         .testFalse(
             "'24:00:00'.convertsToTime()", "convertsToTime() is false for hour 24 and seconds")
         .testFalse("'23:60'.convertsToTime()", "convertsToTime() is false for minute 60")
         .testFalse("'12:30:61'.convertsToTime()", "convertsToTime() is false for second 61")
+        .testFalse(
+            "'14:00\\n'.convertsToTime()",
+            "convertsToTime() is false for a trailing line terminator")
+        // More than 9 fraction digits is false today; #3153 truncates them to microseconds.
         .testFalse(
             "'14:34:28.1234567890'.convertsToTime()",
             "convertsToTime() is false for a fraction of more than 9 digits")
@@ -795,6 +805,9 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
             "'14:34:28.123456789'.convertsToTime()",
             "convertsToTime() is true for a fraction of 9 digits")
         .testTrue("'23:59:60'.convertsToTime()", "convertsToTime() is true for a leap second")
+        .testTrue(
+            "'23:59:60.5'.convertsToTime()",
+            "convertsToTime() is true for a leap second with a fraction")
         .testTrue("@T12:00:00.convertsToTime()", "convertsToTime() returns true for time")
         .group("convertsToTime() with non-convertible types")
         .testFalse("42.convertsToTime()", "convertsToTime() returns false for integer")
