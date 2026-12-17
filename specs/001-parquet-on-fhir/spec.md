@@ -636,11 +636,13 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
   column is refused under FR-039, and is the legacy layout where it carries that
   marker. Structural markers of the PoF layout MUST NOT classify anything. Every
   refusal is an `UnsupportedLayoutException`.
-- **FR-067**: A sink MUST refuse a batch whose schema has no supported layout
-  column, or has an unsupported version, more than one layout column, or a layout
-  column with the legacy marker, in every save mode and before anything is
-  written, with an `UnsupportedLayoutException`. Sinks have no switch that turns
-  this off. The check on the target (FR-037a) applies to an append or a merge and
+- **FR-067**: A sink that stores the layout (Parquet, Delta and catalog tables)
+  MUST refuse a batch whose schema has no supported layout column, or has an
+  unsupported version, more than one layout column, or a layout column with the
+  legacy marker, in every save mode and before anything is written, with an
+  `UnsupportedLayoutException`. Sinks have no switch that turns this off. A sink
+  that writes FHIR, such as NDJSON, leaves the column out (FR-065) and makes no
+  such check. The check on the target (FR-037a) applies to an append or a merge and
   not to an overwrite, so an overwrite is the way to upgrade a table that lacks
   the column.
 - **FR-041**: Reading a dataset whose files carry differing schemas MUST return

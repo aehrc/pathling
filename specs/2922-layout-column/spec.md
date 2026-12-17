@@ -213,9 +213,10 @@ stored schema check ignores it, and egress leaves it out of the FHIR it emits.
 
 - Before any schema merge, an append or merge into an existing table calls
   `check` on that table, as today; an overwrite does not.
-- Every sink, in every save mode, refuses a batch whose schema has no
-  supported layout column, with `UnsupportedLayoutException`, before anything
-  is written. A batch with an unsupported version, more than one column, or a
+- Every sink that stores the layout (Parquet, Delta and catalog), in every
+  save mode, refuses a batch whose schema has no supported layout column, with
+  `UnsupportedLayoutException`, before anything is written. The NDJSON sink
+  writes FHIR, which leaves the column out, and makes no such check. A batch with an unsupported version, more than one column, or a
   layout column together with `id_versioned` is refused the same way.
 - Sinks have no switch that turns these checks off.
 
