@@ -37,8 +37,9 @@ leap second is read as the second before it (DEV-8).
 7. As a FHIRPath user, I want a leap second to convert to the second before it, so that
    `'23:59:60'.toTime() = @T23:59:59` is true, as it is for a stored time and for the literal
    `@T23:59:60`.
-8. As a FHIRPath user, I want `'23:59:60'.toTime().toString()` to give `'23:59:60'`, so that the text
-   I converted is not rewritten, as DEV-8 keeps the stored text of a stored time.
+8. Withdrawn. It asked for `'23:59:60'.toTime().toString()` to give `'23:59:60'`. A System value is
+   canonical and `toString()` presents it (#3158), so it should give the canonical value; that is
+   #3159, and this spec does not change `toString()`.
 9. As a FHIRPath user, I want `'23:59:60'.convertsToTime()` to be true, so that it agrees with
    `toTime()`.
 10. As a FHIRPath user, I want a partial time with only an hour, such as `'14'`, to convert to a partial
@@ -85,8 +86,9 @@ leap second is read as the second before it (DEV-8).
 - **What `FhirPathTime` already gives.** Hours above 23 are rejected; minutes above 59 and seconds above
   60 fail to parse; second 60 is read as 59 (DEV-8); a fraction is limited to 9 digits by Java's time
   parser. No change to `FhirPathTime` is needed.
-- **The converted value keeps its text.** `toTime()` on a String still returns the String's text as the
-  Time, so `toString()` gives the text converted, including `23:59:60`.
+- **`toString()` is not changed here.** `toTime()` on a String still returns the String's text as the
+  Time, so `toString()` gives the text converted, including `23:59:60`. That is a defect by the ruling
+  of #3158, fixed for every System.Time by #3159, so no test pins it.
 - **Bind once.** The conversion binds the input column once, as it does today, so a traced value fires
   once.
 - **Leap second is a recorded departure.** DEV-8 in the deviations register covers String conversion,
@@ -101,11 +103,11 @@ leap second is read as the second before it (DEV-8).
 - **Seam 1, the highest: the FHIRPath DSL**, in the conversion function DSL tests, for each input as a
   String literal. These expectations were approved by the owner on the issue:
 
-    | Input                                                                                              | `convertsToTime()` | `toTime()`                                              |
-    | -------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------- |
-    | `'25:61:00'`, `'99:99'`, `'24:00'`, `'24:00:00'`, `'23:60'`, `'12:30:61'`, `'14:34:28.1234567890'` | `false`            | empty                                                   |
-    | `'00:00'`, `'14'`, `'23:59:59.999'`, `'14:34:28.123456789'`                                        | `true`             | that time; `= @T…` is true                              |
-    | `'23:59:60'`                                                                                       | `true`             | `= @T23:59:59` is true; `toString()` gives `'23:59:60'` |
+    | Input                                                                                              | `convertsToTime()` | `toTime()`                 |
+    | -------------------------------------------------------------------------------------------------- | ------------------ | -------------------------- |
+    | `'25:61:00'`, `'99:99'`, `'24:00'`, `'24:00:00'`, `'23:60'`, `'12:30:61'`, `'14:34:28.1234567890'` | `false`            | empty                      |
+    | `'00:00'`, `'14'`, `'23:59:59.999'`, `'14:34:28.123456789'`                                        | `true`             | that time; `= @T…` is true |
+    | `'23:59:60'`                                                                                       | `true`             | `= @T23:59:59` is true     |
 
 - **Seam 2: the time boundary functions**, in the time boundary unit tests, for the same inputs, as
   internal tests at the developer's discretion.
@@ -122,7 +124,8 @@ leap second is read as the second before it (DEV-8).
   it; Pathling rejects it; FHIRPath does not mention it. It gets its own `bug` + `conformance` issue
   (research O1).
 - Accepting fractions longer than 9 digits, in Strings or in stored times.
-- Changing how a stored `FHIR.time` is read, or what `toString()` gives for a stored time.
+- Changing how a stored `FHIR.time` is read, or what `toString()` gives for a stored or converted
+  time (#3159).
 - `toDate()`, `toDateTime()` and other conversions, which already check their values.
 
 ## Further Notes

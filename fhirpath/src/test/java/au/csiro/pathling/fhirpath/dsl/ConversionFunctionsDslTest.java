@@ -712,10 +712,6 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
         .testTrue(
             "'23:59:60.5'.toTime() = @T23:59:59.5",
             "toTime() reads a leap second with a fraction as the second before")
-        .testEquals(
-            "23:59:60",
-            "'23:59:60'.toTime().toString()",
-            "toTime() keeps the text of a leap second")
         .group("toTime() compared with other times")
         .testTrue("'14:30'.toTime() < @T15:00", "a converted time is before a later time")
         .testFalse("'15:30'.toTime() < @T15:00", "a converted time is not before an earlier time")
