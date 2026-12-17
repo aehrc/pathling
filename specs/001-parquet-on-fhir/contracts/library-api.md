@@ -66,7 +66,9 @@ support, with more than one layout column, or with a layout column and the
 legacy layout's root `id_versioned`. Every refusal is an
 `UnsupportedLayoutException`. A table written by a pre-release 11.0.0 build has
 no layout column and is refused. Its owner re-imports it, or reads it with the
-per-source opt-out, adds `__pof_v1` as a null boolean and overwrites it.
+per-source opt-out, recomputes its annotations, adds `__pof_v1` as a null
+boolean and writes the result to a new location, or in place where the table is
+a Delta table at a path.
 
 This is the intended improvement, but it is a behaviour change and belongs in
 the release notes. With the opt-out, a source makes no layout check at all, and

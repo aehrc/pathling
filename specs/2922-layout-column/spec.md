@@ -43,8 +43,10 @@ else, and follows the specification strictly:
 
 A user with a table from a pre-release build has two ways forward. They can
 re-import it from source. Or they can read it with layout detection disabled,
-add the column, and overwrite it: a recipe documented in the layout page and
-the release notes. The refusal names both routes.
+recompute its annotations, add the column, and overwrite a new location with
+the result, or the table itself where it is a Delta table at a path: a recipe
+documented in the layout page and the release notes. The refusal names both
+routes.
 
 The column is ordinary everywhere else. Sinks write it, sources read it, the
 stored schema check ignores it, and egress leaves it out of the FHIR it emits.
@@ -123,9 +125,10 @@ stored schema check ignores it, and egress leaves it out of the FHIR it emits.
     column, mixed) and the data read as PoF, with the stored schema check still
     guarding its structure, so that the switch has one meaning.
 27. As a library user with a pre-release table, I want a documented recipe
-    (read with detection disabled, add `__pof_v1` as a null boolean, overwrite)
-    that works in Java, Python and R, so that I can upgrade without
-    re-importing.
+    (read with detection disabled, recompute the annotations, add `__pof_v1` as
+    a null boolean, overwrite a new location, or the table itself where it is a
+    Delta table at a path) that works in Java, Python and R, so that I can
+    upgrade without re-importing.
 28. As a Python user, I want the recipe to work through `layout_detection=False`,
     so that I do not have to drop to Java.
 29. As an R user, I want the recipe to work through `layout_detection = FALSE`,

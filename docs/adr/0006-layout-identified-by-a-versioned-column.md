@@ -63,4 +63,6 @@ is unsupported (amending
   by pre-release builds, carry no layout column. A source refuses them, and a
   sink refuses to write them, so that every table Pathling writes identifies its
   layout. A user with such a table re-imports it, or reads it with layout
-  detection disabled, adds the column and overwrites it.
+  detection disabled, recomputes its annotations, adds the column and writes
+  the result to a new location, or in place where the table is a Delta table at
+  a path.

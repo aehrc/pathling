@@ -179,10 +179,13 @@ public final class LayoutDetector {
    *
    * <p>The remedy is a re-import from source, into a new location or by overwriting the existing
    * one. A table without a layout column, as pre-release builds wrote, can also be read with layout
-   * detection disabled, given the column and overwritten. Data in the previous layout cannot be
-   * converted in place, because any rewrite of its fixed-precision decimals would be lossy where a
-   * re-import is not, so where there is no source the legacy export converts it to NDJSON for
-   * re-import. An overwrite is not refused, since it leaves one layout behind (decision 105).
+   * detection disabled, have its annotations recomputed and be given the column, and the result
+   * written to a new location, or in place where the table is a Delta table at a path: an overwrite
+   * of other tables in place can delete the data before it is read. Data in the previous layout
+   * cannot be converted in place, because any rewrite of its fixed-precision decimals would be
+   * lossy where a re-import is not, so where there is no source the legacy export converts it to
+   * NDJSON for re-import. An overwrite is not refused, since it leaves one layout behind (decision
+   * 105).
    *
    * <p>Where the data mixes the two layouts, a re-import cannot append to or merge into the data,
    * which is refused too (decision 99), so it goes to a new location or overwrites. The message
@@ -208,9 +211,10 @@ public final class LayoutDetector {
                   + "re-import. Data in the earlier layout cannot be converted in place.";
           case NO_LAYOUT_COLUMN ->
               REIMPORT
-                  + ", or read it with layout detection disabled, add "
+                  + ", or read it with layout detection disabled, recompute its annotations, add "
                   + SUPPORTED
-                  + " as a null boolean column and overwrite it, as described at "
+                  + " as a null boolean column and overwrite a new location with the result, or"
+                  + " this one where it is a Delta table at a path, as described at "
                   + UPGRADE_RECIPE
                   + ".";
           case UNSUPPORTED_VERSION -> "Read it with a release that supports that version.";

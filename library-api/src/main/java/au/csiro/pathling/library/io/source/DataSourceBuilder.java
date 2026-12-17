@@ -103,8 +103,10 @@ public record DataSourceBuilder(
    * <p>A source with detection disabled makes no layout check at all, and reads the data as the
    * Parquet on FHIR layout, while the stored schema check still guards its structure (FR-040). It
    * is for data the detector misclassifies, and for tables written by pre-release builds, which
-   * have no layout column: such a table is read with detection disabled, given the column {@code
-   * __pof_v1} as a null boolean, and overwritten.
+   * have no layout column: such a table is read with detection disabled, its annotations are
+   * recomputed, it is given the column {@code __pof_v1} as a null boolean, and the result is
+   * written to a new location, or in place where the table is a Delta table at a path, as the
+   * upgrade recipe on the storage layout page describes.
    *
    * @param layoutDetection false to skip layout detection in the sources the returned builder
    *     creates
