@@ -705,8 +705,11 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
             "'23:59:59.999'.toTime() = @T23:59:59.999",
             "toTime() converts the latest millisecond of the day")
         .testTrue(
-            "'14:34:28.123456789'.toTime() = @T14:34:28.123456789",
-            "toTime() converts a fraction of 9 digits")
+            "'14:34:28.123456789'.toTime() = @T14:34:28.123456",
+            "toTime() converts a fraction of 9 digits, compared to the microsecond")
+        .testFalse(
+            "'14:34:28.123456789'.toTime() = @T14:34:28.123457",
+            "toTime() drops the digits beyond the microsecond rather than rounding")
         .testTrue(
             "'23:59:60'.toTime() = @T23:59:59", "toTime() reads a leap second as the second before")
         .testTrue(

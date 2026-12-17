@@ -75,7 +75,7 @@ both.
     | hour      | 00–23                                    | Time range; **hh** (but see R3 for 24)                              |
     | minute    | 00–59                                    | **mm**; Time range                                                  |
     | second    | 00–59; 60 is read as 59 (R5)             | **ss**; Time range; DEV-8                                           |
-    | fraction  | 1–9 digits (to the nanosecond)           | **fff**; "Implementations can provide support for higher precision" |
+    | fraction  | 1–9 digits, compared to the microsecond  | **fff**; "Implementations can provide support for higher precision" |
     | precision | `hh`, `hh:mm`, `hh:mm:ss`, `hh:mm:ss.f…` | partial times convert                                               |
 
     `'25:61:00'` and `'99:99'` are outside this, so `toTime()` gives empty and `convertsToTime()` false.
@@ -86,6 +86,11 @@ both.
     parser takes at most 9 fraction digits: `LocalTime.parse("14:34:28.123456789")` parses and
     `LocalTime.parse("14:34:28.1234567890")` fails. A String is judged by the same parser, so
     `'14:34:28.1234567890'` gives empty and false, as a stored time with that text does.
+
+    Superseded in part by the owner's ruling on #3153 (2026-12-17): precision is microseconds, the
+    precision of the timestamps that times compare through, and data with more fraction digits is
+    truncated, not rejected. Until #3153 lands, a fraction longer than 9 digits still gives empty and
+    false, and a fraction of 7 to 9 digits converts but compares to the microsecond.
 
 - **Evidence**: JS rejects them by the same ranges, `hourFormat = '(?:[0-1][0-9]|2[0-3])'` and
   `minuteFormat = '[0-5][0-9]'` ([`src/types.js` L18–L19](https://github.com/HL7/fhirpath.js/blob/5.1.0/src/types.js#L18-L19)),

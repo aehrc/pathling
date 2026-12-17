@@ -49,9 +49,12 @@ leap second is read as the second before it (DEV-8).
 12. As a FHIRPath user, I want `'23:59:59.999'` to convert, so that the latest millisecond of the day is
     accepted.
 13. As a FHIRPath user, I want a fraction of up to 9 digits, such as `'14:34:28.123456789'`, to convert,
-    so that nanosecond precision is kept.
+    so that a precise time is accepted. It is compared to the microsecond, the precision of a
+    System.Time (#3153), so `'14:34:28.123456789'.toTime() = @T14:34:28.123456` is true.
 14. As a FHIRPath user, I want a fraction of more than 9 digits, such as `'14:34:28.1234567890'`, to be
-    rejected, so that a String is judged as a stored time with the same text is.
+    rejected, so that a String is judged as a stored time with the same text is. This holds until
+    #3153, under whose ruling such a fraction is truncated to microseconds, for Strings and stored
+    times alike.
 15. As a FHIRPath user, I want `toTime()` and `convertsToTime()` always to agree, so that
     `s.convertsToTime()` is true exactly when `s.toTime()` is not empty.
 16. As a FHIRPath user, I want the empty collection still to give empty for both functions, so that
@@ -85,7 +88,8 @@ leap second is read as the second before it (DEV-8).
   String through the date range parser as well as its pattern.
 - **What `FhirPathTime` already gives.** Hours above 23 are rejected; minutes above 59 and seconds above
   60 fail to parse; second 60 is read as 59 (DEV-8); a fraction is limited to 9 digits by Java's time
-  parser. No change to `FhirPathTime` is needed.
+  parser. No change to `FhirPathTime` is needed. Times compare through `TimestampType` boundaries, so
+  to the microsecond.
 - **`toString()` is not changed here.** `toTime()` on a String still returns the String's text as the
   Time, so `toString()` gives the text converted, including `23:59:60`. That is a defect by the ruling
   of #3158, fixed for every System.Time by #3159, so no test pins it.
@@ -108,6 +112,10 @@ leap second is read as the second before it (DEV-8).
     | `'25:61:00'`, `'99:99'`, `'24:00'`, `'24:00:00'`, `'23:60'`, `'12:30:61'`, `'14:34:28.1234567890'` | `false`            | empty                      |
     | `'00:00'`, `'14'`, `'23:59:59.999'`, `'14:34:28.123456789'`                                        | `true`             | that time; `= @T…` is true |
     | `'23:59:60'`                                                                                       | `true`             | `= @T23:59:59` is true     |
+
+    The 10-digit input gives `false` and empty until #3153 truncates it to microseconds. The 9-digit
+    input is compared with a 6-digit literal, as a Time literal that cannot be represented exactly
+    becomes an error under the same ruling.
 
 - **Seam 2: the time boundary functions**, in the time boundary unit tests, for the same inputs, as
   internal tests at the developer's discretion.
