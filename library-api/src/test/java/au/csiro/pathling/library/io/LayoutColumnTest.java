@@ -189,29 +189,49 @@ class LayoutColumnTest {
     assertEquals(List.of(), events.stream().map(ILoggingEvent::getFormattedMessage).toList());
   }
 
+  static Stream<Arguments> documentRoutes() {
+    return Stream.of("json", "xml")
+        .flatMap(
+            format ->
+                Stream.of(false, true)
+                    .flatMap(
+                        bundle ->
+                            Stream.of(false, true)
+                                .map(schema -> arguments(format, bundle, schema))));
+  }
+
   /**
    * A key named as the layout column in a FHIR document is reported as content the definitions do
-   * not describe, and does not supply the column, which is null.
+   * not describe, and does not supply the column, which is null: from JSON and XML, from resources
+   * and bundles, and with the schema inferred or defined without the column.
    */
-  @ParameterizedTest
-  @ValueSource(strings = {FHIR_JSON, FHIR_XML})
-  void sourceKeyNamedAsTheColumnIsReported(@Nonnull final String mimeType) {
-    final String document =
-        FHIR_JSON.equals(mimeType)
+  @ParameterizedTest(name = "{0} bundle={1} defined={2}")
+  @MethodSource("documentRoutes")
+  void sourceKeyNamedAsTheColumnIsReported(
+      @Nonnull final String format, final boolean bundle, final boolean definedSchema) {
+    final String mimeType = "json".equals(format) ? FHIR_JSON : FHIR_XML;
+    final String resource =
+        "json".equals(format)
             ? "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"__pof_v1\":true}"
             : "<Patient xmlns=\"http://hl7.org/fhir\"><id value=\"p1\"/>"
                 + "<__pof_v1 value=\"true\"/></Patient>";
+    final Dataset<Row> documents = documents(bundle ? bundle(format, resource) : resource);
+    final StructType schema = definedSchema ? defined : null;
 
     final List<ILoggingEvent> events = new ArrayList<>();
     final Dataset<Row> encoded =
         logged(
-            "au.csiro.pathling.io.SchemaCheck",
+            "au.csiro.pathling",
             events,
-            () -> context.encode(documents(document), "Patient", mimeType));
+            () ->
+                bundle
+                    ? context.encodeBundleWithSchema(documents, "Patient", mimeType, schema)
+                    : context.encodeWithSchema(documents, "Patient", mimeType, schema));
 
     assertEquals(
         List.of("Patient: dropped fields not defined by FHIR R4: __pof_v1"),
         events.stream().map(ILoggingEvent::getFormattedMessage).toList());
+    assertEquals(1, encoded.count());
     assertEquals(0, encoded.filter(functions.col(COLUMN).isNotNull()).count());
   }
 
