@@ -10,8 +10,9 @@ the check of a schema against the uber-schema that #2884 adds (FR-006b). There i
 `Map.of` cap of `to_java_schema_map` is removed.
 
 Argument order matches the Python binding: on `pathling_read_parquet`, `pathling_read_delta` and
-`pathling_read_tables`, `schemas` follows the location argument and precedes `layout_detection`,
-as `pathling_read_parquet` already has it. On the other readers `schemas` is the last argument.
+`pathling_read_tables`, `schemas` follows the location argument. On the other readers `schemas` is
+the last argument. _Amended 2026-12-17_: the stored-layout readers' `layout_detection` argument,
+which `schemas` preceded, is removed by #2922, so `schemas` is now their last argument.
 `pathling_read_tables` takes both `schema`, the catalog database to read from, and `schemas`, the
 schema set; its documentation states the difference, so that neither is passed for the other.
 
@@ -20,9 +21,9 @@ schema set; its documentation states the difference, so that neither is passed f
 pathling_read_ndjson(pc, path, extension = "ndjson", file_name_mapper = NULL, schemas = NULL)
 pathling_read_bundles(pc, path, resource_types, mime_type = MimeType$FHIR_JSON, schemas = NULL)
 pathling_read_datasets(pc, resources, schemas = NULL)
-pathling_read_parquet(pc, path, schemas = NULL, layout_detection = TRUE)  # Strings only.
-pathling_read_delta(pc, path, schemas = NULL, layout_detection = TRUE)
-pathling_read_tables(pc, schema = NULL, schemas = NULL, layout_detection = TRUE)
+pathling_read_parquet(pc, path, schemas = NULL)  # Strings only.
+pathling_read_delta(pc, path, schemas = NULL)
+pathling_read_tables(pc, schema = NULL, schemas = NULL)
 pathling_read_bulk(pc, ..., schemas = NULL)
 
 # Schemas from data: a named list of schemas.

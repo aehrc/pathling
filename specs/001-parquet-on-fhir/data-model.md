@@ -105,14 +105,16 @@ Properties that hold for every annotation:
 ### Layout
 
 The encoding convention a stored dataset follows, determined from its schema by
-its layout column, or failing that by structural markers rather than a full comparison. Three outcomes: the new
-layout, a previous layout, or unclassifiable. Only the first is readable; the
-second is rejected with an actionable message; the third is accepted, because
-marker absence is not evidence of a mismatch.
+its layout column and the previous layout's root `id_versioned`, rather than by a
+full comparison. Only the new layout, exactly one supported layout column and no
+`id_versioned`, is readable. Every other outcome is refused with an actionable
+message: the previous layout, no layout column, an unsupported version, more
+than one layout column, and mixed, a layout column together with
+`id_versioned`. Layout detection cannot be disabled (FR-040).
 
 ### Layout column
 
-A root column, `__layout_v<n>`, that names the version of the PoF layout a
+A root column, `__pof_v<n>`, that names the version of the PoF layout a
 dataset follows (decision 132, ADR-0006).
 
 - **Recognised by name and type alone**: a nullable boolean whose every value is

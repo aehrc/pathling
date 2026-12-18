@@ -30,6 +30,7 @@ import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import au.csiro.pathling.encoders.FhirEncoders;
 import au.csiro.pathling.io.source.DataSource;
+import au.csiro.pathling.schema.LayoutFields;
 import au.csiro.pathling.schema.SchemaConfiguration;
 import au.csiro.pathling.schema.annotation.kinds.QuantityCanonicalKind;
 import au.csiro.pathling.search.SearchColumnBuilder;
@@ -168,8 +169,11 @@ class AnnotationLevelsTest {
         .contains("__numeric");
     assertThat(annotated.get("MedicationRequest").schema().simpleString())
         .contains("_event:array<struct<__start:timestamp,__end:timestamp>>");
-    assertThat(read.get("Observation").schema().simpleString()).doesNotContain("__");
-    assertThat(read.get("MedicationRequest").schema().simpleString()).doesNotContain("__");
+    // The layout column is not an annotation, although its name begins as one does.
+    final String column = LayoutFields.LAYOUT_COLUMN.name();
+    assertThat(read.get("Observation").drop(column).schema().simpleString()).doesNotContain("__");
+    assertThat(read.get("MedicationRequest").drop(column).schema().simpleString())
+        .doesNotContain("__");
   }
 
   /**

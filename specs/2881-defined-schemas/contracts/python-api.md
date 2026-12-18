@@ -10,20 +10,19 @@ a schema against the uber-schema that #2884 adds (FR-006b).
 Its docstring states the difference, so that neither is passed for the other.
 
 Argument order: on the three stored-layout readers (`parquet`, `delta` and `tables`), `schemas`
-follows the location argument and precedes `layout_detection`, the order `parquet` already has.
-`delta` and `tables` gain `schemas` in that same position. Neither `schemas` nor
-`layout_detection` has been released (both are newer than v10.0.0), and every existing call site
-passes them by keyword, so no released positional call changes. On the other readers `schemas` is
-the last argument.
+follows the location argument. `schemas` has not been released (it is newer than v10.0.0), so no
+released positional call changes. On the other readers `schemas` is the last argument. _Amended
+2026-12-17_: the stored-layout readers' `layout_detection` argument, which `schemas` preceded, is
+removed by #2922, so `schemas` is now their last argument.
 
 ```python
 # Sources (pathling.datasource.DataSources): new keyword on every reader.
 pc.read.ndjson(path, ..., schemas=None)
 pc.read.bundles(path, resource_types, ..., schemas=None)
 pc.read.datasets(resources, schemas=None)
-pc.read.parquet(path, schemas=None, layout_detection=True)
-pc.read.delta(path, schemas=None, layout_detection=True)
-pc.read.tables(schema=None, schemas=None, layout_detection=True)
+pc.read.parquet(path, schemas=None)
+pc.read.delta(path, schemas=None)
+pc.read.tables(schema=None, schemas=None)
 pc.read.bulk(..., schemas=None)
 
 # Schemas from data.

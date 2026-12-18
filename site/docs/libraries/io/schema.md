@@ -15,8 +15,9 @@ Pathling [data sources](./index.md#reading-fhir-data).
 
 Files written by Pathling conform to the
 [Parquet on FHIR](https://github.com/aehrc/parquet-on-fhir) specification. That
-specification requires only that `resourceType` be present, and states that a
-consuming application must tolerate the absence of any other field.
+specification requires that `resourceType` and the
+[layout column](#the-layout-column) be present, and states that a consuming
+application must tolerate the absence of any other field.
 
 Pathling stores [FHIR R4](https://hl7.org/fhir/R4) resources. Every R4 resource
 type can be stored except `Bundle`, which is treated as a carrier of other
@@ -230,10 +231,11 @@ canonicalise it, as described under
 
 **Stored.** Stored data is checked by the same rule as a defined schema, with or
 without a schema set. A known [annotation](#annotations) stored at another type
-fails, except a numeric annotation at the `DECIMAL(38,6)` of pre-release builds,
-which is read as described under
-[Rounding of the numeric annotation](#rounding-of-the-numeric-annotation). A
-field whose name begins with `__` but that is not a known annotation is ignored.
+fails, except a numeric annotation at the `DECIMAL(38,6)` of pre-release builds
+in data without a layout column, which is read as described under
+[Rounding of the numeric annotation](#rounding-of-the-numeric-annotation). Data
+with the layout column gets no such exception. A field whose name begins with
+`__` but that is not a known annotation is ignored.
 
 A column that the definitions do not describe fails, wherever it came from. This
 includes the columns that other tools add to a table, such as the
@@ -253,9 +255,9 @@ patients = spark.read.format("delta").load("/data/patients").drop("_rescued_data
 data = pc.read.datasets({"Patient": patients})
 ```
 
-Data in the [layout of earlier releases](#data-written-by-earlier-releases) read
-with layout detection disabled is refused by this check, with its general
-message, such as
+Data in the [layout of earlier releases](#data-written-by-earlier-releases)
+passed in with the `datasets` method, without a schema set that names its
+resource type, is refused by this check, with its general message, such as
 `Patient: id_versioned: expected no field (not described by the definitions), found string`,
 rather than the message that names the earlier layout.
 
@@ -670,9 +672,11 @@ A proposal to change the specification is
 [aehrc/parquet-on-fhir#17](https://github.com/aehrc/parquet-on-fhir/issues/17).
 
 Pre-release builds of Pathling stored the numeric annotation as a
-`DECIMAL(38,6)`. Such data is still read: its annotation is widened to a
-`DECIMAL(38,8)` where it is read, so values are computed with the six fractional
-digits it holds, and a value with more than 30 integer digits has no number.
+`DECIMAL(38,6)`. Such data is still accepted from a dataset passed in with the
+`datasets` method while it has no layout column, although a Parquet, Delta or
+managed table source refuses a table without one: its annotation is widened to a `DECIMAL(38,8)` where it is read, so values are
+computed with the six fractional digits it holds, and a value with more than 30
+integer digits has no number.
 Query results over a table that mixes it with data stored as a `DECIMAL(38,8)`
 are not supported. To compute with eight digits, encode the data again, or pass
 it through `annotate` with `recompute_annotations`.
@@ -1141,6 +1145,46 @@ root
  |    |    |    |-- text: string (nullable = true)
 ```
 
+## The layout column
+
+Every table in this layout carries a root column named `__pof_v1`, which says
+that the table follows version 1 of the layout. It is a nullable boolean, and
+every value is null. Pathling adds it to every dataset it produces by ingesting
+FHIR JSON or XML, whatever the schema and the annotation settings, and it is
+written and read like any other column. It is not an annotation, and it is left
+out of the FHIR that Pathling writes as JSON or XML. A FHIR resource that has a
+key of the same name has it reported as content the definitions do not describe.
+
+The column is how Pathling, and any other tool that follows the Parquet on FHIR
+specification, knows which layout a table is in. It is read from the schema
+alone, so it identifies an empty table as well as a full one.
+
+- **Reading** a table is refused, with an `UnsupportedLayoutException`, when it
+  has no layout column, when its layout column is a version that this release
+  does not support (`__pof_v2` or higher), when it has more than one layout
+  column, or when it has a layout column and the `id_versioned` column of the
+  [layout of earlier releases](#data-written-by-earlier-releases). A root field
+  named `__pof_v1` that is not a boolean is not a layout column.
+- **Writing** applies the same refusals to the table that an append or a merge
+  adds to, and not to one that an `overwrite` replaces. In every save mode it
+  also refuses data that has no layout column, such as the result of selecting
+  a few columns from a dataset, so that Pathling never writes a table that
+  other readers would refuse. Writing has no option that turns this off.
+- **Datasets** passed in with the `datasets` method are checked only where the
+  data source has a schema set that names their resource type, because reading
+  them with it adds the layout column to a dataset that lacks it. Such a dataset
+  is refused when it has a layout column of another version, more than one
+  layout column, or a root `id_versioned`. A root `__pof_v1` that is not a
+  boolean is not a layout column: it is kept at its own type, and refused when
+  the data is written. The checks of the Parquet, Delta and managed table
+  sources cannot be disabled.
+
+### Tables written by pre-release builds
+
+Tables written by pre-release builds of Pathling 11.0.0 have no layout column,
+and so are refused. Re-import them from their source with this release. A
+migration for such tables is to come.
+
 ## Data written by earlier releases
 
 Earlier releases of Pathling stored resources in a different layout, which this
@@ -1171,18 +1215,17 @@ carries the resource type and the classification of its schema. It is not
 reported as a fault of the caller's input, because the library cannot tell
 whose data it is: an application that knows can report it as it sees fit.
 
-Data in the earlier layout that bypasses detection, because layout detection
-was disabled for its data source, or because it was supplied as a Spark dataset
-of your own, such as one built with the encoder of earlier releases, is refused
-by the [schema check](#the-schema-check) instead, with an error that names a
-field the definitions do not describe, such as `id_versioned`, rather than the
-earlier layout. Move the data into the current layout, as described below.
+Data in the earlier layout supplied as a Spark dataset of your own, such as one
+built with the encoder of earlier releases, is refused with an
+`UnsupportedLayoutException` when the data source has a
+[schema set](./index.md#defined-schemas) that names its resource type. Without
+one, it bypasses detection, and is refused by the
+[schema check](#the-schema-check) instead, with an error that names a field the
+definitions do not describe, such as `id_versioned`, rather than the earlier
+layout. Move the data into the current layout, as described below.
 
 Data is recognised as being in the earlier layout by the `id_versioned` column
-at the root of its schema. If conforming data is misclassified by this check,
-the check can be disabled for a single data source with its layout detection
-option, as described under [Reading FHIR data](./index.md#layout-detection).
-That option is intended only for conforming data that is misclassified.
+at the root of its schema, when it has no [layout column](#the-layout-column).
 
 ### Migrating data in the earlier layout
 

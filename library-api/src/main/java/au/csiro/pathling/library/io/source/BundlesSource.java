@@ -88,7 +88,6 @@ public class BundlesSource extends FileSource {
         // type, with the schema of the type if the set has one.
         reads(context, schemaSet, mimeType),
         resourceType -> true,
-        false,
         schemaSet);
   }
 

@@ -8,14 +8,16 @@ replaces the published schema documentation at
 ## Conformance
 
 Files conform to the [Parquet on FHIR](https://github.com/aehrc/parquet-on-fhir)
-specification, which requires only that `resourceType` be present and states
-that a consuming application SHALL tolerate the absence of any other field.
+specification, which requires that `resourceType` and the layout column be
+present and states that a consuming application SHALL tolerate the absence of
+any other field.
 
 How Pathling stores each area the specification covers. A row marked **Deviation** departs from the
 specification; every other row is permitted by it:
 
 | Area                                  | What Pathling does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Layout column                         | A root `__pof_v1`, a nullable boolean, which Pathling's ingest adds to every dataset with every value null, so that every table Pathling writes carries it, as the specification requires. Detection identifies the layout by it alone, and refuses a table without one, with a version this release does not support, with more than one, or with one beside the legacy layout's root `id_versioned`. See [The layout column](#the-layout-column).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Decimals                              | Text plus a numeric annotation, `_x.__numeric`, in the decimal's metadata group, where the specification places it, at the specification's `DECIMAL(38,8)`. The text is numerically equal to the source, not in the source's lexical form (decision 68), except where JSON ingest reads it through a double: digits beyond a double's precision are lost, so `0.1234567890123456789` is stored as `0.12345678901234568`, which the guarantee below does not cover, and a decimal beyond a double's range is stored as the next row records. The text is the stored value, which egress writes. The annotation rounds a halfway value away from zero, as the specification does since it adopted that rule (aehrc/parquet-on-fhir#17, #18). The engine's System.Decimal is the annotation's type, so it reads the annotation unchanged (tickets 13 and 41, #2893, ADR-0009).                                                                                                                                                                                                                                                                                                                                       |
 | Decimals beyond the range of a double | **Deviation.** JSON ingest reads a decimal through a double, so a decimal beyond its range is stored as the text `Infinity`, which has no `__numeric`, and one too small for it as `0.0`: `1e400` and `1e-400` are stored as `Infinity` and `0.0`, where the specification requires stored text to comply with the FHIR data types and to keep the value (spec 2884, FR-010a). XML ingest keeps the text, and so does `io`'s read of a JSON file path under a defined schema, which parses a decimal as text (FR-017, R28). A dataset of JSON documents read with a defined schema parses the decimal through a double into a text field, which keeps it as JSON text: `1e400` is stored as `"Infinity"`, quotes included.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Zero with more than 38 integer digits | **Deviation.** A decimal whose value is zero but whose text has more than 38 integer digits, such as `0E+40`, has no `__numeric` and no canonical annotations, following Spark's cast of text to `decimal(38,8)`, which gives null for it. The specification gives it the annotation `0`. Spark fixes this in SPARK-60118, so the deviation ends when a Spark version with that fix is adopted. See [The decimal annotation](#the-decimal-annotation).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -247,14 +249,49 @@ Pathling's sources detect the previous layout and reject it at read time, naming
 the resource type, the detected layout and the remedy. Its sinks do the same for
 the target they write into, before any schema merge is attempted, so a write
 into a dataset written by an earlier release cannot quietly leave one table
-carrying both layouts. The check can be disabled per source for the case where
-the detector misclassifies conforming data. It does not make previous-layout
-data readable: the engine reads only this layout (ADR-0001, FR-046), and makes
-no layout check beyond detection at read time (decision 132). Previous-layout
-data that bypasses detection (a source with detection disabled, a dataset the
-caller supplies, a dataset built with the previous encoder) is refused by the
-stored schema check, which names a field the definitions do not describe, such
-as `id_versioned` (spec 2884, FR-007, R30).
+carrying both layouts. The engine does not make previous-layout data readable:
+it reads only this layout (ADR-0001, FR-046), and makes no layout check beyond
+detection at read time (decision 132). Previous-layout data that bypasses
+detection (a dataset the caller supplies, a dataset built with the previous
+encoder, given to `datasets()` without a schema set that names its type) is
+refused by the stored schema check,
+which names a field the definitions do not describe, such as `id_versioned`
+(spec 2884, FR-007, R30).
+
+### The layout column
+
+Every table of this layout carries a root column `__pof_v1`, a nullable boolean
+whose values are all null (ADR-0006, FR-065). Detection identifies the layout by
+it, and the other fields no longer classify anything (FR-066). The policy is
+strict:
+
+- A source refuses a table with no layout column, a table whose layout column
+  has a version this release does not support, a table with more than one layout
+  column, and a table with a layout column and the legacy layout's root
+  `id_versioned`. Each refusal is an `UnsupportedLayoutException`. The refusal
+  for a missing column names the resource type and `__pof_v1`, gives re-import
+  from source as the remedy, and says that a migration for tables written by
+  pre-release builds is to come.
+- No switch turns those checks off (FR-040). `datasets()` makes no layout
+  check, except under a schema set that names the dataset's type: the
+  projection adds `__pof_v1` where the dataset lacks it, so the dataset is
+  classified first, and any
+  layout but the PoF layout or no layout column is refused (FR-037).
+- A sink applies the same refusals to the table it appends to or merges into,
+  and not to one it overwrites. In every save mode it also refuses a batch
+  without a supported layout column, before anything is written (FR-067). Sinks
+  have no switch.
+- The column is ignored by the stored schema check, and left out of the FHIR
+  that egress emits.
+
+Tables written by pre-release 11.0.0 builds carry no layout column, so a source
+refuses them, and they are re-imported from source. A migration for them is
+[#3161](https://github.com/aehrc/pathling/issues/3161). A stored annotation at
+`DECIMAL(38,6)`, which those builds wrote, is accepted only while the schema has
+no layout column (DEV-11), which only a dataset given to `datasets()` can have,
+and a marked table with one is refused.
+
+### Migration of the previous layout
 
 Migration of data at rest is by re-import. Where the source still exists,
 re-importing it loses nothing. Where it does not, the legacy export (FR-064, the

@@ -25,12 +25,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import au.csiro.pathling.encoders.AnsiTestSupport;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
+import au.csiro.pathling.schema.LayoutFields;
 import jakarta.annotation.Nonnull;
 import java.nio.file.Path;
 import java.util.UUID;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
+import org.apache.spark.sql.functions;
 import org.apache.spark.sql.types.ArrayType;
 import org.apache.spark.sql.types.StructType;
 import org.junit.jupiter.api.AfterAll;
@@ -242,10 +244,15 @@ class CatalogSchemaMergingTest {
       @Nonnull final Dataset<Row> batch,
       @Nonnull final String saveMode,
       @Nonnull final String format) {
+    // Every batch carries the layout column, which a sink requires of the data it writes.
+    final Dataset<Row> marked =
+        batch.withColumn(
+            LayoutFields.LAYOUT_COLUMN.name(),
+            functions.lit(null).cast(LayoutFields.LAYOUT_COLUMN.dataType()));
     context
         .read()
         .datasets()
-        .dataset(RESOURCE_TYPE, batch)
+        .dataset(RESOURCE_TYPE, marked)
         .write()
         .saveMode(saveMode)
         .tables(database, format);

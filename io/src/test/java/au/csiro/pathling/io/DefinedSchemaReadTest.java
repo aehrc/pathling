@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import au.csiro.pathling.schema.LayoutFields;
 import au.csiro.pathling.schema.SchemaConfiguration;
 import au.csiro.pathling.test.JobCountingListener;
 import jakarta.annotation.Nonnull;
@@ -182,7 +183,7 @@ class DefinedSchemaReadTest {
     final Dataset<Row> result =
         read(route, TransformFixtures.fhirReader(), "Patient", PATIENT_JSON, PATIENT_XML, schema);
 
-    assertEquals(schema, result.schema());
+    assertEquals(schema.add(LayoutFields.LAYOUT_COLUMN), result.schema());
     final Row row = result.collectAsList().get(0);
     assertEquals("Patient", row.getAs("resourceType"));
     assertEquals("p1", row.getAs("id"));
@@ -222,8 +223,8 @@ class DefinedSchemaReadTest {
             UNDESCRIBED_XML,
             schema);
 
-    assertEquals(schema, described.schema());
-    assertEquals(schema, undescribed.schema());
+    assertEquals(schema.add(LayoutFields.LAYOUT_COLUMN), described.schema());
+    assertEquals(schema.add(LayoutFields.LAYOUT_COLUMN), undescribed.schema());
     final Row first = described.collectAsList().get(0);
     assertEquals("p1", first.getAs("id"));
     assertEquals("Smith", first.<Row>getList(2).get(0).getAs("family"));
@@ -268,14 +269,14 @@ class DefinedSchemaReadTest {
     assertEquals(
         StructType.fromDDL(
             "resourceType STRING, id STRING, status STRING, effectiveDateTime STRING,"
-                + " valueQuantity STRUCT<value: STRING, unit: STRING>"),
+                + " valueQuantity STRUCT<value: STRING, unit: STRING>, __pof_v1 BOOLEAN"),
         result.schema());
     final Dataset<Row> annotated =
         Annotator.of(TransformFixtures.DEFINITIONS, rangeOnly).annotate("Observation", result);
     assertEquals(
         "struct<resourceType:string,id:string,status:string,effectiveDateTime:string,"
             + "_effectiveDateTime:struct<__start:timestamp,__end:timestamp>,"
-            + "valueQuantity:struct<value:string,unit:string>>",
+            + "valueQuantity:struct<value:string,unit:string>,__pof_v1:boolean>",
         annotated.schema().catalogString());
     final Row row = annotated.collectAsList().get(0);
     assertEquals("2020-01-01", row.getAs("effectiveDateTime"));
@@ -315,7 +316,8 @@ class DefinedSchemaReadTest {
     final Dataset<Row> annotated =
         Annotator.of(TransformFixtures.DEFINITIONS, numericOnly).annotate("Observation", result);
 
-    assertEquals(schema.catalogString(), annotated.schema().catalogString());
+    assertEquals(
+        schema.add(LayoutFields.LAYOUT_COLUMN).catalogString(), annotated.schema().catalogString());
     assertEquals(
         new BigDecimal("1.50000000"),
         annotated.selectExpr("valueQuantity._value.__numeric").first().getDecimal(0));
@@ -347,7 +349,7 @@ class DefinedSchemaReadTest {
             ABSENT_REASON_XML,
             schema);
 
-    assertEquals(schema, result.schema());
+    assertEquals(schema.add(LayoutFields.LAYOUT_COLUMN), result.schema());
     final Row row = result.collectAsList().get(0);
     assertNull(row.getAs("birthDate"));
     final Row extension = row.<Row>getAs("_birthDate").<Row>getList(0).get(0);
@@ -379,7 +381,7 @@ class DefinedSchemaReadTest {
             ABSENT_REASON_XML,
             schema);
 
-    assertEquals(schema, result.schema());
+    assertEquals(schema.add(LayoutFields.LAYOUT_COLUMN), result.schema());
     final Row row = result.collectAsList().get(0);
     assertEquals("p3", row.getAs("id"));
     assertNull(row.getAs("birthDate"));

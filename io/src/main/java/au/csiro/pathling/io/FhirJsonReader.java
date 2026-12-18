@@ -221,7 +221,7 @@ public final class FhirJsonReader implements FhirFormatReader {
             resource,
             CaseSensitiveInference.infer(
                 spark, isolated -> inferring(isolated).json(path).schema()));
-    return transformer.toLayout(resourceType, parsed(spark, inferred, path));
+    return FhirReader.marked(transformer.toLayout(resourceType, parsed(spark, inferred, path)));
   }
 
   /**
@@ -269,10 +269,15 @@ public final class FhirJsonReader implements FhirFormatReader {
                     inferring(isolated)
                         .json(CaseSensitiveInference.documentsIn(isolated, documents))
                         .schema()));
-    return transformer.toLayout(
-        resourceType,
-        wellFormed(
-            session.read().options(PARSE_OPTIONS).schema(withCorrupt(inferred)).json(documents)));
+    return FhirReader.marked(
+        transformer.toLayout(
+            resourceType,
+            wellFormed(
+                session
+                    .read()
+                    .options(PARSE_OPTIONS)
+                    .schema(withCorrupt(inferred))
+                    .json(documents))));
   }
 
   /**
@@ -356,7 +361,7 @@ public final class FhirJsonReader implements FhirFormatReader {
                                     .select(BundleResource.DOCUMENT_COLUMN)
                                     .as(Encoders.STRING())))
                         .schema()));
-    return stored(resourceType, resources, observed, transformer);
+    return FhirReader.marked(stored(resourceType, resources, observed, transformer));
   }
 
   /**
