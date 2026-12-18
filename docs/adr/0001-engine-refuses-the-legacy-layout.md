@@ -44,7 +44,10 @@ library API carries no legacy-layout surface.
   the layout before reading, so data that bypasses detection is refused with an
   error naming a field the definitions do not describe. _Amended 2026-12-17_:
   the per-source opt-out is removed, so only data given as a dataset bypasses
-  detection.
+  detection. _Amended 2026-12-18_: a dataset of a type the source's schema set
+  names is classified before it is projected, and refused with
+  `UnsupportedLayoutException`, so only a dataset given without such a schema
+  set bypasses detection.
 - The before-and-after oracle the legacy-layout test arm provided is gone.
   Expected values are literals or come from the conformance suites.
 - The server's existing startup migration (additive schema drift against the

@@ -334,7 +334,9 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
 - **Legacy-layout data that bypasses layout detection** fails the check with its generic message rather
   than the legacy-layout message. This stands: #2922 identifies the layout by a layout column rather than
   a marker. _Amended 2026-12-17_: #2922 also removed the per-source opt-out (001 FR-040), so only a
-  dataset given to `datasets()` bypasses detection.
+  dataset given to `datasets()` bypasses detection. _Amended 2026-12-18_: and only where no schema set
+  names its type; under one that does, it is classified and refused with `UnsupportedLayoutException`
+  (001 FR-037).
 - **Arrays of nulls only.** A field that is `[null]` in every row of a batch is left out by inference, and
   its nulls would be dropped anyway (FR-013). With primitive metadata stored, a metadata array holding
   content rebuilds an item with no value for each group with an id or extensions (FR-014).

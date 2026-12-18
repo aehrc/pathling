@@ -39,10 +39,12 @@ import org.apache.spark.sql.types.StructType;
  * (FR-037). Detection cannot be disabled, so a stored table is read only when it carries the layout
  * column {@code __pof_v1} (FR-040).
  *
- * <p>Data in the earlier layout given to {@link #datasets()}, which classifies nothing, is refused
- * by the stored schema check with a {@link au.csiro.pathling.io.NonConformantSchemaException}. Such
- * data is migrated by re-importing it from its source or, where there is none, by converting it to
- * NDJSON with the legacy export, the separate {@code au.csiro.pathling:legacy-export} artifact, and
+ * <p>Data in the earlier layout given to {@link #datasets()} is refused with an {@link
+ * UnsupportedLayoutException} where the schema set names its type, since such a dataset is
+ * classified before it is projected. Otherwise nothing classifies it, and the stored schema check
+ * refuses it with a {@link au.csiro.pathling.io.NonConformantSchemaException}. Such data is
+ * migrated by re-importing it from its source or, where there is none, by converting it to NDJSON
+ * with the legacy export, the separate {@code au.csiro.pathling:legacy-export} artifact, and
  * reading that with {@link #ndjson(String)}.
  *
  * <p>Every argument to the methods of this builder must be non-null. A null argument is rejected

@@ -1172,10 +1172,12 @@ alone, so it identifies an empty table as well as a full one.
   other readers would refuse. Writing has no option that turns this off.
 - **Datasets** passed in with the `datasets` method are checked only where the
   data source has a schema set that names their resource type, because reading
-  them with it adds the layout column. Such a dataset is refused when it has a
-  layout column of another version, more than one layout column, or a root
-  `id_versioned`; one with no layout column is given the column. The checks of
-  the Parquet, Delta and managed table sources cannot be disabled.
+  them with it adds the layout column to a dataset that lacks it. Such a dataset
+  is refused when it has a layout column of another version, more than one
+  layout column, or a root `id_versioned`. A root `__pof_v1` that is not a
+  boolean is not a layout column: it is kept at its own type, and refused when
+  the data is written. The checks of the Parquet, Delta and managed table
+  sources cannot be disabled.
 
 ### Tables written by pre-release builds
 
@@ -1214,10 +1216,13 @@ reported as a fault of the caller's input, because the library cannot tell
 whose data it is: an application that knows can report it as it sees fit.
 
 Data in the earlier layout supplied as a Spark dataset of your own, such as one
-built with the encoder of earlier releases, bypasses detection, and is refused by
-the [schema check](#the-schema-check) instead, with an error that names a
-field the definitions do not describe, such as `id_versioned`, rather than the
-earlier layout. Move the data into the current layout, as described below.
+built with the encoder of earlier releases, is refused with an
+`UnsupportedLayoutException` when the data source has a
+[schema set](./index.md#defined-schemas) that names its resource type. Without
+one, it bypasses detection, and is refused by the
+[schema check](#the-schema-check) instead, with an error that names a field the
+definitions do not describe, such as `id_versioned`, rather than the earlier
+layout. Move the data into the current layout, as described below.
 
 Data is recognised as being in the earlier layout by the `id_versioned` column
 at the root of its schema, when it has no [layout column](#the-layout-column).

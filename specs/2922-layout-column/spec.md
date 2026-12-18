@@ -213,7 +213,10 @@ stored schema check ignores it, and egress leaves it out of the FHIR it emits.
   set names (_amended 2026-12-18_): such a dataset is classified before it is
   projected, and refused with `UnsupportedLayoutException` for an unsupported
   version, more than one layout column, the legacy layout or mixed. A dataset
-  with no layout column is accepted and given `__pof_v1` by the projection.
+  without a root `__pof_v1` is accepted and given it by the projection. A root
+  `__pof_v1` that is not a boolean is not a layout column, so the dataset
+  classifies as having none: the projection keeps the column at its own type,
+  and the sink refuses it when the data is written.
 
 ### Sinks
 
@@ -277,8 +280,8 @@ the column is added or in what order the checks run.
       overwrite. An unmarked batch is refused in every mode.
     - `datasets()` under a schema set: a dataset with `__pof_v2`, two layout
       columns, the legacy root `id_versioned`, or `__pof_v1` with
-      `id_versioned` is refused; an unmarked dataset is given `__pof_v1`, and
-      one with `__pof_v1` keeps it. Without a schema set, `__pof_v2` is kept.
+      `id_versioned` is refused; a dataset without `__pof_v1` is given it, and
+      one with a boolean `__pof_v1` keeps it. Without a schema set, `__pof_v2` is kept.
     - DEV-11: a `DECIMAL(38,6)` annotation is accepted in a dataset without a
       layout column, a source refuses a table without one for its lack of the
       column, and the annotation is refused with a layout column.

@@ -253,7 +253,8 @@ carrying both layouts. The engine does not make previous-layout data readable:
 it reads only this layout (ADR-0001, FR-046), and makes no layout check beyond
 detection at read time (decision 132). Previous-layout data that bypasses
 detection (a dataset the caller supplies, a dataset built with the previous
-encoder) is refused by the stored schema check,
+encoder, given to `datasets()` without a schema set that names its type) is
+refused by the stored schema check,
 which names a field the definitions do not describe, such as `id_versioned`
 (spec 2884, FR-007, R30).
 
@@ -273,7 +274,8 @@ strict:
   pre-release builds is to come.
 - No switch turns those checks off (FR-040). `datasets()` makes no layout
   check, except under a schema set that names the dataset's type: the
-  projection adds `__pof_v1`, so the dataset is classified first, and any
+  projection adds `__pof_v1` where the dataset lacks it, so the dataset is
+  classified first, and any
   layout but the PoF layout or no layout column is refused (FR-037).
 - A sink applies the same refusals to the table it appends to or merges into,
   and not to one it overwrites. In every save mode it also refuses a batch

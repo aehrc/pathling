@@ -603,7 +603,8 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
   remedy. _Amended by spec 2922, 2026-12-18_: `datasets()` given a schema set
   MUST classify each dataset of a type the set names before projecting it onto
   the set's schema, and refuse every layout but the PoF layout and no layout
-  column, since the projection adds the supported layout column. Without a
+  column, since the projection adds the supported layout column where the
+  dataset lacks it. Without a
   schema set, or for a type the set does not name, it classifies nothing.
 - **FR-037a**: File-based sinks MUST determine the layout of the target they
   append or merge into and refuse what FR-037 refuses before any schema merge, with

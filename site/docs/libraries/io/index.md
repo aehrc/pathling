@@ -355,16 +355,17 @@ FHIR definitions as it is added, as described under
 [The schema check](./schema.md#the-schema-check). A dataset in the
 [layout of earlier releases](./schema.md#data-written-by-earlier-releases) is
 refused by that check, with an error that names a field the definitions do not
-describe.
+describe, unless it is refused first as described below.
 
 Their layout is not classified, so they need not carry the
 [layout column](./schema.md#the-layout-column), unless the data source is given
 a [schema set](#defined-schemas) that names their resource type. Reading a
-dataset with that schema gives it the layout column, so its layout is classified
-first: a dataset with a layout column of a version this release does not
-support, with more than one layout column, or with the `id_versioned` column of
-the earlier layout is refused with an `UnsupportedLayoutException`, and a
-dataset without a layout column is given one.
+dataset with that schema adds the layout column `__pof_v1` to a dataset that
+lacks it, so its layout is classified first: a dataset with a layout column of a
+version this release does not support, with more than one layout column, or
+with the `id_versioned` column of the earlier layout is refused with an
+`UnsupportedLayoutException`. A root `__pof_v1` column that is not a boolean is
+not a layout column: it is kept at its own type, and the write refuses it.
 
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>

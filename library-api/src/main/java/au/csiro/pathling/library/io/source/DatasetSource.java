@@ -37,13 +37,15 @@ import org.apache.spark.sql.Row;
  * A class for making FHIR data with Spark datasets available for query.
  *
  * <p>The datasets are expected in the Parquet on FHIR layout. Each schema is checked against the
- * definitions as the dataset is added with {@link #dataset(String, Dataset)}. A dataset in the
+ * definitions as the dataset is added with {@link #dataset(String, Dataset)}, so a dataset in the
  * layout written by earlier releases, such as one built with the encoder of those releases, is
  * refused there with a {@link au.csiro.pathling.io.NonConformantSchemaException}.
  *
- * <p>Where the schema set names a dataset's type, its layout is classified first, and any layout
- * but the Parquet on FHIR layout or no layout column is refused, since the projection would label
- * it as the supported layout.
+ * <p>Where the schema set names a dataset's type, its layout is classified first, because the
+ * projection adds the layout column {@code __pof_v1} to a dataset that lacks it. Any layout but the
+ * Parquet on FHIR layout or no layout column is refused with an {@link UnsupportedLayoutException},
+ * the earlier layout included. A root {@code __pof_v1} that is not a boolean is not a layout
+ * column: the projection keeps it at its own type, and a sink refuses it when the data is written.
  *
  * @author John Grimes
  * @author Piotr Szul

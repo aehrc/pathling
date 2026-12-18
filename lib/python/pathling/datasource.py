@@ -244,12 +244,13 @@ class DataSources(SparkConversionsMixin):
         The data frames are expected in the Parquet on FHIR layout. The schema of each is checked
         against the definitions, so a data frame in the layout written by earlier releases of
         Pathling is refused with a ``pyspark.errors.IllegalArgumentException``, raised from the
-        Java ``NonConformantSchemaException``, that names the field that does not comply. The
-        layout of a data frame is classified only where ``schemas`` names its resource type,
-        because reading it with that schema gives it the layout column ``__pof_v1``: a data frame
-        with a layout column of another version, more than one layout column, or the root
-        ``id_versioned`` of the earlier layout is then refused with the Java
-        ``UnsupportedLayoutException``, and one without a layout column is given the column.
+        Java ``NonConformantSchemaException``, that names the field that does not comply. Where
+        ``schemas`` names the resource type, the layout of a data frame is classified first,
+        because reading it with that schema adds the layout column ``__pof_v1`` to a data frame
+        that lacks it: one with a layout column of another version, more than one layout column,
+        or the root ``id_versioned`` of the earlier layout is refused with the Java
+        ``UnsupportedLayoutException``. A root ``__pof_v1`` that is not a boolean is not a layout
+        column: it is kept at its own type, and refused when the data is written.
 
         :param resources: A dictionary of Spark DataFrames, where the keys are resource type codes
                and the values are the data frames containing the resource data.
