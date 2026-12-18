@@ -32,6 +32,7 @@ import au.csiro.pathling.io.NonConformantSchemaException;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
 import au.csiro.pathling.library.io.source.DatasetSource;
+import au.csiro.pathling.library.io.source.LayoutDetector;
 import au.csiro.pathling.library.io.source.QueryableDataSource;
 import au.csiro.pathling.library.io.source.StorageLayout;
 import au.csiro.pathling.library.io.source.UnsupportedLayoutException;
@@ -257,6 +258,71 @@ class LayoutColumnTest {
     assertEquals(COLUMN, reread[reread.length - 1]);
   }
 
+  static Stream<Arguments> datasetsInAnotherLayout() {
+    return Stream.of(
+        arguments("CAST(NULL AS BOOLEAN) AS __pof_v2", StorageLayout.UNSUPPORTED_VERSION),
+        arguments(
+            "CAST(NULL AS BOOLEAN) AS __pof_v1, CAST(NULL AS BOOLEAN) AS __pof_v2",
+            StorageLayout.MULTIPLE_LAYOUT_COLUMNS),
+        arguments("'Patient/u1/_history/1' AS id_versioned", StorageLayout.PREVIOUS),
+        arguments(
+            "'Patient/u1/_history/1' AS id_versioned, CAST(NULL AS BOOLEAN) AS __pof_v1",
+            StorageLayout.MIXED));
+  }
+
+  /**
+   * A dataset of a type the schema set names is classified before it is projected, so one in
+   * another layout is refused rather than labelled by the projection as the supported layout
+   * (FR-037).
+   */
+  @ParameterizedTest(name = "{1}")
+  @MethodSource("datasetsInAnotherLayout")
+  void datasetInAnotherLayoutIsRefusedUnderASchemaSet(
+      @Nonnull final String columns, @Nonnull final StorageLayout layout) {
+    final Dataset<Row> patients = patientWith(columns);
+    final DatasetSource source = context.read().withSchemas(patientSchemaSet()).datasets();
+
+    final UnsupportedLayoutException error =
+        assertThrows(UnsupportedLayoutException.class, () -> source.dataset("Patient", patients));
+
+    assertSame(layout, error.getDetection().getLayout(), error::getMessage);
+    assertEquals("Patient", error.getResourceType());
+  }
+
+  /**
+   * Under a schema set, a dataset with no layout column is given the column by the projection, and
+   * one with the supported column keeps it.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"'male' AS gender", "CAST(NULL AS BOOLEAN) AS __pof_v1"})
+  void unmarkedOrMarkedDatasetIsProjectedUnderASchemaSet(@Nonnull final String columns) {
+    final Dataset<Row> projected =
+        context
+            .read()
+            .withSchemas(patientSchemaSet())
+            .datasets()
+            .dataset("Patient", patientWith(columns))
+            .read("Patient");
+
+    assertEquals(1, List.of(projected.columns()).stream().filter(COLUMN::equals).count());
+    assertEquals(
+        StorageLayout.PARQUET_ON_FHIR, LayoutDetector.detect(projected.schema()).getLayout());
+  }
+
+  /**
+   * Without a schema set, a dataset is not classified, so a later version's layout column is kept
+   * as it is, for the sink to refuse.
+   */
+  @Test
+  void datasetIsNotClassifiedWithoutASchemaSet() {
+    final Dataset<Row> patients = patientWith("CAST(NULL AS BOOLEAN) AS __pof_v2");
+
+    final Dataset<Row> read =
+        context.read().datasets().dataset("Patient", patients).read("Patient");
+
+    assertTrue(List.of(read.columns()).contains("__pof_v2"));
+  }
+
   /**
    * A numeric annotation at the type pre-release builds stored it at is accepted in a schema
    * without a layout column, which only a dataset can give, since a source refuses a table without
@@ -294,6 +360,18 @@ class LayoutColumnTest {
         expected,
         assertThrows(NonConformantSchemaException.class, () -> markedSource.read("Observation"))
             .getMessage());
+  }
+
+  /** Returns one Patient with the given SQL columns beside its resource type and id. */
+  @Nonnull
+  private static Dataset<Row> patientWith(@Nonnull final String columns) {
+    return spark.sql("SELECT 'Patient' AS resourceType, 'u1' AS id, " + columns);
+  }
+
+  /** Returns a schema set naming Patient with the schema of an ingested Patient. */
+  @Nonnull
+  private static Map<String, StructType> patientSchemaSet() {
+    return Map.of("Patient", context.encode(documents(PATIENT_JSON), "Patient").schema());
   }
 
   @Nonnull

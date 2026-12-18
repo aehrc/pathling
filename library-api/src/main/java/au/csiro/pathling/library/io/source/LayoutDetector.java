@@ -145,6 +145,23 @@ public final class LayoutDetector {
   }
 
   /**
+   * Classifies the schema of a dataset about to be projected onto a schema set's schema, which
+   * gives it the supported layout column, and refuses any layout but that one or no layout column.
+   *
+   * @param resourceType the resource type of the data, for the message
+   * @param schema the schema of the data
+   * @throws UnsupportedLayoutException if the schema is in another layout
+   */
+  public static void checkProjected(
+      @Nonnull final String resourceType, @Nonnull final StructType schema) {
+    final LayoutDetection detection = detect(schema);
+    if (!detection.isSupported() && detection.getLayout() != StorageLayout.NO_LAYOUT_COLUMN) {
+      throw new UnsupportedLayoutException(
+          message(resourceType, schema, detection), resourceType, detection);
+    }
+  }
+
+  /**
    * Classifies the schema of data a sink is about to write and refuses it if its layout is not
    * accepted, so that every table Pathling writes identifies its layout (FR-067).
    *

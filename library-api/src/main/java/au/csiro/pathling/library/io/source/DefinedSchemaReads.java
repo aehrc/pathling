@@ -88,6 +88,16 @@ final class DefinedSchemaReads {
   }
 
   /**
+   * Says whether the set gives a resource type a schema, so that its data is projected onto it.
+   *
+   * @param resourceType the resource type
+   * @return true if the set names the type
+   */
+  boolean names(@Nonnull final String resourceType) {
+    return schemaSet.schema(resourceType).isPresent();
+  }
+
+  /**
    * Presents the stored data of a resource type under the schema the set gives it, annotated as the
    * configuration says, or returns it unchanged if the set does not name the type.
    *

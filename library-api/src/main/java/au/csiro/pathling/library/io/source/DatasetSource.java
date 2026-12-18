@@ -36,11 +36,14 @@ import org.apache.spark.sql.Row;
 /**
  * A class for making FHIR data with Spark datasets available for query.
  *
- * <p>The datasets are expected in the Parquet on FHIR layout. Their layout is not classified, but
- * each schema is checked against the definitions as the dataset is added with {@link
- * #dataset(String, Dataset)}. A dataset in the layout written by earlier releases, such as one
- * built with the encoder of those releases, is refused there with a {@link
- * au.csiro.pathling.io.NonConformantSchemaException}.
+ * <p>The datasets are expected in the Parquet on FHIR layout. Each schema is checked against the
+ * definitions as the dataset is added with {@link #dataset(String, Dataset)}. A dataset in the
+ * layout written by earlier releases, such as one built with the encoder of those releases, is
+ * refused there with a {@link au.csiro.pathling.io.NonConformantSchemaException}.
+ *
+ * <p>Where the schema set names a dataset's type, its layout is classified first, and any layout
+ * but the Parquet on FHIR layout or no layout column is refused, since the projection would label
+ * it as the supported layout.
  *
  * @author John Grimes
  * @author Piotr Szul
@@ -92,13 +95,15 @@ public class DatasetSource extends AbstractSource {
 
   /**
    * Add a dataset to this source. A dataset of a resource type the source's schema set names is
-   * projected onto the set's schema as it is added.
+   * classified by its layout and projected onto the set's schema as it is added.
    *
    * @param resourceType the resource code
    * @param dataset the dataset
    * @return this data source, for chaining
    * @throws IllegalArgumentException if the resource type is {@code Bundle} or is not a resource
    *     type
+   * @throws UnsupportedLayoutException if the schema set names the type and the dataset is in a
+   *     layout other than the Parquet on FHIR layout, without being merely unmarked
    * @throws au.csiro.pathling.io.NonConformantSchemaException if the dataset's schema does not
    *     comply with the layout, which includes a field whose name differs only in case from an
    *     element's
@@ -107,6 +112,10 @@ public class DatasetSource extends AbstractSource {
       @Nullable final String resourceType, @Nullable final Dataset<Row> dataset) {
     requireNonNull(resourceType);
     requireNonNull(dataset);
+    // The layout is classified before the schema is checked, as a stored source does.
+    if (reads.names(resourceType)) {
+      LayoutDetector.checkProjected(resourceType, dataset.schema());
+    }
     checkStoredSchema(resourceType, dataset.schema());
     resourceMap.put(resourceType, reads.project(dataset, resourceType));
     return this;
