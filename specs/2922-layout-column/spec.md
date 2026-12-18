@@ -116,7 +116,11 @@ stored schema check ignores it, and egress leaves it out of the FHIR it emits.
     so that I catch one type.
 24. As a library user passing in-memory datasets through `datasets()`, I want
     them queryable without a layout check, so that data I build in memory is
-    not refused for not being a stored table.
+    not refused for not being a stored table. _Amended 2026-12-18_: where a
+    schema set names the dataset's type, I want it classified before it is
+    projected, and refused in any layout but the PoF layout or no layout
+    column, so that the projection never labels another layout as
+    `__pof_v1`.
 25. As a library user, I want every source of stored data to make every layout
     check, with no option that skips them, so that a table Pathling reads always
     identifies its layout as the specification requires.
@@ -205,7 +209,11 @@ stored schema check ignores it, and egress leaves it out of the FHIR it emits.
   `withLayoutDetection`, the sources no detection-flag constructors, and the
   Python and R readers no `layout_detection` argument. A source given a schema
   set classifies each table before projecting it.
-- `datasets()` makes no layout check, as today.
+- `datasets()` makes no layout check, as today, except for a type its schema
+  set names (_amended 2026-12-18_): such a dataset is classified before it is
+  projected, and refused with `UnsupportedLayoutException` for an unsupported
+  version, more than one layout column, the legacy layout or mixed. A dataset
+  with no layout column is accepted and given `__pof_v1` by the projection.
 
 ### Sinks
 
@@ -267,6 +275,10 @@ the column is added or in what order the checks run.
     - Sinks, for each of Parquet, Delta and catalog and each save mode: an
       unmarked target is refused for append and merge and accepted for
       overwrite. An unmarked batch is refused in every mode.
+    - `datasets()` under a schema set: a dataset with `__pof_v2`, two layout
+      columns, the legacy root `id_versioned`, or `__pof_v1` with
+      `id_versioned` is refused; an unmarked dataset is given `__pof_v1`, and
+      one with `__pof_v1` keeps it. Without a schema set, `__pof_v2` is kept.
     - DEV-11: a `DECIMAL(38,6)` annotation is accepted in a dataset without a
       layout column, a source refuses a table without one for its lack of the
       column, and the annotation is refused with a layout column.
@@ -293,7 +305,7 @@ the column is added or in what order the checks run.
 - Any migration of tables written by pre-release builds, which is #3161, "Migrate tables written by pre-release 11.0.0 builds (no layout column) to the 11.0.0 layout".
 - Any option that disables layout detection on a source.
 - A switch on sinks that turns off the target or batch check.
-- Any layout check on `datasets()`.
+- Any layout check on `datasets()` for a type that no schema set names.
 - Layout versions above 1, and any change to the layout itself.
 - The server, which reaches this only through `library-runtime`.
 - Reading the legacy layout, which is still refused (ADR-0001).

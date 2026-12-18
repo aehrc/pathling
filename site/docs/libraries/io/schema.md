@@ -256,8 +256,8 @@ data = pc.read.datasets({"Patient": patients})
 ```
 
 Data in the [layout of earlier releases](#data-written-by-earlier-releases)
-passed in with the `datasets` method, which detects no layout, is refused by
-this check, with its general message, such as
+passed in with the `datasets` method, without a schema set that names its
+resource type, is refused by this check, with its general message, such as
 `Patient: id_versioned: expected no field (not described by the definitions), found string`,
 rather than the message that names the earlier layout.
 
@@ -1170,8 +1170,12 @@ alone, so it identifies an empty table as well as a full one.
   also refuses data that has no layout column, such as the result of selecting
   a few columns from a dataset, so that Pathling never writes a table that
   other readers would refuse. Writing has no option that turns this off.
-- **Datasets** passed in with the `datasets` method are never checked. The
-  checks of the Parquet, Delta and managed table sources cannot be disabled.
+- **Datasets** passed in with the `datasets` method are checked only where the
+  data source has a schema set that names their resource type, because reading
+  them with it adds the layout column. Such a dataset is refused when it has a
+  layout column of another version, more than one layout column, or a root
+  `id_versioned`; one with no layout column is given the column. The checks of
+  the Parquet, Delta and managed table sources cannot be disabled.
 
 ### Tables written by pre-release builds
 

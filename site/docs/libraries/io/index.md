@@ -350,13 +350,21 @@ using the `datasets` method. This method returns an object that can be populated
 with pairs of resource type and dataset, using the `dataset` method.
 
 The datasets are expected in the layout described in
-[Storage layout](./schema.md). Their layout is not classified, so they need not
-carry the [layout column](./schema.md#the-layout-column), but the schema
-of each dataset is checked against the FHIR definitions as it is added, as
-described under [The schema check](./schema.md#the-schema-check). A dataset in
-the [layout of earlier releases](./schema.md#data-written-by-earlier-releases)
-is refused by that check, with an error that names a field the definitions do
-not describe.
+[Storage layout](./schema.md). The schema of each dataset is checked against the
+FHIR definitions as it is added, as described under
+[The schema check](./schema.md#the-schema-check). A dataset in the
+[layout of earlier releases](./schema.md#data-written-by-earlier-releases) is
+refused by that check, with an error that names a field the definitions do not
+describe.
+
+Their layout is not classified, so they need not carry the
+[layout column](./schema.md#the-layout-column), unless the data source is given
+a [schema set](#defined-schemas) that names their resource type. Reading a
+dataset with that schema gives it the layout column, so its layout is classified
+first: a dataset with a layout column of a version this release does not
+support, with more than one layout column, or with the `id_versioned` column of
+the earlier layout is refused with an `UnsupportedLayoutException`, and a
+dataset without a layout column is given one.
 
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>

@@ -272,7 +272,9 @@ strict:
   from source as the remedy, and says that a migration for tables written by
   pre-release builds is to come.
 - No switch turns those checks off (FR-040). `datasets()` makes no layout
-  check.
+  check, except under a schema set that names the dataset's type: the
+  projection adds `__pof_v1`, so the dataset is classified first, and any
+  layout but the PoF layout or no layout column is refused (FR-037).
 - A sink applies the same refusals to the table it appends to or merges into,
   and not to one it overwrites. In every save mode it also refuses a batch
   without a supported layout column, before anything is written (FR-067). Sinks

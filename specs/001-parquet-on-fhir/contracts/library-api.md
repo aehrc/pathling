@@ -70,7 +70,10 @@ detection cannot be disabled: no source offers an option that skips it
 (FR-040).
 
 This is the intended improvement, but it is a behaviour change and belongs in
-the release notes. `datasets()` makes no layout check.
+the release notes. `datasets()` makes no layout check, except under a schema
+set that names the dataset's type, which classifies the dataset before
+projecting it and refuses any layout but the PoF layout or no layout column
+(FR-037).
 
 ### Writing into a dataset written by an earlier release now fails
 

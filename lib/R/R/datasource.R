@@ -157,9 +157,13 @@ pathling_read_bundles <- function(pc, path, resource_types, mime_type = MimeType
 #' Creates an immutable, ad-hoc data source from a named list of Spark datasets indexed with
 #' resource type codes.
 #'
-#' The datasets are expected in the Parquet on FHIR layout. Their layout is not classified, but the
-#' schema of each is checked against the definitions, so a dataset in the layout written by earlier
-#' releases of Pathling is refused with an error naming the field that does not comply.
+#' The datasets are expected in the Parquet on FHIR layout. The schema of each is checked against
+#' the definitions, so a dataset in the layout written by earlier releases of Pathling is refused
+#' with an error naming the field that does not comply. The layout of a dataset is classified only
+#' where \code{schemas} names its resource type, because reading it with that schema gives it the
+#' layout column \code{__pof_v1}: a dataset with a layout column of another version, more than one
+#' layout column, or the root \code{id_versioned} of the earlier layout is then refused, and one
+#' without a layout column is given the column.
 #'
 #' @param pc The PathlingContext object.
 #' @param resources A name list of Spark datasets, where the keys are resource type codes
