@@ -153,14 +153,16 @@ layout's types.
 **Example:** in a schema without a layout column, a stored `__numeric`
 annotation of type `DECIMAL(38,6)`, where the layout gives `DECIMAL(38,8)`,
 passes the check, and is widened to `DECIMAL(38,8)` as it is read. Such a schema
-reaches the check only through a source with layout detection disabled or
-through `datasets()`. A schema with a layout column and the same annotation
-fails the check.
+reaches the check only through `datasets()`: every source refuses a stored table
+without a layout column before the check runs, and every sink that stores the
+layout refuses to write one. A schema with a layout column and the same
+annotation fails the check.
 
 **Why:** pre-release 11.0.0 builds wrote annotations at that type, and internal
 test environments still hold them (spec 2884, R35).
 
-**Revisit when:** the internal test environments no longer hold data from pre-release builds.
+**Revisit when:** the internal test environments no longer hold data from pre-release builds, or
+the migration of such data ([#3161](https://github.com/aehrc/pathling/issues/3161)) is settled.
 
 **Issue:** [#3133](https://github.com/aehrc/pathling/issues/3133).
 
