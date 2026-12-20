@@ -30,15 +30,19 @@ Build:
   one needs `clean`.
 - **`sql-on-fhir/` is a git submodule.** It needs `git submodule update --init` before the
   SQL-on-FHIR compliance tests can run.
-- **Python and R tests silently reuse a stale `library-runtime` jar** after a Java change, and pass
-  without exercising it, unless they run through `scripts/mvn-isolated.sh`. See "Clearing the Ivy
-  cache" in CONTRIBUTING.md.
 
 Tooling:
 
 - **In a linked git worktree, run Maven through `scripts/mvn-isolated.sh`** in place of `mvn`, or
-  its installs replace the SNAPSHOT artifacts every other checkout builds against. See "Isolated
-  builds" in CONTRIBUTING.md.
+  its installs replace the SNAPSHOT artifacts every other checkout builds against.
+- **Check Python and R changes with single direct runs, not Maven.** Prepare once, and again after
+  a Java or version change: `scripts/mvn-isolated.sh install -pl lib/python,lib/R -am -DskipTests`. Then,
+  from the checkout root, run one test file with
+  `scripts/isolated.sh uv run --project lib/python pytest lib/python/tests/<file>`, or for R
+  `scripts/isolated.sh Rscript -e 'library(sparklyr); devtools::test("lib/R", filter = "<name>")'`.
+  Run the suites through `scripts/mvn-isolated.sh` once before pushing. A
+  bare `pytest` or `Rscript` silently uses another checkout's `library-runtime` and still passes.
+  Both rules are explained under "Isolated builds" in CONTRIBUTING.md.
 
 - **Specifications live under `specs/`**, tracked, one `<issue>-short-name` directory per spec,
   named by its GitHub issue, with `archive/` holding the implemented ones. Write specs there, not
@@ -81,6 +85,11 @@ The `fhirpath` module translates FHIRPath into Spark queries. Two facts shape mo
   multi-item input rather than taking the first.
 - Singular FHIR elements are **scalar** Spark columns and non-singular elements are **array**
   columns. Code correct on one can fail on the other, so both cardinalities need test coverage.
+
+To see what an expression returns on this checkout's build, run it rather than reasoning about it:
+`scripts/isolated.sh uv run --project lib/python pathling fhirpath <resource.json> -e "<expr>"`,
+after the one-time preparation above. Each run starts a Spark session, so for several expressions
+write one script that calls `PathlingContext.evaluate_fhirpath` for each.
 
 Most new functions are a single `@FhirPathFunction` method on a class in
 `fhirpath/.../function/provider/`, registered automatically via `MethodDefinedFunction.mapOf` in

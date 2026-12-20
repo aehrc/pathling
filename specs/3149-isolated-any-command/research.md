@@ -39,8 +39,13 @@ redesign to [#3163](https://github.com/aehrc/pathling/issues/3163).
   an R change only because it dropped `SPARK_CONF_DIR`: sparklyr reads no `PYSPARK_SUBMIT_ARGS`, and
   the bare `list(...)` RCTX passes as its config makes sparklyr skip `SPARKLYR_CONFIG_FILE`.
 - **Decision**: no R change. A direct R run needs one Maven run of `lib/R` through the script first,
-  because Maven copies the test data into `lib/R/tests/testthat/testdata` (RPOM, line 217) and builds
-  and installs the package. This is documented, not changed.
+  because Maven generates `lib/R/DESCRIPTION` and copies the test data into
+  `lib/R/tests/testthat/testdata` (RPOM, line 217). Maven runs the tests with `devtools::test()`
+  after `library(sparklyr)`, which loads the package from source, so a direct run does the same and a
+  change to the R code needs no rebuild. This is documented, not changed.
+- **Verified**: `devtools::test("lib/R", filter = "udfs-member_of")` under the script passed, and Ivy
+  recorded `library-runtime` as resolved by `isolated-m2` during the run. Without
+  `library(sparklyr)` the test fails with `could not find function "sdf_sql"`.
 
 ## R3. `isolated.sh` holds the logic; `mvn-isolated.sh` becomes a wrapper
 
@@ -92,7 +97,8 @@ redesign to [#3163](https://github.com/aehrc/pathling/issues/3163).
   ignores; it goes stale only when the version changes. The test data comes from
   `library-api/src/test/resources`, already in the checkout. Maven also sets `PYTHONPATH` and
   `PYSPARK_PYTHON` for its pytest run (PYPOM, line 273); `uv run` puts the project's `.venv` first on
-  the `PATH`, which is expected to give the same result, and SC-1 confirms it.
+  the `PATH`, which gives the same result: `test_context_configuration.py` run directly under the
+  script passed, 9 tests in 29 seconds, with `library-runtime` found in `isolated-m2`.
 - **Finding**: the isolation applies to any Spark session the command starts, so it covers scripts,
   interactive sessions, `PathlingContext.evaluate_fhirpath`, `fhirpath_to_column`, `datasource.view`,
   and in R `pathling_evaluate_fhirpath`, `pathling_filter` and `ds_view`. The `pathling fhirpath`
@@ -123,12 +129,15 @@ Recorded so that #3163 can weigh them. Unchanged from today:
 - A bare `pytest`, `Rscript` or `pathling fhirpath` still silently uses the shared caches.
 - Every run writes the generated configuration, so concurrent runs in one checkout with different
   `SPARK_CONF_DIR` values replace each other's settings.
-- Exporting the generated directory for a shell breaks the next run, though there is now less reason
-  to.
 
 New with this change:
 
 - Everything the command starts inherits the isolation, which is broader than Maven's children.
+- A run that finds its own generated directory in `SPARK_CONF_DIR`, because it is nested inside
+  another or because the directory was exported for a shell, leaves the generated configuration as it
+  is. Before, it treated that as having no configuration of the user's own, and deleted the copies of
+  the user's files and settings, for the outer run too. Nesting is more likely now that any command,
+  such as a shell, can run under the script, so this is fixed here rather than left to #3163.
 - A hook or permission allowlist outside the repository that matches `scripts/mvn-isolated.sh` does
   not match `scripts/isolated.sh`. Within the repository, only `.claude/CLAUDE.md` and
   `implement-pathling` name the script, and both keep working.
