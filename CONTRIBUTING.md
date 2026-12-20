@@ -253,6 +253,10 @@ in place of `mvn`:
 scripts/mvn-isolated.sh install -pl lib/python -am
 ```
 
+It runs Maven through `scripts/isolated.sh`, which can run any other command,
+such as a single test file, in the same isolation, as described in
+[Running Python and R directly](#running-python-and-r-directly).
+
 The script gives the checkout its own Maven local repository in
 `.private/mvn-isolated/m2`, with the shared repository as a read-only fallback for
 everything the checkout has not built itself. That fallback includes Pathling
