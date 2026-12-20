@@ -137,7 +137,10 @@ New with this change:
   another or because the directory was exported for a shell, leaves the generated configuration as it
   is. Before, it treated that as having no configuration of the user's own, and deleted the copies of
   the user's files and settings, for the outer run too. Nesting is more likely now that any command,
-  such as a shell, can run under the script, so this is fixed here rather than left to #3163.
+  such as a shell, can run under the script, so this is fixed here rather than left to #3163. If
+  the directory holds no generated configuration, for example because `.private` was cleared inside
+  such a shell, the run writes it, or Spark would fall back to the shared Ivy cache. Reproduced by
+  [`evidence/nested-run-without-config.sh`](evidence/nested-run-without-config.sh).
 - A hook or permission allowlist outside the repository that matches `scripts/mvn-isolated.sh` does
   not match `scripts/isolated.sh`. Within the repository, only `.claude/CLAUDE.md` and
   `implement-pathling` name the script, and both keep working.

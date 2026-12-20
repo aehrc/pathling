@@ -62,8 +62,9 @@ write_if_changed() {
 mkdir -p "$state/ivy/cache" "$state/ivy/jars"
 
 # The configuration that Spark would otherwise use, if one is set. A directory that does not exist
-# is ignored, as Spark ignores it. If it is this script's own, the run is nested inside another, and
-# the configuration that the outer run wrote is left as it is, with your settings in it.
+# is ignored, as Spark ignores it. If it is this script's own and an outer run has written the
+# configuration there, the run is nested inside another, and that configuration is left as it is,
+# with your settings in it. If nothing has been written there, it is written as for a run of its own.
 mkdir -p "$conf"
 user_conf=""
 nested=false
@@ -71,7 +72,9 @@ if [[ -n "${SPARK_CONF_DIR:-}" && -d "$SPARK_CONF_DIR" ]]; then
   user_conf=$(cd -P "$SPARK_CONF_DIR" && pwd)
   if [[ "$user_conf" == "$(cd -P "$conf" && pwd)" ]]; then
     user_conf=""
-    nested=true
+    if [[ -f "$conf/spark-defaults.conf" ]]; then
+      nested=true
+    fi
   fi
 fi
 
