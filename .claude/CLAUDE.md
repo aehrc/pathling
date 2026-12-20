@@ -36,13 +36,13 @@ Tooling:
 - **In a linked git worktree, run Maven through `scripts/mvn-isolated.sh`** in place of `mvn`, or
   its installs replace the SNAPSHOT artifacts every other checkout builds against.
 - **Check Python and R changes with single direct runs, not Maven.** Prepare once, and again after
-  a Java or version change: `scripts/mvn-isolated.sh install -pl lib/python,lib/R -am -DskipTests`. Then,
-  from the checkout root, run one test file with
+  a Java or version change: `scripts/mvn-isolated.sh install -pl lib/python,lib/R -am -DskipTests`.
+  Then, from the checkout root, run one test file with
   `scripts/isolated.sh uv run --project lib/python pytest lib/python/tests/<file>`, or for R
   `scripts/isolated.sh Rscript -e 'library(sparklyr); devtools::test("lib/R", filter = "<name>")'`.
-  Run the suites through `scripts/mvn-isolated.sh` once before pushing. A
-  bare `pytest` or `Rscript` silently uses another checkout's `library-runtime` and still passes.
-  Both rules are explained under "Isolated builds" in CONTRIBUTING.md.
+  Run the suites through `scripts/mvn-isolated.sh` once before pushing. A bare `pytest` or `Rscript`
+  silently uses another checkout's `library-runtime` and still passes. Both rules are explained
+  under "Isolated builds" in CONTRIBUTING.md.
 
 - **Specifications live under `specs/`**, tracked, one `<issue>-short-name` directory per spec,
   named by its GitHub issue, with `archive/` holding the implemented ones. Write specs there, not
