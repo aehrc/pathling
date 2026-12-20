@@ -82,8 +82,9 @@ Checked by hand, with the commands and key output in the pull request:
 - **SC-3.** A direct `pathling fhirpath` or `evaluate_fhirpath` run works.
 - **SC-4.** After a rebuild of `library-runtime`, a direct run picks up the new jar.
 - **SC-5.** `scripts/mvn-isolated.sh` and a nested run behave as before.
-- **SC-6.** Fresh agents, asked to fix a Python test and to check a FHIRPath review finding, run
-  them directly rather than through Maven or by reasoning. If they do not, the guidance is revised.
+- **SC-6.** Fresh agents, asked to check or fix a Python test and to check a FHIRPath review
+  finding, run them directly rather than through Maven or by reasoning. If they do not, the
+  guidance is revised.
 
 ## Out of Scope
 
