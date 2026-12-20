@@ -66,8 +66,9 @@ says when to run things directly and how.
   preparation for Python and for R, and what makes it stale; the commands for a single test file and
   for exploration; that commands run from the checkout root; and that the suites still run through
   Maven once before pushing. "Clearing the Ivy cache" points to it.
-- **FR-10.** `.claude/CLAUDE.md` replaces its stale-jar and worktree gotchas with one rule to check
-  Python and R changes with single direct runs, with example commands. Its FHIRPath section gains a
+- **FR-10.** `.claude/CLAUDE.md` replaces its stale-jar gotcha with a rule, beside its rule to run
+  Maven through `scripts/mvn-isolated.sh` in a worktree, to check Python and R changes with single
+  direct runs, with example commands. Its FHIRPath section gains a
   rule to run an expression to see what it returns, rather than reason about it, noting that each
   run starts a Spark session, so several expressions belong in one script.
 - **FR-11.** The `implement-pathling` skill names `scripts/isolated.sh` for direct Python and R runs.
