@@ -17,6 +17,7 @@
 
 package au.csiro.pathling.library.io;
 
+import au.csiro.pathling.schema.LayoutFields;
 import au.csiro.pathling.utilities.AnnotationNames;
 import jakarta.annotation.Nonnull;
 import java.util.Arrays;
@@ -94,7 +95,9 @@ public final class SchemaEquality {
   private static Stream<String> annotationPaths(
       @Nonnull final StructField field, @Nonnull final String prefix) {
     final String path = prefix + field.name();
+    // The layout column is not an annotation, although its name begins as one does.
     return AnnotationNames.isAnnotation(field.name())
+            && !LayoutFields.isLayoutColumnName(field.name())
         ? Stream.of(path)
         : annotationPaths(field.dataType(), path + ".");
   }

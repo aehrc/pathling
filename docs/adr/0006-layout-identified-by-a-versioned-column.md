@@ -1,17 +1,21 @@
 # The PoF layout is identified by a versioned layout column
 
 Every PoF dataset Pathling produces by ingest from FHIR JSON or XML carries a
-layout column at its root, `__layout_v<n>`, where `<n>` is the version of the
-layout: 1 for the first release of the PoF layout. Everywhere else it is an
-ordinary column: sinks write it and sources read it unchanged, so it travels
-with the data. The Parquet on FHIR specification is to be amended to require
-it, so that other producers write it too, and its final name and version rule
-are the specification's. The column is a nullable boolean whose every value
-is null. Detection recognises it by its name and type alone, so it reads only
-the schema and identifies an empty table as well as a full one. A version the
-release supports is read; a higher version is refused as written by a newer
-release; a dataset with no layout column is classified by structural markers as
-before.
+layout column at its root, `__pof_v<n>`, where `<n>` is the version of the
+layout: 1 for the first release of the PoF layout, so `__pof_v1`. Everywhere
+else it is an ordinary column: sinks write it and sources read it unchanged, so
+it travels with the data. The Parquet on FHIR specification requires it, so
+that other producers write it too, and its name and version rule are the
+specification's. The column is a nullable boolean whose every value is null.
+Detection recognises it by its name and type alone, so it reads only the schema
+and identifies an empty table as well as a full one. A version the release
+supports is read; a higher version is refused as written by a newer release;
+more than one layout column is refused; and so is a layout column together with
+the legacy layout's `id_versioned`. Data without a layout column is refused:
+structural markers no longer classify it. Every source of stored data makes
+these checks, and none can be disabled. A sink applies them to the table it
+appends to or merges into, and refuses a batch without a layout column in every
+save mode, so that Pathling never writes an unmarked table.
 
 This replaces a second line of defence inside the engine. The engine makes no
 check for the legacy layout beyond detection, and data that bypasses detection
@@ -55,6 +59,11 @@ is unsupported (amending
 - A later change to the layout raises the version. A release refuses data
   written by a layout newer than it knows, rather than reading it as though it
   were its own.
-- A projection that leaves the column out, and data written by other tools,
-  carry no layout column. They are classified by markers, and accepted where no
-  marker contradicts the PoF layout, as before.
+- A projection that leaves the column out, and data written by other tools or
+  by pre-release builds, carry no layout column. A source refuses them, and a
+  sink refuses to write them, so that every table Pathling writes identifies its
+  layout, and no source can be told to read them. A user with such a table
+  re-imports it. A migration for tables written by pre-release builds is the
+  subject of [#3161](https://github.com/aehrc/pathling/issues/3161), "Migrate
+  tables written by pre-release 11.0.0 builds (no layout column) to the 11.0.0
+  layout".

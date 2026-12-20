@@ -41,8 +41,8 @@ public class LayoutDetection {
    */
   @Nonnull List<String> previousLayoutMarkers;
 
-  /** The fields found that only the Parquet on FHIR layout carries, in schema order. */
-  @Nonnull List<String> newLayoutMarkers;
+  /** The names of the layout columns at the root of the schema, in schema order. */
+  @Nonnull List<String> layoutColumns;
 
   /**
    * Returns whether data in the detected layout is accepted.
@@ -51,17 +51,5 @@ public class LayoutDetection {
    */
   public boolean isSupported() {
     return layout.isSupported();
-  }
-
-  /**
-   * Returns whether the schema was classified as the previous layout and also carries markers of
-   * the Parquet on FHIR layout, as an append of new-layout data into a previous-layout table
-   * produces. A Parquet on FHIR schema carrying a previous-layout marker that does not classify it,
-   * such as a nested field named {@code _fid}, is not mixed.
-   *
-   * @return true if the schema is the previous layout and carries markers of both layouts
-   */
-  public boolean isMixed() {
-    return layout == StorageLayout.PREVIOUS && !newLayoutMarkers.isEmpty();
   }
 }

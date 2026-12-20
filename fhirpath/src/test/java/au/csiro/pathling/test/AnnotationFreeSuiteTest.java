@@ -491,7 +491,8 @@ class AnnotationFreeSuiteTest {
 
   private static boolean isAnnotation(
       @Nonnull final String name, @Nonnull final Optional<LayoutEntry> entry) {
-    return name.startsWith(LayoutFields.ANNOTATION_PREFIX)
+    // The layout column is not an annotation, although its name begins as one does.
+    return name.startsWith(LayoutFields.ANNOTATION_PREFIX) && !LayoutFields.isLayoutColumnName(name)
         || entry.filter(LayoutEntry::isAnnotation).isPresent();
   }
 

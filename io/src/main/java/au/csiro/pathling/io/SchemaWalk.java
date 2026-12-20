@@ -100,6 +100,13 @@ final class SchemaWalk {
   /** Whether a known annotation of the wrong type fails. */
   private final boolean checkAnnotations;
 
+  /**
+   * Whether a known annotation may also have a type an earlier build stored it at, which holds only
+   * for a schema without a layout column, since every build that writes the column stores each
+   * annotation at its type (DEV-11).
+   */
+  private final boolean earlierTypesAccepted;
+
   @Nonnull private final AnnotationRegistry annotations = AnnotationRegistry.builtIn();
 
   /**
@@ -112,11 +119,13 @@ final class SchemaWalk {
       @Nonnull final ResourceDefinition resource,
       final boolean inferredJson,
       final boolean failUndescribed,
-      final boolean checkAnnotations) {
+      final boolean checkAnnotations,
+      final boolean earlierTypesAccepted) {
     this.resource = resource;
     this.inferredJson = inferredJson;
     this.failUndescribed = failUndescribed;
     this.checkAnnotations = checkAnnotations;
+    this.earlierTypesAccepted = earlierTypesAccepted;
   }
 
   /**
@@ -129,7 +138,7 @@ final class SchemaWalk {
    */
   @Nonnull
   static SchemaWalk canonicalising(@Nonnull final ResourceDefinition resource) {
-    return new SchemaWalk(resource, false, false, false);
+    return new SchemaWalk(resource, false, false, false, false);
   }
 
   /**
@@ -140,15 +149,23 @@ final class SchemaWalk {
    * positiveInt}, which is the type Spark reads the unsigned logical type {@code INT(32, false)}
    * as. The Parquet on FHIR specification requires a consumer to accept that type.
    *
+   * <p>A stored schema without a layout column also accepts a known annotation at a type an earlier
+   * build stored it at, which pre-release builds wrote and which such a schema can only reach
+   * through a dataset the caller supplies (DEV-11). A stored schema with a layout column accepts
+   * each annotation at its type alone.
+   *
    * @param resource the resource type the schema describes
    * @param checkAnnotations whether the schema is stored, where a known annotation of the wrong
    *     type fails; otherwise it is defined, and every annotation is ignored
+   * @param marked whether the schema has a layout column
    * @return the walk
    */
   @Nonnull
   static SchemaWalk layout(
-      @Nonnull final ResourceDefinition resource, final boolean checkAnnotations) {
-    return new SchemaWalk(resource, false, true, checkAnnotations);
+      @Nonnull final ResourceDefinition resource,
+      final boolean checkAnnotations,
+      final boolean marked) {
+    return new SchemaWalk(resource, false, true, checkAnnotations, !marked);
   }
 
   /**
@@ -163,7 +180,7 @@ final class SchemaWalk {
    */
   @Nonnull
   static SchemaWalk inferredJson(@Nonnull final ResourceDefinition resource) {
-    return new SchemaWalk(resource, true, false, false);
+    return new SchemaWalk(resource, true, false, false, false);
   }
 
   /**
@@ -213,7 +230,7 @@ final class SchemaWalk {
   @Nonnull
   static List<String> walkXml(
       @Nonnull final ResourceDefinition resource, @Nonnull final StructType schema) {
-    final SchemaWalk walk = new SchemaWalk(resource, false, false, false);
+    final SchemaWalk walk = new SchemaWalk(resource, false, false, false, false);
     walk.xmlStructure(DefinitionCanonicalStructure.of(resource, true), null, true, schema, "");
     return walk.dropped();
   }
@@ -453,7 +470,13 @@ final class SchemaWalk {
       @Nonnull final String path) {
     if (checkAnnotations) {
       final Optional<List<DataType>> accepted =
-          annotations.kindFor(entry).map(kind -> kind.getAcceptedStoredTypes(entry.getName()));
+          annotations
+              .kindFor(entry)
+              .map(
+                  kind ->
+                      earlierTypesAccepted
+                          ? kind.getAcceptedStoredTypes(entry.getName())
+                          : List.of(kind.getStoredType(entry.getName())));
       if (accepted.isPresent()
           && accepted.get().stream().noneMatch(stored -> sameFields(stored, given, path))) {
         throw new NonConformantSchemaException(
@@ -499,10 +522,14 @@ final class SchemaWalk {
   /**
    * Deals with a field the definitions do not describe: a field whose name starts with {@code __}
    * is dropped; otherwise it fails where this walk fails such fields, is dropped and its path
-   * recorded under the inferred-JSON rule, and is dropped when canonicalising.
+   * recorded under the inferred-JSON rule, and is dropped when canonicalising. The exception is a
+   * key named as the layout column in a document, which is recorded under the inferred-JSON rule as
+   * any other key the definitions do not describe, so that the documents cannot supply the column
+   * (FR-065).
    */
   private void undescribed(@Nonnull final StructField field, @Nonnull final String path) {
-    if (field.name().startsWith(LayoutFields.ANNOTATION_PREFIX)) {
+    if (field.name().startsWith(LayoutFields.ANNOTATION_PREFIX)
+        && !(inferredJson && isLayoutColumnKey(field.name()))) {
       return;
     }
     if (failUndescribed) {
@@ -511,6 +538,11 @@ final class SchemaWalk {
     if (inferredJson) {
       dropped.add(path);
     }
+  }
+
+  /** Returns whether a key of a document is named as the layout column. */
+  private static boolean isLayoutColumnKey(@Nonnull final String name) {
+    return LayoutFields.LAYOUT_COLUMN.name().equals(name);
   }
 
   /**
@@ -539,6 +571,12 @@ final class SchemaWalk {
       @Nonnull final StructField field,
       @Nonnull final String parentPath) {
     final String name = field.name();
+    if (isLayoutColumnKey(name)) {
+      // An element named as the layout column cannot supply it, and is reported as any other
+      // element the definitions do not describe (FR-065).
+      dropped.add(path(parentPath, name));
+      return;
+    }
     if (name.startsWith(LayoutFields.ANNOTATION_PREFIX)) {
       return;
     }

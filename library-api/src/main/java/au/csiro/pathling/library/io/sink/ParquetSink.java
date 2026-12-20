@@ -93,16 +93,18 @@ final class ParquetSink implements DataSink {
   /**
    * Writes every resource type of the source to its files.
    *
-   * <p>Every resource type is read, and the files each type already has in the directory are found,
-   * before anything is written, so that a refusal of any kind leaves the directory as it was rather
-   * than some types written and some not (FR-037a). The save mode applies to those files: an append
-   * adds beside them, after classifying them; an overwrite replaces them; an error-if-exists write
-   * is refused where there are any; and an ignored write skips the type where there are any.
+   * <p>Every resource type is read and its data classified, and the files each type already has in
+   * the directory are found, before anything is written, so that a refusal of any kind leaves the
+   * directory as it was rather than some types written and some not (FR-037a, FR-067). The save
+   * mode applies to those files: an append adds beside them, after classifying them; an overwrite
+   * replaces them; an error-if-exists write is refused where there are any; and an ignored write
+   * skips the type where there are any.
    *
    * @param source the data to write
    * @return the files written
-   * @throws au.csiro.pathling.library.io.source.UnsupportedLayoutException if the files an append
-   *     would add to are in a layout this release does not read, or the source refuses its own data
+   * @throws au.csiro.pathling.library.io.source.UnsupportedLayoutException if the data of a type
+   *     has no supported layout column, if the files an append would add to are in a layout this
+   *     release does not read, or if the source refuses its own data
    * @throws PersistenceError if the save mode is error-if-exists and a type already has files
    * @throws IllegalStateException if the data carries the range annotations of dates and the
    *     session does not write timestamps to Parquet as INT64 microseconds (decision 138)
@@ -112,6 +114,9 @@ final class ParquetSink implements DataSink {
   public WriteDetails write(@Nonnull final DataSource source) {
     final Map<String, Dataset<Row>> datasets = new LinkedHashMap<>();
     source.getResourceTypes().forEach(type -> datasets.put(type, source.read(type)));
+    // Data without a supported layout column is refused in every save mode, so that every table
+    // this sink writes identifies its layout (FR-067).
+    datasets.forEach((type, dataset) -> LayoutDetector.checkBatch(type, dataset.schema()));
     StoredTimestamps.requireMicros(context.getSpark(), datasets);
     final Map<String, List<Path>> existing = new LinkedHashMap<>();
     datasets

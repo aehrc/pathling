@@ -24,23 +24,19 @@ data_sources <- function(pc) {
 
 #' Invoke a data source
 #'
-#' Invokes a method of the Java data source builder, after giving it the schema set to read with
-#' and setting whether the sources it creates classify the layout of the data they read.
+#' Invokes a method of the Java data source builder, after giving it the schema set to read with.
 #'
 #' @param pc The PathlingContext object.
 #' @param name The name of the builder method.
 #' @param ... The arguments of the builder method.
 #' @param schemas An optional named list of the schema to read each resource type with, each a
 #'   string holding a struct type's JSON form.
-#' @param layout_detection Whether the source classifies the layout of the data it reads.
 #' @return A jobj referring to the data source.
 #'
 #' @importFrom sparklyr j_invoke
 #' @noRd
-invoke_datasource <- function(pc, name, ..., schemas = NULL, layout_detection = TRUE) {
-  sources <- pc %>%
-    data_sources() %>%
-    j_invoke("withLayoutDetection", as.logical(layout_detection))
+invoke_datasource <- function(pc, name, ..., schemas = NULL) {
+  sources <- pc %>% data_sources()
   if (length(schemas) > 0) {
     sources <- sources %>%
       j_invoke("withSchemas", to_java_schema_map(sparklyr::spark_connection(pc), schemas))
@@ -161,9 +157,14 @@ pathling_read_bundles <- function(pc, path, resource_types, mime_type = MimeType
 #' Creates an immutable, ad-hoc data source from a named list of Spark datasets indexed with
 #' resource type codes.
 #'
-#' The datasets are expected in the Parquet on FHIR layout. Their layout is not classified, but the
-#' schema of each is checked against the definitions, so a dataset in the layout written by earlier
-#' releases of Pathling is refused with an error naming the field that does not comply.
+#' The datasets are expected in the Parquet on FHIR layout. The schema of each is checked against
+#' the definitions, so a dataset in the layout written by earlier releases of Pathling is refused
+#' with an error naming the field that does not comply. Where \code{schemas} names the resource
+#' type, the layout of a dataset is classified first, because reading it with that schema adds the
+#' layout column \code{__pof_v1} to a dataset that lacks it: one with a layout column of another
+#' version, more than one layout column, or the root \code{id_versioned} of the earlier layout is
+#' refused with an error naming its layout. A root \code{__pof_v1} that is not a boolean is not a
+#' layout column: it is kept at its own type, and refused when the data is written.
 #'
 #' @param pc The PathlingContext object.
 #' @param resources A name list of Spark datasets, where the keys are resource type codes
@@ -222,11 +223,6 @@ pathling_read_datasets <- function(pc, resources, schemas = NULL) {
 #'   writes it. Each resource type the list names is read with its schema, in its order: elements
 #'   the schema lacks are dropped, and elements the data lacks are null. Resource types it does
 #'   not name are read as usual.
-#' @param layout_detection Whether to classify the layout of each resource type's data as it is
-#'   read, refusing data in the layout written by earlier releases of Pathling. Defaults to
-#'   \code{TRUE}. Set it to \code{FALSE} only for conforming data that the detector misclassifies;
-#'   it applies to this data source alone. Data in the earlier layout read with it disabled is
-#'   refused by the stored schema check, with an error naming the field that does not comply.
 #' @return A DataSource object that can be used to run queries against the data.
 #'
 #' @seealso \href{https://pathling.csiro.au/docs/libraries/io#parquet}{Pathling documentation - Reading Parquet}
@@ -241,11 +237,8 @@ pathling_read_datasets <- function(pc, resources, schemas = NULL) {
 #'   ds_read("Patient") %>%
 #'   sparklyr::sdf_nrow()
 #' }
-pathling_read_parquet <- function(pc, path, schemas = NULL, layout_detection = TRUE) {
-  pc %>% invoke_datasource(
-    "parquet", as.character(path),
-    schemas = schemas, layout_detection = layout_detection
-  )
+pathling_read_parquet <- function(pc, path, schemas = NULL) {
+  pc %>% invoke_datasource("parquet", as.character(path), schemas = schemas)
 }
 
 #' Build a Java map of resource types to schemas
@@ -302,11 +295,6 @@ to_java_schema_map <- function(sc, schemas) {
 #'   writes it. Each resource type the list names is read with its schema, in its order: elements
 #'   the schema lacks are dropped, and elements the data lacks are null. Resource types it does
 #'   not name are read as usual.
-#' @param layout_detection Whether to classify the layout of each resource type's data as it is
-#'   read, refusing data in the layout written by earlier releases of Pathling. Defaults to
-#'   \code{TRUE}. Set it to \code{FALSE} only for conforming data that the detector misclassifies;
-#'   it applies to this data source alone. Data in the earlier layout read with it disabled is
-#'   refused by the stored schema check, with an error naming the field that does not comply.
 #' @return A DataSource object that can be used to run queries against the data.
 #'
 #' @seealso \href{https://pathling.csiro.au/docs/libraries/io#delta-lake}{Pathling documentation - Reading Delta}
@@ -321,11 +309,8 @@ to_java_schema_map <- function(sc, schemas) {
 #'   ds_read("Patient") %>%
 #'   sparklyr::sdf_nrow()
 #' }
-pathling_read_delta <- function(pc, path, schemas = NULL, layout_detection = TRUE) {
-  pc %>% invoke_datasource(
-    "delta", as.character(path),
-    schemas = schemas, layout_detection = layout_detection
-  )
+pathling_read_delta <- function(pc, path, schemas = NULL) {
+  pc %>% invoke_datasource("delta", as.character(path), schemas = schemas)
 }
 
 #' Create a data source from managed tables
@@ -348,11 +333,6 @@ pathling_read_delta <- function(pc, path, schemas = NULL, layout_detection = TRU
 #'   writes it. Each resource type the list names is read with its schema, in its order: elements
 #'   the schema lacks are dropped, and elements the data lacks are null. Resource types it does
 #'   not name are read as usual.
-#' @param layout_detection Whether to classify the layout of each resource type's data as it is
-#'   read, refusing data in the layout written by earlier releases of Pathling. Defaults to
-#'   \code{TRUE}. Set it to \code{FALSE} only for conforming data that the detector misclassifies;
-#'   it applies to this data source alone. Data in the earlier layout read with it disabled is
-#'   refused by the stored schema check, with an error naming the field that does not comply.
 #' @return A DataSource object that can be used to run queries against the data.
 #'
 #' @seealso \href{https://pathling.csiro.au/docs/libraries/io#managed-tables}{Pathling documentation - Reading managed tables}
@@ -367,14 +347,11 @@ pathling_read_delta <- function(pc, path, schemas = NULL, layout_detection = TRU
 #'   ds_read("Patient") %>%
 #'   sparklyr::sdf_nrow()
 #' }
-pathling_read_tables <- function(pc, schema = NULL, schemas = NULL, layout_detection = TRUE) {
+pathling_read_tables <- function(pc, schema = NULL, schemas = NULL) {
   if (!is.null(schema)) {
-    pc %>% invoke_datasource(
-      "tables", as.character(schema),
-      schemas = schemas, layout_detection = layout_detection
-    )
+    pc %>% invoke_datasource("tables", as.character(schema), schemas = schemas)
   } else {
-    pc %>% invoke_datasource("tables", schemas = schemas, layout_detection = layout_detection)
+    pc %>% invoke_datasource("tables", schemas = schemas)
   }
 }
 

@@ -16,37 +16,42 @@
  */
 package au.csiro.pathling.library.io.source;
 
-import jakarta.annotation.Nonnull;
 import lombok.Getter;
 
 /**
- * The layouts a stored resource table can be classified as, from its schema alone.
+ * The outcomes of classifying a stored resource table by its layout, from its schema alone
+ * (FR-066).
  *
- * <p>Only {@link #PARQUET_ON_FHIR} is the layout this release reads. {@link #UNCLASSIFIABLE} is
- * accepted as well, because a schema carrying no marker of either layout is not evidence of an
- * unsupported one (FR-039).
+ * <p>Only {@link #PARQUET_ON_FHIR} is accepted. Every other outcome is refused, by a source that
+ * reads stored data and by a sink, for the table it appends to or merges into and for the data it
+ * writes.
  *
  * @author Piotr Szul
  */
 @Getter
 public enum StorageLayout {
-  /** The Parquet on FHIR layout, which this release writes and reads. */
-  PARQUET_ON_FHIR("the Parquet on FHIR layout", true),
+  /** The Parquet on FHIR layout, at a version this release supports, which it writes and reads. */
+  PARQUET_ON_FHIR(true),
 
   /** The layout written by the encoder of earlier releases, which this release does not read. */
-  PREVIOUS("the layout written by earlier releases of Pathling", false),
+  PREVIOUS(false),
 
-  /** A schema that carries no marker of either layout. */
-  UNCLASSIFIABLE("an unclassifiable layout", true);
+  /** A schema with no layout column and none of the previous layout's root markers. */
+  NO_LAYOUT_COLUMN(false),
 
-  /** A description of the layout, for use in messages. */
-  @Nonnull private final String description;
+  /** A schema whose layout column is of a version of the layout this release does not support. */
+  UNSUPPORTED_VERSION(false),
+
+  /** A schema with more than one layout column. */
+  MULTIPLE_LAYOUT_COLUMNS(false),
+
+  /** A schema with a layout column and the previous layout's root versioned id. */
+  MIXED(false);
 
   /** Whether data in this layout is accepted. */
   private final boolean supported;
 
-  StorageLayout(@Nonnull final String description, final boolean supported) {
-    this.description = description;
+  StorageLayout(final boolean supported) {
     this.supported = supported;
   }
 }

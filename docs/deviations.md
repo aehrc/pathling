@@ -154,19 +154,24 @@ mode.
 
 **Issue:** [#3132](https://github.com/aehrc/pathling/issues/3132).
 
-## DEV-11. A stored annotation at the legacy decimal type is accepted
+## DEV-11. A stored annotation at the legacy decimal type is accepted without a layout column
 
 **Departs from:** [ADR-0010](adr/0010-pathling-is-not-a-fhir-validator.md), under which a stored schema must have exactly the
 layout's types.
 
-**Example:** a stored `__numeric` annotation of type `DECIMAL(38,6)`, where the
-layout gives `DECIMAL(38,8)`, passes the check, and is widened to
-`DECIMAL(38,8)` as it is read.
+**Example:** in a schema without a layout column, a stored `__numeric`
+annotation of type `DECIMAL(38,6)`, where the layout gives `DECIMAL(38,8)`,
+passes the check, and is widened to `DECIMAL(38,8)` as it is read. Such a schema
+reaches the check only through `datasets()`: every source refuses a stored table
+without a layout column before the check runs, and every sink that stores the
+layout refuses to write one. A schema with a layout column and the same
+annotation fails the check.
 
 **Why:** pre-release 11.0.0 builds wrote annotations at that type, and internal
 test environments still hold them (spec 2884, R35).
 
-**Revisit when:** [#2922](https://github.com/aehrc/pathling/issues/2922) adds the layout marker, which could restrict this to data that marks itself as pre-release, or the internal test environments no longer hold data from pre-release builds.
+**Revisit when:** the internal test environments no longer hold data from pre-release builds, or
+the migration of such data ([#3161](https://github.com/aehrc/pathling/issues/3161)) is settled.
 
 **Issue:** [#3133](https://github.com/aehrc/pathling/issues/3133).
 

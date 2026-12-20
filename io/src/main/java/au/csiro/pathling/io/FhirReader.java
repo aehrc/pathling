@@ -18,9 +18,13 @@
 package au.csiro.pathling.io;
 
 import au.csiro.pathling.definition.DefinitionContext;
+import au.csiro.pathling.schema.LayoutFields;
 import au.csiro.pathling.schema.SchemaConfiguration;
 import jakarta.annotation.Nonnull;
+import org.apache.spark.sql.Dataset;
+import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
+import org.apache.spark.sql.functions;
 import org.apache.spark.sql.types.StructType;
 
 /**
@@ -36,6 +40,12 @@ import org.apache.spark.sql.types.StructType;
  * reader.xml().read("Patient", documents);
  * reader.json().readBundles("Observation", bundles);
  * }</pre>
+ *
+ * <p>Every read gives its resources the layout column, {@code __pof_v1}, as the last field at their
+ * root: a nullable boolean whose every value is null, which identifies the layout (ADR-0006,
+ * FR-065). It is added whatever the schema is inferred from or defined as, and whatever the
+ * annotation switches say, and a key of the same name in a document is content the definitions do
+ * not describe.
  *
  * <p>How each format is parsed is not part of this API, and is free to change.
  */
@@ -117,7 +127,7 @@ public final class FhirReader {
   /**
    * Returns the schema a read with a schema defined up front gives, before annotation, computed
    * from the schema alone, so that no data is read and no Spark job runs: its base schema, every
-   * field nullable and without metadata, in the defined field order.
+   * field nullable and without metadata, in the defined field order, followed by the layout column.
    *
    * @param resourceType the type of the resources the schema describes
    * @param schema the schema, in this layout
@@ -142,5 +152,21 @@ public final class FhirReader {
   @Nonnull
   public FhirFormatReader format(@Nonnull final String mediaType) {
     return FhirMediaType.select(mediaType, json, xml);
+  }
+
+  /**
+   * Adds the layout column to resources read without a schema, as the last step of the read, after
+   * the inferred schema has left out every field the documents do not populate, so that the column
+   * is kept although it holds no value (FR-065). A read with a schema has the column from its
+   * layout schema instead.
+   *
+   * @param resources the resources, in this layout
+   * @return the resources, with the layout column last
+   */
+  @Nonnull
+  static Dataset<Row> marked(@Nonnull final Dataset<Row> resources) {
+    return resources.withColumn(
+        LayoutFields.LAYOUT_COLUMN.name(),
+        functions.lit(null).cast(LayoutFields.LAYOUT_COLUMN.dataType()));
   }
 }

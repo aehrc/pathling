@@ -241,7 +241,9 @@ class DefinedSchemaWriteTest {
   @Test
   void aMergeIntoATableWhoseFieldDiffersOnlyInCaseFails() {
     spark
-        .sql("SELECT 'Patient' AS resourceType, 'p1' AS id, 'male' AS Gender")
+        .sql(
+            "SELECT 'Patient' AS resourceType, 'p1' AS id, 'male' AS Gender,"
+                + " CAST(NULL AS BOOLEAN) AS __pof_v1")
         .write()
         .format("delta")
         .save(directory.resolve("Patient.parquet").toString());

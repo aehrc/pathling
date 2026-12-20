@@ -31,6 +31,7 @@ import au.csiro.pathling.fhirpath.evaluation.DatasetEvaluator;
 import au.csiro.pathling.fhirpath.evaluation.DatasetEvaluatorBuilder;
 import au.csiro.pathling.fhirpath.parser.Parser;
 import au.csiro.pathling.io.Annotator;
+import au.csiro.pathling.schema.LayoutFields;
 import au.csiro.pathling.schema.SchemaConfiguration;
 import au.csiro.pathling.test.SpringBootUnitTest;
 import au.csiro.pathling.test.datasource.PrunedSchemaReader;
@@ -363,7 +364,9 @@ class AnnotatedTypesParityTest {
         .contains("__canonical_code")
         .contains("__start")
         .contains("__end");
-    assertThat(read.schema().simpleString()).doesNotContain("__");
+    // The layout column is not an annotation, although its name begins as one does.
+    assertThat(read.drop(LayoutFields.LAYOUT_COLUMN.name()).schema().simpleString())
+        .doesNotContain("__");
   }
 
   @ParameterizedTest(name = "{0}")
