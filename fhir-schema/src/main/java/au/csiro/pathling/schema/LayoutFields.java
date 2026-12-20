@@ -20,10 +20,15 @@ package au.csiro.pathling.schema;
 import au.csiro.pathling.utilities.AnnotationNames;
 import au.csiro.pathling.utilities.ExactDecimal;
 import jakarta.annotation.Nonnull;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
+import org.apache.spark.sql.types.DataTypes;
+import org.apache.spark.sql.types.Metadata;
+import org.apache.spark.sql.types.StructField;
 import org.apache.spark.sql.types.StructType;
 import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
 
@@ -53,6 +58,26 @@ public final class LayoutFields {
 
   /** The field naming the type of the resource, which every conformant file carries. */
   @Nonnull public static final String RESOURCE_TYPE = "resourceType";
+
+  /** The prefix of the name of a layout column, which its version follows. */
+  @Nonnull public static final String LAYOUT_COLUMN_PREFIX = "__pof_v";
+
+  /**
+   * The layout column of the version of the layout this release writes and reads, {@code __pof_v1}:
+   * a nullable boolean at the root of every resource table, whose every value is null (ADR-0006,
+   * FR-065). It is not an annotation, although its name begins as one does.
+   */
+  @Nonnull
+  public static final StructField LAYOUT_COLUMN =
+      new StructField(LAYOUT_COLUMN_PREFIX + "1", DataTypes.BooleanType, true, Metadata.empty());
+
+  /**
+   * The name of a layout column of any version, {@code __pof_v<n>}, where {@code <n>} is a positive
+   * integer (FR-066).
+   */
+  @Nonnull
+  private static final Pattern LAYOUT_COLUMN_NAME =
+      Pattern.compile(LAYOUT_COLUMN_PREFIX + "[1-9]\\d*");
 
   /** The element carrying the resources a resource contains, which this layout does not store. */
   @Nonnull public static final String CONTAINED = "contained";
@@ -125,6 +150,40 @@ public final class LayoutFields {
       Set.of("Quantity", "SimpleQuantity", "MoneyQuantity", "Age", "Count", "Distance", "Duration");
 
   private LayoutFields() {}
+
+  /**
+   * Returns whether a field is a layout column, of any version: a field named {@code __pof_v<n>},
+   * where {@code <n>} is a positive integer, of boolean type. A field of that name and another type
+   * is not one (FR-066). Only a field at the root of a table can be a layout column, which the
+   * caller ensures.
+   *
+   * @param field the field
+   * @return true where the field is a layout column
+   */
+  public static boolean isLayoutColumn(@Nonnull final StructField field) {
+    return isLayoutColumnName(field.name()) && DataTypes.BooleanType.equals(field.dataType());
+  }
+
+  /**
+   * Returns whether a name is the name of a layout column of any version, {@code __pof_v<n>}, where
+   * {@code <n>} is a positive integer, whatever the type of the field it names.
+   *
+   * @param name the name
+   * @return true where the name is that of a layout column
+   */
+  public static boolean isLayoutColumnName(@Nonnull final String name) {
+    return LAYOUT_COLUMN_NAME.matcher(name).matches();
+  }
+
+  /**
+   * Returns whether a schema has a layout column, of any version, at its root.
+   *
+   * @param schema the schema of a resource table
+   * @return true where the schema has a layout column
+   */
+  public static boolean hasLayoutColumn(@Nonnull final StructType schema) {
+    return Arrays.stream(schema.fields()).anyMatch(LayoutFields::isLayoutColumn);
+  }
 
   /**
    * Returns the name of the metadata group that accompanies an element.

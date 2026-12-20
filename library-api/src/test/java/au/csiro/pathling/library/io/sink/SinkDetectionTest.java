@@ -29,11 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import au.csiro.pathling.encoders.AnsiTestSupport;
-import au.csiro.pathling.io.source.DataSource;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
 import au.csiro.pathling.library.io.source.DatasetSource;
@@ -46,7 +43,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.apache.spark.sql.Dataset;
@@ -248,8 +244,8 @@ class SinkDetectionTest {
    */
   @Test
   void parquetAppendBesideRenamedPreviousLayoutFilesIsRefused() throws IOException {
-    new DataSinkBuilder(context, previousLayoutSource(previousPatients(spark, "p1")))
-        .parquet(directory.toString());
+    placeAsEarlierReleaseFile(
+        previousPatients(spark, "p1"), "Patient.00000-" + UUID.randomUUID() + ".parquet");
     final List<Path> filesBefore = files(directory);
     assertTrue(
         filesBefore.stream()
@@ -289,8 +285,8 @@ class SinkDetectionTest {
    */
   @Test
   void parquetOverwriteReplacesPreviousLayoutFiles() throws IOException {
-    new DataSinkBuilder(context, previousLayoutSource(previousPatients(spark, "p1")))
-        .parquet(directory.toString());
+    placeAsEarlierReleaseFile(
+        previousPatients(spark, "p1"), "Patient.00000-" + UUID.randomUUID() + ".parquet");
     placeAsEarlierReleaseFile(previousPatients(spark, "p0"), "Patient.00000.parquet");
 
     newPatientSource("n1", "n2").write().saveMode("overwrite").parquet(directory.toString());
@@ -310,6 +306,83 @@ class SinkDetectionTest {
 
     assertEquals(
         List.of("n1", "n2"), ids(context.read().parquet(directory.toString()).read("Patient")));
+  }
+
+  // The layout column.
+
+  /**
+   * Data without a layout column, such as a projection of a few columns, is refused in every save
+   * mode of every sink, before anything is written, whether or not the target exists (FR-067).
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"parquet", "delta", "catalog"})
+  void unmarkedBatchIsRefusedInEverySaveMode(@Nonnull final String sink) throws IOException {
+    final DatasetSource unmarked =
+        context
+            .read()
+            .datasets()
+            .dataset("Patient", newPatients(context, "n1").select("id", "gender"));
+    for (final String mode : List.of("error", "overwrite", "append", "ignore", "merge")) {
+      final String target = target(sink, newPatients(context, "t1"));
+      final List<Object> before = state(sink, target);
+
+      final DataSinkBuilder builder = unmarked.write().saveMode(mode);
+      final UnsupportedLayoutException error =
+          assertThrows(UnsupportedLayoutException.class, () -> write(sink, builder, target), mode);
+
+      assertEquals(StorageLayout.NO_LAYOUT_COLUMN, error.getDetection().getLayout());
+      assertEquals(before, state(sink, target), mode);
+      final String absent = sink.equals("catalog") ? database() : newDirectory().toString();
+      assertThrows(UnsupportedLayoutException.class, () -> write(sink, builder, absent), mode);
+      assertTrue(nothingWritten(sink, absent), mode);
+    }
+  }
+
+  /**
+   * An append or a merge into a table without a layout column, or with a layout column of a version
+   * this release does not support, is refused before anything is merged, and the table is left as
+   * it was. Parquet has no merge.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"parquet", "delta", "catalog"})
+  void writeIntoATableWithoutTheSupportedColumnIsRefused(@Nonnull final String sink)
+      throws IOException {
+    final List<String> modes =
+        sink.equals("parquet") ? List.of("append") : List.of("append", "merge");
+    for (final String mode : modes) {
+      for (final Dataset<Row> table :
+          List.of(
+              newPatients(context, "t1").drop("__pof_v1"),
+              newPatients(context, "t1").withColumnRenamed("__pof_v1", "__pof_v2"))) {
+        final String target = target(sink, table);
+        final List<Object> before = state(sink, target);
+
+        final DataSinkBuilder builder = newPatientSource("n1").write().saveMode(mode);
+        final UnsupportedLayoutException error =
+            assertThrows(
+                UnsupportedLayoutException.class, () -> write(sink, builder, target), mode);
+
+        assertEquals("Patient", error.getResourceType());
+        assertEquals(before, state(sink, target), mode);
+      }
+    }
+  }
+
+  /**
+   * An overwrite replaces a table without a layout column, which is how such a table is upgraded,
+   * and the table then carries the column and is read with detection enabled.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"parquet", "delta", "catalog"})
+  void overwriteReplacesATableWithoutALayoutColumn(@Nonnull final String sink) {
+    final String target = target(sink, newPatients(context, "t1").drop("__pof_v1"));
+
+    write(sink, newPatientSource("n1").write().saveMode("overwrite"), target);
+
+    final Dataset<Row> patients = read(sink, target);
+    assertEquals(List.of("n1"), ids(patients));
+    assertEquals(
+        StorageLayout.PARQUET_ON_FHIR, LayoutDetector.detect(patients.schema()).getLayout());
   }
 
   // The source boundary.
@@ -387,6 +460,70 @@ class SinkDetectionTest {
     }
   }
 
+  /** Writes a table where the given sink writes the Patients, and returns its location. */
+  @Nonnull
+  private String target(@Nonnull final String sink, @Nonnull final Dataset<Row> table) {
+    if (sink.equals("catalog")) {
+      final String database = database();
+      table.write().format("delta").saveAsTable(database + ".Patient");
+      return database;
+    }
+    final Path location = newDirectory();
+    if (sink.equals("parquet")) {
+      writeParquet(table, location, PATIENT_TABLE);
+    } else {
+      writeDelta(table, location, PATIENT_TABLE);
+    }
+    return location.toString();
+  }
+
+  /** Writes through the given sink to a location or a database. */
+  private static void write(
+      @Nonnull final String sink,
+      @Nonnull final DataSinkBuilder builder,
+      @Nonnull final String location) {
+    switch (sink) {
+      case "parquet" -> builder.parquet(location);
+      case "delta" -> builder.delta(location);
+      default -> builder.tables(location, "delta");
+    }
+  }
+
+  /** Reads the Patients the given sink wrote, through a detecting source. */
+  @Nonnull
+  private static Dataset<Row> read(@Nonnull final String sink, @Nonnull final String location) {
+    return switch (sink) {
+      case "parquet" -> context.read().parquet(location).read("Patient");
+      case "delta" -> context.read().delta(location).read("Patient");
+      default -> context.read().tables(location).read("Patient");
+    };
+  }
+
+  /** Returns what a write must not change about the Patients the given sink holds. */
+  @Nonnull
+  private static List<Object> state(@Nonnull final String sink, @Nonnull final String location)
+      throws IOException {
+    return switch (sink) {
+      case "parquet" -> List.of(files(Path.of(location)));
+      case "delta" -> deltaState(Path.of(location).resolve(PATIENT_TABLE));
+      default ->
+          List.<Object>of(catalogVersions(location), ids(spark.table(location + ".Patient")));
+    };
+  }
+
+  /** Returns whether the given sink wrote nothing to a location or a database. */
+  private static boolean nothingWritten(@Nonnull final String sink, @Nonnull final String location)
+      throws IOException {
+    return sink.equals("catalog")
+        ? !spark.catalog().tableExists(location + ".Patient")
+        : !Files.exists(Path.of(location)) || files(Path.of(location)).isEmpty();
+  }
+
+  @Nonnull
+  private Path newDirectory() {
+    return directory.resolve(UUID.randomUUID().toString());
+  }
+
   @Nonnull
   private static DatasetSource newPatientSource(@Nonnull final String... ids) {
     return context.read().datasets().dataset("Patient", newPatients(context, ids));
@@ -409,18 +546,5 @@ class SinkDetectionTest {
     final String database = "db_" + UUID.randomUUID().toString().replace("-", "");
     spark.sql("CREATE DATABASE " + database);
     return database;
-  }
-
-  /**
-   * Returns a source holding Patients in the layout written by earlier releases. A dataset source
-   * cannot hold them, since it refuses a dataset whose schema fails the stored check, so the source
-   * is a stub that serves them as given.
-   */
-  @Nonnull
-  private static DataSource previousLayoutSource(@Nonnull final Dataset<Row> patients) {
-    final DataSource source = mock(DataSource.class);
-    when(source.getResourceTypes()).thenReturn(Set.of("Patient"));
-    when(source.read("Patient")).thenReturn(patients);
-    return source;
   }
 }

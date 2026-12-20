@@ -103,9 +103,9 @@ class CatalogSink implements DataSink {
   /**
    * Writes every resource type of the source to its table.
    *
-   * <p>Every resource type is read, and every table an append or a merge would write into is
-   * classified, before anything is written, so that a refusal of either kind leaves every table as
-   * it was rather than some written and some not (FR-037a).
+   * <p>Every resource type is read and its data classified, and every table an append or a merge
+   * would write into is classified, before anything is written, so that a refusal of any kind
+   * leaves every table as it was rather than some written and some not (FR-037a, FR-067).
    *
    * <p>The tables are written, and merged into, so that they store timestamps as {@code INT64}
    * microseconds adjusted to UTC, whatever the session writes timestamps as (decision 138).
@@ -114,15 +114,18 @@ class CatalogSink implements DataSink {
    *
    * @param source the data to write
    * @return the tables written
-   * @throws au.csiro.pathling.library.io.source.UnsupportedLayoutException if a table the write
-   *     would append to or merge into is in a layout this release does not read, or the source
-   *     refuses its own data
+   * @throws au.csiro.pathling.library.io.source.UnsupportedLayoutException if the data of a type
+   *     has no supported layout column, if a table the write would append to or merge into is in a
+   *     layout this release does not read, or if the source refuses its own data
    */
   @Override
   @Nonnull
   public WriteDetails write(@Nonnull final DataSource source) {
     final Map<String, Dataset<Row>> datasets = new LinkedHashMap<>();
     source.getResourceTypes().forEach(type -> datasets.put(type, source.read(type)));
+    // Data without a supported layout column is refused in every save mode, so that every table
+    // this sink writes identifies its layout (FR-067).
+    datasets.forEach((type, dataset) -> LayoutDetector.checkBatch(type, dataset.schema()));
     if (saveMode == SaveMode.APPEND || saveMode == SaveMode.MERGE) {
       datasets.keySet().forEach(this::checkTargetLayout);
     }

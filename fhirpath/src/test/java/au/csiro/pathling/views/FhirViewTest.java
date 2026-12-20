@@ -44,6 +44,7 @@ import com.google.gson.Gson;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.FileReader;
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
@@ -274,11 +275,37 @@ abstract class FhirViewTest {
     log.debug("Created temporary directory: {}", tempDir);
   }
 
+  /**
+   * Finds the test files matching a location pattern.
+   *
+   * @param testLocationGlob the location pattern of the test files
+   * @return the matching test files
+   * @throws IOException if the files cannot be resolved
+   */
+  @Nonnull
+  static Resource[] findTestFiles(@Nonnull final String testLocationGlob) throws IOException {
+    final ResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
+    try {
+      return resolver.getResources(testLocationGlob);
+    } catch (final FileNotFoundException e) {
+      // Only the SQL on FHIR corpus comes from a submodule, which a fresh checkout or git worktree
+      // does not populate.
+      if (!testLocationGlob.contains("sql-on-fhir")) {
+        throw e;
+      }
+      throw new IllegalStateException(
+          "No view tests found at "
+              + testLocationGlob
+              + ". The SQL on FHIR tests come from the sql-on-fhir submodule: run `git submodule"
+              + " update --init`.",
+          e);
+    }
+  }
+
   @Nonnull
   Stream<TestParameters> requests() throws IOException {
     final ObjectMapper mapper = new ObjectMapper();
-    final ResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
-    final Resource[] resources = resolver.getResources(testLocationGlob);
+    final Resource[] resources = findTestFiles(testLocationGlob);
     return Stream.of(resources)
         // Get each test file.
         .map(

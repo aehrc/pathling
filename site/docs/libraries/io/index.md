@@ -350,12 +350,22 @@ using the `datasets` method. This method returns an object that can be populated
 with pairs of resource type and dataset, using the `dataset` method.
 
 The datasets are expected in the layout described in
-[Storage layout](./schema.md). Their layout is not classified, but the schema
-of each dataset is checked against the FHIR definitions as it is added, as
-described under [The schema check](./schema.md#the-schema-check). A dataset in
-the [layout of earlier releases](./schema.md#data-written-by-earlier-releases)
-is refused by that check, with an error that names a field the definitions do
-not describe.
+[Storage layout](./schema.md). The schema of each dataset is checked against the
+FHIR definitions as it is added, as described under
+[The schema check](./schema.md#the-schema-check). A dataset in the
+[layout of earlier releases](./schema.md#data-written-by-earlier-releases) is
+refused by that check, with an error that names a field the definitions do not
+describe, unless it is refused first as described below.
+
+Their layout is not classified, so they need not carry the
+[layout column](./schema.md#the-layout-column), unless the data source is given
+a [schema set](#defined-schemas) that names their resource type. Reading a
+dataset with that schema adds the layout column `__pof_v1` to a dataset that
+lacks it, so its layout is classified first: a dataset with a layout column of a
+version this release does not support, with more than one layout column, or
+with the `id_versioned` column of the earlier layout is refused with an
+`UnsupportedLayoutException`. A root `__pof_v1` column that is not a boolean is
+not a layout column: it is kept at its own type, and the write refuses it.
 
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>
@@ -559,68 +569,27 @@ QueryableDataSource data = pc.read().tables("mimic-iv");
 
 ### Layout detection
 
-Earlier releases of Pathling stored resources in a
-[different layout](./schema.md#data-written-by-earlier-releases), which this
-release does not read. The Parquet, Delta and managed table sources check the
-layout of each resource type as it is read, and refuse data in the earlier
-layout with an error naming the resource type, the layout detected and the
-remedy. Previously, such data was read and then failed later in a confusing way,
-or gave wrong answers where the columns happened to line up.
+Every table in the Parquet on FHIR layout carries a root column named
+`__pof_v1`, described under [The layout column](./schema.md#the-layout-column).
+The Parquet, Delta and managed table sources check it as each resource type is
+read, and refuse the data with an `UnsupportedLayoutException` when:
 
-Data in the earlier layout cannot be converted in place. Re-import it from its
-source with this release, either into a new location or by overwriting the
-existing one. Where there is no source to re-import from, convert it to NDJSON
+- there is no layout column;
+- the layout column is of a version this release does not support;
+- there is more than one layout column; or
+- there is a layout column and also the `id_versioned` column of the
+  [layout of earlier releases](./schema.md#data-written-by-earlier-releases).
+
+The error names the resource type, what was found and the remedy. Data in the
+layout of earlier releases is refused too, and cannot be converted in place:
+re-import it from its source, or where there is no source, convert it to NDJSON
 with the legacy export and re-import that, which loses what the earlier layout
 did not store. Both are described under
 [Migrating data in the earlier layout](./schema.md#migrating-data-in-the-earlier-layout).
 
-If data that was written by this release is misclassified by the check, the
-check can be disabled for a single data source. Every other data source,
-including others created from the same context, keeps checking. The option is
-intended only for conforming data that is misclassified. Data in the earlier
-layout read with the check disabled is refused by the
-[schema check](./schema.md#the-schema-check) instead, with an error that names a
-field the definitions do not describe rather than the earlier layout.
-
-<!--suppress CheckEmptyScriptTag -->
-<Tabs>
-<TabItem value="python" label="Python">
-
-```python
-data = pc.read.parquet("/usr/share/staging/parquet", layout_detection=False)
-```
-
-The `delta` and `tables` methods take the same `layout_detection` argument.
-
-</TabItem>
-<TabItem value="r" label="R">
-
-```r
-data <- pc %>% pathling_read_parquet("/usr/share/staging/parquet",
-                                     layout_detection = FALSE)
-```
-
-The `pathling_read_delta` and `pathling_read_tables` functions take the same
-`layout_detection` argument.
-
-</TabItem>
-<TabItem value="scala" label="Scala">
-
-```scala
-val data = pc.read().withLayoutDetection(false)
-        .parquet("/usr/share/staging/parquet")
-```
-
-</TabItem>
-<TabItem value="java" label="Java">
-
-```java
-QueryableDataSource data = pc.read().withLayoutDetection(false)
-        .parquet("/usr/share/staging/parquet");
-```
-
-</TabItem>
-</Tabs>
+The check cannot be disabled. Tables written by pre-release builds of 11.0.0
+have no layout column, so they are refused: re-import them from their source. A
+migration for such tables is to come.
 
 ### Defined schemas
 
@@ -716,14 +685,21 @@ Data is written in the Parquet on FHIR layout described in
 [Storage layout](./schema.md). Writing takes no schema: the data is written with
 the schema it has, which is the one it was read with where the source was given
 a [schema set](#defined-schemas). Writing into Parquet files, a Delta table or a
-managed table that holds data written by an earlier release of Pathling is
-refused when the write would add to that data (an append or a merge), with the
-same message that [reading it](#layout-detection) gives. The check is made for
-every resource type before anything is written, so a refused write leaves the
-target as it was. A write that replaces the data, with the `overwrite` save
-mode, is not refused, and is one way to re-import data into the same location,
-from its source or from the
-[legacy export](./schema.md#migrating-data-in-the-earlier-layout).
+managed table that has no
+[layout column](./schema.md#the-layout-column), or that holds data written by an
+earlier release of Pathling, is refused when the write would add to that data
+(an append or a merge), with the same message that
+[reading it](#layout-detection) gives. The check is made for every resource type
+before anything is written, so a refused write leaves the target as it was. A
+write that replaces the data, with the `overwrite` save mode, is not refused,
+and is one way to re-import data into the same location, from its source or from
+the [legacy export](./schema.md#migrating-data-in-the-earlier-layout).
+
+A write is also refused, in every save mode, when the data to be written has no
+layout column, as happens when a dataset is projected to a few columns, so that
+Pathling never writes a table that it would then refuse to read. The refusal is
+an `UnsupportedLayoutException`. Writing has no option that turns these checks
+off.
 
 ### Save modes
 

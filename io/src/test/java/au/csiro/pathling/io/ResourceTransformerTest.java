@@ -55,7 +55,14 @@ class ResourceTransformerTest {
 
     assertEquals(
         List.of(
-            "resourceType", "id", "active", "name", "gender", "birthDate", "multipleBirthInteger"),
+            "resourceType",
+            "id",
+            "active",
+            "name",
+            "gender",
+            "birthDate",
+            "multipleBirthInteger",
+            "__pof_v1"),
         List.of(transformed.schema().fieldNames()));
   }
 

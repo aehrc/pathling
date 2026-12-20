@@ -331,9 +331,12 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   On every route `library-api` uses, a JSON number
   is still rendered from its parsed value, so `1.50` is stored as `1.5` under a defined schema too. The
   exception is `io`'s read of a file path under a defined schema, which keeps `1.50` (FR-017, R28).
-- **Legacy-layout data read with layout detection off** fails the check with its generic message rather
-  than the legacy-layout message. Recognising the layout by its marker is #2922's, once the Parquet on FHIR
-  specification approves the marker.
+- **Legacy-layout data that bypasses layout detection** fails the check with its generic message rather
+  than the legacy-layout message. This stands: #2922 identifies the layout by a layout column rather than
+  a marker. _Amended 2026-12-17_: #2922 also removed the per-source opt-out (001 FR-040), so only a
+  dataset given to `datasets()` bypasses detection. _Amended 2026-12-18_: and only where no schema set
+  names its type; under one that does, it is classified and refused with `UnsupportedLayoutException`
+  (001 FR-037).
 - **Arrays of nulls only.** A field that is `[null]` in every row of a batch is left out by inference, and
   its nulls would be dropped anyway (FR-013). With primitive metadata stored, a metadata array holding
   content rebuilds an item with no value for each group with an id or extensions (FR-014).

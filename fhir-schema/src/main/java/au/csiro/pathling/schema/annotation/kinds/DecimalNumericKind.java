@@ -61,7 +61,8 @@ public final class DecimalNumericKind extends AnnotationKind {
 
   /**
    * The type at which pre-release builds of 11.0.0 stored the annotation, {@code DECIMAL(38,6)},
-   * which is still accepted and widened to {@link #TYPE} when read (owner, 2026-12-08, R35).
+   * which is still accepted in a stored schema without a layout column, as those builds wrote, and
+   * widened to {@link #TYPE} when read (owner, 2026-12-08, R35, DEV-11).
    */
   @Nonnull public static final DecimalType LEGACY_TYPE = DataTypes.createDecimalType(38, 6);
 

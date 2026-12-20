@@ -19,6 +19,7 @@ package au.csiro.pathling.io;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import au.csiro.pathling.schema.LayoutFields;
 import au.csiro.pathling.schema.SchemaConfiguration;
 import jakarta.annotation.Nonnull;
 import java.nio.file.Path;
@@ -118,7 +119,7 @@ class DefinedSchemaParityTest {
     final Dataset<Row> fromStored =
         annotate(Projection.project(TransformFixtures.spark().read().parquet(stored), layout));
 
-    assertEquals(SCHEMA, layout);
+    assertEquals(SCHEMA.add(LayoutFields.LAYOUT_COLUMN), layout);
     assertEquals(fromJson.schema(), fromXml.schema());
     assertEquals(fromJson.schema(), fromStored.schema());
     final List<Row> expected = byValue(fromJson);
@@ -175,12 +176,13 @@ class DefinedSchemaParityTest {
     final Dataset<Row> definedXml =
         reader.xml().readBundles("Observation", strings(List.of(xmlBundle)), SCHEMA);
 
-    assertEquals(SCHEMA, definedJson.schema());
-    assertEquals(SCHEMA, definedXml.schema());
+    assertEquals(SCHEMA.add(LayoutFields.LAYOUT_COLUMN), definedJson.schema());
+    assertEquals(SCHEMA.add(LayoutFields.LAYOUT_COLUMN), definedXml.schema());
     final List<Row> expected = byValue(definedJson);
     assertEquals("Patient/p1", expected.get(0).<Row>getAs("subject").getAs("reference"));
     assertEquals(expected, byValue(definedXml));
-    assertEquals(expected, byValue(Projection.project(inferredJson, SCHEMA)));
-    assertEquals(expected, byValue(Projection.project(inferredXml, SCHEMA)));
+    final StructType marked = SCHEMA.add(LayoutFields.LAYOUT_COLUMN);
+    assertEquals(expected, byValue(Projection.project(inferredJson, marked)));
+    assertEquals(expected, byValue(Projection.project(inferredXml, marked)));
   }
 }

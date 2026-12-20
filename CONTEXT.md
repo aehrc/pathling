@@ -24,9 +24,10 @@ export.
 _Avoid_: previous layout, old layout, earlier layout
 
 **Layout column**:
-The root column, `__layout_v<n>`, that names the version of the PoF layout a
-dataset follows. Recognised by its name and type; its values are all null. Not
-an annotation.
+The root column, `__pof_v<n>` (`__pof_v1` in this release), that names the
+version of the PoF layout a dataset follows. A nullable boolean recognised by
+its name and type, with every value null. Not an annotation. A source refuses a
+table without one, and a sink refuses to write a batch without one.
 _Avoid_: layout marker, version column
 
 **Legacy export**:

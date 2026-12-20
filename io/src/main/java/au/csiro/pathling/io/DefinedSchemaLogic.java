@@ -18,6 +18,7 @@
 package au.csiro.pathling.io;
 
 import au.csiro.pathling.definition.DefinitionContext;
+import au.csiro.pathling.schema.LayoutFields;
 import jakarta.annotation.Nonnull;
 import java.util.List;
 import org.apache.spark.sql.Row;
@@ -93,8 +94,10 @@ final class DefinedSchemaLogic {
 
   /**
    * Returns the schema that a read with a schema returns before annotation: the output of the
-   * ingest walk for the observed shape, in the schema's field order at every depth. It equals the
-   * schema's base schema, with every field nullable and no field metadata (FR-008).
+   * ingest walk for the observed shape, in the schema's field order at every depth, followed by the
+   * layout column, which every read gives its resources whether the schema names it or not
+   * (FR-065). Apart from that column, it equals the schema's base schema, with every field nullable
+   * and no field metadata (FR-008).
    *
    * @param resourceType the type of the resources the schema describes
    * @param schema the schema, in this layout
@@ -109,7 +112,8 @@ final class DefinedSchemaLogic {
     return Projection.project(
             transformer.toLayout(resourceType, spark.createDataFrame(List.<Row>of(), observed)),
             observed)
-        .schema();
+        .schema()
+        .add(LayoutFields.LAYOUT_COLUMN);
   }
 
   /**

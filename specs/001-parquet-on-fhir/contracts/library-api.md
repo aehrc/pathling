@@ -24,12 +24,11 @@ streaming dataset fails until the dense schema arrives, after #2367 (owner,
 
 ## Options added
 
-| Option                   | Meaning                                                                                                                                                                     | Default                      |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| Schema mode              | Whether the stored schema is fitted to the data or comprises every defined element. Dense arrives in M6; until then fitted is the only value and the option is not offered. | Fitted                       |
-| Annotation toggles       | Enable or disable each annotation individually.                                                                                                                             | All enabled                  |
-| Layout detection opt-out | Per source, for conforming data the detector misclassifies; the data is then read as it is.                                                                                 | Detection enabled            |
-| Read schema supply       | Per source. Supplies the schema a read uses instead of merging every file's.                                                                                                | Unset, so schemas are merged |
+| Option             | Meaning                                                                                                                                                                     | Default                      |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| Schema mode        | Whether the stored schema is fitted to the data or comprises every defined element. Dense arrives in M6; until then fitted is the only value and the option is not offered. | Fitted                       |
+| Annotation toggles | Enable or disable each annotation individually.                                                                                                                             | All enabled                  |
+| Read schema supply | Per source. Supplies the schema a read uses instead of merging every file's.                                                                                                | Unset, so schemas are merged |
 
 All are surfaced in Java, Python and R.
 
@@ -59,16 +58,36 @@ or silently wrong answers where column shapes happened to overlap. It is now
 rejected at read time with a message naming the resource type, the detected
 layout, the expected layout and the remedy.
 
+Every PoF table carries the root layout column `__pof_v1`
+([ADR-0006](../../../docs/adr/0006-layout-identified-by-a-versioned-column.md)).
+A source refuses a table with no layout column, with a version it does not
+support, with more than one layout column, or with a layout column and the
+legacy layout's root `id_versioned`. Every refusal is an
+`UnsupportedLayoutException`. A table written by a pre-release 11.0.0 build has
+no layout column and is refused. Its owner re-imports it; a migration for such
+tables is [#3161](https://github.com/aehrc/pathling/issues/3161). Layout
+detection cannot be disabled: no source offers an option that skips it
+(FR-040).
+
 This is the intended improvement, but it is a behaviour change and belongs in
-the release notes. The per-source opt-out exists for conforming data the
-detector misclassifies; the data is then read as it is.
+the release notes. `datasets()` makes no layout check, except under a schema
+set that names the dataset's type, which classifies the dataset before
+projecting it and refuses any layout but the PoF layout or no layout column
+(FR-037).
 
 ### Writing into a dataset written by an earlier release now fails
 
 Sinks classify the target's layout before merging into it. Previously an append
 into such a table either failed with a storage-layer schema error or, where no
 column types conflicted, succeeded and left one table carrying two layouts. It
-is now rejected with the same message a read gives.
+is now rejected with the same message a read gives. The check applies to an
+append or a merge and not to an overwrite.
+
+A sink also refuses a batch without a supported layout column, in every save
+mode and before anything is written, with an `UnsupportedLayoutException`, so
+that Pathling never writes an unmarked table. A projection such as
+`select("id", "gender")` is refused. Sinks have no switch that turns either
+check off.
 
 ### Writing Parquet or NDJSON where a type already has files honours the save mode
 
