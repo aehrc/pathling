@@ -151,6 +151,10 @@ New with this change:
   agents as a check that the guidance changes what they do.
 - **Rejected**: a CI smoke check, which adds CI time and upkeep for developer tooling that CI does not
   use.
+- **Verified (SC-6)**: two fresh interactive sessions, one asked whether a Python test file passes
+  after a Java change and one asked to check a FHIRPath review finding, each ran it directly through
+  `scripts/isolated.sh`, the first after one preparing Maven run. Tasks and reports in
+  [`evidence/sc6-probes.md`](evidence/sc6-probes.md).
 
 ## R11. Related issues
 
