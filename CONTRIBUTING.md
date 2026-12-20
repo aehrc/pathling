@@ -282,8 +282,8 @@ isolated repository (from Maven 3.9, which reads it from `MAVEN_ARGS`), and
 every Spark session it starts, as the Python and R libraries do, resolves
 `library-runtime` from it. This lets you run a single
 test file, a script or an interactive session against the checkout's own build,
-without a Maven run each time. Run the commands from the root of the checkout,
-because the script isolates the checkout that contains the current directory.
+without a Maven run each time. Run the commands below from the root of the
+checkout, because the paths in them are relative to it.
 
 Prepare the checkout once, and again after any change to the Java code or to
 the version:
