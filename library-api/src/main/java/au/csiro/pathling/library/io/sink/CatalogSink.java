@@ -152,12 +152,16 @@ class CatalogSink implements DataSink {
             // overwritten,
             // due to their inability to handle the truncate operation that Spark performs when
             // overwriting a table.
-            context.getSpark().sql("DROP TABLE IF EXISTS " + tableName);
+            // The table is dropped inside the write, so that a session the write refuses leaves
+            // the table as it was.
             writeTable(
                 tableName,
                 resourceType,
                 dataset,
-                (data, session) -> writeDataset(data, tableName, SaveMode.ERROR_IF_EXISTS));
+                (data, session) -> {
+                  context.getSpark().sql("DROP TABLE IF EXISTS " + tableName);
+                  writeDataset(data, tableName, SaveMode.ERROR_IF_EXISTS);
+                });
           } else {
             // Use standard overwrite for non-Delta formats.
             writeTable(
@@ -251,7 +255,8 @@ class CatalogSink implements DataSink {
    * the tables it has read, which the copy does not share. Without the refresh, the user's session
    * would go on reading the table as it was before the write: missing appended rows, or failing on
    * files an overwrite removed. The refresh only invalidates cached metadata, so it is made after
-   * every write, whichever session it ran from.
+   * every write, whichever session it ran from, and after a write that fails too, as it may have
+   * changed the table before failing.
    *
    * @param tableName the name of the table written
    * @param resourceType the resource type written, for the log
@@ -263,8 +268,15 @@ class CatalogSink implements DataSink {
       @Nonnull final String resourceType,
       @Nonnull final Dataset<Row> dataset,
       @Nonnull final BiConsumer<Dataset<Row>, SparkSession> write) {
-    MicrosecondWrites.write(resourceType, dataset, write);
-    context.getSpark().catalog().refreshTable(tableName);
+    try {
+      MicrosecondWrites.write(resourceType, dataset, write);
+    } finally {
+      // A failed write may leave no table to refresh, and a refresh that failed for that reason
+      // would hide the write's own error.
+      if (context.getSpark().catalog().tableExists(tableName)) {
+        context.getSpark().catalog().refreshTable(tableName);
+      }
+    }
   }
 
   private void writeDataset(
