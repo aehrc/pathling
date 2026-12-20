@@ -165,7 +165,9 @@ local branches; silently reusing one builds on the wrong base. Report what exist
 let the user decide whether to resume, rename, or delete it.
 
 In a worktree, run every Maven command through `scripts/mvn-isolated.sh` in place of `mvn`, if
-the base branch has it.
+the base branch has it. Where the base branch also has `scripts/isolated.sh`, run single Python and
+R test files, and FHIRPath evaluations, directly through it rather than through Maven: see "Isolated
+builds" in CONTRIBUTING.md.
 
 ## Step 3 — Research the specification
 

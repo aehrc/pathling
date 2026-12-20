@@ -205,10 +205,10 @@ mvn clean install -pl lib/R -am
 
 When rebuilding after making changes to upstream modules, you need to clear the
 local Ivy state before the changes will be picked up by the Python and R
-libraries. This is not needed when the Python and R tests run through
+libraries. This is not needed for anything run through `scripts/isolated.sh` or
 `scripts/mvn-isolated.sh`, described in [Isolated builds](#isolated-builds),
-which keeps its own Ivy cache. Running pytest or the R tests directly bypasses
-it and uses the shared Ivy cache again.
+which keep their own Ivy cache. Running pytest, the R tests or a script directly,
+without either, uses the shared Ivy cache again.
 
 Spark resolves `--packages` through Ivy, which keeps two directories per Ivy
 version: `cache` (the resolved module metadata and artifacts) and `jars` (the
@@ -253,6 +253,10 @@ in place of `mvn`:
 scripts/mvn-isolated.sh install -pl lib/python -am
 ```
 
+It runs Maven through `scripts/isolated.sh`, which can run any other command,
+such as a single test file, in the same isolation, as described in
+[Running Python and R directly](#running-python-and-r-directly).
+
 The script gives the checkout its own Maven local repository in
 `.private/mvn-isolated/m2`, with the shared repository as a read-only fallback for
 everything the checkout has not built itself. That fallback includes Pathling
@@ -270,7 +274,55 @@ The tests resolve `library-runtime` from the isolated repository, so it must be
 installed there first, by building with `install` and `-am` as shown above.
 If you set `SPARK_CONF_DIR` yourself, the files in it are carried over to these
 test runs, and your `spark-defaults.conf` keeps its settings, except that the
-script's `spark.jars.ivy` and `spark.jars.ivySettings` take precedence.
+script's `spark.jars.ivy` and `spark.jars.ivySettings` take precedence. Options
+in a `MAVEN_ARGS` of your own still reach Maven, and an option given on the
+command line still overrides the script's.
+
+#### Running Python and R directly
+
+`scripts/mvn-isolated.sh` is a shortcut for `scripts/isolated.sh mvn`, which runs
+any command in the same isolation. Every Maven the command starts uses the
+isolated repository (from Maven 3.9, which reads it from `MAVEN_ARGS`), and
+every Spark session it starts, as the Python and R libraries do, resolves
+`library-runtime` from it. This lets you run a single
+test file, a script or an interactive session against the checkout's own build,
+without a Maven run each time. Run the commands below from the root of the
+checkout, because the paths in them are relative to it.
+
+Prepare the checkout once, and again after any change to the Java code or to
+the version:
+
+```bash
+scripts/mvn-isolated.sh install -pl lib/python,lib/R -am -DskipTests
+```
+
+This installs `library-runtime` into the isolated repository. For Python it also
+generates `lib/python/pathling/_version.py`, which holds the version of
+`library-runtime` to load. For R it generates `lib/R/DESCRIPTION` and copies the
+test data into `lib/R/tests/testthat/testdata` from the test resources of
+`library-api` and `encoders`, so prepare R again after changing those too. The
+Python tests read that test data where it is. The R tests load the package from
+source, so a change to the R code needs no rebuild. Build only `lib/python` or
+only `lib/R` if you need only one of them.
+
+Then run a single test file:
+
+```bash
+scripts/isolated.sh uv run --project lib/python pytest lib/python/tests/test_context_configuration.py
+scripts/isolated.sh Rscript -e 'library(sparklyr); devtools::test("lib/R", filter = "udfs-member_of")'
+```
+
+Or evaluate an expression against the checkout's build, with the `pathling
+fhirpath` command or with `PathlingContext.evaluate_fhirpath` in a script:
+
+```bash
+scripts/isolated.sh uv run --project lib/python pathling fhirpath patient.json -e "name.given.first()"
+scripts/isolated.sh uv run --project lib/python python explore.py
+```
+
+Each run starts a Spark session, which takes several seconds, so evaluate several
+expressions in one script rather than one command each. Run the full Python and
+R suites through `scripts/mvn-isolated.sh` once before you push.
 
 ## Server
 

@@ -44,7 +44,7 @@ spark-warehouse
 /.claude/worktrees/
 
 # Files kept out of version control. .local is matched without a trailing slash so that it may be a
-# symbolic link. .private holds per-checkout state, such as that of scripts/mvn-isolated.sh.
+# symbolic link. .private holds per-checkout state, such as that of scripts/isolated.sh.
 /.local
 /.private/
 
