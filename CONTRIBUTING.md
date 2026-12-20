@@ -295,7 +295,9 @@ scripts/mvn-isolated.sh install -pl lib/python,lib/R -am -DskipTests
 This installs `library-runtime` into the isolated repository. For Python it also
 generates `lib/python/pathling/_version.py`, which holds the version of
 `library-runtime` to load. For R it generates `lib/R/DESCRIPTION` and copies the
-test data into `lib/R/tests/testthat/testdata`. The R tests load the package from
+test data into `lib/R/tests/testthat/testdata` from the test resources of
+`library-api` and `encoders`, so prepare R again after changing those too. The
+Python tests read that test data where it is. The R tests load the package from
 source, so a change to the R code needs no rebuild. Build only `lib/python` or
 only `lib/R` if you need only one of them.
 
