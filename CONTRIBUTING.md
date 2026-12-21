@@ -321,8 +321,9 @@ scripts/isolated.sh uv run --project lib/python python explore.py
 ```
 
 Each run starts a Spark session, which takes several seconds, so evaluate several
-expressions in one script rather than one command each. Run the full Python and
-R suites through `scripts/mvn-isolated.sh` once before you push.
+expressions in one script rather than one command each. Before you push, run the
+tests that cover your change. You do not need to run the full Python and R suites,
+because CI runs them on every pull request that affects them.
 
 ## Server
 
