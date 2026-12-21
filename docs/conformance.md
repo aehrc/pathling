@@ -28,13 +28,13 @@ conformant. Checking level 5 is a validator's concern.
 
 ### By format
 
-| Level | JSON                                                                                                     | XML                                                                          | Parquet and Delta                                                                                                                                                                                                                                                                                                                           |
-| ----- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Well-formed JSON, one object per line.                                                                   | Well-formed XML, one root element, UTF-8.                                    | A readable Parquet or Delta file.                                                                                                                                                                                                                                                                                                           |
-| 2     | The rules of [FHIR JSON](https://hl7.org/fhir/R4/json.html), applied directly.                           | The rules of [FHIR XML](https://hl7.org/fhir/R4/xml.html), applied directly. | The same rules, applied to the row's [JSON projection](#the-json-projection).                                                                                                                                                                                                                                                               |
-| 3     | Per value: known names, the JSON type and form the definition gives, array or singular, one choice type. | As JSON.                                                                     | Per dataset: the schema is the layout the definitions derive, or a subset of its fields. Fields whose names start with `__` are layout, not content, and any producer may write them ([decision 135](../specs/001-parquet-on-fhir/evidence/decisions.md#135-an-annotation-is-defined-once-in-fhir-schema-for-the-engine-and-ingest-alike)). |
-| 4     | The datatype's regex, calendar and range.                                                                | As JSON.                                                                     | The same, on the stored value.                                                                                                                                                                                                                                                                                                              |
-| 5     | Out of scope.                                                                                            | Out of scope.                                                                | Out of scope.                                                                                                                                                                                                                                                                                                                               |
+| Level | JSON                                                                                                     | XML                                                                          | Parquet and Delta                                                                                                                                                                     |
+| ----- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Well-formed JSON, one object per line.                                                                   | Well-formed XML, one root element, UTF-8.                                    | A readable Parquet or Delta file.                                                                                                                                                     |
+| 2     | The rules of [FHIR JSON](https://hl7.org/fhir/R4/json.html), applied directly.                           | The rules of [FHIR XML](https://hl7.org/fhir/R4/xml.html), applied directly. | The same rules, applied to the row's [JSON projection](#the-json-projection).                                                                                                         |
+| 3     | Per value: known names, the JSON type and form the definition gives, array or singular, one choice type. | As JSON.                                                                     | Per dataset: the schema is the layout the definitions derive, or a subset of its fields. Fields whose names start with `__` are layout, not content, and any producer may write them. |
+| 4     | The datatype's regex, calendar and range.                                                                | As JSON.                                                                     | The same, on the stored value.                                                                                                                                                        |
+| 5     | Out of scope.                                                                                            | Out of scope.                                                                | Out of scope.                                                                                                                                                                         |
 
 Level 2 is defined by reference to FHIR's own rules rather than restated, so it follows the FHIR version and
 needs nothing from the definitions. That is why it also applies to content the definitions do not describe:
@@ -106,8 +106,7 @@ mapping needs three rules:
 
 Level 2 needs no definitions, so these rules decide it on their own. The JSON type of a value, such as a
 decimal stored as text but written as a number, is a level 3 question and comes from the definitions. The
-rules are proposed to the Parquet on FHIR specification ([ticket
-35](../specs/001-parquet-on-fhir/issues/35-pof-spec-json-projection.md)).
+rules are proposed to the Parquet on FHIR specification.
 
 These rules define conformance, not how Pathling writes. A primitive's array that holds a `null` where the `_`
 array has no id or extensions does not conform at level 2.
@@ -122,7 +121,8 @@ until a principle or an architecture decision adopts it. Each has a name, so tha
 For input conformant at levels 1 to 4, nothing is lost and every answer is correct, apart from a **closed list
 of exceptions**. An exception is conformant content that a component does not keep by design, such as
 `contained` resources in the Parquet on FHIR layout. The list is closed: any other loss from conformant input
-is a bug. The current list is FR-002 of [spec 2884](../specs/2884-schema-check-invalid-as-empty/spec.md).
+is a bug. The current list is under [Exceptions](../site/docs/libraries/io/schema.md#exceptions) in the storage
+layout documentation.
 
 ### Loss is distinct from change
 

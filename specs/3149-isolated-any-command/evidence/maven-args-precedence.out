@@ -1,9 +1,0 @@
-== Apache Maven 3.9.9 (8e8579a9e76f7d015ee5ec7bfcdc97d260186937)
-== Where the launcher puts MAVEN_ARGS (/opt/homebrew/Cellar/maven/3.9.9/libexec/bin/mvn):
-26:#   MAVEN_ARGS      (Optional) Arguments passed to Maven before CLI arguments.
-207:  ${CLASSWORLDS_LAUNCHER} ${MAVEN_ARGS} "$@"
-== A property set in MAVEN_ARGS (env) and on the command line (cli) resolves to:
-cli
-== maven.repo.local set in MAVEN_ARGS (from-env) and on the command line (from-cli):
-from-env: not used
-from-cli: used

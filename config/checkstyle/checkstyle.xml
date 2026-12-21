@@ -63,8 +63,7 @@
       Catches `when(P uses x, V uses x)` and `when(P uses x).otherwise(V uses x)` shapes where
       the same identifier appears in both the predicate and a value branch of a Spark `when`
       expression. Such constructions cause `Nondeterministic` operands (notably trace) to fire
-      multiple times per row — see issue #2594 and the design under
-      openspec/changes/fix-trace-duplication.
+      multiple times per row — see issue #2594.
 
       The check is global; suppressions.xml restricts its effective scope to Java sources under
       `fhirpath/src/main/java/au/csiro/pathling/fhirpath/` and

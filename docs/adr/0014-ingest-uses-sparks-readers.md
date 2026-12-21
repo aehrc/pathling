@@ -7,16 +7,16 @@ writes them back. XML is read the same way with `from_xml` and written with
 `to_xml`. Pathling owns no parser of its own.
 
 This is an interim decision. The owner deferred the choice of ingest mechanism
-on 2026-10-20 (spec 001, decision 134), until it is settled how much checking
+on 2026-10-20, until it is settled how much checking
 of each value is needed and how much code the project is willing to own for
 it. [#2883](https://github.com/aehrc/pathling/issues/2883) makes that choice,
 and with it reassesses this decision.
 
 ## Considered options
 
-The options were measured in spec 001's
-[spike 08](../../specs/001-parquet-on-fhir/evidence/spike-08/README.md), whose
-"Summary of phase 2" sets them side by side.
+The options were measured in a
+[spike](https://github.com/aehrc/pathling/blob/320281d0c1/specs/001-parquet-on-fhir/evidence/spike-08/README.md),
+whose "Summary of phase 2" sets them side by side.
 
 - **A parser of Pathling's own, run on each partition** (candidate B). Not
   chosen yet: what Spark's reader accepts would no longer decide what Pathling

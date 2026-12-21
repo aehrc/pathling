@@ -68,7 +68,7 @@ Gate behaviour by mode:
 | Issue not actionable (Step 1)                | Report what was found, wait for the user to redefine scope or confirm                                               | **Abort** with the finding                                                                             |
 | Branch already exists (Step 2)               | Report what exists, wait for the user to choose resume/rename/delete                                                | **Abort** with a report of what exists                                                                 |
 | Spec ambiguity (Step 3)                      | Present findings, wait                                                                                              | **Abort** with the ambiguity report                                                                    |
-| Design (Step 4)                              | Write the design into the issue's specification, wait                                                               | **Abort** with the design in place                                                                     |
+| Design (Step 4)                              | Write the design under `.local/design/`, wait                                                                       | **Abort** with the design in place                                                                     |
 | Test matrix review (Step 6)                  | Present matrix, wait for review                                                                                     | Proceed with the matrix as designed, excluding any case flagged uncertain from the generated test code |
 | Review triage (Step 10)                      | Ask about findings needing judgment; an escalation decides whether the PR opens now or the change is reworked first | Apply what is clear-cut, leave the rest unapplied, open the PR anyway, and list them                   |
 | Uncertain test case pending (before Step 11) | Does not occur — Step 6 already resolved matrix uncertainty when it was presented for review                        | **Abort** before pushing, with the uncertain case(s), the same as the Step 3 ambiguity report          |
@@ -229,7 +229,7 @@ Everything a later feature inherits belongs behind the gate.
 ### What the gate does: a design review
 
 When gated, stop implementation and follow `references/design-gate.md`. It covers writing the
-design into the issue's specification, the approval hold, the `--unattended` abort point, and a
+design under `.local/design/`, the approval hold, the `--unattended` abort point, and a
 worked example distinguishing gated from non-gated issues.
 
 ### Protected changes

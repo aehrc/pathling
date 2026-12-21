@@ -17,7 +17,7 @@ main `pom.xml` in the root of the repository:
 - `encoders` - Encoders for transforming [FHIR](https://hl7.org/fhir/) data into
   Spark Datasets.
 - `io` - Reading and writing FHIR JSON and XML, as resources or bundles, in the
-  [Parquet on FHIR](specs/001-parquet-on-fhir/spec.md) storage layout, as
+  [Parquet on FHIR](https://github.com/aehrc/parquet-on-fhir) storage layout, as
   dataset transformations. `FhirReader` and `FhirWriter` are its public
   surface. Like `fhir-schema`, it may not use internal Catalyst API.
 - `terminology` - Terminology operations from Spark, either through

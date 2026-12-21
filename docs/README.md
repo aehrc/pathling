@@ -17,7 +17,6 @@ records.
 | Principles              | [`principles.md`](principles.md)             | The few rules every other rule derives from.                                            |
 | Architecture decisions  | [`adr/`](adr/)                               | One decision each, where the principles leave a choice open, with the costs it accepts. |
 | External specifications | FHIR, FHIRPath, SQL on FHIR, Parquet on FHIR | What Pathling implements.                                                               |
-| Spec requirements       | `specs/<issue>-<name>/spec.md`               | The requirements (FR-nnn) of one piece of work.                                         |
 | Code, then tests        | The modules                                  | What Pathling does, and what pins it.                                                   |
 
 Beside the hierarchy:
@@ -37,8 +36,7 @@ Beside the hierarchy:
 
 - An ADR holds one decision, with the options it rejected, and lists its costs
   under its consequences. An ADR with costs says under **Revisit when** what
-  would prompt a review of it, demand on its costs' issues included. It cites no
-  spec requirement.
+  would prompt a review of it, demand on its costs' issues included.
 - A rule does not mention its exceptions: a ruling or a deviation names the rule
   it applies to, never the other way round. The one exception is an ADR's list
   of its own costs.
@@ -91,8 +89,8 @@ It checks:
   more than one entry;
 - that each deviation has its parts, including its issue, and is either a cost
   of an ADR or accepted for a reason with a revisit trigger;
-- that each ADR lists exactly its costs, says when to revisit it if it has any,
-  and cites no spec requirement;
+- that each ADR lists exactly its costs, and says when to revisit it if it has
+  any;
 - that the principles and the conformance levels mention no exception.
 
 It cannot check meaning. A reviewer still checks that each example gives what

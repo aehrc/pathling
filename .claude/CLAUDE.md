@@ -44,13 +44,11 @@ Tooling:
   silently uses another checkout's `library-runtime` and still passes. Both rules are explained
   under "Isolated builds" in CONTRIBUTING.md.
 
-- **Specifications live under `specs/`**, tracked, one `<issue>-short-name` directory per spec,
-  named by its GitHub issue, with `archive/` holding the implemented ones. Write specs there, not
-  in an untracked directory, whatever a spec-writing skill defaults to. Each spec carries an
-  `evidence/` subdirectory with the measurements its decisions rest on and runnable reproductions,
-  because requirements that exist only because a measurement ruled out the obvious alternative
-  cannot be revisited once the evidence is lost. `specs/README.md` documents the layout. This
-  supersedes `openspec/`.
+- **The repository holds no feature specifications.** What Pathling must do is given by the FHIR,
+  FHIRPath, SQL on FHIR and [Parquet on FHIR](https://github.com/aehrc/parquet-on-fhir)
+  specifications, together with Pathling's own documentation in `site/docs` and `docs/`. Do not
+  commit specs, plans or task lists, whatever a spec-writing skill defaults to: keep working files
+  under `.local/`, which git ignores.
 - **Behaviour is judged against the norms in `docs/`**: principles, ADRs, rulings and deviations,
   described in `docs/README.md`. Read it before deciding whether a departure from a rule is a
   defect or a deviation. Never record a departure as a deviation yourself: only the owner accepts

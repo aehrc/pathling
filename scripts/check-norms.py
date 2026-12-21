@@ -68,7 +68,7 @@ def main() -> int:
         }
         for target in (DEVIATIONS, RULINGS)
     }
-    for doc in list(DOCS.rglob("*.md")) + list(Path("specs").rglob("*.md")):
+    for doc in DOCS.rglob("*.md"):
         text = doc.read_text()
         for name in anchors:
             for anchor in re.findall(rf"{re.escape(name)}#([\w\-]+)", text):
@@ -111,14 +111,11 @@ def main() -> int:
             else:
                 costs[cost.group(1)].add(dev)
 
-    # An ADR cites no requirement of a spec, mentions a deviation only as one of its costs, and says
-    # when to revisit it if it has any.
+    # An ADR mentions a deviation only as one of its costs, and says when to revisit it if it has any.
     for number, path in adrs.items():
         text = path.read_text()
         if costs[number] and not re.search(r"^## Revisit when$", text, flags=re.M):
             problems.append(f"{path}: has costs but no Revisit when section")
-        if re.search(r"\bFR-\d", text):
-            problems.append(f"{path}: cites a spec requirement")
         cited = set(re.findall(r"\bDEV-\d+\b", text))
         for dev in sorted(cited - costs[number]):
             problems.append(f"{path}: mentions {dev}, which is not one of its costs")

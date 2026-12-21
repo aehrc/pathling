@@ -169,7 +169,7 @@ how a column and `forEach` treat a primitive element that has an id or
 extensions but no value. FHIRPath's
 [FHIR binding](https://hl7.org/fhir/fhirpath.html) separates a FHIR primitive,
 an element with an `id`, extensions and a value, from the System value it
-converts to, and a column holds values (spec 2884, FR-017a).
+converts to, and a column holds values.
 
 **Ruling:** a column converts to System values and leaves out every item with
 none: NULL where the column is singular, omitted from a collection. `forEach`,

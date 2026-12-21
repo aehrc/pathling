@@ -64,10 +64,10 @@ on a JSON read with a defined schema skipping the input check, ended when
 [ADR-0010](adr/0010-pathling-is-not-a-fhir-validator.md) was amended to allow
 it.
 
-Not yet collected here: the deviations
-listed in the Parquet on FHIR
-[storage contract](../specs/001-parquet-on-fhir/contracts/storage-layout.md),
-and the other exceptions of spec 2884's FR-002.
+Not yet collected here: the other
+[exceptions](../site/docs/libraries/io/schema.md#exceptions) and
+[divergences from FHIR](../site/docs/libraries/io/schema.md#divergences-from-fhir)
+listed in the storage layout documentation.
 
 ## DEV-3. A string field keeps any JSON value as its JSON text
 
@@ -95,9 +95,8 @@ field as its text.
 
 **Departs from:** FHIRPath, whose `Time` runs from `@T00:00:00.000` to
 `@T23:59:59.999`, so that neither a FHIR `time` of `23:59:60` nor the String
-`'23:59:60'` has a System value; and
-spec 2884 FR-015, under which `toString()` gives the System value, not the
-stored text.
+`'23:59:60'` has a System value, and under which `toString()` gives the System
+value, not the stored text.
 
 **Example:** with times stored as `23:59:59` and `23:59:60`, the second converts
 to `23:59:59`, so the two are equal and count as one. In the expression, `times` stands for
@@ -124,9 +123,9 @@ A String with a leap second converts the same way:
 **Why:** FHIR's `time` allows second 60, and a `dateTime` with one is already
 read as the second before it, so a time is read the same way, rather than as
 invalid. `toString()` keeps the stored text, as it does for every stored value,
-so the leap second the data recorded is not lost (spec 2884, R37). A String
+so the leap second the data recorded is not lost. A String
 converted by `toTime()` is read the same way, so the reading does not depend on
-where the text came from (spec 3088, R5).
+where the text came from.
 
 **Revisit when:** FHIRPath or FHIR defines what a leap second in a `time` converts to.
 
@@ -168,7 +167,7 @@ layout refuses to write one. A schema with a layout column and the same
 annotation fails the check.
 
 **Why:** pre-release 11.0.0 builds wrote annotations at that type, and internal
-test environments still hold them (spec 2884, R35).
+test environments still hold them.
 
 **Revisit when:** the internal test environments no longer hold data from pre-release builds, or
 the migration of such data ([#3161](https://github.com/aehrc/pathling/issues/3161)) is settled.
