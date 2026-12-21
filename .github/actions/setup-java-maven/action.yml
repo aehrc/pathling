@@ -46,7 +46,10 @@ runs:
         key: ${{ runner.os }}-maven-dist-v2-${{ inputs.maven-version }}
 
     # A mirror can stop sending data without closing the connection, so a download that runs below
-    # 100 KB/s for 60 s is abandoned and retried, as in install-spark.sh.
+    # 100 KB/s for 60 s is abandoned and retried, as in install-spark.sh. Every other failure is
+    # retried too, because curl otherwise gives up at once on a refused or a reset connection. That
+    # includes a 404, which adds about 30 s before the next mirror is tried, once a mirror no longer
+    # has the version.
     - name: Download Maven
       if: steps.maven-dist.outputs.cache-hit != 'true'
       shell: bash
@@ -59,8 +62,8 @@ runs:
         mkdir -p ~/.maven-dist
         cd ~/.maven-dist
         download() {
-          curl --fail --silent --show-error --location --retry 5 \
-            --retry-connrefused --connect-timeout 30 --speed-limit 102400 --speed-time 60 --max-time 300 "$@"
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors \
+            --connect-timeout 30 --speed-limit 102400 --speed-time 60 --max-time 300 "$@"
         }
         # The checksum is taken from the mirror that served the tarball, so that one mirror being
         # down cannot fail a download that has already succeeded from the other.
