@@ -95,10 +95,11 @@ runs:
     # entry saved from the same POMs, and otherwise the most recent entry of any POMs, searching the
     # current branch, then the base branch, then the default branch, and stopping at the first scope
     # that has a match. A change to a POM therefore restores the previous repository, and the build
-    # downloads only what is missing. Nothing is ever removed from the repository, so it also keeps
-    # every version that is no longer used, until the "v2" prefix is changed. The POMs under target/
-    # are excluded from the hash because the build unpacks them from dependency jars, which would
-    # make the hash saved after a build differ from the one computed on a fresh checkout.
+    # downloads only what is missing. Before a save, only Pathling's own SNAPSHOTs and its version
+    # that was just built are removed, so the repository also keeps every other version that is no
+    # longer used, until the "v2" prefix is changed. The POMs under target/ are excluded from the
+    # hash because the build unpacks them from dependency jars, which would make the hash saved
+    # after a build differ from the one computed on a fresh checkout.
     - name: Restore local Maven repository
       uses: actions/cache/restore@v4
       with:
