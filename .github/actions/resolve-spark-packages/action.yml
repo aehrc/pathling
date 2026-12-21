@@ -1,0 +1,46 @@
+# Resolves the Spark packages that the Python and R tests request, before those tests start.
+# Requires Spark to be set up first (see setup-spark), and library-runtime to be installed in the
+# local Maven repository.
+#
+# Author: Piotr Szul
+
+name: Resolve Spark packages
+description: >
+  Restores Ivy's cache of Spark packages, points Spark at it, and resolves the packages that the
+  language library tests request.
+
+runs:
+  using: composite
+  steps:
+    # Each Spark session that the tests start resolves Delta Lake, and the BOMs that Pathling's
+    # parent POM imports, from Maven Central through Ivy. Ivy's cache is kept between runs, so that
+    # a run with a warm cache does not need Central. Pathling's own modules are left out, because
+    # the tests must resolve the SNAPSHOT that this run has just installed. Ivy's jars directory is
+    # left out for the same reason: a SNAPSHOT JAR there is reused without being checked, as is
+    # one in the cache. The cache's entries are listed rather than the cache itself, because the
+    # action archives each listed directory whole, and an excluded path only removes an entry
+    # from that list.
+    #
+    # The Python and R tests request the same packages, so their jobs share the key. When two of
+    # them save the same key at once, one save is skipped, which does no harm.
+    - name: Restore Spark package cache
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.ivy2-ci/cache/*
+          !~/.ivy2-ci/cache/au.csiro.pathling
+        key: spark-packages-${{ hashFiles('pom.xml') }}
+        restore-keys: spark-packages-
+
+    # The coordinates must match those that the tests request, which are SPARK_PACKAGES in
+    # lib/python/tests/conftest.py and spark_dependencies in lib/R/R/dependencies.R. Both take their
+    # versions from these properties of the root POM.
+    - name: Resolve Spark packages
+      shell: bash
+      run: |
+        echo "spark.jars.ivy ${HOME}/.ivy2-ci" >> "${SPARK_HOME}/conf/spark-defaults.conf"
+        version=$(.github/scripts/mvn_evaluate.sh project.version)
+        scala=$(.github/scripts/mvn_evaluate.sh pathling.scalaVersion)
+        delta=$(.github/scripts/mvn_evaluate.sh pathling.deltaVersion)
+        .github/scripts/resolve-spark-packages.sh \
+          "au.csiro.pathling:library-runtime:${version},io.delta:delta-spark_${scala}:${delta}"

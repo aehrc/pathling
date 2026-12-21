@@ -60,7 +60,7 @@ runs:
         cd ~/.maven-dist
         download() {
           curl --fail --silent --show-error --location --retry 5 \
-            --connect-timeout 30 --speed-limit 102400 --speed-time 60 --max-time 300 "$@"
+            --retry-connrefused --connect-timeout 30 --speed-limit 102400 --speed-time 60 --max-time 300 "$@"
         }
         # The checksum is taken from the mirror that served the tarball, so that one mirror being
         # down cannot fail a download that has already succeeded from the other.

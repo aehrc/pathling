@@ -233,12 +233,17 @@ jobs:
 
       # The SonarCloud job analyses this build's classes rather than compiling its own. The installed
       # artifacts go with them, because that job resolves one module's dependency on another from the
-      # local repository. The library runtime is left out, as nothing depends on it there.
+      # local repository. The library runtime is left out, as nothing depends on it there, and so are
+      # the released versions of Pathling's artifacts that the restored Maven cache holds.
       - name: Archive build output
+        env:
+          VERSION: ${{ steps.get-version.outputs.version }}
         run: |
-          tar --create --file build-output.tar */target/classes */target/test-classes
-          tar --create --file pathling-repository.tar --exclude 'library-runtime' \
-            --directory ~/.m2/repository au/csiro/pathling
+          tar --create --file build-output.tar ./*/target/classes ./*/target/test-classes
+          archive="${PWD}/pathling-repository.tar"
+          cd ~/.m2/repository
+          tar --create --file "${archive}" --exclude 'library-runtime' \
+            au/csiro/pathling/*/"${VERSION}"
 
       - name: Save build output
         uses: actions/upload-artifact@v4
@@ -248,7 +253,8 @@ jobs:
             build-output.tar
             pathling-repository.tar
           if-no-files-found: error
-          retention-days: 7
+          # A run can be re-run for 30 days, and re-running only its failed jobs needs this build.
+          retention-days: 30
 
       - name: Save built JARs
         uses: actions/upload-artifact@v4
@@ -405,6 +411,10 @@ jobs:
           -pl library-runtime -am
         timeout-minutes: 20
 
+      - name: Resolve Spark packages
+        uses: ./.github/actions/resolve-spark-packages
+        timeout-minutes: 10
+
       - name: Build and test Python API
         run: mvn --batch-mode install -pl lib/python
         timeout-minutes: 30
@@ -452,31 +462,8 @@ jobs:
           -pl library-runtime -am
         timeout-minutes: 20
 
-      # Each Spark session that the R tests start resolves Delta Lake, and the BOMs that Pathling's
-      # parent POM imports, from Maven Central through Ivy. Ivy's cache is kept between runs, so that
-      # a run with a warm cache does not need Central. Pathling's own modules are left out, because
-      # the tests must resolve the SNAPSHOT that this run has just installed. Ivy's jars directory is
-      # left out for the same reason: a SNAPSHOT JAR there is reused without being checked, as is
-      # one in the cache. The cache's entries are listed rather than the cache itself, because the
-      # action archives each listed directory whole, and an excluded path only removes an entry
-      # from that list.
-      - name: Restore Spark package cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.ivy2-ci/cache/*
-            !~/.ivy2-ci/cache/au.csiro.pathling
-          key: r-spark-packages-${{ hashFiles('pom.xml', 'lib/R/pom.xml') }}
-          restore-keys: r-spark-packages-
-
       - name: Resolve Spark packages
-        run: |
-          echo "spark.jars.ivy ${HOME}/.ivy2-ci" >> "${SPARK_HOME}/conf/spark-defaults.conf"
-          version=$(.github/scripts/mvn_evaluate.sh project.version -pl lib/R)
-          scala=$(.github/scripts/mvn_evaluate.sh pathling.Rapi.scalaVersion -pl lib/R)
-          delta=$(.github/scripts/mvn_evaluate.sh pathling.Rapi.deltaVersion -pl lib/R)
-          .github/scripts/resolve-spark-packages.sh \
-            "au.csiro.pathling:library-runtime:${version},io.delta:delta-spark_${scala}:${delta}"
+        uses: ./.github/actions/resolve-spark-packages
         timeout-minutes: 10
 
       - name: Build and test R API
@@ -560,7 +547,8 @@ jobs:
           if [ ${#modules[@]} -eq 0 ]; then
             exit 0
           fi
-          # The command-line interface must match the version of the agent set in the root POM.
+          # The command-line interface must match the version of the agent set in the root POM, and
+          # the version that warm-maven-cache.yml resolves.
           mvn --batch-mode dependency:copy \
             -Dartifact=org.jacoco:org.jacoco.cli:0.8.12:jar:nodeps \
             -DoutputDirectory="${RUNNER_TEMP}" -Dmdep.stripVersion=true
