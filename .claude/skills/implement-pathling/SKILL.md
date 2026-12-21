@@ -235,7 +235,7 @@ worked example distinguishing gated from non-gated issues.
 ### Protected changes
 
 `.github/protected-paths.yml` lists files that are frozen, ask-first or review-at-merge (see the
-rule in `.claude/CLAUDE.md`). Whatever is presented for approval — the design at the gate above, or
+rule in `AGENTS.md`). Whatever is presented for approval — the design at the gate above, or
 the test matrix in Step 6 — lists each ask-first change expected, such as an exclusion to add or
 remove, so that one approval covers them. A change the plan did not foresee stops the work until the
 owner approves it; collect such changes and ask once.

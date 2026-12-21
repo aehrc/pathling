@@ -2,7 +2,7 @@
 
 Reached only when the Step 4 design gate fires. A framework change is the case where a written
 design, reviewed before any code exists, earns its ceremony. The design is a working file under
-`.local/`, which git ignores. What outlasts it is the decision, recorded in `docs/adr/`.
+`.local/`, which git ignores. What outlasts it is the decision, recorded in the pull request.
 
 **Before approval: write the design, but no tasks or code.**
 
@@ -17,10 +17,9 @@ design, reviewed before any code exists, earns its ceremony. The design is a wor
 
 **After approval:**
 
-5. Record the decision as an ADR in `docs/adr/`, following `docs/README.md`: the decision, its
-   rationale, the rejected alternatives, and the figures of any measurement it rests on.
-6. Resume at Step 5 and carry on through commit, review, and PR as normal. The ADR is committed
-   with the change.
+5. Resume at Step 5 and carry on through commit, review, and PR as normal. Record the decision in
+   the PR description: the decision, its rationale, the rejected alternatives, and the figures of
+   any measurement it rests on.
 
 Under `--unattended`, abort after step 4 with the design in place. The gate never self-approves.
 

@@ -788,7 +788,6 @@ class FhirSearchExecutorTest {
             Set.of("2", "3")), // exclude value in [69.5, 70.5)
 
         // ========== Observation value-quantity tests with system|code ==========
-        // See RUL-1 in docs/rulings.md for format rules
 
         // value|system|code - full match
         Arguments.of(
