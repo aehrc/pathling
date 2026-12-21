@@ -168,8 +168,8 @@ and `getReferenceKey()` functions. See
 [SQL on FHIR functions](../fhirpath/sql-on-fhir-functions.md) for the keys that
 they produce and the references that they support.
 
-Recursive elements, such as `item` within a Questionnaire, are only encoded to
-the configured maximum nesting level. Paths that navigate deeper than this
+Recursive elements, such as `item` within a Questionnaire, are stored to the
+depth that the data reaches. Paths that navigate deeper than this
 behave as if the data were absent: a `forEach` produces no rows, a
 `forEachOrNull` produces a single row of nulls, and a column is null, or an
 empty array if it is a collection column. See
@@ -187,6 +187,11 @@ column of that type whether or not the data carries the element. A column that
 declares no type takes its type from the FHIR definitions of the element, so it
 also has the same type whether or not the element is present in the data.
 Declaring column types is still good practice, and is what shareable views do.
+
+A `decimal` column is output as a string, whether or not it declares its type,
+so that a stored decimal keeps its text. Cast it to a numeric type to compute
+with it. A column from `fhirpath_to_column` over a decimal is a `DECIMAL(38,8)`
+instead.
 
 ## Column values
 

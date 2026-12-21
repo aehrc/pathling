@@ -16,6 +16,7 @@ The admin UI provides access to:
 - **Export** - Bulk export data at system, patient, or group level
 - **Resources** - Browse and search resources using FHIRPath expressions
 - **View definitions** - Manage and execute SQL on FHIR view definitions
+- **SQL queries** - Write, save and execute SQL queries over view definitions
 
 ## Accessing the UI
 

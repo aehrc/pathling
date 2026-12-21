@@ -494,6 +494,14 @@ Some search parameters cover elements of more than one type. Elements of a type 
 
 Quantity parameters match numeric values with units. The syntax is `[prefix]value|system|code` where the system and code identify the unit.
 
+| Format                | Example                              | Matches                                                      |
+| --------------------- | ------------------------------------ | ------------------------------------------------------------ |
+| `value`               | `5.4`                                | The value, in any unit                                       |
+| `value\|system\|code` | `5.4\|http://unitsofmeasure.org\|mg` | The value in that unit                                       |
+| `value\|\|code`       | `5.4\|\|mg`                          | The value, where the code or the unit is `mg`, in any system |
+
+A system without a code, such as `5.4|http://unitsofmeasure.org|`, is not supported.
+
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>
 <TabItem value="python" label="Python">
@@ -584,7 +592,9 @@ Without a prefix, or with `eq` or `ne`, a quantity search matches the implicit r
 
 ### String parameters
 
-String parameters perform case-insensitive partial matching by default. The search value matches if it appears anywhere within the target string.
+String parameters perform case-insensitive prefix matching by default. The search value matches if the target string starts with it, so `family=smith` matches `Smithson` but not `Goldsmith`.
+
+A string search on an element of type `HumanName` or `Address` matches if any of its parts does. For a `HumanName`, these are `family`, `given`, `text`, `prefix` and `suffix`. For an `Address`, they are `text`, `line`, `city`, `district`, `state`, `postalCode` and `country`.
 
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>
@@ -1040,7 +1050,7 @@ Results in:
 
 ### :exact modifier
 
-The `:exact` modifier changes string matching from case-insensitive partial matching to case-sensitive exact matching.
+The `:exact` modifier changes string matching from case-insensitive prefix matching to case-sensitive exact matching.
 
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>

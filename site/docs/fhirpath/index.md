@@ -193,6 +193,13 @@ current `name` element, matching `name.select(use | given)`.
 | ---------- | ------------------------------------------- |
 | `is(type)` | Type checking (equivalent to `is` operator) |
 | `as(type)` | Type casting (equivalent to `as` operator)  |
+| `type()`   | The type of each item, as described below   |
+
+`type()` returns the `namespace`, `name` and `baseType` of each item. For
+example, `Patient.name.type().name` is `HumanName` and `1.type().namespace` is
+`System`. The `baseType` is always `System.Any`, `FHIR.Element` or
+`FHIR.Resource`, so `Patient.type().baseType` is `FHIR.Resource` rather than
+`FHIR.DomainResource`.
 
 #### Conversion functions
 
@@ -228,6 +235,19 @@ it must have a `value` and a `code`, its `system` must be
 empty result, and `convertsToQuantity()` and `convertsToString()` return
 `false`. For example, if `Observation.value` is `3 tab` with no system, or
 `<5 mg`, then `Observation.value.ofType(Quantity).toQuantity()` is empty.
+
+`toDecimal()` and `toBoolean()` accept some strings that FHIRPath does not,
+because they use Spark's conversion of text. For example, `'.5'.toDecimal()` is
+`0.5`, `'1e3'.toDecimal()` is `1000` and `' yes'.toBoolean()` is `true`, where
+FHIRPath gives an empty result for each.
+
+A time, dateTime or instant with a leap second is read as the second before it,
+so `'23:59:60'.toTime() = @T23:59:59` is `true`. `toString()` of a stored time
+still gives `23:59:60`.
+
+Times are compared to the microsecond, and any further digits are dropped:
+`'14:34:28.123456789'.toTime() = @T14:34:28.123456` is `true`. A time with more
+than nine fractional digits is not valid, so it converts to an empty result.
 
 #### Utility functions
 
@@ -356,25 +376,28 @@ The maximum depth can be configured:
 
 #### Navigation beyond the encoded depth
 
-Recursive elements, such as `item` within a Questionnaire, are only encoded to
-the maximum nesting level, which defaults to 3. Navigating deeper than this
-returns an empty collection, as if the data were absent, and functions behave
-accordingly. With the default level, four levels of `item` are encoded, so
+Navigating a recursive element, such as `item` within a Questionnaire, deeper
+than it is encoded returns an empty collection, as if the data were absent, and
+functions behave accordingly.
+
+In the **Pathling libraries**, data is encoded to the depth that it reaches, and
+with every extension and type that it holds. The `max_nesting_level`,
+`enable_extensions` and `enabled_open_types` parameters (`maxNestingLevel`,
+`enableExtensions` and `openTypes` in Java and Scala) are still accepted, but
+have no effect on what is encoded.
+
+In the **Pathling server**, recursive elements are only encoded to the maximum
+nesting level, which defaults to 3 and is set with the
+`pathling.encoding.maxNestingLevel` configuration property. With the default
+level, four levels of `item` are encoded, so
 `item.item.item.item.item.exists()` is `false` and
 `item.item.item.item.item.count()` is `0`, even if the source data has a fifth
 level of items. `repeat` and `repeatAll` stop at the deepest encoded level.
 
-Selecting a type with `ofType()` that is not one of the encoded open types, such
-as an extension value type that has been left out of the encoding, still raises
-an error. That indicates a configuration that omits the data, rather than a
-depth limit.
-
-The maximum nesting level can be configured:
-
-- In the **Pathling libraries**, via the `max_nesting_level` parameter (Python
-  and R) or the `maxNestingLevel` encoding configuration (Java and Scala).
-- In the **Pathling server**, via the `pathling.encoding.maxNestingLevel`
-  configuration property.
+Selecting a type with `ofType()` that is not one of the open types encoded by the
+server, such as an extension value type that has been left out of the encoding,
+still raises an error. That indicates a configuration that omits the data, rather
+than a depth limit. In the libraries it returns an empty collection.
 
 ## Additional functions
 

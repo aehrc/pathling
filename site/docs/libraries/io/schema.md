@@ -58,6 +58,8 @@ only those is conformant.
   second name's `given`. Pathling neither sets nor checks the setting.
 - **No value makes a query fail.** Once data is stored, a query over it
   succeeds, whatever values it holds.
+- **Spark's ANSI mode makes no difference.** Results are the same with
+  `spark.sql.ansi.enabled` on or off.
 - **Invalid values are elements.** A `date`, `dateTime`, `instant`, `time` or
   `decimal` whose text is not valid for its type exists and is counted, and is
   empty wherever it is converted, as described under
@@ -160,7 +162,9 @@ Spark infers one type for each field from the whole batch, so the check sees
 that type rather than each value: one wrong row fails the resource type,
 however many rows are right. A field that holds only `null`, only `[]`, only
 `{}` or only `""` in every row of the batch is left out of the inferred schema,
-and is absent.
+and is absent. An integer of more than 38 digits is inferred as `double`, so it
+fails the resource type as `1.0` does, where a smaller integer beyond the range
+of `INT32` is only absent.
 
 A key whose name matches an element's only when case is ignored, such as
 `Gender` or `name.Family`, at any depth, is dropped and named in the warning,
@@ -271,7 +275,8 @@ check can still hold values that are not valid. None of them fails the read:
 | `"valueInteger": 99999999999`, beyond the `INT32` of an integer                                             | Absent                                                                           |
 | `"valueInteger": 99999999999999999999`, beyond `long`                                                       | Absent                                                                           |
 | `<multipleBirthInteger value="abc"/>`                                                                       | Absent                                                                           |
-| An XML integer `" 2"` or `"+2"`                                                                             | The integer                                                                      |
+| An XML boolean other than `true` or `false`, such as `<active value="TRUE"/>`                               | Absent                                                                           |
+| An XML integer `" 2"`, `"+2"` or `"02"`                                                                     | The integer                                                                      |
 | An XML decimal `" 1.5"`, `"+1"` or `"1."`                                                                   | The text as received, which is read as the number                                |
 | `"birthDate": "2020-02-30"`, or `<valueDecimal value="abc"/>`                                               | The text as received, with null annotations: an [invalid value](#invalid-values) |
 | A singular `null`, or `[]`, beside content in other rows                                                    | Absent                                                                           |
@@ -433,6 +438,10 @@ resource is written or a single element:
 So the output breaks FHIR JSON only where the stored data did, and no write
 fails on a stored decimal.
 
+Other [invalid values](#invalid-values) are written as they are stored, in JSON
+and XML alike, so a `birthDate` of `2020-02-30` is written as `2020-02-30`. A
+consumer that validates its input may reject them.
+
 ### Stored annotations are trusted
 
 Queries read an [annotation](#annotations) wherever the schema carries it,
@@ -474,6 +483,13 @@ rather than refusing it:
 7. A `null` inside an array that no stored metadata backs is dropped, so the
    items after it move up, though FHIR JSON allows such a `null` only beside
    metadata.
+8. In NDJSON, text after the object on a line is ignored, and a line that holds
+   an array of resources is read as those resources.
+9. Where a repeating primitive has more ids and extensions than values, as in
+   `"given": ["Ann"]` beside `"_given": [null, {"id": "g1"}]`, and primitive
+   metadata is stored, the metadata list is stored longer than the list of
+   values, so that no id or extension is lost. The Parquet on FHIR specification
+   gives the two lists the same length.
 
 One divergence concerns conformant content: a decimal read from JSON loses its
 lexical form and any precision beyond a double, as described under
@@ -821,6 +837,8 @@ schema runs on every load.
   not nullable, because Spark makes any field reached through a nullable
   structure nullable.
 - The field metadata of the given schema is not carried over.
+- A schema for a resource type that the source does not hold has no effect: it
+  does not give an empty table, and reading that type is an error.
 
 For example, a Delta table of `Patient` resources whose `id` is `NOT NULL`,
 read with a schema, keeps `id` as not nullable. The same resources read from
