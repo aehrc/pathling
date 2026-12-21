@@ -34,11 +34,6 @@ public final class TimestampStorage {
   /** The value of {@link #OUTPUT_TIMESTAMP_TYPE} that writes them as the layout stores them. */
   @Nonnull public static final String TIMESTAMP_MICROS = "TIMESTAMP_MICROS";
 
-  /** The setting a session needs to write timestamps as the layout stores them, quoted. */
-  @Nonnull
-  public static final String REQUIRED_SETTING =
-      "`" + OUTPUT_TIMESTAMP_TYPE + "=" + TIMESTAMP_MICROS + "`";
-
   private TimestampStorage() {}
 
   /**

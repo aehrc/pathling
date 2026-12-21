@@ -267,12 +267,9 @@ class PathlingContext:
         coordinates from :func:`pathling._spark_defaults.managed_spark_defaults`.
 
         :param spark: a pre-configured :class:`SparkSession` instance, use this if you need to
-               control the way that the session is set up. Its settings are used as they are:
-               where range annotations are enabled and it does not set
-               ``spark.sql.parquet.outputTimestampType`` to ``TIMESTAMP_MICROS``, as the session
-               Pathling builds does, a warning is logged, and writing data that carries the range
-               annotations of dates to Parquet, Delta or a catalog table fails, because Pathling
-               stores them as INT64 microseconds adjusted to UTC.
+               control the way that the session is set up. A session you supply keeps
+               its own settings, and Pathling's sinks store the range annotations at microseconds
+               whatever its timestamp setting.
         :param spark_conf: extra Spark configuration entries to apply when Pathling builds a
                new SparkSession, e.g. ``{"spark.driver.memory": "8g"}``. Keys must begin with
                ``spark.`` and values must be strings. The entries are merged with Pathling's

@@ -106,8 +106,6 @@ final class ParquetSink implements DataSink {
    *     has no supported layout column, if the files an append would add to are in a layout this
    *     release does not read, or if the source refuses its own data
    * @throws PersistenceError if the save mode is error-if-exists and a type already has files
-   * @throws IllegalStateException if the data carries the range annotations of dates and the
-   *     session does not write timestamps to Parquet as INT64 microseconds (decision 138)
    */
   @Override
   @Nonnull
@@ -117,7 +115,6 @@ final class ParquetSink implements DataSink {
     // Data without a supported layout column is refused in every save mode, so that every table
     // this sink writes identifies its layout (FR-067).
     datasets.forEach((type, dataset) -> LayoutDetector.checkBatch(type, dataset.schema()));
-    StoredTimestamps.requireMicros(context.getSpark(), datasets);
     final Map<String, List<Path>> existing = new LinkedHashMap<>();
     datasets
         .keySet()
@@ -148,7 +145,8 @@ final class ParquetSink implements DataSink {
 
       switch (saveMode) {
         case ERROR_IF_EXISTS, OVERWRITE, APPEND, IGNORE ->
-            writeDataset(dataset, tablePath, saveMode);
+            MicrosecondWrites.write(
+                resourceType, dataset, (data, session) -> writeDataset(data, tablePath, saveMode));
         case MERGE ->
             throw new UnsupportedOperationException(
                 "Merge operation is not supported for Parquet - use Delta if merging is required");

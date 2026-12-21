@@ -107,8 +107,6 @@ final class DeltaSink implements DataSink {
    *
    * @param source the data to write
    * @return the tables written
-   * @throws IllegalStateException if the data carries the range annotations of dates and the
-   *     session does not write timestamps to Parquet as INT64 microseconds (decision 138)
    * @throws au.csiro.pathling.library.io.source.UnsupportedLayoutException if the data of a type
    *     has no supported layout column, if a table the write would append to or merge into is in a
    *     layout this release does not read, or if the source refuses its own data
@@ -121,7 +119,6 @@ final class DeltaSink implements DataSink {
     // Data without a supported layout column is refused in every save mode, so that every table
     // this sink writes identifies its layout (FR-067).
     datasets.forEach((type, dataset) -> LayoutDetector.checkBatch(type, dataset.schema()));
-    StoredTimestamps.requireMicros(context.getSpark(), datasets);
     if (saveMode == SaveMode.APPEND || saveMode == SaveMode.MERGE) {
       datasets.keySet().forEach(this::checkTargetLayout);
     }
@@ -136,16 +133,24 @@ final class DeltaSink implements DataSink {
 
       switch (saveMode) {
         case ERROR_IF_EXISTS, APPEND, IGNORE, OVERWRITE ->
-            writeDataset(dataset, tablePath, saveMode);
+            MicrosecondWrites.write(
+                resourceType, dataset, (data, session) -> writeDataset(data, tablePath, saveMode));
         case MERGE -> {
           if (deltaTableExists(tablePath)) {
-            // If the table already exists, merge the data in.
-            final DeltaTable table = DeltaTable.forPath(context.getSpark(), tablePath);
-            merge(context, resourceType, table, dataset);
+            // If the table already exists, merge the data in, binding the table to the session
+            // the merge is written from.
+            MicrosecondWrites.write(
+                resourceType,
+                dataset,
+                (data, session) ->
+                    merge(context, resourceType, DeltaTable.forPath(session, tablePath), data));
           } else {
             // If the table does not exist, create it. If an error occurs here, there must be a
             // pre-existing file at the path that is not a Delta table.
-            writeDataset(dataset, tablePath, SaveMode.ERROR_IF_EXISTS);
+            MicrosecondWrites.write(
+                resourceType,
+                dataset,
+                (data, session) -> writeDataset(data, tablePath, SaveMode.ERROR_IF_EXISTS));
           }
         }
         default -> throw new IllegalStateException("Unexpected save mode: " + saveMode);

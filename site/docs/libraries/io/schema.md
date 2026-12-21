@@ -685,13 +685,15 @@ it through `annotate` with `recompute_annotations`.
 
 The range annotations are stored as `INT64` with the logical type
 `TIMESTAMP(isAdjustedToUTC=true, MICROS)`, on the proleptic Gregorian calendar,
-as the specification gives them. Spark writes timestamps as the session's
-`spark.sql.parquet.outputTimestampType` setting says, and the Spark sessions
-that Pathling creates set it to `TIMESTAMP_MICROS`. If you supply your own
-session and range annotations are enabled, set
-`spark.sql.parquet.outputTimestampType=TIMESTAMP_MICROS` on it. Otherwise a
-warning is logged when the Pathling context is created, and writing data that
-carries the range annotations to Parquet, Delta or a catalog table fails.
+as the specification gives them. The Parquet, Delta and catalog sinks store
+them this way whatever the session's `spark.sql.parquet.outputTimestampType`
+setting is, and never change that setting on your session.
+
+A plain Spark write, such as `dataset.write()` of a dataset that Pathling
+returned, uses the session's setting instead. From a session at the default,
+which writes timestamps as `INT96`, it stores the range annotations as `INT96`,
+which does not comply with the specification. Use a Pathling sink to write data
+that carries the range annotations.
 
 ### How queries use annotations
 
