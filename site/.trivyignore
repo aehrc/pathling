@@ -112,3 +112,11 @@ CVE-2026-144303
 # loaders are at their latest releases, and a top-level ajv override would also hit ajv 8.
 # Not deployed.
 CVE-2025-69873
+
+# css-what stack exhaustion on nested selectors and unescaped rule delimiters — build-time
+# transitive of cheerio-select, css-select and svgo, which handle only trusted selectors from our
+# own source and dependencies. The fix is in 8.1.0, outside the ^6 range that css-select 4 and 5
+# and the latest cheerio-select accept. Not deployed.
+CVE-2026-141399
+CVE-2026-141400
+CVE-2026-141401
