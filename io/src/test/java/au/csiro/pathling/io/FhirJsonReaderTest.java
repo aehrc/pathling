@@ -304,6 +304,24 @@ class FhirJsonReaderTest {
     assertTrue(error.getMessage().contains("not well-formed JSON"), error.getMessage());
   }
 
+  /** A valid non-object is not a resource, but is not malformed JSON either. */
+  @ParameterizedTest
+  @ValueSource(strings = {"null", "1", "\"x\"", "[]", "[1, true]", "  true  "})
+  void aWellFormedNonObjectFailsAReadWithoutTheInputCheck(
+      @Nonnull final String document, @TempDir @Nonnull final Path directory) {
+    final StructType schema = StructType.fromDDL("resourceType STRING, id STRING");
+    final Dataset<String> text =
+        TransformFixtures.spark()
+            .read()
+            .textFile(TransformFixtures.corpus(directory, DOCUMENTS.get(0), document));
+
+    final Dataset<Row> read =
+        TransformFixtures.reader().withoutInputCheck().read("Patient", text, schema);
+
+    final Exception error = assertThrows(Exception.class, read::count);
+    assertTrue(error.getMessage().contains("not a JSON object"), error.getMessage());
+  }
+
   /** Reads documents with a schema by a route: files, a dataset of them, or a bundle of them. */
   @Nonnull
   private static Dataset<Row> readWithSchema(
