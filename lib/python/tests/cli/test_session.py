@@ -325,13 +325,17 @@ def _run_logging_probe(verbose: bool, marker: str):
     env = dict(os.environ)
     env["PYTHONPATH"] = package_dir + os.pathsep + env.get("PYTHONPATH", "")
     probe = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logging_probe.py")
-    return subprocess.run(
-        [sys.executable, probe, "verbose" if verbose else "quiet", marker],
-        capture_output=True,
-        text=True,
-        env=env,
-        timeout=600,
-    )
+    # An empty config directory prevents Spark from loading a local Log4j config,
+    # including the fallback at SPARK_HOME/conf.
+    with tempfile.TemporaryDirectory() as conf_dir:
+        env["SPARK_CONF_DIR"] = conf_dir
+        return subprocess.run(
+            [sys.executable, probe, "verbose" if verbose else "quiet", marker],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=600,
+        )
 
 
 def test_verbose_mode_surfaces_pathling_info_logging():
