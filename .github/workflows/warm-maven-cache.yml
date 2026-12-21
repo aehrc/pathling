@@ -69,34 +69,57 @@ jobs:
           mvn --batch-mode org.jacoco:jacoco-maven-plugin:report-aggregate \
           -pl '!site,!benchmark,!lib/R,!lib/python'
 
+      # Nothing in the build depends on JaCoCo's command-line interface, which the SonarCloud job in
+      # test.yml uses to merge sharded coverage. The version must match the one there. A failure here
+      # must not keep everything else from being saved.
+      - name: Resolve the JaCoCo command-line interface
+        continue-on-error: true
+        run: |
+          mvn --batch-mode dependency:get \
+          -Dartifact=org.jacoco:org.jacoco.cli:0.8.12:jar:nodeps
+        timeout-minutes: 5
+
       # The jobs of the other workflows restore the same cache, so the dependencies and plugins of the
       # modules left out of the build above, and of the server, are resolved too. A failure here
-      # must not keep the library build's dependencies from being saved.
+      # must not keep the library build's dependencies from being saved, nor stop the modules after
+      # it from being resolved.
       - name: Resolve the language library, site and benchmark modules
         continue-on-error: true
         run: |
-          mvn --batch-mode dependency:go-offline \
+          mvn --batch-mode --fail-at-end dependency:go-offline \
           -pl 'site,benchmark,lib/R,lib/python'
         timeout-minutes: 15
 
       - name: Resolve the server
         continue-on-error: true
-        run: mvn --batch-mode dependency:go-offline -f server/pom.xml
+        run: mvn --batch-mode --fail-at-end dependency:go-offline -f server/pom.xml
         timeout-minutes: 15
 
       # The release and pre-release builds run the deploy phase with profiles that bind further
       # plugins, such as those that sign and publish the artifacts and that build the server image.
-      - name: Resolve the plugins of the release builds
+      - name: Resolve the plugins of the library release builds
         continue-on-error: true
         run: |
-          mvn --batch-mode dependency:resolve-plugins \
+          mvn --batch-mode --fail-at-end dependency:resolve-plugins \
           -Pdocs,mavenRelease,mavenPreRelease,check,sofComplianceReport,pythonRelease,pythonPreRelease
-          mvn --batch-mode dependency:resolve-plugins -Pdocker,dockerPreRelease -f server/pom.xml
         timeout-minutes: 15
 
-      # The cache must not carry Pathling's own artifacts, which would shadow the build under test.
-      - name: Remove Pathling artifacts
-        run: rm -rf ~/.m2/repository/au/csiro/pathling
+      - name: Resolve the plugins of the server release builds
+        continue-on-error: true
+        run: |
+          mvn --batch-mode --fail-at-end dependency:resolve-plugins \
+          -Pdocker,dockerPreRelease -f server/pom.xml
+        timeout-minutes: 15
+
+      # The cache must not carry the artifacts that this job has just built, which would shadow the
+      # build under test, nor any other SNAPSHOT, which would go stale. Other released versions, which
+      # the server and the benchmark can depend on, stay, so that their jobs do not download them.
+      - name: Remove Pathling artifacts that would shadow a build
+        run: |
+          version=$(.github/scripts/mvn_evaluate.sh project.version)
+          rm -rf ~/.m2/repository/au/csiro/pathling/*/"${version}" \
+            ~/.m2/repository/au/csiro/pathling/*/*-SNAPSHOT
+        timeout-minutes: 5
 
       - name: Save local Maven repository
         uses: actions/cache/save@v4
