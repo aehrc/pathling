@@ -62,7 +62,7 @@ Closes #<N>
 ## Verification
 
 - <test classes added or extended, and the result>
-- <exclusion changes, or "no exclusions matched this feature">
+- <each exclusion removed or narrowed, and the cases that now pass, or "no exclusions matched this feature">
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 EOF

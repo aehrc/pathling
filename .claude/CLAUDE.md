@@ -94,10 +94,10 @@ Tests:
 - **Some files are protected.** Before changing a file, check `.github/protected-paths.yml`.
   **frozen**: never change them; use an exclusion instead, and ask the owner if that is not enough.
   **ask-first**: get the owner's approval for the specific change before editing, at planning time
-  where there is a plan. **review-at-merge**: change freely, and list the changes in the PR
-  description. This applies to all work in this repository, including subagents and fix-ups, with
-  or without a skill. CI fails a pull request that changes a frozen path. Never skip git hooks with
-  `--no-verify`.
+  where there is a plan. The file states one exception, for exclusions the build shows to be
+  obsolete. **review-at-merge**: change freely, and list the changes in the PR description. This
+  applies to all work in this repository, including subagents and fix-ups, with or without a skill.
+  CI fails a pull request that changes a frozen path. Never skip git hooks with `--no-verify`.
 
 ## FHIRPath work
 

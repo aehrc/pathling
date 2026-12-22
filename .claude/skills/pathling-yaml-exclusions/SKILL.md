@@ -24,8 +24,13 @@ An exclusion is not a mute button. It is an **assertion about how a case current
 
 The corpora are protected by `.github/protected-paths.yml`. Never edit the fhirpath.js cases or
 resources: they are vendored and frozen, so an exclusion is the only way to change how a case is
-treated. Every change to either `config.yaml`, and any change under `fhirpath-ptl/`, needs the
-owner's approval of the specific change before it is made. Ask for several in one batch.
+treated.
+
+When a suite fails with "Excluded test passed", REMOVE or NARROW the exclusion it names without
+asking, and list the change in the pull request description. A narrowed rule may only match cases
+that the old rule matched. Any other change to either `config.yaml`, such as adding, widening or
+reclassifying an exclusion, and any other change under `fhirpath-ptl/`, needs the owner's approval
+of the specific change before it is made. Ask for several in one batch.
 
 ## The baseline polices itself
 

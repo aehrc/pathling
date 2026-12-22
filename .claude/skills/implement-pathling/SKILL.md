@@ -70,6 +70,7 @@ Gate behaviour by mode:
 | Spec ambiguity (Step 3)                      | Present findings, wait                                                                                              | **Abort** with the ambiguity report                                                                    |
 | Design (Step 4)                              | Write the design into the issue's specification, wait                                                               | **Abort** with the design in place                                                                     |
 | Test matrix review (Step 6)                  | Present matrix, wait for review                                                                                     | Proceed with the matrix as designed, excluding any case flagged uncertain from the generated test code |
+| Unapproved ask-first change (Step 4)         | Collect the changes, ask once, wait                                                                                 | **Abort** before pushing, with the proposed changes. Obsolete exclusions need no approval              |
 | Review triage (Step 10)                      | Ask about findings needing judgment; an escalation decides whether the PR opens now or the change is reworked first | Apply what is clear-cut, leave the rest unapplied, open the PR anyway, and list them                   |
 | Uncertain test case pending (before Step 11) | Does not occur — Step 6 already resolved matrix uncertainty when it was presented for review                        | **Abort** before pushing, with the uncertain case(s), the same as the Step 3 ambiguity report          |
 
@@ -211,7 +212,7 @@ delegates to `ConversionLogic`.
 - a new provider class plus its one registry line
 - a `*Logic` helper for that function
 - a `*DslTest` class or method
-- the YAML exclusion configs
+- the YAML exclusion configs, subject to "Protected changes" below
 
 **Gate.** Stop when the change touches any of:
 
@@ -236,9 +237,16 @@ worked example distinguishing gated from non-gated issues.
 
 `.github/protected-paths.yml` lists files that are frozen, ask-first or review-at-merge (see the
 rule in `.claude/CLAUDE.md`). Whatever is presented for approval — the design at the gate above, or
-the test matrix in Step 6 — lists each ask-first change expected, such as an exclusion to add or
-remove, so that one approval covers them. A change the plan did not foresee stops the work until the
-owner approves it; collect such changes and ask once.
+the test matrix in Step 6 — lists each ask-first change expected, such as an exclusion to add, so
+that one approval covers them.
+
+Removing or narrowing an exclusion that the build reports as obsolete needs no approval. List it in
+the PR description.
+
+**Any other ask-first change that has not been approved is a gate (see Step 0 table).** Under
+`--unattended`, that includes the changes listed in the Step 6 matrix, because nobody reviewed it.
+Do not make the change. Finish and commit the work that does not depend on it, then abort before
+Step 11 with the exact changes proposed.
 
 ## Step 5 — Implement
 
