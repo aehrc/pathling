@@ -1,15 +1,15 @@
 # Commit and pull request templates
 
-Read at Step 9 (the feature commit), Step 10 (the review fix), and Step 11 (push and PR) of
-`implement-pathling`.
+Read at Step 9 (the feature commit), Step 10 (the review fix), Step 11 (push and PR), and Step 12
+(CI) of `implement-pathling`.
+
+Do not add attribution to an AI model or tool, such as a `Co-Authored-By` trailer or a "Generated
+with" footer, to commits or the PR.
 
 ## Commit
 
 CONTRIBUTING.md governs the shape: a type prefix, a short summary of the objective, and a body
 explaining why the change was needed rather than restating the diff.
-
-The `Co-Authored-By` trailer must name the model actually running this skill (for example
-`Claude Sonnet 5`, `Claude Opus 5`) — never hardcode a specific tier.
 
 ```bash
 git add <specific files>
@@ -17,8 +17,6 @@ git commit -m "$(cat <<'EOF'
 feat: Support <capability> (#<N>)
 
 <why this was needed and what it enables, a few sentences>
-
-Co-Authored-By: <this model's own name> <noreply@anthropic.com>
 EOF
 )"
 ```
@@ -41,30 +39,27 @@ git commit -m "$(cat <<'EOF'
 fix: Address review findings for #<N>
 
 <what changed and why>
-
-Co-Authored-By: <this model's own name> <noreply@anthropic.com>
 EOF
 )"
 ```
 
 ## Push and open the pull request
 
+Always open the PR as a draft. Its title is a plain description of the change in sentence case,
+without the commit type prefix: "Support the join function", not "feat: Support the join function".
+
 ```bash
 git push -u origin issue/<N>
-gh pr create --repo aehrc/pathling --title "<short title>" --body "$(cat <<'EOF'
-## Summary
-
+gh pr create --draft --repo aehrc/pathling --title "<short title, no type prefix>" --body "$(cat <<'EOF'
 - <what was implemented>
 - <key design decisions>
 
-Closes #<N>
+Resolves #<N>.
 
 ## Verification
 
 - <test classes added or extended, and the result>
 - <exclusion changes, or "no exclusions matched this feature">
-
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
 EOF
 )"
 ```
@@ -78,3 +73,14 @@ it, `gh pr create` defaults to the repository's default branch (`main`) regardle
 branch was actually built from, and the opened PR's diff would include every commit unique to the
 override base — not just this issue's work. Retarget with `gh pr edit --base main` once that
 override base has merged into `main`, at which point the diff collapses to just the feature commits.
+
+## Watch CI
+
+```bash
+gh pr checks <PR number> --repo aehrc/pathling --watch
+gh run view <run ID> --repo aehrc/pathling --log-failed   # for a failed check
+```
+
+Checks take a short time to register after a push. "No checks reported" means that they have not
+started, not that they have passed. After pushing a fix, confirm that the checks being watched are
+for the new commit.
