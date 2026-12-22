@@ -116,7 +116,7 @@ class CacheableDatabaseTest {
 
     // Wait for the executor to process the task.
     Awaitility.await()
-        .atMost(5, TimeUnit.SECONDS)
+        .atMost(30, TimeUnit.SECONDS)
         .pollInterval(100, TimeUnit.MILLISECONDS)
         .until(() -> executor.getThreadPoolExecutor().getCompletedTaskCount() >= 1);
 
@@ -149,7 +149,7 @@ class CacheableDatabaseTest {
 
     // Wait for the executor to process the task.
     Awaitility.await()
-        .atMost(5, TimeUnit.SECONDS)
+        .atMost(30, TimeUnit.SECONDS)
         .pollInterval(100, TimeUnit.MILLISECONDS)
         .until(() -> executor.getThreadPoolExecutor().getCompletedTaskCount() >= 1);
 

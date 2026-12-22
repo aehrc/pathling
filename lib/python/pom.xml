@@ -92,7 +92,7 @@
               <arguments>
                 <argument>venv</argument>
                 <argument>--allow-existing</argument>
-                <argument>-p 3.9</argument>
+                <argument>-p 3.11</argument>
                 <argument>.venv</argument>
               </arguments>
             </configuration>
@@ -269,6 +269,7 @@
                   <environmentVariables>
                     <PYTHONPATH>${project.basedir}</PYTHONPATH>
                     <PYSPARK_PYTHON>${project.basedir}/.venv/bin/python</PYSPARK_PYTHON>
+                    <SPARK_CONF_DIR>${project.basedir}/../spark-conf</SPARK_CONF_DIR>
                   </environmentVariables>
                 </configuration>
               </execution>
@@ -297,6 +298,7 @@
                   </arguments>
                   <environmentVariables>
                     <PYSPARK_PYTHON>${project.basedir}/.venv/bin/python</PYSPARK_PYTHON>
+                    <SPARK_CONF_DIR>${project.basedir}/../spark-conf</SPARK_CONF_DIR>
                   </environmentVariables>
                 </configuration>
               </execution>

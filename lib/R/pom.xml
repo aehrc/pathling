@@ -66,7 +66,7 @@
       sets SPARK_HOME to bypass the sparklyr download. Locally, sparklyr
       downloads this version automatically.
     -->
-    <pathling.Rapi.sparkVersion>4.0.2</pathling.Rapi.sparkVersion>
+    <pathling.Rapi.sparkVersion>4.3.0</pathling.Rapi.sparkVersion>
     <pathling.Rapi.scalaVersion>${pathling.scalaVersion}</pathling.Rapi.scalaVersion>
     <pathling.Rapi.hadoopMajorVersion>${pathling.hadoopMajorVersion}</pathling.Rapi.hadoopMajorVersion>
     <pathling.Rapi.hadoopVersion>${pathling.hadoopVersion}</pathling.Rapi.hadoopVersion>
@@ -322,6 +322,9 @@
                 <argument>-e</argument>
                 <argument>devtools::test(stop_on_failure = TRUE)</argument>
               </arguments>
+              <environmentVariables>
+                <SPARK_CONF_DIR>${project.basedir}/../spark-conf</SPARK_CONF_DIR>
+              </environmentVariables>
             </configuration>
           </execution>
           <execution>
@@ -452,6 +455,9 @@
                     <argument>--as-cran</argument>
                     <argument>target/${pathling.Rapi.packageName}_${pathling.Rapi.version}.tar.gz</argument>
                   </arguments>
+                  <environmentVariables>
+                    <SPARK_CONF_DIR>${project.basedir}/../spark-conf</SPARK_CONF_DIR>
+                  </environmentVariables>
                 </configuration>
               </execution>
             </executions>
