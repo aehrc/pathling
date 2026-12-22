@@ -47,11 +47,14 @@ public abstract class CodingLiteral {
   private static final String COMPONENT_REGEX =
       String.format("('(?:\\\\(?s:.)|[^'\\\\])*'|[^%s]*)", SPECIAL_CHARACTERS);
 
+  // A fifth component is matched only so that it can be rejected with an error of its own.
   private static final Pattern CODING_PATTERN =
       Pattern.compile(
           String.format(
               "%s\\|%s(?:\\|%s)?(?:\\|%s)?(?:\\|%s)?",
               COMPONENT_REGEX, COMPONENT_REGEX, COMPONENT_REGEX, COMPONENT_REGEX, COMPONENT_REGEX));
+
+  private static final String LITERAL_FORM = "<system>|<code>[|<version>[|<display>]].";
 
   private static final Pattern NEEDS_QUOTING =
       Pattern.compile(String.format("[%s]", SPECIAL_CHARACTERS));
@@ -70,6 +73,12 @@ public abstract class CodingLiteral {
       throws IllegalArgumentException {
     final Matcher matcher = CODING_PATTERN.matcher(fhirPath);
     if (matcher.matches()) {
+      if (Objects.nonNull(matcher.group(5))) {
+        throw new IllegalArgumentException(
+            "Coding literal must not have a fifth component, because a System.Coding has no"
+                + " userSelected. It must be of form: "
+                + LITERAL_FORM);
+      }
       final Coding coding =
           new Coding(decodeComponent(matcher.group(1)), decodeComponent(matcher.group(2)), null);
       if (Objects.nonNull(matcher.group(3))) {
@@ -78,19 +87,15 @@ public abstract class CodingLiteral {
       if (Objects.nonNull(matcher.group(4))) {
         coding.setDisplay(decodeComponent(matcher.group(4)));
       }
-      if (Objects.nonNull(matcher.group(5)) && !matcher.group(5).isBlank()) {
-        coding.setUserSelected(Boolean.parseBoolean(decodeComponent(matcher.group(5))));
-      }
       return coding;
     } else {
-      throw new IllegalArgumentException(
-          "Coding literal must be of form:"
-              + " <system>|<code>[|<version>][|<display>[|<userSelected>]]].");
+      throw new IllegalArgumentException("Coding literal must be of form: " + LITERAL_FORM);
     }
   }
 
   /**
-   * Returns a FHIRPath literal representation of a coding.
+   * Returns a FHIRPath literal representation of a coding. Its userSelected is left out, because a
+   * System.Coding has none.
    *
    * @param coding A coding to represent as a literal.
    * @return The FHIRPath representation of the coding.
@@ -100,11 +105,7 @@ public abstract class CodingLiteral {
   public static String toLiteral(@Nonnull final Coding coding) {
     final String[] components =
         new String[] {
-          coding.getSystem(),
-          coding.getCode(),
-          coding.getVersion(),
-          coding.getDisplay(),
-          coding.hasUserSelected() ? String.valueOf(coding.getUserSelected()) : null
+          coding.getSystem(), coding.getCode(), coding.getVersion(), coding.getDisplay()
         };
 
     // Drop the null components other than system and code from the tail.

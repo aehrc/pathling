@@ -242,15 +242,13 @@ public class QuantityCollection extends Collection implements Comparable, String
   @Nonnull
   private static Column toCoding(@Nonnull final Column quantity) {
     return struct(
-            lit(null).cast(DataTypes.StringType).as(CodingSchema.ID_FIELD),
             ColumnFunctions.resolveStringOrNull(quantity, QuantityEncoding.SYSTEM_COLUMN)
                 .as(CodingSchema.SYSTEM_FIELD),
             lit(null).cast(DataTypes.StringType).as(CodingSchema.VERSION_FIELD),
             ColumnFunctions.resolveStringOrNull(quantity, QuantityEncoding.CODE_COLUMN)
                 .as(CodingSchema.CODE_FIELD),
             ColumnFunctions.resolveStringOrNull(quantity, QuantityEncoding.UNIT_COLUMN)
-                .as(CodingSchema.DISPLAY_FIELD),
-            lit(null).cast(DataTypes.BooleanType).as(CodingSchema.USER_SELECTED_FIELD))
+                .as(CodingSchema.DISPLAY_FIELD))
         .cast(CodingSchema.DATA_TYPE);
   }
 

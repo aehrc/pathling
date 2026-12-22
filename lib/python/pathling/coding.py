@@ -34,20 +34,17 @@ class Coding:
         code: str,
         version: Optional[str] = None,
         display: Optional[str] = None,
-        user_selected: Optional[bool] = None,
     ):
         """
         :param system: a URI that identifies the code system
         :param code: the code
         :param version: a URI that identifies the version of the code system
         :param display: the display text for the Coding
-        :param user_selected: an indicator of whether the Coding was chosen directly by the user
         """
         self.system = system
         self.code = code
         self.version = version
         self.display = display
-        self.user_selected = user_selected
 
     def to_literal(self):
         """
@@ -57,19 +54,15 @@ class Coding:
 
         :return: a Column containing a Coding struct
         """
-        id_column = lit(None).alias("id")
         system_column = lit(self.system).alias("system")
         version_column = lit(self.version).alias("version")
         code_column = lit(self.code).alias("code")
         display_column = lit(self.display).alias("display")
-        user_selected_column = lit(self.user_selected).alias("userSelected")
         return struct(
-            id_column,
             system_column,
             version_column,
             code_column,
             display_column,
-            user_selected_column,
         )
 
     @classmethod
@@ -78,7 +71,6 @@ class Coding:
         code: str,
         version: Optional[str] = None,
         display: Optional[str] = None,
-        user_selected: Optional[bool] = None,
     ) -> "Coding":
         """
         Creates a SNOMED Coding.
@@ -86,7 +78,6 @@ class Coding:
         :param code: the code
         :param version: a URI that identifies the version of the code system
         :param display: the display text for the Coding
-        :param user_selected: an indicator of whether the Coding was chosen directly by the user
         :return: a SNOMED coding with given arguments.
         """
-        return Coding(SNOMED_URI, code, version, display, user_selected)
+        return Coding(SNOMED_URI, code, version, display)

@@ -28,7 +28,9 @@ import java.util.List;
 import org.apache.spark.sql.Column;
 
 /**
- * Implementation of a Spark SQL equality for the Coding type.
+ * Implementation of a Spark SQL equality for the Coding type. Codings, stored or System, are
+ * compared by the fields of a System.Coding alone, so the id, userSelected and extensions of a
+ * stored Coding do not take part.
  *
  * @author Piotr Szul
  */
@@ -51,8 +53,7 @@ public class CodingEquality implements ElementWiseEquality {
           CodingSchema.SYSTEM_FIELD,
           CodingSchema.CODE_FIELD,
           CodingSchema.VERSION_FIELD,
-          CodingSchema.DISPLAY_FIELD,
-          CodingSchema.USER_SELECTED_FIELD);
+          CodingSchema.DISPLAY_FIELD);
 
   @Nonnull
   @Override

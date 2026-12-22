@@ -201,10 +201,10 @@ a defined concept using a symbol from a defined
 details.
 
 The Coding literal comprises a minimum of `system` and `code`, as well as
-optional `version`, `display`, `userSelected` components:
+optional `version` and `display` components:
 
 ```
-<system>|<code>[|<version>][|<display>[|<userSelected>]]]
+<system>|<code>[|<version>[|<display>]]
 ```
 
 Not all code systems require the use of a version to unambiguously specify a

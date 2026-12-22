@@ -865,8 +865,8 @@ public class Collection implements Equatable {
    * </ul>
    *
    * <p>The implementation leverages {@link #asSingular()} to enforce the singular constraint and
-   * {@link #filterByType(TypeSpecifier)} to determine type matches. The result is computed lazily
-   * using Spark SQL operations, allowing efficient evaluation across large datasets.
+   * {@link #ofType(TypeSpecifier)} to determine type matches. The result is computed lazily using
+   * Spark SQL operations, allowing efficient evaluation across large datasets.
    *
    * @param type the type specifier to check against
    * @return the value if it matches the type, or empty collection otherwise
@@ -881,8 +881,30 @@ public class Collection implements Equatable {
       return EmptyCollection.getInstance();
     } else {
       // Enforce singular constraint first, then filter by type
-      return asSingular().filterByType(type);
+      return asSingular().ofType(type);
     }
+  }
+
+  /**
+   * Returns the items of this collection that are of the specified type, as the FHIRPath {@code
+   * ofType()} function does.
+   *
+   * <p>A stored Coding or Quantity selected as its System type is converted to it (see {@link
+   * #toEngineForm()}), and an item that has no System form is left out. This is apart from {@link
+   * #filterByType(TypeSpecifier)}, which also answers {@link #isOfType(TypeSpecifier)}, so that the
+   * type of an item does not depend on whether it converts.
+   *
+   * @param type the type of item to return
+   * @return the items of the specified type
+   */
+  @Nonnull
+  public Collection ofType(@Nonnull final TypeSpecifier type) {
+    final Collection filtered = filterByType(type);
+    final boolean converted =
+        type.isSystemType()
+            && (filtered instanceof CodingCollection || filtered instanceof QuantityCollection)
+            && filtered.holdsStoredStructures();
+    return converted ? filtered.toEngineForm().map(ColumnRepresentation::removeNulls) : filtered;
   }
 
   /**
@@ -1050,7 +1072,8 @@ public class Collection implements Equatable {
    * so as to keep the extensions that a System quantity cannot carry, and is taken here as a System
    * quantity (FR-059, decision 150). A stored decimal converts in the same way (see {@link
    * DecimalCollection#toEngineForm()}), and so does a primitive held with its id and extensions
-   * (see {@link #holdsPrimitiveMetadata()}). Every other collection is returned as it is.
+   * (see {@link #holdsPrimitiveMetadata()}) and a stored Coding (see {@link
+   * CodingCollection#toEngineForm()}). Every other collection is returned as it is.
    *
    * @return the collection, in the form the engine computes with
    */
