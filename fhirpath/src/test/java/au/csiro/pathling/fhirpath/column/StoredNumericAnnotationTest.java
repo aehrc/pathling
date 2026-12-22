@@ -40,10 +40,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Tests how a traversed decimal reads the numeric annotations of its metadata groups. A numeric
- * annotation stored at a type other than the engine's System.Decimal, or the legacy type that
- * {@code DecimalNumericKindTest} covers, is refused by the stored check (FR-007, R35), so it is not
- * read here. No R4 element is a repeating decimal, so the data is synthetic.
+ * Tests how a traversed decimal reads the numeric annotations of its metadata groups. A field named
+ * as the annotation at a type other than the engine's System.Decimal is left out as stored data is
+ * read (FR-007), so it is not read here. No R4 element is a repeating decimal, so the data is
+ * synthetic.
  */
 @SpringBootUnitTest
 class StoredNumericAnnotationTest {
@@ -57,7 +57,7 @@ class StoredNumericAnnotationTest {
         .sql(
             "SELECT named_struct('x', array('2.5'), '_x', array(named_struct('id', 'i',"
                 + " 'extension', array(named_struct('url', 'u')), '__numeric',"
-                + " cast(2.5 as decimal(38,6))))) AS s")
+                + " cast(2.5 as decimal(38,8))))) AS s")
         .write()
         .parquet(path);
     final Dataset<Row> data = spark.read().parquet(path);
@@ -71,7 +71,7 @@ class StoredNumericAnnotationTest {
     assertThat(data.select(decimals.getValue()).queryExecution().executedPlan().toString())
         .contains(
             "ReadSchema:"
-                + " struct<s:struct<x:array<string>,_x:array<struct<__numeric:decimal(38,6)>>>>");
+                + " struct<s:struct<x:array<string>,_x:array<struct<__numeric:decimal(38,8)>>>>");
   }
 
   /**
@@ -84,8 +84,8 @@ class StoredNumericAnnotationTest {
     final Dataset<Row> data =
         spark.sql(
             "SELECT array(named_struct('x', cast(null as array<string>), '_x',"
-                + " array(named_struct('__numeric', cast(1.5 as decimal(38,6))),"
-                + " named_struct('__numeric', cast(2.5 as decimal(38,6)))))) AS s");
+                + " array(named_struct('__numeric', cast(1.5 as decimal(38,8))),"
+                + " named_struct('__numeric', cast(2.5 as decimal(38,8)))))) AS s");
     final ColumnRepresentation decimals =
         new DefaultRepresentation(data.col("s"))
             .traverse(

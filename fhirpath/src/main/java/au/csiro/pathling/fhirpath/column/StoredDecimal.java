@@ -79,7 +79,6 @@ public final class StoredDecimal {
   @Nonnull
   public static Column number(@Nonnull final Column decimal) {
     final DecimalNumericKind kind = DecimalNumericKind.INSTANCE;
-    return kind.read(
-        kind.apply(NUMERIC, text(decimal), decimal, ColumnFunctions::annotationOrElse));
+    return kind.apply(NUMERIC, text(decimal), decimal, ColumnFunctions::annotationOrElse);
   }
 }

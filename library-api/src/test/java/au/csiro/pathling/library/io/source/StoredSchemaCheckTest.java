@@ -188,19 +188,25 @@ class StoredSchemaCheckTest {
     }
   }
 
-  /** A known annotation stored at the wrong type fails the read of its type (US1 scenario 12). */
+  /**
+   * A known annotation stored at the wrong type is left out, with the metadata group it leaves
+   * empty, and does not fail the read of its type (US1 scenario 12, as amended by #3042).
+   */
   @ParameterizedTest(name = "{0}, schema set: {1}")
   @MethodSource("storedKindsWithAndWithoutASchemaSet")
-  void aKnownAnnotationOfTheWrongTypeFails(@Nonnull final String kind, final boolean schemaSet) {
-    final Dataset<Row> stored = NonConformantParquetFixtures.numericAnnotationAsString(spark);
-
-    final NonConformantSchemaException error =
-        assertThrows(
-            NonConformantSchemaException.class, () -> read(kind, schemaSet, OBSERVATION, stored));
+  void aKnownAnnotationOfTheWrongTypeIsLeftOut(
+      @Nonnull final String kind, final boolean schemaSet) {
+    final Dataset<Row> observations =
+        read(
+            kind,
+            schemaSet,
+            OBSERVATION,
+            NonConformantParquetFixtures.numericAnnotationAsString(spark));
 
     assertEquals(
-        "Observation: valueQuantity._value.__numeric: expected decimal(38,8), found string",
-        error.getMessage());
+        "struct<value:string>",
+        observations.schema().apply("valueQuantity").dataType().simpleString());
+    assertEquals(1, observations.count());
   }
 
   /**
@@ -218,8 +224,9 @@ class StoredSchemaCheckTest {
 
   /**
    * Parquet that another producer wrote with {@code unsignedInt} and {@code positiveInt} at the
-   * unsigned logical type {@code INT(32, false)}, which Spark reads as {@code bigint}, is read and
-   * queried, as the Parquet on FHIR specification requires a consumer to accept it.
+   * unsigned logical type {@code INT(32, false)}, which Spark reads as {@code bigint}, is read as
+   * {@code int} and queried, as the Parquet on FHIR specification requires a consumer to accept it.
+   * A value beyond the range of {@code int} is absent.
    */
   @Test
   void unsignedIntegersStoredAsUnsignedInt32AreRead() throws IOException {
@@ -246,23 +253,33 @@ class StoredSchemaCheckTest {
               .append("id", "a1")
               .append("priority", 5)
               .append("minutesDuration", 30));
+      // The bits of 4294967295, the greatest value of the unsigned type.
+      writer.write(
+          new SimpleGroupFactory(schema)
+              .newGroup()
+              .append("resourceType", "Appointment")
+              .append("id", "a2")
+              .append("priority", -1));
     }
 
+    final QueryableDataSource source = context.read().parquet(files.toString());
+    final StructType read = source.read("Appointment").schema();
+    assertEquals(DataTypes.IntegerType, read.apply("priority").dataType());
+    assertEquals(DataTypes.IntegerType, read.apply("minutesDuration").dataType());
+
     final List<Row> rows =
-        context
-            .read()
-            .parquet(files.toString())
+        source
             .view("Appointment")
             .json(
                 "{\"resource\": \"Appointment\", \"select\": [{\"column\": ["
+                    + "{\"name\": \"id\", \"path\": \"id\"},"
                     + "{\"name\": \"priority\", \"path\": \"priority\"},"
                     + "{\"name\": \"minutes\", \"path\": \"minutesDuration + 1\"}]}]}")
             .execute()
+            .orderBy("id")
             .collectAsList();
 
-    assertEquals(1, rows.size());
-    assertEquals(5L, ((Number) rows.get(0).getAs("priority")).longValue());
-    assertEquals(31L, ((Number) rows.get(0).getAs("minutes")).longValue());
+    assertEquals(List.of("[a1,5,31]", "[a2,null,null]"), rows.stream().map(Row::toString).toList());
   }
 
   /**

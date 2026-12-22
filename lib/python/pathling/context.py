@@ -370,14 +370,15 @@ class PathlingContext:
         :param recompute_annotations: whether every annotation of a kind that is turned on is
                computed again, rather than computed only where the input lacks it, which is the
                default. Recomputing makes every such annotation consistent with its value, whatever
-               the input carried, including one of the wrong value or type. The default makes them
-               consistent only where the input's own annotations were consistent and not null.
+               the input carried, including one of the wrong value. The default makes them
+               consistent only where the input's own annotations were consistent and not null. An
+               annotation of the wrong type is computed again in either case.
                A table merged from annotated and unannotated data holds null annotations in the
                rows that came without them, and the default keeps those nulls; a query reads an
                annotation wherever the schema carries it, so such a table needs recomputing.
         :param keep_unrequested_annotations: whether an annotation in the input of a kind that is
                turned off is kept as it stands, trusting its producer, rather than left out, which
-               is the default
+               is the default. One of the wrong type is always left out.
         :param drop_unknown_annotations: whether a field in the input named as an annotation, but
                which is not one Pathling computes there, is left out rather than kept. Keeping it
                is the default, with its value unchanged, after the annotations Pathling stores.
@@ -910,7 +911,8 @@ class PathlingContext:
         and the canonical annotation of a quantity are defined in this release, so with the
         default options resources without any of those are returned unchanged, and with
         ``drop_unknown_annotations`` the only other effect is that fields whose names begin with
-        ``__`` are left out.
+        ``__`` are left out. A field that has the name of an annotation but the wrong type counts
+        as an annotation the resources lack.
 
         :param df: a :class:`DataFrame` of resources of one type, in the Parquet on FHIR layout
         :param resource_name: the name of the type of the resources

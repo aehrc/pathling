@@ -98,12 +98,12 @@ this list:
 The schema that a resource type is read with is compared with the schema the
 FHIR definitions give it, by the rule for its kind:
 
-| Schema                                                                 | Rule                                                                    | A field the definitions do not describe | Annotation fields                                           |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------- |
-| Inferred from JSON                                                     | Each field has a type that correctly encoded FHIR JSON would give it    | Dropped, with a warning                 | Not expected                                                |
-| Inferred from XML                                                      | Structure only                                                          | Dropped, with a warning                 | Not expected                                                |
-| [Defined](#defined-schemas), for a read or an encode                   | Each primitive has exactly the [type it is stored as](#primitive-types) | Fails                                   | Ignored                                                     |
-| Stored: Parquet files, Delta tables, catalog tables and Spark datasets | Each primitive has exactly the [type it is stored as](#primitive-types) | Fails                                   | A known annotation must have its type; any other is ignored |
+| Schema                                                                 | Rule                                                                    | A field the definitions do not describe | Annotation fields                                      |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------ |
+| Inferred from JSON                                                     | Each field has a type that correctly encoded FHIR JSON would give it    | Dropped, with a warning                 | Not expected                                           |
+| Inferred from XML                                                      | Structure only                                                          | Dropped, with a warning                 | Not expected                                           |
+| [Defined](#defined-schemas), for a read or an encode                   | Each primitive has exactly the [type it is stored as](#primitive-types) | Fails                                   | Ignored                                                |
+| Stored: Parquet files, Delta tables, catalog tables and Spark datasets | As a defined schema, or `bigint` for an [unsigned integer](#integers)   | Fails                                   | One that cannot be used is left out; any other is kept |
 
 Every rule requires a structure exactly where the definitions give a complex
 type, and an array exactly where they give a repeating element, except the rule
@@ -230,12 +230,16 @@ canonicalise it, as described under
 [Putting a schema set into canonical order](#putting-a-schema-set-into-canonical-order).
 
 **Stored.** Stored data is checked by the same rule as a defined schema, with or
-without a schema set. A known [annotation](#annotations) stored at another type
-fails, except a numeric annotation at the `DECIMAL(38,6)` of pre-release builds
-in data without a layout column, which is read as described under
-[Rounding of the numeric annotation](#rounding-of-the-numeric-annotation). Data
-with the layout column gets no such exception. A field whose name begins with
-`__` but that is not a known annotation is ignored.
+without a schema set, except in two places where data that another producer
+wrote may differ from what Pathling stores:
+
+- An `unsignedInt` or `positiveInt` element may be a `bigint`, and is read as an
+  `int`, as described under [Integers](#integers).
+- A field with the name of an [annotation](#annotations) that cannot be used as
+  that annotation does not fail. It is left out, as described under
+  [Annotations that cannot be used](#annotations-that-cannot-be-used). A field
+  whose name begins with `__` but that is not a known annotation is ignored, and
+  kept as it is.
 
 A column that the definitions do not describe fails, wherever it came from. This
 includes the columns that other tools add to a table, such as the
@@ -439,6 +443,11 @@ Queries read an [annotation](#annotations) wherever the schema carries it,
 without checking it against its element. An annotation that is null, or that
 disagrees with its element, gives the answer that the annotation implies, as
 described under [How queries use annotations](#how-queries-use-annotations).
+In data read through a source, a field that does not have the type of the
+annotation it is named as is [never read](#annotations-that-cannot-be-used). A
+column from `fhirpath_to_column` or `search_to_column` that is applied to a
+DataFrame you loaded yourself has no such protection. Read the data through a
+source first; `datasets` makes a source of DataFrames.
 
 ### Partial output from sinks
 
@@ -519,8 +528,20 @@ which is the type the specification gives them. The FHIR R4 range of both
 types, up to 2,147,483,647, fits a signed `INT32`, so no value is lost. The
 specification also requires a reader to accept them with the unsigned logical
 type `INT(32, false)`, and Pathling reads such files. Spark reads that type as
-`bigint`, so the stored schema check accepts `bigint` for these two types in
-stored data, though not in a defined schema, and queries read the values.
+`bigint`, so an `unsignedInt` or `positiveInt` element that is a `bigint` in
+stored data is converted to an `int` as it is read, wherever it is in the
+resource. This does not apply to a defined schema, nor to an `integer`.
+
+A value above 2,147,483,647, which is beyond the FHIR range of both types,
+becomes absent. No warning is logged for the conversion, even where a value
+becomes absent. For example, a `Claim.item.sequence` stored as `4294967295` is
+read as an item without a `sequence`.
+
+Data read this way is written with `int` columns, so it can be appended to a
+table that Pathling wrote. If the table is annotated, pass the data through
+[`annotate`](#annotating-stored-data) before you append it, so that its rows do
+not hold null for an annotation that they lack or that was
+[left out](#annotations-that-cannot-be-used).
 
 ### Decimals
 
@@ -671,16 +692,6 @@ the ninth fractional digit:
 A proposal to change the specification is
 [aehrc/parquet-on-fhir#17](https://github.com/aehrc/parquet-on-fhir/issues/17).
 
-Pre-release builds of Pathling stored the numeric annotation as a
-`DECIMAL(38,6)`. Such data is still accepted from a dataset passed in with the
-`datasets` method while it has no layout column, although a Parquet, Delta or
-managed table source refuses a table without one: its annotation is widened to a `DECIMAL(38,8)` where it is read, so values are
-computed with the six fractional digits it holds, and a value with more than 30
-integer digits has no number.
-Query results over a table that mixes it with data stored as a `DECIMAL(38,8)`
-are not supported. To compute with eight digits, encode the data again, or pass
-it through `annotate` with `recompute_annotations`.
-
 ### Timestamps
 
 The range annotations are stored as `INT64` with the logical type
@@ -694,6 +705,16 @@ returned, uses the session's setting instead. From a session at the default,
 which writes timestamps as `INT96`, it stores the range annotations as `INT96`,
 which does not comply with the specification. Use a Pathling sink to write data
 that carries the range annotations.
+
+Pathling uses range annotations that another tool stored as `INT96` or in
+milliseconds, because Spark reads them as the same type. `INT96` values are
+exact. In milliseconds, the end of a range loses its last 999 microseconds, so
+the end of `2020-01-01` is read as `23:59:59.999` rather than `23:59:59.999999`.
+A comparison of equal dates can then be empty instead of `true`: for an element
+of `2020-01-01`, both `effective.ofType(dateTime) = @2020-01-01` and
+`effective.ofType(dateTime) <= @2020-01-01` are empty. To get the right answers, pass the data through
+[`annotate`](#annotating-stored-data) with `recompute_annotations` on. Without
+that option `annotate` keeps the stored values.
 
 ### How queries use annotations
 
@@ -712,6 +733,45 @@ the rows that came without it hold null. Annotate such a table again with
 `recompute_annotations` before querying it (see
 [#2923](https://github.com/aehrc/pathling/issues/2923)).
 
+### Annotations that cannot be used
+
+An annotation is recognised by its name, its type and the element it annotates.
+A field that has the name of an annotation but is not that annotation is left
+out when stored data is read, at any depth, and a query computes the value from
+the element instead. The values in the field are never used, so the query gives
+the answer that it gives over data without the field:
+
+| Stored field                                                                                  | What Pathling does                               |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `__numeric` that is not a `DECIMAL(38,8)`                                                     | Leaves it out                                    |
+| `__start` or `__end` that is not a `TIMESTAMP`                                                | Leaves it out                                    |
+| `__canonical_code` that is not a `STRING`                                                     | Leaves out both canonical annotations            |
+| `__canonical_value_exact` without its `value` or `scale`, or with one of them at another type | Leaves out both canonical annotations            |
+| Only one of the two canonical annotations                                                     | Leaves it out                                    |
+| `__canonical_value_exact` with its fields in another order, or with further fields            | Reads `value` and `scale` by name, and no others |
+
+The two canonical annotations are used only together, because the canonical unit
+is the producer's choice: a code from one producer beside a value that Pathling
+computed could be wrong.
+
+One warning is logged for each resource type of a source, naming the path of
+every annotation left out, and is not repeated by later reads of that source:
+
+```
+Observation: dropped stored annotations that cannot be used, which queries compute instead; annotate the data before appending it to an annotated table: valueQuantity._value.__numeric
+```
+
+A structure that has no other field, such as a metadata group that holds only
+such an annotation, is left out with it. The stored files are not changed. To
+store the annotation again, pass the data through
+[`annotate`](#annotating-stored-data) and write it.
+
+Data that an annotation was left out of must also go through `annotate` before
+it is appended to a table that carries the annotation. Otherwise the appended
+rows hold null for it, and a query reads that null, as described under
+[How queries use annotations](#how-queries-use-annotations): for a dropped
+`__numeric`, `value.ofType(Quantity).value` is empty for those rows.
+
 ### Annotating stored data
 
 Encoding annotates what it encodes. Writing resources and reading them for a
@@ -726,11 +786,17 @@ applies the annotation options the context was created with:
   that is on again, so that each one agrees with its element, whatever the input
   carried. Use it for a merged table and for annotations from a producer you do
   not trust.
-- An annotation in the input of a kind that is turned off is left out, unless
-  `keep_unrequested_annotations` is set, in which case it is kept unchanged.
+- A field in the input that is
+  [named as an annotation but cannot be used as it](#annotations-that-cannot-be-used)
+  counts as one that the input does not carry: it is computed where its kind is
+  on, and left out where its kind is off, whatever the options say.
+- Any other annotation in the input of a kind that is turned off is left out,
+  unless `keep_unrequested_annotations` is set, in which case it is kept
+  unchanged.
 - A field whose name marks it as an annotation, but which is not one that
   Pathling computes there, is kept unchanged, unless `drop_unknown_annotations`
   is set.
+- A structure that is left without any fields is left out too.
 
 A streaming dataset is encoded only with a schema, because a schema fitted to the
 data cannot be fitted to a stream. Give the encode a schema, as described under

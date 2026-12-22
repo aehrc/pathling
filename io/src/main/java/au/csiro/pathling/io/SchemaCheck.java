@@ -18,7 +18,6 @@
 package au.csiro.pathling.io;
 
 import au.csiro.pathling.definition.ResourceDefinition;
-import au.csiro.pathling.schema.LayoutFields;
 import jakarta.annotation.Nonnull;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
@@ -34,7 +33,9 @@ import org.apache.spark.sql.types.StructType;
  *
  * <ul>
  *   <li>the layout rule, for stored and defined schemas: each primitive exactly at the type the
- *       layout stores it at, each element with the layout's cardinality and structure (FR-007);
+ *       layout stores it at, each element with the layout's cardinality and structure (FR-007).
+ *       {@link StoredConformance} applies it to stored schemas, with what they may hold that
+ *       Pathling does not write;
  *   <li>the inferred-JSON rule: each primitive at a type Spark's JSON inference gives correctly
  *       encoded FHIR, each element with the definitions' cardinality and structure (FR-004);
  *   <li>the inferred-XML rule: structure only, every value being text (FR-005).
@@ -58,31 +59,22 @@ public final class SchemaCheck {
   private SchemaCheck() {}
 
   /**
-   * Checks a stored or a defined schema by the layout rule (FR-007).
+   * Checks a defined schema by the layout rule (FR-007). A stored schema is checked by {@link
+   * StoredConformance}, which also says what the stored data becomes.
    *
-   * <p>A structure that names a field more than once fails wherever it is found, inside an
-   * annotation whose kind stores a structure too, even when {@code checkAnnotations} is false. Two
-   * things are not looked inside: a field that is ignored, one whose name starts with {@code __}
-   * but that no annotation defines; and, when {@code checkAnnotations} is false, an annotation
-   * given as a structure where its kind stores a single value.
-   *
-   * <p>A stored schema without a layout column also accepts a known annotation at a type an earlier
-   * build stored it at, such as a numeric annotation at {@code DECIMAL(38,6)}, which pre-release
-   * builds wrote; a stored schema with a layout column does not (DEV-11).
+   * <p>A field whose name starts with {@code __} is ignored, annotations included. A structure that
+   * names a field more than once fails wherever it is found, inside an annotation whose kind stores
+   * a structure too. Two things are not looked inside: a field that is ignored, one whose name
+   * starts with {@code __} but that no annotation defines; and an annotation given as a structure
+   * where its kind stores a single value.
    *
    * @param resource the definition of the resource type the schema describes
    * @param schema the schema
-   * @param checkAnnotations true for a stored schema, where a known annotation of the wrong type
-   *     fails and a field whose name starts with {@code __} but that no annotation defines is
-   *     ignored; false for a defined schema, whose annotation fields are all ignored
    * @throws NonConformantSchemaException if the schema does not comply
    */
   public static void layout(
-      @Nonnull final ResourceDefinition resource,
-      @Nonnull final StructType schema,
-      final boolean checkAnnotations) {
-    SchemaWalk.layout(resource, checkAnnotations, LayoutFields.hasLayoutColumn(schema))
-        .walk(schema);
+      @Nonnull final ResourceDefinition resource, @Nonnull final StructType schema) {
+    SchemaWalk.defined(resource).walk(schema);
   }
 
   /**

@@ -111,13 +111,15 @@ StorageType <- list(
 #' @param recompute_annotations Whether every annotation of a kind that is turned on is computed
 #'   again, rather than computed only where the input lacks it, which is the default. Recomputing
 #'   makes every such annotation consistent with its value, whatever the input carried, including
-#'   one of the wrong value or type. The default makes them consistent only where the input's own
-#'   annotations were consistent and not null. A table merged from annotated and unannotated data
+#'   one of the wrong value. The default makes them consistent only where the input's own
+#'   annotations were consistent and not null. An annotation of the wrong type is computed again in
+#'   either case. A table merged from annotated and unannotated data
 #'   holds null annotations in the rows that came without them, and the default keeps those nulls;
 #'   a query reads an annotation wherever the schema carries it, so such a table needs
 #'   recomputing.
 #' @param keep_unrequested_annotations Whether an annotation in the input of a kind that is turned
-#'   off is kept as it stands, trusting its producer, rather than left out, which is the default
+#'   off is kept as it stands, trusting its producer, rather than left out, which is the default.
+#'   One of the wrong type is always left out.
 #' @param drop_unknown_annotations Whether a field in the input named as an annotation, but which is
 #'   not one Pathling computes there, is left out rather than kept. Keeping it is the default, with
 #'   its value unchanged, after the annotations Pathling stores.

@@ -119,7 +119,8 @@ pathling_encode_bundle <- function(pc, df, resource_name, input_type = NULL, col
 #' instant, and the canonical annotation of a quantity are defined in this release, so with the
 #' default options resources without any of those are returned unchanged, and with
 #' \code{drop_unknown_annotations} the only other effect is that fields whose names begin with
-#' "__" are left out.
+#' "__" are left out. A field that has the name of an annotation but the wrong type counts as an
+#' annotation the resources lack.
 #'
 #' @param pc The Pathling context object.
 #' @param df A Spark DataFrame of resources of one type, in the Parquet on FHIR layout.

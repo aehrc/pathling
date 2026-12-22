@@ -107,7 +107,8 @@ no Spark job beyond inference runs before the failure.
 11. **Given** stored Parquet that holds only some of the fields the layout defines, **When** it is read,
     **Then** it passes, and the missing elements are absent.
 12. **Given** stored Parquet with a `__numeric` of type `string`, and another with an unknown field `__foo`,
-    **When** each is read, **Then** the first fails and the second passes, `__foo` being ignored.
+    **When** each is read, **Then** both pass, the `__numeric` being left out with a warning (amended
+    2026-12-22, #3042) and `__foo` being ignored.
 13. **Given** an NDJSON source holding Patient and Observation where only Patient's schema fails, **When**
     Observation is read, **Then** it succeeds.
 14. **Given** a JSON batch, or XML, with a field whose name matches an element's only when case is ignored
@@ -422,8 +423,10 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
   could read. Either MAY hold any subset of the fields the layout defines; a field it omits is absent. A
   stored schema MUST also accept `bigint` for `unsignedInt` and `positiveInt`, the type Spark reads the
   unsigned logical type `INT(32, false)` as, which the Parquet on FHIR specification requires a consumer
-  to accept; another producer may write it. In a stored schema, a known annotation field of the wrong type MUST fail, except a `__numeric` at the legacy
-  `DECIMAL(38,6)`, which is accepted and widened (R35), and a field whose name starts with
+  to accept; another producer may write it. It is read as `int` (amended 2026-12-22, #3042). In a stored
+  schema, a known annotation field of the wrong type MUST be left out, with a warning, and computed from its
+  element (amended 2026-12-22, #3042; it failed before, except a `__numeric` at the legacy `DECIMAL(38,6)`,
+  which was widened, R35), and a field whose name starts with
   `__` but that no annotation defines MUST be ignored. A defined schema's annotation fields MUST be ignored,
   as #2881's FR-007 requires; a stored source read with a defined schema checks its stored schema as a read
   without one does.
@@ -603,7 +606,9 @@ value="5"/>` is conformant, and `value="abc"` for an integer is absent.
 - **FR-018**: Ingest and the engine MUST NOT report non-conformant content beyond the failures of FR-003
   to FR-008: no findings, warnings, or log lines about it. The single exception is the warning of FR-006,
   naming the fields an inferred read drops because the definitions do not describe them (R40,
-  [ADR 0010](../../docs/adr/0010-pathling-is-not-a-fhir-validator.md)).
+  [ADR 0010](../../docs/adr/0010-pathling-is-not-a-fhir-validator.md)). Amended 2026-12-22 by #3042: there
+  is a second exception, the warning of FR-007 naming the stored annotations that cannot be used and are
+  left out.
 - **FR-019**: Tests MUST pin the behaviour of FR-003 to FR-017 over a shared corpus of non-conformant JSON,
   XML and directly written Parquet, replacing #2921's requirement that no test pin behaviour on
   non-conformant data. The conformance cases over `quantity-example.json` stay excluded, with their reason

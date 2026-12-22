@@ -20,7 +20,9 @@ package au.csiro.pathling.library.io.source;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toSet;
 
+import au.csiro.pathling.definition.fhir.FhirDefinitionContext;
 import au.csiro.pathling.io.SchemaSet;
+import au.csiro.pathling.io.StoredConformance;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.PersistenceError;
 import jakarta.annotation.Nonnull;
@@ -137,7 +139,8 @@ public class CatalogSource extends AbstractSource {
         transformation,
         universalOperator,
         filterResourcePredicate,
-        DefinedSchemaReads.of(context, schemaSet));
+        DefinedSchemaReads.of(context, schemaSet),
+        StoredConformance.of(FhirDefinitionContext.of(context.getFhirContext())));
   }
 
   private CatalogSource(
@@ -146,8 +149,9 @@ public class CatalogSource extends AbstractSource {
       @Nonnull final Optional<UnaryOperator<Dataset<Row>>> transformation,
       @Nonnull final Optional<BiFunction<String, Dataset<Row>, Dataset<Row>>> universalOperator,
       @Nonnull final Optional<Predicate<String>> filterResourcePredicate,
-      @Nonnull final DefinedSchemaReads reads) {
-    super(context);
+      @Nonnull final DefinedSchemaReads reads,
+      @Nonnull final StoredConformance conformance) {
+    super(context, conformance);
     this.schema = schema;
     this.transformation = transformation;
     this.universalOperator = universalOperator;
@@ -168,7 +172,7 @@ public class CatalogSource extends AbstractSource {
     }
     // The stored table is classified before any operator changes its schema.
     LayoutDetector.check(resourceCode, table.schema());
-    checkStoredSchema(resourceCode, table.schema());
+    table = conformStored(resourceCode, table);
     // A table of a type the schema set names is projected onto its schema before any operator.
     table = reads.project(table, resourceCode);
     if (universalOperator.isPresent()) {
@@ -234,7 +238,13 @@ public class CatalogSource extends AbstractSource {
   @Override
   public CatalogSource map(@Nonnull final BiFunction<String, Dataset<Row>, Dataset<Row>> operator) {
     return new CatalogSource(
-        context, schema, transformation, Optional.of(operator), filterResourcePredicate, reads);
+        context,
+        schema,
+        transformation,
+        Optional.of(operator),
+        filterResourcePredicate,
+        reads,
+        conformance);
   }
 
   @Override
@@ -246,7 +256,8 @@ public class CatalogSource extends AbstractSource {
         transformation,
         universalOperator,
         Optional.of(resourceTypePredicate),
-        reads);
+        reads,
+        conformance);
   }
 
   @Override

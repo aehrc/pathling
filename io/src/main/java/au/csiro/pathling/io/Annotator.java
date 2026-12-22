@@ -17,6 +17,7 @@
 
 package au.csiro.pathling.io;
 
+import static au.csiro.pathling.io.SchemaWalk.mapElements;
 import static au.csiro.pathling.utilities.SparkTypes.elementTypeOf;
 import static au.csiro.pathling.utilities.SparkTypes.fieldOf;
 
@@ -33,6 +34,7 @@ import au.csiro.pathling.schema.annotation.AnnotationResolver;
 import au.csiro.pathling.utilities.AnnotationNames;
 import jakarta.annotation.Nonnull;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -69,9 +71,12 @@ import org.apache.spark.sql.types.StructType;
  * its place, and a structure in which nothing changes is passed through as it is, so resources the
  * step has nothing to do for are returned unchanged.
  *
- * <p>Whether an annotation is stored is decided from the schema, never per row. The step checks
- * nothing itself: encoding checks the schema before it runs (FR-003). A value its kind cannot read,
- * such as an invalid date or decimal, is given null annotations (FR-016).
+ * <p>Whether an annotation is stored is decided from the schema, never per row. A field that has
+ * the name of an annotation but cannot be used as it, for example because it has another type, is
+ * taken as an annotation the input lacks: it is computed where its kind is on, and left out
+ * otherwise. The step checks nothing else itself: encoding checks the schema before it runs
+ * (FR-003). A value its kind cannot read, such as an invalid date or decimal, is given null
+ * annotations (FR-016).
  */
 public final class Annotator {
 
@@ -131,7 +136,41 @@ public final class Annotator {
     return fields(canonical, resources.schema(), Map.of())
         .map(
             build -> resources.select(build.apply(functions::col, Map.of()).toArray(Column[]::new)))
+        .map(Annotator::withoutEmptyStructures)
         .orElse(resources);
+  }
+
+  /**
+   * Leaves out each structure that has no fields, which is one that held only annotations that are
+   * left out, and each structure that held only such structures. No format can store them.
+   */
+  @Nonnull
+  private static Dataset<Row> withoutEmptyStructures(@Nonnull final Dataset<Row> annotated) {
+    final StructType schema = annotated.schema();
+    final StructType stored = withoutEmptyStructures(schema);
+    return Projection.sameExactly(schema, stored)
+        ? annotated
+        : Projection.projectWithCasts(annotated, stored);
+  }
+
+  @Nonnull
+  private static StructType withoutEmptyStructures(@Nonnull final StructType structure) {
+    return new StructType(
+        Arrays.stream(structure.fields())
+            .map(
+                field ->
+                    new StructField(
+                        field.name(),
+                        mapElements(
+                            field.dataType(),
+                            type ->
+                                type instanceof final StructType child
+                                    ? withoutEmptyStructures(child)
+                                    : type),
+                        field.nullable(),
+                        field.metadata()))
+            .filter(field -> !SchemaWalk.isEmptyStructure(field.dataType()))
+            .toArray(StructField[]::new));
   }
 
   /**
@@ -163,8 +202,9 @@ public final class Annotator {
       }
     }
     final Optional<StructType> structure = Optional.of(observed);
-    final List<String> kept = kept(node.entries(), structure, derived);
-    if (replacements.isEmpty() && !annotationsChange(structure, derived, kept)) {
+    final Optional<StructType> usable = usable(node.entries(), structure);
+    final List<String> kept = kept(node.entries(), usable, derived);
+    if (replacements.isEmpty() && !annotationsChange(structure, usable, derived, kept)) {
       return Optional.empty();
     }
     return Optional.of(
@@ -247,8 +287,8 @@ public final class Annotator {
           .map(element -> stored -> functions.transform(stored, element::apply));
     }
     if (type instanceof final StructType structure) {
-      final Optional<StructType> observed = Optional.of(structure);
-      final Map<String, AnnotationKind> derived = requested(node.entries(), observed, true);
+      final Optional<StructType> usable = usable(node.entries(), Optional.of(structure));
+      final Map<String, AnnotationKind> derived = requested(node.entries(), usable, true);
       return fields(node, structure, derived)
           .map(
               build ->
@@ -257,7 +297,7 @@ public final class Annotator {
                           stored.isNotNull(),
                           withAnnotations(
                               derived,
-                              observed,
+                              usable,
                               stored,
                               name -> textField(stored, structure, name),
                               stored,
@@ -306,9 +346,10 @@ public final class Annotator {
       // A group of the wrong shape is not this layout's, and is passed through as it is.
       return Optional.empty();
     }
+    final Optional<StructType> usable = usable(node.annotationEntries(), observed);
     final Map<String, AnnotationKind> derived =
-        requested(node.annotationEntries(), observed, value.isPresent());
-    final List<String> kept = kept(node.annotationEntries(), observed, derived);
+        requested(node.annotationEntries(), usable, value.isPresent());
+    final List<String> kept = kept(node.annotationEntries(), usable, derived);
     final Optional<UnaryOperator<Column>> extensions =
         observed
             .flatMap(s -> fieldOf(s, LayoutFields.METADATA_GROUP_EXTENSION))
@@ -316,7 +357,7 @@ public final class Annotator {
                 extension ->
                     node.extensionStructure(extension.name())
                         .flatMap(child -> value(child, extension.dataType())));
-    if (extensions.isEmpty() && !annotationsChange(observed, derived, kept)) {
+    if (extensions.isEmpty() && !annotationsChange(observed, usable, derived, kept)) {
       return Optional.empty();
     }
     final boolean holdsContent = fieldNames(observed).anyMatch(n -> !isAnnotation(n));
@@ -330,7 +371,7 @@ public final class Annotator {
           final Optional<Column> values = value.map(field);
           final Optional<Column> groups = stored.map(StructField::name).map(field);
           final BiFunction<Column, Optional<Column>, Column> at =
-              (v, g) -> groupAt(observed, v, g, derived, kept, extensions);
+              (v, g) -> groupAt(usable, v, g, derived, kept, extensions);
           final Column rebuilt =
               primitive.isRepeating()
                   ? repeatingGroup(values, groups, absent, at)
@@ -510,6 +551,24 @@ public final class Annotator {
   }
 
   /**
+   * Returns the container the input carries without the fields that have the name of an annotation
+   * but cannot be used as it, as {@link UnusableAnnotations} decides, so that the step treats such
+   * an annotation as one the container does not carry.
+   */
+  @Nonnull
+  private Optional<StructType> usable(
+      @Nonnull final List<LayoutEntry> entries, @Nonnull final Optional<StructType> observed) {
+    return observed.map(
+        structure -> {
+          final Set<String> unusable = UnusableAnnotations.of(registry, entries, structure);
+          return DataTypes.createStructType(
+              Stream.of(structure.fields())
+                  .filter(field -> !unusable.contains(field.name()))
+                  .toList());
+        });
+  }
+
+  /**
    * Returns the kinds this step applies in a container, keyed by the annotation each stores there,
    * in the order the canonical structure declares: each kind this run requests, where there is a
    * value to compute it from or the container already carries the annotation.
@@ -560,12 +619,18 @@ public final class Annotator {
    * Returns whether the annotations of a container change: where one is computed, rather than kept
    * as the input carries it, or where one is left out or moves. A container whose annotations are
    * all kept in their place is passed through as it is.
+   *
+   * @param observed the container the input carries, where it carries one
+   * @param usable the same container without the annotations that cannot be used
+   * @param derived the kinds applied in the container
+   * @param kept the annotations kept as they stand
    */
   private boolean annotationsChange(
       @Nonnull final Optional<StructType> observed,
+      @Nonnull final Optional<StructType> usable,
       @Nonnull final Map<String, AnnotationKind> derived,
       @Nonnull final List<String> kept) {
-    final boolean computes = derived.keySet().stream().anyMatch(name -> computes(observed, name));
+    final boolean computes = derived.keySet().stream().anyMatch(name -> computes(usable, name));
     final List<String> stored = fieldNames(observed).toList();
     final List<String> rebuilt =
         Stream.of(

@@ -88,7 +88,7 @@ final class DefinedSchemaLogic {
   StructType observedShape(@Nonnull final String resourceType, @Nonnull final StructType schema) {
     // A defined schema's annotation fields are all ignored, since annotations follow the
     // configuration (FR-007).
-    SchemaCheck.layout(StorableResourceType.require(definitions, resourceType), schema, false);
+    SchemaCheck.layout(StorableResourceType.require(definitions, resourceType), schema);
     return transformer.observedShape(resourceType, schema);
   }
 

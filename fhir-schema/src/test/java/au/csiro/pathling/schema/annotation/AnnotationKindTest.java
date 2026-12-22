@@ -112,10 +112,4 @@ class AnnotationKindTest {
             DecimalNumericKind.INSTANCE.compute(NUMERIC_ANNOTATION, col("value"))),
         resolved);
   }
-
-  @Test
-  void aKindWithoutAReadTypeTakesTheAnnotationAsResolved() {
-    final Column resolved = col("resolved");
-    assertSame(resolved, DateRangeKind.INSTANCE.read(resolved));
-  }
 }

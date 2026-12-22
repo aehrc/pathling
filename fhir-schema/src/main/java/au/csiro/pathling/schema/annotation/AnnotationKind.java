@@ -79,8 +79,8 @@ public abstract class AnnotationKind {
   }
 
   /**
-   * Returns the type a field of this kind is stored at, which a stored schema must give it
-   * (FR-007).
+   * Returns the type a field of this kind is stored at. A field of a stored schema with the same
+   * name and another type is not this annotation (FR-007).
    *
    * @param field the field, one of {@link #getFields()}
    * @return the stored type
@@ -89,21 +89,6 @@ public abstract class AnnotationKind {
   @Nonnull
   public DataType getStoredType(@Nonnull final String field) {
     return fields.apply(requireField(field)).dataType();
-  }
-
-  /**
-   * Returns the types a stored schema may give a field of this kind (FR-007): the type it is stored
-   * at, and any type an earlier build stored it at that {@link #read} still widens to it.
-   *
-   * <p>By default only the stored type is accepted.
-   *
-   * @param field the field, one of {@link #getFields()}
-   * @return the accepted types, the stored type first
-   * @throws IllegalArgumentException if the field is not one of this kind's
-   */
-  @Nonnull
-  public List<DataType> getAcceptedStoredTypes(@Nonnull final String field) {
-    return List.of(getStoredType(field));
   }
 
   /**
@@ -174,9 +159,13 @@ public abstract class AnnotationKind {
    * either applying the kind at each position or resolving the field over all the containers at
    * once, so that a read of the containers can prune to it.
    *
-   * <p>The annotation is computed as {@link #compute(String, Column, Function)} computes it, and is
-   * not {@linkplain #read read}: the engine reads what this returns, and the annotation step stores
-   * it as it is.
+   * <p>The annotation is computed as {@link #compute(String, Column, Function)} computes it. The
+   * engine reads what this returns, and the annotation step stores it as it is. This method does
+   * not check that a stored annotation has its kind's type. The annotation step takes one that is
+   * not usable as missing, and the stored sources leave it out (FR-007), so data read through a
+   * source reaches the engine without it. A column built from an expression and applied to a
+   * dataset that no source has read, as {@code PathlingContext.fhirPathToColumn} and {@code
+   * searchToColumn} allow, has no such check before it.
    *
    * @param field the field of this kind to apply
    * @param value the stored value of the element
@@ -213,27 +202,6 @@ public abstract class AnnotationKind {
       @Nonnull final Column container,
       @Nonnull final AnnotationResolver resolver) {
     return resolver.resolve(container, field, compute(field, value));
-  }
-
-  /**
-   * Takes an annotation, as applying the kind resolved it, as the engine reads it.
-   *
-   * <p>The stored schema check refuses a known annotation stored at a type its kind does not accept
-   * (FR-007), so a stored annotation reaches the engine at its kind's type, as a computed one does,
-   * or at a type an earlier build stored it at, which the kind widens here (R35). The engine
-   * applies this wherever it resolves the annotation, for one value and for all the values of a
-   * repeating element alike, so every reader of the kind sees the same type. The annotation step
-   * does not apply it, so that what it keeps is stored as it was found.
-   *
-   * <p>By default the annotation is taken as it was resolved.
-   *
-   * @param resolved one resolved annotation of this kind, a field of it named by {@link
-   *     #getFields()}
-   * @return the annotation, as the engine reads it
-   */
-  @Nonnull
-  public Column read(@Nonnull final Column resolved) {
-    return resolved;
   }
 
   @Override

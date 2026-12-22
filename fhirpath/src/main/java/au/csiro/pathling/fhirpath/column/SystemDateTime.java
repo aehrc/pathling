@@ -219,11 +219,11 @@ public final class SystemDateTime {
 
   /**
    * Returns one bound of a date: the field where the date carries it, and the bound computed from
-   * its text otherwise, read as the range annotation's kind reads it.
+   * its text otherwise.
    */
   @Nonnull
   private static Column bound(@Nonnull final String bound, @Nonnull final Column date) {
     final DateRangeKind kind = DateRangeKind.INSTANCE;
-    return kind.read(kind.apply(bound, text(date), date, ColumnFunctions::annotationOrElse));
+    return kind.apply(bound, text(date), date, ColumnFunctions::annotationOrElse);
   }
 }

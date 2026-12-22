@@ -630,7 +630,9 @@ public class PathlingContext {
    *
    * <p>With the default configuration, every kind of annotation is stored, an annotation already
    * present is kept, one of a kind that is off is left out, and one Pathling does not compute is
-   * kept. The numeric annotation of a decimal, the range annotations of a date, dateTime or
+   * kept. A field that is named as an annotation and cannot be used as it, such as one of the wrong
+   * type, counts as an annotation the resources lack. A structure that is left without fields is
+   * left out too. The numeric annotation of a decimal, the range annotations of a date, dateTime or
    * instant, and the canonical annotation of a quantity are defined in this release, so with the
    * default configuration resources without any of those are returned unchanged, and with unknown
    * annotations dropped the only other effect is that fields marked as annotations, whose names
