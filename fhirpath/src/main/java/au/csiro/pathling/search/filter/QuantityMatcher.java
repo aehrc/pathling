@@ -252,9 +252,7 @@ public class QuantityMatcher implements ElementMatcher {
    * no exact canonical form, because its canonical value has too many digits, or where the
    * canonical search value does not lie strictly between the canonical boundaries. The latter
    * happens where the canonicalisation is not monotonic, as for a unit that ucumate squares, such
-   * as {@code [m/s2/Hz^(1/2)]}, whose boundaries -0.5 and 0.5 both canonicalise to 0.25, or where
-   * it loses the difference between the boundaries, as ucumate's offset arithmetic does for a very
-   * large {@code Cel}.
+   * as {@code [m/s2/Hz^(1/2)]}, whose boundaries -0.5 and 0.5 both canonicalise to 0.25.
    *
    * @return the match, null where the element's canonical form is not in the canonical unit of the
    *     range or the canonical range cannot stand for the range

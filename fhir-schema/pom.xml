@@ -94,6 +94,10 @@
       <groupId>io.github.fhnaumann</groupId>
       <artifactId>ucumate-core</artifactId>
     </dependency>
+    <dependency>
+      <groupId>io.github.fhnaumann</groupId>
+      <artifactId>ucumate-core-exact-special-math</artifactId>
+    </dependency>
 
     <!-- Lombok is provided scope in the parent, so it is not inherited transitively. -->
     <dependency>
@@ -105,6 +109,11 @@
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter-api</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-params</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

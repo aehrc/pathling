@@ -192,6 +192,19 @@
           </exclusion>
         </exclusions>
       </dependency>
+      <!-- The exact arithmetic of the UCUM units that do not convert by a factor alone. Its version
+           is that of ucumate-core, which a module declares beside it, with the exclusions above. -->
+      <dependency>
+        <groupId>io.github.fhnaumann</groupId>
+        <artifactId>ucumate-core-exact-special-math</artifactId>
+        <version>1.0.8</version>
+        <exclusions>
+          <exclusion>
+            <groupId>io.github.fhnaumann</groupId>
+            <artifactId>ucumate-core</artifactId>
+          </exclusion>
+        </exclusions>
+      </dependency>
       <!-- Imported as a BOM so that the OpenTelemetry API and the context and common artifacts it
            depends on stay on the same version. -->
       <dependency>

@@ -1192,8 +1192,8 @@ class ElementMatcherTest {
             "[m/s2/Hz^(1/2)]",
             "ne0|http://unitsofmeasure.org|[m/s2/Hz^(1/2)]",
             true),
-        // ucumate adds the offset of Cel in double arithmetic, which loses the boundaries of a very
-        // large temperature.
+        // The offset of Cel is added exactly, so the canonical boundaries of a very large
+        // temperature stay distinct from its canonical value, and enclose it.
         Arguments.of(
             new BigDecimal("100000000000000000000"),
             "Cel",

@@ -32,7 +32,10 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * The UCUM computations of quantities: canonicalisation, which the canonical annotation is computed
  * by, and conversion between units. Both use the one service, so that a JVM loads the UCUM model
- * once, and canonicalisation and conversion agree.
+ * once, and canonicalisation and conversion agree. The service computes with {@link
+ * ExactUcumArithmetic}, so that equal quantities in different units, such as {@code 95 [degF]} and
+ * {@code 35 Cel}, have the same canonical value to 38 significant digits, except where a conversion
+ * factor is below about 1e-62.
  *
  * @author Piotr Szul
  */
@@ -43,9 +46,14 @@ public final class UcumUnits {
   @Nonnull public static final String NO_UNIT_CODE = "1";
 
   /** The service is created once, and held here rather than captured by a function. */
-  @Nonnull private static final UCUMService SERVICE = new UCUMService();
+  @Nonnull private static final UCUMService SERVICE;
 
   static {
+    // The arithmetic is set before anything is converted here. Ucum in encoders does not set it,
+    // and may have loaded ucumate, or converted units for the legacy layout, before this.
+    // Installing the arithmetic discards the factors that ucumate kept from that.
+    ExactUcumArithmetic.install();
+    SERVICE = new UCUMService();
     // ucumate otherwise resolves the definition of each unit on first use, into a map that is
     // shared by every service in the JVM and is not synchronised. Resolving them all now means
     // that conversions running concurrently in Spark tasks only ever read it. Ucum in encoders
@@ -62,7 +70,8 @@ public final class UcumUnits {
    *
    * @param value the value
    * @param code the UCUM code of the unit
-   * @return the canonical form, or null where the code cannot be canonicalised
+   * @return the canonical form, or null where the code cannot be canonicalised, or the value is
+   *     beyond the limit of a logarithmic unit
    */
   @Nullable
   public static CanonicalQuantity canonicalize(
@@ -81,7 +90,8 @@ public final class UcumUnits {
       }
       return null;
     } catch (final RuntimeException e) {
-      // A code UCUM cannot parse has no canonical form, and nothing is reported.
+      // A code UCUM cannot parse, or a value beyond the limit of a logarithmic unit, has no
+      // canonical form, and nothing is reported.
       return null;
     }
   }
@@ -93,7 +103,8 @@ public final class UcumUnits {
    * @param value the value to convert
    * @param fromCode the source UCUM code
    * @param toCode the target UCUM code
-   * @return the converted value, or null if conversion is not possible
+   * @return the converted value, or null if conversion is not possible, as for a value beyond the
+   *     limit of a logarithmic unit
    */
   @Nullable
   public static BigDecimal convert(

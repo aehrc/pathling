@@ -645,31 +645,32 @@ The options are named in the Python and R form; in Java they are
   unscaled `DECIMAL(38,0)` and a scale, so that quantities that differ by orders
   of magnitude stay distinct. They are stored as the last fields of the
   quantity's own structure, where the specification places them, and are null
-  for a quantity whose unit UCUM cannot convert. The value is not always at the
-  smallest scale that represents it, which the specification requires: a
-  conversion with an offset keeps trailing zeros, so `37 Cel` is stored as a
-  `value` of `31015000000000000000000` at a `scale` of 20, where `310.15 K` is
-  `31015` at a scale of 2, and a conversion whose result does not terminate is
-  carried to 20 fractional digits rather than 38 significant digits. Compare
-  canonical values numerically rather than by their fields.
+  for a quantity whose unit UCUM cannot convert. As the
+  specification requires, the value is rounded half away from zero to 38
+  significant digits, and stored at the smallest scale that represents it and is
+  not negative. Equal quantities in different units therefore have the same
+  fields, except where a unit is extremely small, as described below: `37 Cel`,
+  `98.6 [degF]` and `310.15 K` are all stored as a `value` of `31015` at a
+  `scale` of 2. Both annotations are null where the canonical value has more
+  than 38 integer digits.
+
+    Pathling departs from the specification for two kinds of extreme quantity:
+    - A logarithmic unit, such as `[pH]`, `B` or `Np`, with a number above 10,000
+      in magnitude. Both annotations are null, and Pathling does not convert the
+      quantity to another unit. The limit applies to the number in the unit
+      without its prefix, so `1 MB` (a million bels) has no canonical value, and
+      `-20000 dB` (-2,000 bels) has one.
+    - A unit with a conversion factor below about 1e-62. Pathling carries a
+      division to 100 decimal places, so the canonical value has fewer than 38
+      correct digits, and is zero for a factor below 1e-100. For example,
+      `1 /[ly]7` is stored as zero, and `1 '/[ly]4' = 1 '[ly]-4'` is false.
 
 ### Rounding of the numeric annotation
 
-The specification rounds the numeric annotation half to even. Pathling rounds
-it half away from zero, because that is what a cast from text to a decimal does
-in Spark and in other SQL engines, and Spark has no native way to round text
-half to even exactly. The two differ only where the text is exactly halfway at
-the ninth fractional digit:
-
-| Text           | Pathling      | Specification |
-| -------------- | ------------- | ------------- |
-| `1.123456785`  | `1.12345679`  | `1.12345678`  |
-| `0.000000005`  | `0.00000001`  | `0.00000000`  |
-| `-0.000000005` | `-0.00000001` | `0.00000000`  |
-| `1.1234567851` | `1.12345679`  | `1.12345679`  |
-
-A proposal to change the specification is
-[aehrc/parquet-on-fhir#17](https://github.com/aehrc/parquet-on-fhir/issues/17).
+The numeric annotation is rounded to eight fractional digits, half away from
+zero, as the specification requires. This is also what a cast from text to a
+decimal does in Spark and in other SQL engines. For example, `1.123456785` is
+annotated as `1.12345679`, and `-0.000000005` as `-0.00000001`.
 
 Pre-release builds of Pathling stored the numeric annotation as a
 `DECIMAL(38,6)`. Such data is still accepted from a dataset passed in with the
