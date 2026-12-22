@@ -21,7 +21,7 @@ pip install pathling
 
 Prerequisites:
 
-- R >= 3.5.0 (tested with 4.3.1)
+- R >= 3.5.0 (tested with 4.1.3)
 
 To install, run these commands:
 

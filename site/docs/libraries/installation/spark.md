@@ -33,8 +33,13 @@ Pathling neither sets nor requires any particular value for this flag.
 When you create a `PathlingContext` within your Spark application, it will
 detect the presence of an existing `SparkSession` and use it. If there is no
 existing session, it will create one for you with some sensible default
-configuration. You can override this default configuration with the `spark_conf`
-parameter of `PathlingContext.create`.
+configuration. The default session in Python and R has Delta Lake configured.
+The default session in Java and Scala does not; to use Delta Lake there, build
+the session yourself as shown below.
+
+In Python, you can override the default configuration with the `spark_conf`
+parameter of `PathlingContext.create`. R, Java and Scala have no equivalent
+parameter: configure the session yourself and pass it in.
 
 This can be useful if you want to set other Spark configuration, for example to
 increase the available memory for a local terminology store:
@@ -63,6 +68,9 @@ or `spark-submit --driver-memory`.
 
 If you need full control over how the session is set up, you can still build
 the `SparkSession` yourself and pass it to `PathlingContext.create`.
+
+Pathling requires `spark.sql.legacy.sizeOfNull` to be `false`, which is the
+Spark default. Creating a `PathlingContext` fails if it is `true`.
 
 The session that you provide must have the Pathling library API on the
 classpath. You can also optionally enable [Delta Lake](https://delta.io/)
@@ -121,6 +129,7 @@ pc <- pathling_connect(sc)
 
 ```scala
 import au.csiro.pathling.library.PathlingContext
+import org.apache.spark.sql.SparkSession
 
 val spark = SparkSession.builder
         .config("spark.jars.packages", "au.csiro.pathling:library-runtime:10.0.0," +

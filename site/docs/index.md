@@ -24,9 +24,10 @@ as [Patient](https://hl7.org/fhir/patient.html),
 [Condition](https://hl7.org/fhir/condition.html),
 [Procedure](https://hl7.org/fhir/procedure.html), and many more.
 
-Pathling is capable of reading all the different types of FHIR resources into a
-format suitable for data analysis tasks. This makes the following things
-possible:
+Pathling reads FHIR resources into a format suitable for data analysis tasks.
+All resource types are supported except `Parameters`, `StructureDefinition` and
+`StructureMap`, and Bundles are read for the resources that they contain. This
+makes the following things possible:
 
 - Creating SQL-friendly views from FHIR data
 - Transforming data into other formats, such as CSV

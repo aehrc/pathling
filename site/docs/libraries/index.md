@@ -19,6 +19,7 @@ The libraries are available for:
 - [R](pathname:///docs/r/index.html) (based
   on [sparklyr](https://spark.posit.co/))
 - [Java](pathname:///docs/java/index.html)
+- [Scala](pathname:///docs/java/index.html) (using the Java API)
 
 All the different Pathling library implementations allow you to run queries
 locally (which is the default), or connect to a remote Spark cluster for
