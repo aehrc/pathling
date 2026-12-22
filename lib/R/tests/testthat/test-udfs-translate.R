@@ -118,3 +118,29 @@ test_that("translate", {
     )
   )
 })
+
+test_that("tx_to_coding and tx_translate results have the System Coding fields", {
+  spark <- def_spark()
+  pc <- def_pathling_context(spark)
+
+  result_df <- spark %>%
+    sdf_len(1) %>%
+    select_expr(
+      coding = !!tx_to_coding("368529001", SNOMED_URI),
+      translation = !!tx_translate(
+        !!tx_to_coding("368529001", SNOMED_URI),
+        "http://snomed.info/sct?fhir_cm=100"
+      )
+    )
+
+  # Only the field names matter here, so the field types are removed.
+  schema <- result_df %>%
+    spark_dataframe() %>%
+    invoke("schema") %>%
+    invoke("catalogString")
+  fields <- "struct<system,version,code,display>"
+  expect_equal(
+    gsub(":(string|void)", "", schema),
+    sprintf("struct<coding:%s,translation:array<%s>>", fields, fields)
+  )
+})

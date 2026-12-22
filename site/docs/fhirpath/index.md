@@ -121,6 +121,33 @@ strings.
 | `is`     | Type checking |
 | `as`     | Type casting  |
 
+#### System and FHIR types
+
+A Coding or Quantity read from a resource is a FHIR type. A Coding literal, and
+the result of `translate()` or a `Coding` property, is a System Coding, which
+has only the `system`, `version`, `code` and `display` fields. Codings are
+compared by these four fields only.
+
+Using `ofType()` or `as` with `System.Coding` or `System.Quantity` converts the
+value:
+
+- A stored Coding loses its `id`, `userSelected` and extensions.
+- A Quantity's `value` becomes a System Decimal, rounded to 8 decimal places. A
+  Quantity with a `comparator` is left out.
+- A stored Coding with none of the four fields, or a Quantity with only an `id`
+  or extensions, is left out.
+
+An unqualified type, such as `Coding`, or a FHIR-qualified type, such as
+`FHIR.Coding`, returns the stored element. A stored Coding also converts when it
+is combined with a Coding literal or another System Coding, for example with
+`|` or `combine()`.
+
+:::note
+The `is` operator does not yet distinguish between System and FHIR types. For
+example, a Coding literal satisfies both `is FHIR.Coding` and
+`is System.Coding`.
+:::
+
 ### Standard functions
 
 The following standard FHIRPath functions are implemented. See
