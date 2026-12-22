@@ -37,6 +37,11 @@ Patient.name[0].given
 The `$this` special variable is supported for referring to the current context
 within expressions.
 
+An element with a choice of types, such as `Observation.value[x]`, must be
+narrowed to one type with `ofType()` before navigating further.
+`Observation.value.ofType(Quantity).unit` is valid, and
+`Observation.value.unit` is an error.
+
 ### Literals
 
 Pathling supports the
@@ -52,6 +57,32 @@ following [literal types](https://hl7.org/fhirpath/#literals):
 | DateTime | `@` prefix, ISO 8601       | `@2023-01-15T14:30:00` |
 | Time     | `@T` prefix                | `@T14:30:00`           |
 | Quantity | Number with unit           | `10 'mg'`, `4 days`    |
+| Empty    | `{}`                       | `{}`                   |
+
+### Environment variables
+
+Pathling supports the following environment variables:
+
+| Variable            | Value                                            |
+| ------------------- | ------------------------------------------------ |
+| `%context`          | The input of the expression                      |
+| `%resource`         | The resource that contains the input             |
+| `%rootResource`     | The same as `%resource`                          |
+| `%ucum`             | `http://unitsofmeasure.org`                      |
+| `%loinc`            | `http://loinc.org`                               |
+| `%sct`              | `http://snomed.info/sct`                         |
+| `` %`vs-[name]` ``  | `http://hl7.org/fhir/ValueSet/[name]`            |
+| `` %`ext-[name]` `` | `http://hl7.org/fhir/StructureDefinition/[name]` |
+
+A name that contains a hyphen must be quoted, as in
+`` %`vs-administrative-gender` `` or `%'vs-administrative-gender'`.
+`%factory`, `%terminologies` and `%server` are not supported and raise an error.
+
+Views can define further variables with
+[constants](../libraries/running-queries.md#constants-and-filters) and provide
+[`%rowIndex`](../libraries/running-queries.md#row-index), and
+[single resource evaluation](../libraries/fhirpath.md#single-resource-evaluation)
+accepts variables.
 
 ### Operators
 
@@ -77,6 +108,10 @@ single value returns an empty result. For example, if `Observation.value` is
 is never equal to another value, so collections that contain one are not
 equal, it is not removed as a duplicate by `union` or `distinct`, and it is not
 found by `in` or `contains`.
+
+`=` and `!=` are not supported for complex types such as `HumanName` or
+`CodeableConcept`, and raise an error. Compare their primitive elements instead.
+Coding and Quantity values can be compared.
 
 #### Boolean operators
 
@@ -121,6 +156,11 @@ strings.
 | `is`     | Type checking |
 | `as`     | Type casting  |
 
+`is`, `as` and `ofType()` match the exact type and do not consider supertypes. A
+`code` element such as `Patient.gender` is not a `string`, and
+`Patient is DomainResource` is `false`. `is` and `as` raise an error if the input
+has more than one item.
+
 ### Standard functions
 
 The following standard FHIRPath functions are implemented. See
@@ -148,9 +188,14 @@ for detailed semantics.
 | `where(criteria)`       | Filter collection by criteria expression                                                     |
 | `select(projection)`    | Evaluate projection for each element, flattening results                                     |
 | `ofType(type)`          | Filter collection by type                                                                    |
-| `repeat(projection)`    | Recursively evaluate projection, deduplicating results                                       |
+| `repeat(projection)`    | Recursively evaluate projection, deduplicating some results (see below)                      |
 | `repeatAll(projection)` | Recursively evaluate projection without deduplication (see below)                            |
 | `distinct()`            | Returns only the unique items, using FHIRPath equality (`=`); element order is not preserved |
+
+`repeat` removes duplicates only from values of types that FHIRPath can compare,
+such as strings, Codings and Quantities. Complex types such as `HumanName` or
+`Questionnaire.item` are not deduplicated. `distinct()` and `isDistinct()` are not
+supported for those complex types, and raise an error.
 
 #### Subsetting functions
 
@@ -162,7 +207,7 @@ for detailed semantics.
 
 | Function         | Description                                                                              |
 | ---------------- | ---------------------------------------------------------------------------------------- |
-| `union(other)`   | Merge two collections, eliminating duplicates via FHIRPath equality (equivalent to `\|`) |
+| `union(other)`   | Merge two collections, eliminating duplicates (equivalent to `\|`)                       |
 | `combine(other)` | Merge two collections without eliminating duplicates                                     |
 
 Both functions follow the type-reconciliation rules used by the `|` operator
@@ -171,6 +216,11 @@ collection), and neither introduces a new iteration context — arguments are
 evaluated against the same focus that applies to the function's input, so
 expressions like `name.select(use.union(given))` resolve `given` against the
 current `name` element, matching `name.select(use | given)`.
+
+Duplicates are determined by FHIRPath equality, except that complex types such
+as `HumanName` are duplicates when their content is identical. Both functions
+must be called on an input, as in `name.given.union(name.family)`. A call such
+as `union(name)` is an error.
 
 #### Boolean functions
 
@@ -241,6 +291,11 @@ because they use Spark's conversion of text. For example, `'.5'.toDecimal()` is
 `0.5`, `'1e3'.toDecimal()` is `1000` and `' yes'.toBoolean()` is `true`, where
 FHIRPath gives an empty result for each.
 
+`convertsToDecimal()` applies the stricter FHIRPath rule, so it returns `false`
+for `'.5'` and `'1e3'`. In the other direction, `convertsToInteger()` returns
+`true` for a whole number outside the 32-bit range, such as `'3000000000'`, for
+which `toInteger()` is empty.
+
 A time, dateTime or instant with a leap second is read as the second before it,
 so `'23:59:60'.toTime() = @T23:59:59` is `true`. `toString()` of a stored time
 still gives `23:59:60`.
@@ -287,9 +342,19 @@ patients.withColumn("given_count", given_count).agg(F.sum("given_count"))
 The following FHIRPath features are **not currently supported**:
 
 - **Equivalence operators**: `~` and `!~`
-- **Aggregate functions**: `sum()`, `avg()`, `min()`, `max()`
+- **Other operators**: `div` and `&`
+- **Aggregate functions**: `aggregate()`, `sum()`, `avg()`, `min()`, `max()`
 - **Special variables**: `$index`, `$total`
-- **Subset functions**: `subsetOf()` and `supersetOf()`
+- **Subset and set functions**: `last()`, `tail()`, `skip()`, `take()`,
+  `single()`, `intersect()`, `exclude()`, `subsetOf()` and `supersetOf()`
+- **Control and navigation functions**: `iif()`, `children()` and
+  `descendants()`
+- **Date and time functions**: `now()`, `today()` and `timeOfDay()`
+- **Math functions**: `abs()`, `ceiling()`, `exp()`, `floor()`, `ln()`, `log()`,
+  `power()`, `round()`, `sqrt()` and `truncate()`
+- **String functions** other than `join()`, `startsWith()`, `endsWith()` and
+  `contains()`, including `indexOf()`, `substring()`, `length()`, `matches()`,
+  `replace()`, `upper()`, `lower()`, `split()` and `trim()`
 - **Quantity arithmetic**: Math operations on Quantity types
 - **DateTime arithmetic**: DateTime math operations
 - **Full resource resolution**: The `resolve()` function extracts type
@@ -357,9 +422,10 @@ new items. The maximum depth guards against recursion that would never end on
 its own: a projection that yields a value of the same SQL type as the level it
 was applied to, such as `name.repeatAll(first())`. Each such same-type level
 counts towards a configurable maximum depth, which defaults to 10. When the
-maximum is reached, `repeatAll` and `repeat` raise an error, except when
-traversing extensions, where they stop and return the results collected up to
-that point.
+maximum is reached, `repeatAll` and the `repeat` clause of a view raise an
+error, except when traversing extensions, where they stop and return the results
+collected up to that point. The `repeat` function never raises this error: it
+stops and returns what it has collected.
 
 Nested structures in the data, such as the `item` elements of a Questionnaire
 or extensions nested within extensions, are stored with a different type at
@@ -369,8 +435,10 @@ the data does: every level the data carries is returned.
 
 The maximum depth can be configured:
 
-- In the **Pathling libraries**, via the `maxUnboundTraversalDepth` parameter in
-  the query configuration.
+- In the **Pathling libraries**, via the `max_unbound_traversal_depth` parameter
+  in Python and R, or `maxUnboundTraversalDepth` in the query configuration in
+  Java and Scala. It applies to views and single resource evaluation. A column
+  from `fhirPathToColumn` always uses the default of 10.
 - In the **Pathling server**, via the `pathling.query.maxUnboundTraversalDepth`
   configuration property.
 

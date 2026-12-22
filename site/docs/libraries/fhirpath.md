@@ -74,7 +74,7 @@ patients.filter(genderFilter).select("id", "gender").show()
 
 ```java
 import au.csiro.pathling.library.PathlingContext;
-import au.csiro.pathling.library.io.source.DataSource;
+import au.csiro.pathling.io.source.DataSource;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.Column;
@@ -167,7 +167,7 @@ patients.withColumn("given_name", firstName).select("id", "given_name").show()
 
 ```java
 import au.csiro.pathling.library.PathlingContext;
-import au.csiro.pathling.library.io.source.DataSource;
+import au.csiro.pathling.io.source.DataSource;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.Column;
@@ -274,7 +274,7 @@ patients.withColumn("official_family", officialFamily)
 
 ```java
 import au.csiro.pathling.library.PathlingContext;
-import au.csiro.pathling.library.io.source.DataSource;
+import au.csiro.pathling.io.source.DataSource;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.Column;
@@ -318,6 +318,7 @@ FHIRPath columns can be integrated into larger transformation pipelines, combini
 
 ```python
 from pathling import PathlingContext
+from pyspark.sql import functions as F
 
 pc = PathlingContext.create()
 data_source = pc.read.ndjson("data/ndjson")
@@ -325,12 +326,12 @@ patients = data_source.read("Patient")
 
 # Build a pipeline that filters and extracts data.
 gender_filter = pc.fhirpath_to_column("Patient", "gender = 'male'")
-birth_year = pc.fhirpath_to_column("Patient", "birthDate.toString().substring(0, 4)")
+birth_date = pc.fhirpath_to_column("Patient", "birthDate")
 
 result = (
     patients
     .filter(gender_filter)
-    .withColumn("birth_year", birth_year)
+    .withColumn("birth_year", F.substring(birth_date, 1, 4))
     .select("id", "gender", "birth_year")
     .orderBy("birth_year")
 )
@@ -342,6 +343,7 @@ result.show()
 
 ```r
 library(sparklyr)
+library(dplyr)
 library(pathling)
 
 pc <- pathling_connect()
@@ -351,12 +353,8 @@ patients <- data_source %>% ds_read("Patient")
 # Build a pipeline that filters and extracts data.
 result <- patients %>%
         pathling_filter(pc, "Patient", "gender = 'male'") %>%
-        pathling_with_column(
-                pc,
-                "Patient",
-                "birthDate.toString().substring(0, 4)",
-                column = "birth_year"
-        ) %>%
+        pathling_with_column(pc, "Patient", "birthDate", column = "birth_date") %>%
+        mutate(birth_year = substr(birth_date, 1, 4)) %>%
         select(id, gender, birth_year) %>%
         arrange(birth_year)
 
@@ -370,6 +368,7 @@ pc %>% pathling_disconnect()
 
 ```scala
 import au.csiro.pathling.library.PathlingContext
+import org.apache.spark.sql.functions.substring
 
 val pc = PathlingContext.create()
 val dataSource = pc.read.ndjson("data/ndjson")
@@ -377,11 +376,11 @@ val patients = dataSource.read("Patient")
 
 // Build a pipeline that filters and extracts data.
 val genderFilter = pc.fhirPathToColumn("Patient", "gender = 'male'")
-val birthYear = pc.fhirPathToColumn("Patient", "birthDate.toString().substring(0, 4)")
+val birthDate = pc.fhirPathToColumn("Patient", "birthDate")
 
 val result = patients
     .filter(genderFilter)
-    .withColumn("birth_year", birthYear)
+    .withColumn("birth_year", substring(birthDate, 1, 4))
     .select("id", "gender", "birth_year")
     .orderBy("birth_year")
 
@@ -393,10 +392,11 @@ result.show()
 
 ```java
 import au.csiro.pathling.library.PathlingContext;
-import au.csiro.pathling.library.io.source.DataSource;
+import au.csiro.pathling.io.source.DataSource;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.Column;
+import static org.apache.spark.sql.functions.substring;
 
 class MyApp {
 
@@ -407,14 +407,11 @@ class MyApp {
 
         // Build a pipeline that filters and extracts data.
         Column genderFilter = pc.fhirPathToColumn("Patient", "gender = 'male'");
-        Column birthYear = pc.fhirPathToColumn(
-            "Patient",
-            "birthDate.toString().substring(0, 4)"
-        );
+        Column birthDate = pc.fhirPathToColumn("Patient", "birthDate");
 
         Dataset<Row> result = patients
                 .filter(genderFilter)
-                .withColumn("birth_year", birthYear)
+                .withColumn("birth_year", substring(birthDate, 1, 4))
                 .select("id", "gender", "birth_year")
                 .orderBy("birth_year");
 
@@ -430,8 +427,11 @@ Results in:
 
 | id                                   | gender | birth_year |
 | ------------------------------------ | ------ | ---------- |
-| 8ee183e2-b3c0-4151-be94-b945d6aa8c6d | male   | 1967       |
-| 93ee0b14-4f22-4c1a-93e2-b4e5c0d7f0d6 | male   | 1995       |
+| bbd33563-70d9-4f6d-a79a-dd1fc55f5ad9 | male   | 1957       |
+| a7eb2ce7-1075-426c-addd-957b861b0e55 | male   | 1957       |
+| 8ee183e2-b3c0-4151-be94-b945d6aa8c6d | male   | 1970       |
+| beff242e-580b-47c0-9844-c1a68c36c5bf | male   | 1983       |
+| 2b36c1e2-bbe1-45ae-8124-4adad2677702 | male   | 1998       |
 
 ## Absent elements
 
@@ -445,12 +445,17 @@ If the result of an expression is a complex element, such as `maritalStatus` or 
 
 FHIRPath expressions can also be evaluated against a single FHIR resource provided as a JSON string, without requiring the resource to be part of a DataFrame. This is useful for ad-hoc evaluation, testing expressions, or working with individual resources.
 
-The method returns a list of typed results along with the inferred return type of the expression. In Python, it also returns the output of any `trace()` calls under `traces`.
+The method returns a list of typed results along with the inferred return type of the expression. It also returns the output of any `trace()` calls, under `traces` in Python and
+from `getTraces()` in Java and Scala. R does not return traces.
 
 It also accepts:
 
 - a context expression, which the main expression is evaluated within. The main expression is evaluated once, over all of the items that the context expression selects, rather than once for each item. With the context `name`, the expression `given` gives every given name, and `given.first()` gives only the first of them, as `name.given.first()` does. Use `name.select(given.first())` to get the first given name of each name.
 - variables, which the expression can refer to by name. With the variables `{"greeting": "hi"}`, the expression `%greeting` gives `hi`. A variable can be a string, an integer, a boolean or a decimal.
+
+In Python and R these are the `context_expression` and `variables` arguments. In Java and Scala they are the fourth and fifth arguments of `evaluateFhirPath`, with the variables given as a `Map`. With a context expression, the return type can be reported as `unknown`.
+
+In Python, a decimal value is returned as a string, such as `'1.50000000'`.
 
 A value of a complex type, such as a `HumanName`, a `Quantity` or an `Extension`, is returned as a string of FHIR JSON. It holds the elements of the value as they are stored, so a quantity keeps its extensions, and each decimal is a JSON number with the text it is stored with.
 

@@ -17,7 +17,7 @@ The notation used to describe the type signature of each function is as follows:
 ## designation
 
 ```
-collection<Coding -> designation(use: Coding, language: String) : collection<String>
+collection<Coding> -> designation(use?: Coding, language?: String) : collection<String>
 ```
 
 When invoked on a collection of [Coding](#coding) elements, returns
@@ -26,7 +26,7 @@ the [lookup](https://www.hl7.org/fhir/codesystem-operation-lookup.html)
 operation. This can be used to retrieve synonyms, language translations and more
 from the underlying terminology.
 
-If the `use` parameter is specified, designation values are filtered to only
+Both parameters are optional. If the `use` parameter is specified, designation values are filtered to only
 those with a matching use. If the `language` parameter is specified, designation
 values are filtered to only those with a matching language. If both are
 specified, designation values must match both the specified use and language.
@@ -72,10 +72,10 @@ Example:
 
 ```
 // With no argument
-Condition.code.display()
+Condition.code.coding.display()
 
 // Prefer German language.
-Condition.code.display("de")
+Condition.code.coding.display('de')
 ```
 
 :::note
@@ -93,11 +93,11 @@ currently unique to the Pathling implementation.
 ## property
 
 ```
-collection<Coding> -> property(code: String, type: String = 'string', language?: String) : collection<String|Integer|DateTime|Decimal|Coding>
+collection<Coding> -> property(code: String, type: String = 'string', language?: String) : collection<String|Code|Integer|Boolean|DateTime|Decimal|Coding>
 ```
 
 When invoked on a [Coding](#coding), returns any matching property
-values, using the specified `name` and `type` parameters.
+values, using the specified `code` and `type` parameters.
 
 The `type` parameter has these possible values:
 
@@ -106,7 +106,8 @@ The `type` parameter has these possible values:
 - `Coding`
 - `integer`
 - `boolean`
-- `DateTime`
+- `decimal`
+- `dateTime`
 
 Both the `code` and the `type` of the property must be present within a
 [lookup](https://www.hl7.org/fhir/codesystem-operation-lookup.html) response in

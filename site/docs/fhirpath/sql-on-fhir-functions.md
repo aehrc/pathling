@@ -62,8 +62,8 @@ named in the reference is not checked.
 Only relative references produce a key, as absolute, contained and URN
 references can never equal a resource key. A reference whose id or version
 contains characters outside the [FHIR id](https://hl7.org/fhir/R4/datatypes.html#id)
-character set (`A-Z`, `a-z`, `0-9`, `-` and `.`) also produces an empty
-collection.
+character set (`A-Z`, `a-z`, `0-9`, `-` and `.`), or is longer than 64
+characters, also produces an empty collection.
 
 Example:
 
