@@ -71,10 +71,10 @@ ensure correct handling of the URL-based traversal and value extraction.
    case is determined by reading the specification, not by running the current
    implementation.
 
-## Capturing Tests in OpenSpec Change Specs
+## Recording the test matrix
 
-When creating an OpenSpec change for a new FHIRPath function or operator,
-include a test matrix in the spec artifact as part of the acceptance criteria:
+When planning a new FHIRPath function or operator, record a test matrix as part
+of the acceptance criteria:
 
 ```markdown
 ## Test Matrix
@@ -91,8 +91,8 @@ include a test matrix in the spec artifact as part of the acceptance criteria:
 | Extension           | Element type: Extension | `fn(extension)` | ...      |
 ```
 
-During verification (`opsx:verify`), check that each row in the test matrix
-has a corresponding DSL test case.
+During verification, check that each row in the test matrix has a corresponding
+DSL test case.
 
 ## Relationship to DSL Test Infrastructure
 
