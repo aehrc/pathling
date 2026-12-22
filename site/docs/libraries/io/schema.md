@@ -484,7 +484,8 @@ rather than refusing it:
    items after it move up, though FHIR JSON allows such a `null` only beside
    metadata.
 8. In NDJSON, text after the object on a line is ignored, and a line that holds
-   an array of resources is read as those resources.
+   an array of resources is read as those resources. A read with a
+   [defined schema](#defined-schemas) fails on such an array.
 9. Where a repeating primitive has more ids and extensions than values, as in
    `"given": ["Ann"]` beside `"_given": [null, {"id": "g1"}]`, and primitive
    metadata is stored, the metadata list is stored longer than the list of

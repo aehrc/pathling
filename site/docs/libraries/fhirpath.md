@@ -449,7 +449,7 @@ The method returns a list of typed results along with the inferred return type o
 
 It also accepts:
 
-- a context expression, which the main expression is evaluated within. With the context `name`, the expression `given.first()` gives the first given name of each name, in a single list.
+- a context expression, which the main expression is evaluated within. The main expression is evaluated once, over all of the items that the context expression selects, rather than once for each item. With the context `name`, the expression `given` gives every given name, and `given.first()` gives only the first of them, as `name.given.first()` does. Use `name.select(given.first())` to get the first given name of each name.
 - variables, which the expression can refer to by name. With the variables `{"greeting": "hi"}`, the expression `%greeting` gives `hi`. A variable can be a string, an integer, a boolean or a decimal.
 
 A value of a complex type, such as a `HumanName`, a `Quantity` or an `Extension`, is returned as a string of FHIR JSON. It holds the elements of the value as they are stored, so a quantity keeps its extensions, and each decimal is a JSON number with the text it is stored with.

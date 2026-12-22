@@ -607,7 +607,7 @@ pc = PathlingContext.create()
 data_source = pc.read.ndjson("data/ndjson")
 patients = data_source.read("Patient")
 
-# Filter patients by family name containing "smith".
+# Filter patients by family name starting with "smith".
 name_filter = pc.search_to_column("Patient", "family=smith")
 patients.filter(name_filter).select("id", "name.family").show()
 ```
@@ -623,7 +623,7 @@ pc <- pathling_connect()
 data_source <- pc %>% pathling_read_ndjson("data/ndjson")
 patients <- data_source %>% ds_read("Patient")
 
-# Filter patients by family name containing "smith".
+# Filter patients by family name starting with "smith".
 patients %>%
         pathling_filter(pc, "Patient", "family=smith", type = "search") %>%
         select(id, name.family) %>%
@@ -642,7 +642,7 @@ val pc = PathlingContext.create()
 val dataSource = pc.read.ndjson("data/ndjson")
 val patients = dataSource.read("Patient")
 
-// Filter patients by family name containing "smith".
+// Filter patients by family name starting with "smith".
 val nameFilter = pc.searchToColumn("Patient", "family=smith")
 patients.filter(nameFilter).select("id", "name.family").show()
 ```
@@ -664,7 +664,7 @@ class MyApp {
         DataSource dataSource = pc.read().ndjson("data/ndjson");
         Dataset<Row> patients = dataSource.read("Patient");
 
-        // Filter patients by family name containing "smith".
+        // Filter patients by family name starting with "smith".
         Column nameFilter = pc.searchToColumn("Patient", "family=smith");
         patients.filter(nameFilter)
                 .select("id", "name.family")
@@ -678,10 +678,10 @@ class MyApp {
 
 Results in:
 
-| id                                   | family    |
-| ------------------------------------ | --------- |
-| 93ee0b14-4f22-4c1a-93e2-b4e5c0d7f0d6 | Smith     |
-| 4d5e6f7g-8h9i-0j1k-2l3m-4n5o6p7q8r9s | Goldsmith |
+| id                                   | family   |
+| ------------------------------------ | -------- |
+| 93ee0b14-4f22-4c1a-93e2-b4e5c0d7f0d6 | Smith    |
+| 4d5e6f7g-8h9i-0j1k-2l3m-4n5o6p7q8r9s | Smithson |
 
 ### Reference parameters
 
