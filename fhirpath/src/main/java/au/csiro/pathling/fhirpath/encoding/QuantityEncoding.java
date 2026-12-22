@@ -384,13 +384,12 @@ public final class QuantityEncoding {
     // Only the fields the canonical form is computed from are passed to the computation, each read
     // by name, so that the rest of a stored quantity, such as its extensions, is not read for it.
     final QuantityCanonicalKind kind = QuantityCanonicalKind.INSTANCE;
-    return kind.read(
-        kind.apply(
-            annotation,
-            quantity,
-            name -> VALUE_COLUMN.equals(name) ? valueText(quantity) : field(quantity, name),
-            quantity,
-            ColumnFunctions::resolveOrElse));
+    return kind.apply(
+        annotation,
+        quantity,
+        name -> VALUE_COLUMN.equals(name) ? valueText(quantity) : field(quantity, name),
+        quantity,
+        ColumnFunctions::resolveOrElse);
   }
 
   /**
@@ -474,10 +473,8 @@ public final class QuantityEncoding {
    *
    * <p>The value is not tested for presence. A stored annotation is taken as given (spec 2884,
    * R12), and the annotation step computes it as null wherever the text is null, so it is null
-   * wherever the value is absent. The annotation is read as the kind reads it, at the engine's
-   * System.Decimal type, widened from {@code DECIMAL(38,6)} where a pre-release build stored it at
-   * that (R35). Text is decoded through the annotation's eight fractional digits, so both give the
-   * same value.
+   * wherever the value is absent. The annotation's type is the engine's System.Decimal. Text is
+   * decoded through the annotation's eight fractional digits, so both give the same value.
    *
    * @param quantity a stored quantity, or a System quantity
    * @return the value, typed as {@link SystemDecimal#TYPE}
@@ -485,12 +482,11 @@ public final class QuantityEncoding {
   @Nonnull
   public static Column numericValue(@Nonnull final Column quantity) {
     final DecimalNumericKind kind = DecimalNumericKind.INSTANCE;
-    return kind.read(
-        kind.apply(
-            LayoutFields.NUMERIC_ANNOTATION,
-            ColumnFunctions.resolveOrNull(quantity, VALUE_COLUMN, DataTypes.StringType),
-            ColumnFunctions.resolveOrNull(quantity, VALUE_GROUP_COLUMN, DataTypes.NullType),
-            ColumnFunctions::resolveOrElse));
+    return kind.apply(
+        LayoutFields.NUMERIC_ANNOTATION,
+        ColumnFunctions.resolveOrNull(quantity, VALUE_COLUMN, DataTypes.StringType),
+        ColumnFunctions.resolveOrNull(quantity, VALUE_GROUP_COLUMN, DataTypes.NullType),
+        ColumnFunctions::resolveOrElse);
   }
 
   /**

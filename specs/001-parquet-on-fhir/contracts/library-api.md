@@ -260,8 +260,8 @@ and R:
   fractional digits, with a halfway value rounded away from zero, as the
   specification does since aehrc/parquet-on-fhir#17 and #18; it rounded
   half-even when this was written.
-  Data annotated at `DECIMAL(38,6)` is still read, and widened to the
-  annotation's type (spec 2884, R35).
+  An annotation at any other type is left out as stored data is read, and
+  computed from the text (#3042).
 - **Quantities compare at eight places.** A quantity's canonical form is
   converted from its eight-place value, so a stored quantity compared directly,
   after `toQuantity()`, in a union or matched by a quantity search, keeps its

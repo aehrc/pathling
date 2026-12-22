@@ -333,12 +333,12 @@ public abstract class FileSource extends DatasetSource {
   private Dataset<Row> load(@Nonnull final String resourceType) {
     log.debug("Resolving resource type: {}", resourceType);
     final String[] paths = files.get(resourceType).toArray(new String[0]);
-    final Dataset<Row> stored = reader.load(paths);
-    if (readsStoredData()) {
-      LayoutDetector.check(resourceType, stored.schema());
-      checkStoredSchema(resourceType, stored.schema());
+    final Dataset<Row> loaded = reader.load(paths);
+    if (!readsStoredData()) {
+      return transformer.apply(loaded, resourceType);
     }
-    return transformer.apply(stored, resourceType);
+    LayoutDetector.check(resourceType, loaded.schema());
+    return transformer.apply(conformStored(resourceType, loaded), resourceType);
   }
 
   /**

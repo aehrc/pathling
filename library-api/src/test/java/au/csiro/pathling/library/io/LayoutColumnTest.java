@@ -19,7 +19,6 @@ package au.csiro.pathling.library.io;
 
 import static au.csiro.pathling.library.PathlingContext.FHIR_JSON;
 import static au.csiro.pathling.library.PathlingContext.FHIR_XML;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -28,7 +27,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import au.csiro.pathling.encoders.AnsiTestSupport;
-import au.csiro.pathling.io.NonConformantSchemaException;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.TestHelpers;
 import au.csiro.pathling.library.io.source.DatasetSource;
@@ -68,8 +66,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Tests the layout column, {@code __pof_v1}, through the public library API: that ingest adds it,
- * that egress leaves it out, that a document cannot supply it, and that it decides whether a stored
- * annotation at the type pre-release builds wrote is accepted (ADR-0006, FR-065, DEV-11).
+ * that egress leaves it out, that a document cannot supply it, and that a stored annotation is
+ * treated alike with and without it (ADR-0006, FR-065).
  *
  * @author Piotr Szul
  */
@@ -85,8 +83,8 @@ class LayoutColumnTest {
       "<Patient xmlns=\"http://hl7.org/fhir\"><id value=\"p1\"/><gender value=\"male\"/>"
           + "<birthDate value=\"2000-01-01\"/></Patient>";
 
-  /** An Observation whose numeric annotation is at the type pre-release builds stored it at. */
-  private static final String LEGACY_ANNOTATED_OBSERVATION =
+  /** An Observation whose numeric annotation is at a type other than the layout's. */
+  private static final String OBSERVATION_ANNOTATED_AT_ANOTHER_TYPE =
       "SELECT 'Observation' AS resourceType, 'o1' AS id, named_struct('value', '1.5', '_value',"
           + " named_struct('__numeric', CAST(1.5 AS DECIMAL(38,6)))) AS valueQuantity";
 
@@ -324,14 +322,12 @@ class LayoutColumnTest {
   }
 
   /**
-   * A numeric annotation at the type pre-release builds stored it at is accepted in a schema
-   * without a layout column, which only a dataset can give, since a source refuses a table without
-   * one before its schema is checked, and refused by the stored schema check in a schema with one
-   * (DEV-11).
+   * A numeric annotation at another type is left out whether or not the schema has a layout column,
+   * and a file without that column is refused all the same (FR-007).
    */
   @Test
-  void legacyAnnotationTypeIsAcceptedOnlyWithoutALayoutColumn() {
-    final Dataset<Row> unmarked = spark.sql(LEGACY_ANNOTATED_OBSERVATION);
+  void anAnnotationOfAnotherTypeIsLeftOutWithOrWithoutALayoutColumn() {
+    final Dataset<Row> unmarked = spark.sql(OBSERVATION_ANNOTATED_AT_ANOTHER_TYPE);
     final Dataset<Row> marked =
         unmarked.withColumn(COLUMN, functions.lit(null).cast(DataTypes.BooleanType));
     final Path unmarkedFiles = directory.resolve("unmarked");
@@ -339,7 +335,6 @@ class LayoutColumnTest {
     LayoutFixtures.writeParquet(unmarked, unmarkedFiles, "Observation.parquet");
     LayoutFixtures.writeParquet(marked, markedFiles, "Observation.parquet");
 
-    assertDoesNotThrow(() -> context.read().datasets().dataset("Observation", unmarked));
     final QueryableDataSource unmarkedSource = context.read().parquet(unmarkedFiles.toString());
     assertSame(
         StorageLayout.NO_LAYOUT_COLUMN,
@@ -347,19 +342,14 @@ class LayoutColumnTest {
             .getDetection()
             .getLayout());
 
-    final String expected =
-        "Observation: valueQuantity._value.__numeric: expected decimal(38,8), found decimal(38,6)";
-    final DatasetSource datasets = context.read().datasets();
-    assertEquals(
-        expected,
-        assertThrows(
-                NonConformantSchemaException.class, () -> datasets.dataset("Observation", marked))
-            .getMessage());
-    final QueryableDataSource markedSource = context.read().parquet(markedFiles.toString());
-    assertEquals(
-        expected,
-        assertThrows(NonConformantSchemaException.class, () -> markedSource.read("Observation"))
-            .getMessage());
+    for (final Dataset<Row> read :
+        List.of(
+            context.read().datasets().dataset("Observation", unmarked).read("Observation"),
+            context.read().datasets().dataset("Observation", marked).read("Observation"),
+            context.read().parquet(markedFiles.toString()).read("Observation"))) {
+      assertEquals(
+          "struct<value:string>", read.schema().apply("valueQuantity").dataType().simpleString());
+    }
   }
 
   /** Returns one Patient with the given SQL columns beside its resource type and id. */

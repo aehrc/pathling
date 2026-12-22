@@ -20,8 +20,7 @@ package au.csiro.pathling.library.io.source;
 import static java.util.Objects.requireNonNull;
 
 import au.csiro.pathling.definition.fhir.FhirDefinitionContext;
-import au.csiro.pathling.io.SchemaCheck;
-import au.csiro.pathling.io.StorableResourceType;
+import au.csiro.pathling.io.StoredConformance;
 import au.csiro.pathling.io.source.DataSource;
 import au.csiro.pathling.library.PathlingContext;
 import au.csiro.pathling.library.io.sink.DataSinkBuilder;
@@ -32,7 +31,8 @@ import au.csiro.pathling.views.FhirView;
 import au.csiro.pathling.views.FhirViewExecutor;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
-import org.apache.spark.sql.types.StructType;
+import org.apache.spark.sql.Dataset;
+import org.apache.spark.sql.Row;
 
 /**
  * Provides common functionality for all queryable data sources.
@@ -47,37 +47,50 @@ public abstract class AbstractSource implements QueryableDataSource {
   /** The dispatcher used to execute queries against the data source. */
   @Nonnull protected final QueryDispatcher dispatcher;
 
+  /** Presents stored data as Pathling stores it, and remembers what it has warned of. */
+  @Nonnull final StoredConformance conformance;
+
   /**
    * Constructs an AbstractSource with the specified PathlingContext.
    *
    * @param context the PathlingContext to use
    */
-  @SuppressWarnings("this-escape")
   protected AbstractSource(@Nonnull final PathlingContext context) {
+    this(context, StoredConformance.of(FhirDefinitionContext.of(context.getFhirContext())));
+  }
+
+  /**
+   * Constructs an AbstractSource that shares the conformance step of the source it is derived from,
+   * so that it does not repeat a warning that source has logged.
+   *
+   * @param context the PathlingContext to use
+   * @param conformance the step that presents stored data as Pathling stores it
+   */
+  @SuppressWarnings("this-escape")
+  AbstractSource(
+      @Nonnull final PathlingContext context, @Nonnull final StoredConformance conformance) {
     this.context = context;
+    this.conformance = conformance;
     // The 'this' escape is safe because buildDispatcher() only stores the reference in
     // FhirViewExecutor; no methods are called on 'this' until after construction completes.
     dispatcher = buildDispatcher(context, this);
   }
 
   /**
-   * Checks the stored schema of a resource type by the layout rule, before any row of it is read or
-   * any projection is applied to it (FR-003, FR-007).
+   * Checks the stored data of a resource type by the layout rule, and presents it as Pathling
+   * stores it, before any row of it is read or any projection is applied to it (FR-003, FR-007).
+   * What the data another producer stored becomes is described by {@link StoredConformance}.
    *
    * @param resourceType the resource type
-   * @param stored the stored schema
+   * @param stored the stored data
+   * @return the data as Pathling stores it, which is the same dataset where nothing differs
    * @throws IllegalArgumentException if the type is {@code Bundle} or is not a resource type
    * @throws au.csiro.pathling.io.NonConformantSchemaException if the stored schema does not comply
    */
-  protected void checkStoredSchema(
-      @Nonnull final String resourceType, @Nonnull final StructType stored) {
-    // A stored schema's annotations are checked: a known annotation of the wrong type fails, and a
-    // field named as an annotation that no annotation defines is ignored.
-    SchemaCheck.layout(
-        StorableResourceType.require(
-            FhirDefinitionContext.of(context.getFhirContext()), resourceType),
-        stored,
-        true);
+  @Nonnull
+  protected Dataset<Row> conformStored(
+      @Nonnull final String resourceType, @Nonnull final Dataset<Row> stored) {
+    return conformance.conform(resourceType, stored);
   }
 
   @Nonnull

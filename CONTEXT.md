@@ -131,9 +131,17 @@ is built, so that a schema that does not comply fails that type before any row
 is stored or queried. A schema inferred from JSON must give each field a type
 that correctly encoded FHIR JSON gives it; one inferred from XML is checked for
 structure only; a defined or stored schema must give each primitive exactly its
-stored type, and fails on a field the definitions do not describe. It is not
+stored type, and fails on a field the definitions do not describe. A stored
+schema may also differ in what **stored conformance** allows. It is not
 validation: values are not checked.
 _Avoid_: validation, schema validation
+
+**Stored conformance**:
+Presenting stored data that another producer wrote as Pathling stores it: an
+unsigned integer that Spark reads as `bigint` becomes `int`, and a field that has
+the name of an annotation but cannot be used as it is dropped. It is decided from
+the schema alone, and comes before any projection.
+_Avoid_: normalisation, repair
 
 **Finding**:
 A report of source content the layout does not store: content the definition

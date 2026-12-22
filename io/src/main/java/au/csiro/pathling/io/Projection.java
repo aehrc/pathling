@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.IntStream;
 import org.apache.spark.sql.Column;
@@ -38,6 +39,7 @@ import org.apache.spark.sql.Row;
 import org.apache.spark.sql.types.ArrayType;
 import org.apache.spark.sql.types.DataType;
 import org.apache.spark.sql.types.MapType;
+import org.apache.spark.sql.types.Metadata;
 import org.apache.spark.sql.types.StructField;
 import org.apache.spark.sql.types.StructType;
 
@@ -45,14 +47,14 @@ import org.apache.spark.sql.types.StructType;
  * Projects a dataset onto a target schema by field name, at every depth.
  *
  * <p>Fields the target lacks are dropped, fields the dataset lacks are supplied as typed nulls, and
- * the fields come out in the target's order. Structs are matched through arrays and map values. No
- * value is cast: a field present on both sides keeps the dataset's type below the point where the
- * two schemas stop being structs, arrays or maps.
+ * the fields come out in the target's order. Structs are matched through arrays and map values.
+ * {@link #project} casts no value: a field present on both sides keeps the dataset's type below the
+ * point where the two schemas stop being structs, arrays or maps.
  *
- * <p>Fields are matched on their exact names. A name that differs from another only in case is
- * refused rather than matched or treated as a different field, since it cannot be told which was
- * meant, and Spark's resolver would match either of them ambiguously. Paths are named in messages
- * delimited by backticks, as dotted names in which arrays and maps add nothing.
+ * <p>Fields are matched on their exact names. In {@link #project}, a name that differs from another
+ * only in case is refused rather than matched or treated as a different field, since it cannot be
+ * told which was meant, and Spark's resolver would match either of them ambiguously. Paths are
+ * named in messages delimited by backticks, as dotted names in which arrays and maps add nothing.
  */
 public final class Projection {
 
@@ -82,7 +84,95 @@ public final class Projection {
     // The check comes first and stands alone, so that nothing below it resolves a field by a name
     // that matches more than one.
     requireCaseExact(dataset.schema(), target);
-    return dataset.select(projectFields(dataset::col, dataset.schema(), target));
+    return select(dataset, target, (column, type) -> column);
+  }
+
+  /**
+   * Presents the dataset under the target schema as {@link #project} does, casting each value whose
+   * type differs from the target's. The cast is a safe one, so a value the target's type cannot
+   * hold becomes null, whatever the session's ANSI setting.
+   *
+   * <p>The target is made from the dataset's own schema, so every name in it is known to be one of
+   * the dataset's, exactly. Fields whose names differ only in case are therefore not refused, and
+   * each keeps its own values.
+   *
+   * @param dataset the dataset to project
+   * @param target the schema to present it under, whose every field the dataset has
+   * @return the projected dataset
+   */
+  @Nonnull
+  static Dataset<Row> projectWithCasts(
+      @Nonnull final Dataset<Row> dataset, @Nonnull final StructType target) {
+    return select(dataset, target, Column::try_cast);
+  }
+
+  /**
+   * Selects the columns of a dataset projected onto the target schema.
+   *
+   * @param leaf gives a column whose type differs from the target's, and holds no structs, from the
+   *     column and the target's type
+   */
+  @Nonnull
+  private static Dataset<Row> select(
+      @Nonnull final Dataset<Row> dataset,
+      @Nonnull final StructType target,
+      @Nonnull final BiFunction<Column, DataType, Column> leaf) {
+    final StructType source = dataset.schema();
+    if (hasNamesDifferingOnlyInCase(source)) {
+      final Dataset<Row> renamed =
+          dataset.toDF(
+              Arrays.stream(source.fieldNames())
+                  .map(name -> positionalName(source, name))
+                  .toArray(String[]::new));
+      return renamed.select(
+          projectFields(name -> renamed.col(positionalName(source, name)), source, target, leaf));
+    }
+    // The name is quoted, because a field the layout does not define may have any name.
+    return dataset.select(
+        projectFields(
+            name -> dataset.col("`" + name.replace("`", "``") + "`"), source, target, leaf));
+  }
+
+  /**
+   * Returns how to reach a named field of a struct column. Spark's resolver, which by default
+   * ignores case, cannot tell apart fields whose names differ only in case, so a struct that has
+   * such fields is first cast to one that names each field by its position, which Spark does field
+   * by field.
+   */
+  @Nonnull
+  private static Function<String, Column> fieldsOf(
+      @Nonnull final Column column, @Nonnull final StructType source) {
+    if (!hasNamesDifferingOnlyInCase(source)) {
+      return column::getField;
+    }
+    final Column renamed =
+        column.cast(
+            new StructType(
+                Arrays.stream(source.fields())
+                    .map(
+                        field ->
+                            new StructField(
+                                positionalName(source, field.name()),
+                                field.dataType(),
+                                true,
+                                Metadata.empty()))
+                    .toArray(StructField[]::new)));
+    return name -> renamed.getField(positionalName(source, name));
+  }
+
+  private static boolean hasNamesDifferingOnlyInCase(@Nonnull final StructType structure) {
+    return Arrays.stream(structure.fieldNames())
+            .map(name -> name.toLowerCase(Locale.ROOT))
+            .distinct()
+            .count()
+        < structure.length();
+  }
+
+  /** Returns a name for a field that is made of its position, and so is unique in its structure. */
+  @Nonnull
+  private static String positionalName(
+      @Nonnull final StructType structure, @Nonnull final String name) {
+    return "_" + structure.fieldIndex(name);
   }
 
   /**
@@ -200,6 +290,7 @@ public final class Projection {
    *     field, or the {@code containsNull} or {@code valueContainsNull} of the array or map holding
    *     it
    * @param targetType the type to project it onto
+   * @param leaf gives a column whose type differs from the target's, and holds no structs
    * @return the projected column
    */
   @Nonnull
@@ -207,14 +298,15 @@ public final class Projection {
       @Nonnull final Column column,
       @Nonnull final DataType sourceType,
       final boolean nullable,
-      @Nonnull final DataType targetType) {
+      @Nonnull final DataType targetType,
+      @Nonnull final BiFunction<Column, DataType, Column> leaf) {
     if (sameExactly(sourceType, targetType)) {
       // Nothing below this point differs, so there is nothing to rebuild.
       return column;
     }
     if (sourceType instanceof final StructType source
         && targetType instanceof final StructType target) {
-      final Column rebuilt = struct(projectFields(column::getField, source, target));
+      final Column rebuilt = struct(projectFields(fieldsOf(column, source), source, target, leaf));
       // A struct built field by field is never null, so where the source can be null the null case
       // has to be restored explicitly, or an absent nested struct would be written as one full of
       // nulls. Where the source cannot be null, the null branch is left out, since it would make
@@ -229,16 +321,20 @@ public final class Projection {
           column,
           element ->
               projectColumn(
-                  element, source.elementType(), source.containsNull(), target.elementType()));
+                  element,
+                  source.elementType(),
+                  source.containsNull(),
+                  target.elementType(),
+                  leaf));
     }
     if (sourceType instanceof final MapType source && targetType instanceof final MapType target) {
       return transform_values(
           column,
           (key, value) ->
               projectColumn(
-                  value, source.valueType(), source.valueContainsNull(), target.valueType()));
+                  value, source.valueType(), source.valueContainsNull(), target.valueType(), leaf));
     }
-    return column;
+    return leaf.apply(column, targetType);
   }
 
   /**
@@ -249,13 +345,15 @@ public final class Projection {
    *     level of a dataset and a nested struct
    * @param source the schema the columns are being taken from
    * @param target the schema the columns are being presented under
+   * @param leaf gives a column whose type differs from the target's, and holds no structs
    * @return the projected columns, in the target's field order
    */
   @Nonnull
   private static Column[] projectFields(
       @Nonnull final Function<String, Column> fieldAccessor,
       @Nonnull final StructType source,
-      @Nonnull final StructType target) {
+      @Nonnull final StructType target,
+      @Nonnull final BiFunction<Column, DataType, Column> leaf) {
     return Arrays.stream(target.fields())
         .map(
             field -> {
@@ -266,7 +364,8 @@ public final class Projection {
                           fieldAccessor.apply(sourceField.name()),
                           sourceField.dataType(),
                           sourceField.nullable(),
-                          field.dataType()))
+                          field.dataType(),
+                          leaf))
                   .alias(field.name());
             })
         .toArray(Column[]::new);
@@ -277,8 +376,9 @@ public final class Projection {
    *
    * <p>Matched on the exact name rather than through the session's resolver, which by default
    * ignores case and so could match a field the target does not name. A name that differs from the
-   * target's only in case is not matched here: {@link #requireCaseExact} refuses it before any
-   * field is resolved, since it cannot be told whether the two names were meant to be the same.
+   * target's only in case is not matched here. {@link #project} refuses such a name before any
+   * field is resolved, since it cannot be told whether the two names were meant to be the same. The
+   * target of {@link #projectWithCasts} is made from the dataset's own names, so it has none.
    */
   @Nullable
   private static StructField fieldOrNull(

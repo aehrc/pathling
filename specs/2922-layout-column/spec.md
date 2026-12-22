@@ -137,9 +137,13 @@ stored schema check ignores it, and egress leaves it out of the FHIR it emits.
 30. _Withdrawn 2026-12-17_: acceptance of a `DECIMAL(38,6)` annotation when a
     table is read with detection disabled, which can no longer happen. DEV-11
     still accepts it in a dataset without a layout column given to
-    `datasets()`; whether it is retired is decided in #3161.
+    `datasets()`; whether it is retired is decided in #3161. _Amended 2026-12-22
+    by #3042_: DEV-11 is retired, and such an annotation is left out with a
+    warning, with or without a layout column.
 31. As a library user, I want a marked table with a `DECIMAL(38,6)` annotation
     refused as non-conformant, because Pathling 11.0.0 never writes one.
+    _Amended 2026-12-22 by #3042_: the table is read, and the annotation is left
+    out with a warning and computed from its element.
 32. As a user of another Parquet on FHIR producer, I want Pathling's tables to
     carry the column the specification requires, so that my reader accepts
     them.
@@ -237,6 +241,9 @@ stored schema check ignores it, and egress leaves it out of the FHIR it emits.
   with a layout column and such an annotation fails the check. The entry's
   revisit trigger changes to "the internal test environments no longer hold
   data from pre-release builds".
+- _Amended 2026-12-22 by #3042_: DEV-11 is retired. An annotation at
+  `DECIMAL(38,6)` is left out with a warning and computed from its element, with
+  or without a layout column.
 
 ### Norms and documentation
 
@@ -284,7 +291,8 @@ the column is added or in what order the checks run.
       one with a boolean `__pof_v1` keeps it. Without a schema set, `__pof_v2` is kept.
     - DEV-11: a `DECIMAL(38,6)` annotation is accepted in a dataset without a
       layout column, a source refuses a table without one for its lack of the
-      column, and the annotation is refused with a layout column.
+      column, and the annotation is refused with a layout column. _Amended
+      2026-12-22 by #3042_: the annotation is left out with a warning in both.
 - **Seam 2, `LayoutDetector.detect(schema)`**, as in `LayoutDetectorTest`:
   the full classification matrix over schemas, including the wrong-type case,
   versions 1, 2 and 10, two columns, the column with `id_versioned`, and no

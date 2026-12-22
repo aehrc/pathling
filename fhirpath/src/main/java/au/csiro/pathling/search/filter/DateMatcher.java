@@ -155,12 +155,11 @@ public class DateMatcher implements ElementMatcher {
   private static Column bound(
       @Nonnull final Column period, @Nonnull final String date, @Nonnull final String annotation) {
     final DateRangeKind kind = DateRangeKind.INSTANCE;
-    return kind.read(
-        kind.apply(
-            annotation,
-            resolveStringOrNull(period, date),
-            resolveOrNull(period, LayoutFields.metadataGroupName(date), DataTypes.NullType),
-            ColumnFunctions::resolveOrElse));
+    return kind.apply(
+        annotation,
+        resolveStringOrNull(period, date),
+        resolveOrNull(period, LayoutFields.metadataGroupName(date), DataTypes.NullType),
+        ColumnFunctions::resolveOrElse);
   }
 
   /**

@@ -80,8 +80,9 @@ public class SchemaConfiguration {
    * only once stored, and recomputing what Pathling's own files already carry would throw that
    * away. Recomputing is the repair for annotations from a producer that is not trusted: it makes
    * every annotation of a kind that is on consistent with its value, whatever the input carried,
-   * including one of the wrong value or the wrong type. Fill makes them consistent only where the
-   * input's own annotations were consistent and not null.
+   * including one of the wrong value. Fill makes them consistent only where the input's own
+   * annotations were consistent and not null. Both take a field that is named as an annotation and
+   * cannot be used as it, such as one of the wrong type, as an annotation the input lacks (#3042).
    *
    * <p>A table merged from annotated and unannotated data holds null annotations in the rows that
    * came without them, and fill keeps those nulls. A query reads an annotation wherever the schema
@@ -99,7 +100,8 @@ public class SchemaConfiguration {
    * than left out.
    *
    * <p>Leaving it out is the default. One that is kept stays in the structure it was found in, and
-   * its value is passed through unchanged.
+   * its value is passed through unchanged. A field that is named as an annotation and cannot be
+   * used as it, such as one of the wrong type, is left out all the same.
    */
   @Builder.Default private boolean keepUnrequestedAnnotations = false;
 

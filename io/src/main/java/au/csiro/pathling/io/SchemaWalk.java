@@ -30,11 +30,11 @@ import au.csiro.pathling.utilities.CanonicalStructure;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
@@ -49,9 +49,10 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
 
 /**
  * One walk of a schema over the canonical structure the definitions derive for a resource type,
- * which serves both {@link SchemaCanonicalisation} and {@link SchemaCheck}: canonicalisation orders
- * the fields and drops those the definitions do not describe, and the check checks each field, so
- * that both raise the same messages. The walk reads the schema alone, so no job is run.
+ * which serves {@link SchemaCanonicalisation}, {@link SchemaCheck} and {@link StoredConformance}:
+ * canonicalisation orders the fields and drops those the definitions do not describe, the check
+ * checks each field, and conformance also says what stored data becomes, so that all raise the same
+ * messages. The walk reads the schema alone, so no job is run.
  *
  * <p>A walk is made for one rule, which decides the type a primitive must have, whether a field the
  * definitions do not describe fails or is dropped, and whether annotations are checked. The layout
@@ -97,21 +98,19 @@ final class SchemaWalk {
   /** Whether a field the definitions do not describe fails, rather than being dropped. */
   private final boolean failUndescribed;
 
-  /** Whether a known annotation of the wrong type fails. */
-  private final boolean checkAnnotations;
-
   /**
-   * Whether a known annotation may also have a type an earlier build stored it at, which holds only
-   * for a schema without a layout column, since every build that writes the column stores each
-   * annotation at its type (DEV-11).
+   * Whether the schema is that of stored data, which another producer may have written. The walk
+   * then gives the schema the data is presented under: each field in the place it was stored in,
+   * without the annotations that cannot be used, whose paths are recorded.
    */
-  private final boolean earlierTypesAccepted;
+  private final boolean stored;
 
   @Nonnull private final AnnotationRegistry annotations = AnnotationRegistry.builtIn();
 
   /**
-   * The paths of the fields an inferred walk dropped because the definitions do not describe them,
-   * in the order they were found.
+   * The paths of the fields the walk dropped and records, in the order they were found: those the
+   * definitions do not describe, for an inferred walk, and the annotations that cannot be used, for
+   * the walk of a stored schema.
    */
   @Nonnull private final List<String> dropped = new ArrayList<>();
 
@@ -119,13 +118,11 @@ final class SchemaWalk {
       @Nonnull final ResourceDefinition resource,
       final boolean inferredJson,
       final boolean failUndescribed,
-      final boolean checkAnnotations,
-      final boolean earlierTypesAccepted) {
+      final boolean stored) {
     this.resource = resource;
     this.inferredJson = inferredJson;
     this.failUndescribed = failUndescribed;
-    this.checkAnnotations = checkAnnotations;
-    this.earlierTypesAccepted = earlierTypesAccepted;
+    this.stored = stored;
   }
 
   /**
@@ -138,34 +135,37 @@ final class SchemaWalk {
    */
   @Nonnull
   static SchemaWalk canonicalising(@Nonnull final ResourceDefinition resource) {
-    return new SchemaWalk(resource, false, false, false, false);
+    return new SchemaWalk(resource, false, false, false);
   }
 
   /**
-   * Returns the walk of the layout rule, for stored and defined schemas (FR-007). A field the
-   * definitions do not describe fails, unless its name starts with {@code __}.
-   *
-   * <p>A stored schema also accepts {@code bigint} for an {@code unsignedInt} or a {@code
-   * positiveInt}, which is the type Spark reads the unsigned logical type {@code INT(32, false)}
-   * as. The Parquet on FHIR specification requires a consumer to accept that type.
-   *
-   * <p>A stored schema without a layout column also accepts a known annotation at a type an earlier
-   * build stored it at, which pre-release builds wrote and which such a schema can only reach
-   * through a dataset the caller supplies (DEV-11). A stored schema with a layout column accepts
-   * each annotation at its type alone.
+   * Returns the walk of the layout rule for a defined schema (FR-007). A field the definitions do
+   * not describe fails, unless its name starts with {@code __}, which is ignored.
    *
    * @param resource the resource type the schema describes
-   * @param checkAnnotations whether the schema is stored, where a known annotation of the wrong
-   *     type fails; otherwise it is defined, and every annotation is ignored
-   * @param marked whether the schema has a layout column
    * @return the walk
    */
   @Nonnull
-  static SchemaWalk layout(
-      @Nonnull final ResourceDefinition resource,
-      final boolean checkAnnotations,
-      final boolean marked) {
-    return new SchemaWalk(resource, false, true, checkAnnotations, !marked);
+  static SchemaWalk defined(@Nonnull final ResourceDefinition resource) {
+    return new SchemaWalk(resource, false, true, false);
+  }
+
+  /**
+   * Returns the walk of the layout rule for the schema of stored data (FR-007), which gives the
+   * schema {@link StoredConformance} presents the data under. A field the definitions do not
+   * describe fails, unless its name starts with {@code __}, which is kept as it is.
+   *
+   * <p>An {@code unsignedInt} or a {@code positiveInt} may also be {@code bigint}, which is the
+   * type Spark reads the unsigned logical type {@code INT(32, false)} as, and is given as {@code
+   * int}. An annotation that cannot be used, as {@link UnusableAnnotations} decides, is dropped and
+   * its path recorded. A structure left without any field is dropped too, without a record.
+   *
+   * @param resource the resource type the schema describes
+   * @return the walk
+   */
+  @Nonnull
+  static SchemaWalk stored(@Nonnull final ResourceDefinition resource) {
+    return new SchemaWalk(resource, false, true, true);
   }
 
   /**
@@ -180,12 +180,13 @@ final class SchemaWalk {
    */
   @Nonnull
   static SchemaWalk inferredJson(@Nonnull final ResourceDefinition resource) {
-    return new SchemaWalk(resource, true, false, false, false);
+    return new SchemaWalk(resource, true, false, false);
   }
 
   /**
-   * Returns the paths of the fields that the walks made so far dropped because the definitions do
-   * not describe them, in the order they were found, which only an inferred walk records.
+   * Returns the paths of the fields that the walks made so far dropped, in the order they were
+   * found: those the definitions do not describe, for an inferred walk, and the annotations that
+   * cannot be used, for the walk of a stored schema. No other walk records any.
    *
    * @return the paths, each from the resource down
    */
@@ -198,7 +199,8 @@ final class SchemaWalk {
    * Walks a schema in the layout, or as Spark's JSON inference gives it.
    *
    * @param schema the schema
-   * @return the schema in canonical field order at every depth, without the fields the walk drops
+   * @return the schema in canonical field order at every depth, or for a stored schema in its own,
+   *     without the fields the walk drops
    * @throws NonConformantSchemaException if a field does not comply with this walk's rule, or if a
    *     structure names a field more than once
    */
@@ -230,7 +232,7 @@ final class SchemaWalk {
   @Nonnull
   static List<String> walkXml(
       @Nonnull final ResourceDefinition resource, @Nonnull final StructType schema) {
-    final SchemaWalk walk = new SchemaWalk(resource, false, false, false, false);
+    final SchemaWalk walk = new SchemaWalk(resource, false, false, false);
     walk.xmlStructure(DefinitionCanonicalStructure.of(resource, true), null, true, schema, "");
     return walk.dropped();
   }
@@ -241,23 +243,31 @@ final class SchemaWalk {
       @Nonnull final DefinitionCanonicalStructure node,
       @Nonnull final StructType schema,
       @Nonnull final String parentPath) {
-    final Map<String, StructField> kept = new HashMap<>();
-    for (final StructField field : byName(schema, parentPath).values()) {
+    final Map<String, StructField> kept = new LinkedHashMap<>();
+    final Map<String, StructField> fields = byName(schema, parentPath);
+    final Set<String> unusable = unusable(node.entries(), schema);
+    for (final StructField field : fields.values()) {
       final String path = path(parentPath, field.name());
-      node.entry(field.name())
-          .ifPresentOrElse(
-              entry ->
-                  describedField(node, entry, field, path)
-                      .ifPresent(type -> kept.put(field.name(), type)),
-              () -> {
-                // An element the layout does not store is one of FR-002's exceptions, and is
-                // dropped where the schema was inferred from the content.
-                if (!(inferredJson && node.omits(field.name()))) {
-                  undescribed(field, path);
-                }
-              });
+      final Optional<LayoutEntry> entry = node.entry(field.name());
+      if (unusable.contains(field.name())) {
+        dropped.add(path);
+      } else if (entry.isPresent()) {
+        describedField(node, entry.get(), field, path)
+            .ifPresent(walked -> kept.put(field.name(), walked));
+      } else if (!(inferredJson && node.omits(field.name()))) {
+        // An element the layout does not store is one of FR-002's exceptions, and is dropped where
+        // the schema was inferred from the content.
+        undescribed(field, path).ifPresent(unknown -> kept.put(field.name(), unknown));
+      }
     }
-    return ordered(node.fieldOrder(), kept);
+    return arranged(node.fieldOrder(), kept);
+  }
+
+  /** Returns the annotations of a container that cannot be used, for a stored schema. */
+  @Nonnull
+  private Set<String> unusable(
+      @Nonnull final List<LayoutEntry> entries, @Nonnull final StructType container) {
+    return stored ? UnusableAnnotations.of(annotations, entries, container) : Set.of();
   }
 
   /** Walks a field the definitions describe, or returns empty where the walk drops it. */
@@ -290,9 +300,26 @@ final class SchemaWalk {
       // An annotation, which the inferred-JSON rule does not expect, and so drops.
       return Optional.empty();
     } else {
-      type = annotation(entry, given, node.field(entry.getName()).orElse(null), path);
+      type = annotation(given, node.field(entry.getName()).orElse(null), path);
     }
-    return Optional.of(withType(field, type));
+    return walked(field, type);
+  }
+
+  /**
+   * Returns a field with the type the walk gives it, or empty for a structure of a stored schema
+   * that is left without any field, since no format Pathling writes can hold one.
+   */
+  @Nonnull
+  private Optional<StructField> walked(
+      @Nonnull final StructField field, @Nonnull final DataType type) {
+    return stored && isEmptyStructure(type) && !isEmptyStructure(field.dataType())
+        ? Optional.empty()
+        : Optional.of(withType(field, type));
+  }
+
+  /** Returns whether a type is a structure without fields, or an array of them. */
+  static boolean isEmptyStructure(@Nonnull final DataType type) {
+    return elementTypeOf(type) instanceof final StructType structure && structure.length() == 0;
   }
 
   /** Checks one value of an element against its definition, walking it where it is complex. */
@@ -305,18 +332,19 @@ final class SchemaWalk {
     final DataType found = entry.isRepeating() ? DataTypes.createArrayType(value) : value;
     final Optional<FHIRDefinedType> primitive = entry.primitiveType();
     if (primitive.isPresent()) {
-      final DataType stored =
+      final DataType layoutType =
           PrimitiveConverters.forType(primitive.get())
               .orElseThrow(
                   () ->
                       new IllegalStateException(
                           "No converter for primitive type: " + primitive.get()))
               .getStored();
-      if (!accepts(primitive.get(), stored, value)) {
+      if (!accepts(primitive.get(), layoutType, value)) {
         throw contradiction(
-            path, arrayOf(entry, typeName(entry) + accepted(primitive.get(), stored)), found);
+            path, arrayOf(entry, typeName(entry) + accepted(primitive.get(), layoutType)), found);
       }
-      return value;
+      // A stored schema gives an unsigned integer that Spark reads as bigint as the layout does.
+      return stored ? layoutType : value;
     }
     if (value instanceof final StructType structure) {
       return described(node.elementStructure(entry).orElseThrow(), structure, path);
@@ -330,11 +358,11 @@ final class SchemaWalk {
    */
   private boolean accepts(
       @Nonnull final FHIRDefinedType primitive,
-      @Nonnull final DataType stored,
+      @Nonnull final DataType layoutType,
       @Nonnull final DataType value) {
     if (!inferredJson) {
-      return stored.equals(value)
-          || (checkAnnotations && DataTypes.LongType.equals(value) && isUnsigned(primitive));
+      return layoutType.equals(value)
+          || (stored && DataTypes.LongType.equals(value) && isUnsigned(primitive));
     }
     if (FHIRDefinedType.DECIMAL.equals(primitive)) {
       return DataTypes.DoubleType.equals(value)
@@ -343,12 +371,12 @@ final class SchemaWalk {
     }
     // An integer beyond the range of bigint is inferred as a decimal type of scale 0. It is
     // correctly encoded, and out of range for its type, so it is read and is absent once cast.
-    if (DataTypes.IntegerType.equals(stored)
+    if (DataTypes.IntegerType.equals(layoutType)
         && value instanceof final DecimalType decimal
         && decimal.scale() == 0) {
       return true;
     }
-    return inferredType(stored).equals(value);
+    return inferredType(layoutType).equals(value);
   }
 
   /**
@@ -372,17 +400,17 @@ final class SchemaWalk {
   /** Describes the types a primitive may have, as {@link #accepts} decides them. */
   @Nonnull
   private String accepted(
-      @Nonnull final FHIRDefinedType primitive, @Nonnull final DataType stored) {
+      @Nonnull final FHIRDefinedType primitive, @Nonnull final DataType layoutType) {
     if (!inferredJson) {
-      return " (stored as " + stored.simpleString() + ")";
+      return " (stored as " + layoutType.simpleString() + ")";
     }
     final String inferred;
     if (FHIRDefinedType.DECIMAL.equals(primitive)) {
       inferred = INFERRED_DECIMAL;
-    } else if (DataTypes.IntegerType.equals(stored)) {
+    } else if (DataTypes.IntegerType.equals(layoutType)) {
       inferred = INFERRED_INTEGER;
     } else {
-      inferred = inferredType(stored).simpleString();
+      inferred = inferredType(layoutType).simpleString();
     }
     return " (inferred as " + inferred + ")";
   }
@@ -393,11 +421,11 @@ final class SchemaWalk {
    * carries every other primitive as a string.
    */
   @Nonnull
-  private static DataType inferredType(@Nonnull final DataType stored) {
-    if (DataTypes.IntegerType.equals(stored)) {
+  private static DataType inferredType(@Nonnull final DataType layoutType) {
+    if (DataTypes.IntegerType.equals(layoutType)) {
       return DataTypes.LongType;
     }
-    return DataTypes.BooleanType.equals(stored) ? DataTypes.BooleanType : DataTypes.StringType;
+    return DataTypes.BooleanType.equals(layoutType) ? DataTypes.BooleanType : DataTypes.StringType;
   }
 
   /**
@@ -409,8 +437,10 @@ final class SchemaWalk {
       @Nonnull final MetadataGroupStructure group,
       @Nonnull final StructType schema,
       @Nonnull final String parentPath) {
-    final Map<String, StructField> kept = new HashMap<>();
-    for (final StructField field : byName(schema, parentPath).values()) {
+    final Map<String, StructField> kept = new LinkedHashMap<>();
+    final Map<String, StructField> fields = byName(schema, parentPath);
+    final Set<String> unusable = unusable(group.annotationEntries(), schema);
+    for (final StructField field : fields.values()) {
       final String path = path(parentPath, field.name());
       final DataType given = field.dataType();
       final Optional<LayoutEntry> annotation =
@@ -423,22 +453,25 @@ final class SchemaWalk {
         }
         kept.put(field.name(), field);
       } else if (LayoutFields.METADATA_GROUP_EXTENSION.equals(field.name())) {
-        kept.put(field.name(), groupExtensions(group, field, path));
+        groupExtensions(group, field, path)
+            .ifPresent(extensions -> kept.put(field.name(), extensions));
+      } else if (unusable.contains(field.name())) {
+        dropped.add(path);
       } else if (annotation.isPresent()) {
         // The inferred-JSON rule does not expect an annotation, and so drops it.
         if (!inferredJson) {
-          kept.put(field.name(), withType(field, annotation(annotation.get(), given, null, path)));
+          kept.put(field.name(), withType(field, annotation(given, null, path)));
         }
       } else {
-        undescribed(field, path);
+        undescribed(field, path).ifPresent(unknown -> kept.put(field.name(), unknown));
       }
     }
-    return ordered(group.fieldOrder(), kept);
+    return arranged(group.fieldOrder(), kept);
   }
 
   /** Walks the extensions of a metadata group, which are an array of extensions. */
   @Nonnull
-  private StructField groupExtensions(
+  private Optional<StructField> groupExtensions(
       @Nonnull final MetadataGroupStructure group,
       @Nonnull final StructField field,
       @Nonnull final String path) {
@@ -447,7 +480,7 @@ final class SchemaWalk {
       throw contradiction(path, AN_ARRAY_OF + EXTENSION_TYPE, given);
     }
     final Optional<DefinitionCanonicalStructure> extension = group.extensionStructure(field.name());
-    return withType(
+    return walked(
         field,
         mapElements(
             given,
@@ -458,36 +491,14 @@ final class SchemaWalk {
   }
 
   /**
-   * Checks an annotation at a type its kind accepts, where this walk checks annotations, and orders
-   * the fields of one that is a structure, or of each structure in an array of them, in the order
-   * of its type, where a structure is given.
+   * Puts the fields of an annotation that is a structure, or of each structure in an array of them,
+   * in the order of its type, where a structure is given, leaving out any other field.
    */
   @Nonnull
   private DataType annotation(
-      @Nonnull final LayoutEntry entry,
       @Nonnull final DataType given,
       @Nullable final CanonicalStructure structure,
       @Nonnull final String path) {
-    if (checkAnnotations) {
-      final Optional<List<DataType>> accepted =
-          annotations
-              .kindFor(entry)
-              .map(
-                  kind ->
-                      earlierTypesAccepted
-                          ? kind.getAcceptedStoredTypes(entry.getName())
-                          : List.of(kind.getStoredType(entry.getName())));
-      if (accepted.isPresent()
-          && accepted.get().stream().noneMatch(stored -> sameFields(stored, given, path))) {
-        throw new NonConformantSchemaException(
-            message(
-                path,
-                accepted.get().stream()
-                    .map(DataType::simpleString)
-                    .collect(Collectors.joining(" or ")),
-                given.simpleString()));
-      }
-    }
     if (structure == null) {
       return given;
     }
@@ -500,37 +511,19 @@ final class SchemaWalk {
   }
 
   /**
-   * Returns whether an annotation has the type it is stored at, taking the fields of a structure in
-   * any order, as canonicalisation orders them, and each at exactly its stored type.
+   * Deals with a field the definitions do not describe, and returns it where it is kept: a field
+   * whose name starts with {@code __} is kept in a stored schema and dropped by any other walk;
+   * otherwise it fails where this walk fails such fields, is dropped and its path recorded under
+   * the inferred-JSON rule, and is dropped when canonicalising. The exception is a key named as the
+   * layout column in a document, which is recorded under the inferred-JSON rule as any other key
+   * the definitions do not describe, so that the documents cannot supply the column (FR-065).
    */
-  private boolean sameFields(
-      @Nonnull final DataType stored, @Nonnull final DataType given, @Nonnull final String path) {
-    if (!(stored instanceof final StructType storedFields
-        && given instanceof final StructType givenFields)) {
-      return Projection.sameExactly(stored, given);
-    }
-    final Map<String, StructField> byName = byName(givenFields, path);
-    return storedFields.length() == byName.size()
-        && Stream.of(storedFields.fields())
-            .allMatch(
-                field ->
-                    byName.containsKey(field.name())
-                        && Projection.sameExactly(
-                            field.dataType(), byName.get(field.name()).dataType()));
-  }
-
-  /**
-   * Deals with a field the definitions do not describe: a field whose name starts with {@code __}
-   * is dropped; otherwise it fails where this walk fails such fields, is dropped and its path
-   * recorded under the inferred-JSON rule, and is dropped when canonicalising. The exception is a
-   * key named as the layout column in a document, which is recorded under the inferred-JSON rule as
-   * any other key the definitions do not describe, so that the documents cannot supply the column
-   * (FR-065).
-   */
-  private void undescribed(@Nonnull final StructField field, @Nonnull final String path) {
+  @Nonnull
+  private Optional<StructField> undescribed(
+      @Nonnull final StructField field, @Nonnull final String path) {
     if (field.name().startsWith(LayoutFields.ANNOTATION_PREFIX)
         && !(inferredJson && isLayoutColumnKey(field.name()))) {
-      return;
+      return stored ? Optional.of(field) : Optional.empty();
     }
     if (failUndescribed) {
       throw contradiction(path, NO_FIELD, field.dataType());
@@ -538,6 +531,7 @@ final class SchemaWalk {
     if (inferredJson) {
       dropped.add(path);
     }
+    return Optional.empty();
   }
 
   /** Returns whether a key of a document is named as the layout column. */
@@ -737,7 +731,14 @@ final class SchemaWalk {
     return xml ? "text" : type.simpleString();
   }
 
-  /** Returns the fields kept, in the canonical order given. */
+  /** Returns the fields kept, in the canonical order given, or in their own for a stored schema. */
+  @Nonnull
+  private StructType arranged(
+      @Nonnull final List<String> order, @Nonnull final Map<String, StructField> kept) {
+    return stored ? DataTypes.createStructType(List.copyOf(kept.values())) : ordered(order, kept);
+  }
+
+  /** Returns the fields given, in the order given, without those it does not name. */
   @Nonnull
   private static StructType ordered(
       @Nonnull final List<String> order, @Nonnull final Map<String, StructField> kept) {
@@ -759,7 +760,7 @@ final class SchemaWalk {
 
   /** Applies a function to a type, or to the elements of an array, keeping the array's nulls. */
   @Nonnull
-  private static DataType mapElements(
+  static DataType mapElements(
       @Nonnull final DataType type, @Nonnull final UnaryOperator<DataType> function) {
     return type instanceof final ArrayType array
         ? DataTypes.createArrayType(function.apply(array.elementType()), array.containsNull())

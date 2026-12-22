@@ -51,13 +51,22 @@ class SchemaCheckTest {
     return TransformFixtures.DEFINITIONS.findResourceDefinition(resourceType);
   }
 
-  private static void assertLayoutPasses(
-      @Nonnull final String resourceType,
+  /** Checks a schema by the layout rule, as the schema of stored data or as a defined one. */
+  private static void checkLayout(
+      @Nonnull final ResourceDefinition resource,
       @Nonnull final StructType schema,
-      final boolean checkAnnotations) {
+      final boolean stored) {
+    if (stored) {
+      SchemaWalk.stored(resource).walk(schema);
+    } else {
+      SchemaCheck.layout(resource, schema);
+    }
+  }
+
+  private static void assertLayoutPasses(
+      @Nonnull final String resourceType, @Nonnull final StructType schema, final boolean stored) {
     assertDoesNotThrow(
-        () -> SchemaCheck.layout(resource(resourceType), schema, checkAnnotations),
-        schema.simpleString());
+        () -> checkLayout(resource(resourceType), schema, stored), schema.simpleString());
   }
 
   private static void assertLayoutPasses(
@@ -70,13 +79,13 @@ class SchemaCheckTest {
   private static void assertLayoutFails(
       @Nonnull final String resourceType,
       @Nonnull final StructType schema,
-      final boolean checkAnnotations,
+      final boolean stored,
       @Nonnull final String message) {
     final ResourceDefinition resource = resource(resourceType);
     final NonConformantSchemaException error =
         assertThrows(
             NonConformantSchemaException.class,
-            () -> SchemaCheck.layout(resource, schema, checkAnnotations),
+            () -> checkLayout(resource, schema, stored),
             schema.simpleString());
     assertEquals(message, error.getMessage());
   }
@@ -261,53 +270,23 @@ class SchemaCheckTest {
     assertLayoutPasses("Patient", "gender STRING");
   }
 
+  /**
+   * No annotation fails a schema, whatever its type, because a field that is not usable as the
+   * annotation it is named as is ignored. {@link StoredConformanceTest} tests what a stored one
+   * becomes.
+   */
   @Test
-  void storedSchemaChecksKnownAnnotationsAndIgnoresUnknownOnes() {
-    assertLayoutPasses("Observation", StructType.fromDDL(ANNOTATED_OBSERVATION), true);
-    // A numeric annotation at the type pre-release builds stored it at is accepted (R35).
+  void noAnnotationFailsASchema() {
+    assertLayoutPasses("Observation", ANNOTATED_OBSERVATION);
     assertLayoutPasses(
         "Observation",
-        StructType.fromDDL(ANNOTATED_OBSERVATION.replace("DECIMAL(38,8)", "DECIMAL(38,6)")),
-        true);
-    assertLayoutFails(
-        "Observation",
-        NonConformantParquetFixtures.numericAnnotationAsString(TransformFixtures.spark()).schema(),
-        true,
-        "Observation: valueQuantity._value.__numeric: expected decimal(38,8) or decimal(38,6),"
-            + " found string");
+        "resourceType STRING, _effectiveDateTime STRUCT<__start: STRING, __foo: INT>,"
+            + " valueQuantity STRUCT<value: STRING, _value: STRUCT<__numeric: STRING>,"
+            + " __canonical_code: INT, __canonical_value_exact: STRING, __foo: INT>");
     assertLayoutPasses(
         "Observation",
-        NonConformantParquetFixtures.unknownAnnotation(TransformFixtures.spark()).schema(),
-        true);
-    assertLayoutFails(
-        "Observation",
-        StructType.fromDDL("resourceType STRING, _effectiveDateTime STRUCT<__start: STRING>"),
-        true,
-        "Observation: _effectiveDateTime.__start: expected timestamp, found string");
-    assertLayoutFails(
-        "Observation",
-        StructType.fromDDL("resourceType STRING, valueQuantity STRUCT<__canonical_code: INT>"),
-        true,
-        "Observation: valueQuantity.__canonical_code: expected string, found int");
-    assertLayoutFails(
-        "Observation",
-        StructType.fromDDL(
-            "resourceType STRING, valueQuantity STRUCT<__canonical_value_exact:"
-                + " STRUCT<value: DECIMAL(38,0), scale: BIGINT>>"),
-        true,
-        "Observation: valueQuantity.__canonical_value_exact: expected"
-            + " struct<value:decimal(38,0),scale:int>, found"
-            + " struct<value:decimal(38,0),scale:bigint>");
-    assertLayoutPasses(
-        "Observation",
-        StructType.fromDDL(
-            "resourceType STRING, valueQuantity STRUCT<__canonical_value_exact:"
-                + " STRUCT<scale: INT, value: DECIMAL(38,0)>>"),
-        true);
-    assertLayoutPasses(
-        "Observation",
-        StructType.fromDDL("resourceType STRING, valueQuantity STRUCT<value: STRING, __foo: INT>"),
-        true);
+        "resourceType STRING, valueQuantity STRUCT<__canonical_value_exact:"
+            + " STRUCT<value: DECIMAL(38,0), scale: BIGINT>>");
   }
 
   /**
@@ -335,21 +314,6 @@ class SchemaCheckTest {
         StructType.fromDDL("resourceType STRING, multipleBirthInteger BIGINT"),
         true,
         "Patient: multipleBirthInteger: expected integer (stored as int), found bigint");
-  }
-
-  @Test
-  void definedSchemaIgnoresItsAnnotations() {
-    assertLayoutPasses(
-        "Observation",
-        NonConformantParquetFixtures.numericAnnotationAsString(TransformFixtures.spark()).schema(),
-        false);
-    assertLayoutPasses(
-        "Observation",
-        StructType.fromDDL(
-            "resourceType STRING, _effectiveDateTime STRUCT<__start: STRING, __foo: INT>,"
-                + " valueQuantity STRUCT<__canonical_code: INT,"
-                + " __canonical_value_exact: STRING>"),
-        false);
   }
 
   @Test

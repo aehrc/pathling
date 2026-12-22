@@ -97,7 +97,8 @@ public class DatasetSource extends AbstractSource {
 
   /**
    * Add a dataset to this source. A dataset of a resource type the source's schema set names is
-   * classified by its layout and projected onto the set's schema as it is added.
+   * classified by its layout and projected onto the set's schema as it is added. Any dataset is
+   * first presented as Pathling stores it, as stored data that another producer wrote is.
    *
    * @param resourceType the resource code
    * @param dataset the dataset
@@ -118,8 +119,8 @@ public class DatasetSource extends AbstractSource {
     if (reads.names(resourceType)) {
       LayoutDetector.checkProjected(resourceType, dataset.schema());
     }
-    checkStoredSchema(resourceType, dataset.schema());
-    resourceMap.put(resourceType, reads.project(dataset, resourceType));
+    resourceMap.put(
+        resourceType, reads.project(conformStored(resourceType, dataset), resourceType));
     return this;
   }
 
