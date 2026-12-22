@@ -32,9 +32,8 @@ import org.apache.spark.sql.types.StructType;
 
 /**
  * One resource a bundle carries, as a document of its own, beside what each URN it mentions
- * resolves to among the bundle's entries (decision 83, FR-062). It is what the bundle routes of
- * both formats split a bundle into, before the resource is read as any other document of its
- * format.
+ * resolves to among the bundle's entries. It is what the bundle routes of both formats split a
+ * bundle into, before the resource is read as any other document of its format.
  *
  * @param document the resource, as a document
  * @param references the relative reference each URN the resource mentions resolves to, where the
@@ -106,7 +105,7 @@ record BundleResource(@Nonnull String document, @Nonnull Map<String, String> ref
 
   /**
    * Resolves a reference to another entry of the bundle a resource came from, where the resource's
-   * resolutions name it, and keeps any other reference as written (decision 83, FR-062).
+   * resolutions name it, and keeps any other reference as written.
    *
    * @param reference the stored reference
    * @param references the resolutions of the URNs the resource mentions

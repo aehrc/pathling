@@ -67,7 +67,7 @@ describe("Export page", () => {
     vi.restoreAllMocks();
   });
 
-  // FR-012: the page neither displays nor originates an export failure, so it
+  // The page neither displays nor originates an export failure, so it
   // no longer carries a failure-reporting callback. The card owns the download
   // notification and displays the job's own failure itself.
   it("starts an export without wiring a failure callback into the card", async () => {

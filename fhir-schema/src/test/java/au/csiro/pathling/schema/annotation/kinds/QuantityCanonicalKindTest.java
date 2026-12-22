@@ -163,7 +163,7 @@ class QuantityCanonicalKindTest {
 
   /**
    * A quantity whose value is not a decimal, or whose unit UCUM does not know, has null
-   * annotations, and computing them does not throw (FR-015.4).
+   * annotations, and computing them does not throw.
    */
   @Test
   void anInvalidValueOrAnUnknownUnitGivesNullAnnotations() {

@@ -70,14 +70,14 @@ describe("ErrorCallout", () => {
     expect(callout.className).toContain("rt-r-mt-3");
   });
 
-  // Every callout is announced to assistive technology (FR-020).
+  // Every callout is announced to assistive technology.
   it("is always announced as an alert", () => {
     render(<ErrorCallout message="Something went wrong." />);
 
     expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong.");
   });
 
-  // Every callout carries the same warning icon (FR-021).
+  // Every callout carries the same warning icon.
   it("always renders the warning icon", () => {
     const { container } = render(<ErrorCallout message="Something went wrong." />);
 
@@ -86,7 +86,7 @@ describe("ErrorCallout", () => {
   });
 
   // The issues form is what every job surface uses, so that a structured
-  // failure keeps its per-issue severity (FR-005, FR-008).
+  // failure keeps its per-issue severity.
   describe("issues form", () => {
     it("renders one row per issue with its severity label and text", () => {
       render(
@@ -116,7 +116,7 @@ describe("ErrorCallout", () => {
     });
 
     // A lesser severity stays visually distinguishable from an error, which is
-    // the point of carrying the severity through at all (FR-008).
+    // the point of carrying the severity through at all.
     it("colours each row by its severity", () => {
       render(
         <ErrorCallout
@@ -151,7 +151,7 @@ describe("ErrorCallout", () => {
       expect(screen.getByText("Only problem")).toBeInTheDocument();
     });
 
-    // The issues form is announced just as the message form is (FR-006).
+    // The issues form is announced just as the message form is.
     it("is announced as an alert", () => {
       render(<ErrorCallout issues={[{ severity: "error", text: "Import failed." }]} />);
 

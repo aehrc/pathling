@@ -189,7 +189,7 @@ def test_import_snomed_missing_source_fails(runner, patched_context, tmp_path):
     assert result.exit_code != 0
 
 
-# ========== Storage-path fallback to tx-store.path (US3, T013) ==========
+# ========== Storage-path fallback to tx-store.path ==========
 
 
 def test_import_snomed_falls_back_to_configured_store(

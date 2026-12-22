@@ -150,7 +150,7 @@ class EvaluateRepeatAllTest {
     // On the Parquet on FHIR layout each level of nested extensions has its own SQL type, since a
     // nested structure contains its child's type, so the levels are not same-type recursion and
     // do not consume the depth budget. Every level the data carries is returned, even with
-    // maxUnboundTraversalDepth=1, and the traversal stops where the data does (decision 89).
+    // maxUnboundTraversalDepth=1, and the traversal stops where the data does.
     final String patientJson =
         """
         {
@@ -196,7 +196,7 @@ class EvaluateRepeatAllTest {
   @Test
   void sameTypeRecursionIsBoundedByDepth() {
     // A projection that returns the same structure at every level is same-type recursion, which
-    // never ends on its own, so maxUnboundTraversalDepth still bounds it (decision 89).
+    // never ends on its own, so maxUnboundTraversalDepth still bounds it.
     final String patientJson =
         """
         {

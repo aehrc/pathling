@@ -38,8 +38,7 @@ import org.junit.jupiter.api.TestInstance.Lifecycle;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Tests the type of a choice element, which is decided per row by which of its variants is present
- * (T100n).
+ * Tests the type of a choice element, which is decided per row by which of its variants is present.
  *
  * <p>Presence is a test of the stored field, so the type of a quantity variant is found without
  * traversing to the quantity: the plan holds none of the calls that compute its canonical form.

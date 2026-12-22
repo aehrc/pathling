@@ -31,7 +31,7 @@ import org.hl7.fhir.r4.model.Patient;
 
 /**
  * Builds resource data in each layout, and writes it where the sources and sinks look for it, for
- * the tests of layout detection (US7).
+ * the tests of layout detection.
  *
  * <p>The previous layout is written by the previous encoder itself, with extensions enabled as the
  * public API enabled them, so that the data the tests refuse is exactly what an earlier release

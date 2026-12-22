@@ -33,7 +33,7 @@ import scala.util.{Failure, Success, Try}
 
 /**
  * The reconciliation expression: projects one of several operands of the same FHIR type **by
- * name** into the recursive field-wise merge of all of their types (FR-056).
+ * name** into the recursive field-wise merge of all of their types.
  *
  * Under a fitted schema, two collections of the same FHIR type reached by different paths have
  * different SQL shapes, and every operation needing a common type fails on them. Each operand is
@@ -41,19 +41,19 @@ import scala.util.{Failure, Success, Try}
  * operand is given the full operand list, so that each computes the same target type.
  *
  * The merge is [[StructureMerge]], under the supplied canonical structure, which orders the fields
- * at every level (FR-057). The canonical structure is an input because the operands cannot supply
- * it: two subsequences of a total order do not determine that order. It is taken through the
- * interface declared in `utilities`, so that this module never sees the definitions (FR-051).
+ * at every level. The canonical structure is an input because the operands cannot supply it: two
+ * subsequences of a total order do not determine that order. It is taken through the interface
+ * declared in `utilities`, so that this module never sees the definitions.
  *
  * The projection is by name and never a cast, because a cast between structures of equal arity
  * reorders their fields positionally and silently. A field an operand lacks becomes a null, and a
  * null structure stays null rather than becoming a structure of nulls. An annotation field, one
- * whose name starts with `__`, is the exception: it is kept only where every operand has it
- * (decision 142, D9), so that no operand's annotation is filled with null. An operand of the bottom
- * type, or an array of it, is how an absent element is typed (FR-055): it takes part in no merge
- * and projects to a null of the merged type, whatever its cardinality. Whether the merged type
- * repeats is decided by the present operands, and where none is present, absent operands of both
- * cardinalities agree on an array of the bottom type.
+ * whose name starts with `__`, is the exception: it is kept only where every operand has it, so
+ * that no operand's annotation is filled with null. An operand of the bottom type, or an array of
+ * it, is how an absent element is typed: it takes part in no merge and projects to a null of the
+ * merged type, whatever its cardinality. Whether the merged type repeats is decided by the present
+ * operands, and where none is present, absent operands of both cardinalities agree on an array of
+ * the bottom type.
  *
  * The operands must be all structures or all arrays of structures, apart from those of the bottom
  * type, which combine with either. Operands of any other type must already agree, and are left as
@@ -149,15 +149,14 @@ object MergeCast {
   }
 
   /**
-   * Keeps in a merged type only the annotation fields that every operand has, at every depth
-   * (decision 142, D9). The merge unions the other fields, and a field an operand lacks is null in
-   * its projection. That is safe for content, where a null means what an absent field means, but
-   * not for an annotation, because a null stored annotation is read as an absent value: the
-   * accessor would read the null rather than compute the annotation. An annotation that only some
-   * operands have is therefore left out, and the accessor computes it from the value where an
-   * operation reads it. An operand that lacks the structure an annotation is in lacks the
-   * annotation too. A structure that is left with no fields is left out as well (owner,
-   * 2026-11-11).
+   * Keeps in a merged type only the annotation fields that every operand has, at every depth. The
+   * merge unions the other fields, and a field an operand lacks is null in its projection. That is
+   * safe for content, where a null means what an absent field means, but not for an annotation,
+   * because a null stored annotation is read as an absent value: the accessor would read the null
+   * rather than compute the annotation. An annotation that only some operands have is therefore
+   * left out, and the accessor computes it from the value where an operation reads it. An operand
+   * that lacks the structure an annotation is in lacks the annotation too. A structure that is left
+   * with no fields is left out as well.
    *
    * @param merged   the merged type, or a type within it
    * @param operands the corresponding type of each operand, empty where the operand lacks it

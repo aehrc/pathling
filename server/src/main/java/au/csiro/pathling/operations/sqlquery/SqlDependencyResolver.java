@@ -190,9 +190,9 @@ public class SqlDependencyResolver {
    * Resolves the dependency graph for a parsed top-level query, memoising into a caller-supplied
    * node map.
    *
-   * <p>Passing one map across every subject of an export job gives the contract's
-   * one-resolution-per-canonical-URL guarantee: a dependency shared by two subjects is resolved
-   * once and both subjects see the same artefact.
+   * <p>Passing one map across every subject of an export job gives one resolution per canonical
+   * URL: a dependency shared by two subjects is resolved once and both subjects see the same
+   * artefact.
    *
    * @param topLevel the parsed top-level query (SQLQuery or SQLView)
    * @param supplied request-supplied artefacts matched by the canonical URL they satisfy

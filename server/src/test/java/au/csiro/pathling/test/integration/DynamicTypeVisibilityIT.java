@@ -108,7 +108,7 @@ class DynamicTypeVisibilityIT {
   }
 
   // -------------------------------------------------------------------------
-  // User story 1: filtered $sql-run.
+  // Filtered $sql-run.
   // -------------------------------------------------------------------------
 
   // The baseline: without narrowing, the post-startup type is already visible, because the live
@@ -155,7 +155,7 @@ class DynamicTypeVisibilityIT {
   }
 
   // -------------------------------------------------------------------------
-  // User story 2: filtered bulk export.
+  // Filtered bulk export.
   // -------------------------------------------------------------------------
 
   // A patient-level export derives the source through the compartment filter, so it reached the
@@ -175,7 +175,7 @@ class DynamicTypeVisibilityIT {
   }
 
   // -------------------------------------------------------------------------
-  // User story 3: enumeration of a never-read type.
+  // Enumeration of a never-read type.
   // -------------------------------------------------------------------------
 
   // A table written straight into the warehouse by another process, which this server has never

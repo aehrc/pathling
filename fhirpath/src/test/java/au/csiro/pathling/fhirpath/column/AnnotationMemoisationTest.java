@@ -49,13 +49,12 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Tests that the annotations computed from one value share one memoised computation of it (decision
- * 145, design §4.6): the two bounds of a date one parse, and the two canonical annotations of a
- * quantity one canonicalisation, wherever the plan computes them.
+ * Tests that the annotations computed from one value share one memoised computation of it: the two
+ * bounds of a date one parse, and the two canonical annotations of a quantity one canonicalisation,
+ * wherever the plan computes them.
  *
  * <p>Every value is distinct, and distinct from those of every other test, so that no computation
- * is spared by a value cached before. The count is then the number of computations per value, the
- * measurement of {@code evidence/ticket-42-memoisation.md}.
+ * is spared by a value cached before. The count is then the number of computations per value.
  */
 @SpringBootUnitTest
 class AnnotationMemoisationTest {
@@ -172,8 +171,8 @@ class AnnotationMemoisationTest {
   @Test
   void aRepeatingDateReadInTwoPassesParsesEachDateOnce() {
     // A repeating date without stored annotations computes each bound where it is read, here in a
-    // pass of its own. Changed by ticket 43: traversal computes nothing, so the bounds are read
-    // through the accessors rather than by converting the dates.
+    // pass of its own. Traversal computes nothing, so the bounds are read through the accessors
+    // rather than by converting the dates.
     final Column traversed =
         StoredPrimitive.paired(
             col("a"), lit(null), List.of(SystemDateTime.START, SystemDateTime.END), true);

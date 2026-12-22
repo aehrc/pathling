@@ -35,7 +35,7 @@ import org.apache.spark.sql.types.StructType;
 
 /**
  * Two batches of {@code Patient} resources whose fitted schemas diverge in both directions, at the
- * top level and inside a repeating element (US5).
+ * top level and inside a repeating element.
  *
  * <p>The first batch populates {@code gender} and {@code name.family}; the second populates {@code
  * birthDate} and {@code name.given}. Each batch therefore carries columns the other lacks, so a
@@ -113,7 +113,7 @@ public final class DivergentBatches {
 
   /**
    * Returns both batches read together, as an inferred load of FHIR JSON reads them, in the new
-   * layout. Its schema is in canonical order (SC-009).
+   * layout. Its schema is in canonical order.
    *
    * @param context the Pathling context
    * @return both batches

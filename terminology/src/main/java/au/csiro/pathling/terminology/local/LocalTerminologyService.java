@@ -80,8 +80,7 @@ import org.roaringbitmap.RoaringBitmap;
  * of the service. {@code member_of} resolves the value set URL to a code system version and a VCL
  * expression, evaluates it once per URL and version into a cached bitmap, and tests each coding by
  * a bitmap membership check. Referenced content that is absent from the store yields the same
- * unknown-content results as remote mode. The remaining operations are layered on in the later user
- * stories.
+ * unknown-content results as remote mode.
  *
  * @author John Grimes
  */

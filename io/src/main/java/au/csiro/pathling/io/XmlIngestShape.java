@@ -44,7 +44,7 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
 
 /**
  * Shapes FHIR XML, as Spark's XML reader parses it, into the JSON data model, so that it reaches
- * this layout through the same transform as JSON (ticket 32, FR-060, decision 134).
+ * this layout through the same transform as JSON.
  *
  * <p>The shape is planned from two things: the definitions, which give every element its type,
  * cardinality and place, and the schema Spark's XML reader inferred from the documents, every value
@@ -56,14 +56,14 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
  *
  * <p>A value is typed from the definitions alone. A boolean is a boolean where its text is {@code
  * true} or {@code false}, and an integer is read as a long. A decimal is stored as the text it is,
- * so XML keeps a decimal's lexical form where JSON passes it through a double (owner, 2026-10-22).
+ * so XML keeps a decimal's lexical form where JSON passes it through a double.
  *
  * <p>An element or an attribute the definitions do not describe is left out, and the structural
- * check warns of it once for the read, naming its path (FR-006, R40), a name that matches a defined
- * one only when case is ignored included, as FHIR names are case-sensitive. XML-level content is
- * left out without a finding (FR-018): a namespace declaration, an attribute in a namespace such as
- * {@code xsi:schemaLocation}, comments and whitespace. So is {@code contained}, which is valid FHIR
- * that the layout does not store (FR-002).
+ * check warns of it once for the read, naming its path, a name that matches a defined one only when
+ * case is ignored included, as FHIR names are case-sensitive. XML-level content is left out without
+ * a finding: a namespace declaration, an attribute in a namespace such as {@code
+ * xsi:schemaLocation}, comments and whitespace. So is {@code contained}, which is valid FHIR that
+ * the layout does not store.
  */
 final class XmlIngestShape {
 
@@ -95,7 +95,7 @@ final class XmlIngestShape {
 
   /**
    * Plans the shape of the resources of one type, from the schema Spark's XML reader inferred from
-   * them, once that schema has passed the structural check (FR-005, R33).
+   * them, once that schema has passed the structural check.
    *
    * @param definition the definition of the type, which a caller obtains through {@link
    *     StorableResourceType#require}, because the check accepts any resource type

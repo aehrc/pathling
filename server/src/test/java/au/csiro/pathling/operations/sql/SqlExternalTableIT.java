@@ -66,12 +66,12 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.EntityExchangeResult;
 
 /**
- * End-to-end integration test for operator-configured external tables in SQL on FHIR queries (spec
- * 060). Follows the scenarios of the feature's quickstart: a SQLQuery joins a stored ViewDefinition
- * to a Delta table and to a Parquet table, reads a table on its own, describes it, and is still
- * refused when it names the table by anything other than its declared label. A SQLView over the
- * table is run through {@code $sql-run} and exported through {@code $sql-export}, and the {@code
- * patient} filter is shown to narrow the FHIR side of a join without touching the table.
+ * End-to-end integration test for operator-configured external tables in SQL on FHIR queries. A
+ * SQLQuery joins a stored ViewDefinition to a Delta table and to a Parquet table, reads a table on
+ * its own, describes it, and is still refused when it names the table by anything other than its
+ * declared label. A SQLView over the table is run through {@code $sql-run} and exported through
+ * {@code $sql-export}, and the {@code patient} filter is shown to narrow the FHIR side of a join
+ * without touching the table.
  *
  * <p>Backed by {@link SqlViewTestConfiguration} for the stored FHIR artefacts and data, and by two
  * small tables written into a temporary directory before the server reads them. Four tables are
@@ -172,7 +172,7 @@ class SqlExternalTableIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenarios 1 and 2: a FHIR view joined to the Delta and the Parquet table.
+  // A FHIR view joined to the Delta and the Parquet table.
   // -------------------------------------------------------------------------
 
   @Test
@@ -190,7 +190,7 @@ class SqlExternalTableIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 3: the table on its own, selected and described.
+  // The table on its own, selected and described.
   // -------------------------------------------------------------------------
 
   @Test
@@ -216,7 +216,7 @@ class SqlExternalTableIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 4: naming the table by anything other than its label is refused.
+  // Naming the table by anything other than its label is refused.
   // -------------------------------------------------------------------------
 
   @Test
@@ -232,7 +232,7 @@ class SqlExternalTableIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 5: a SQLView over the table, run through $sql-run and exported.
+  // A SQLView over the table, run through $sql-run and exported.
   // -------------------------------------------------------------------------
 
   @Test
@@ -266,7 +266,7 @@ class SqlExternalTableIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 6: the patient filter narrows the FHIR side of a join but never the table.
+  // The patient filter narrows the FHIR side of a join but never the table.
   // -------------------------------------------------------------------------
 
   @Test
@@ -290,7 +290,7 @@ class SqlExternalTableIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 7: version pins, URL collisions and unreadable paths are reported precisely.
+  // Version pins, URL collisions and unreadable paths are reported precisely.
   // -------------------------------------------------------------------------
 
   @Test
@@ -331,7 +331,7 @@ class SqlExternalTableIT extends AbstractAsyncExportIT {
   // Request helpers
   // -------------------------------------------------------------------------
 
-  /** Builds the Scenario 1 SQLQuery joining the stored Patient view to the given cohorts table. */
+  /** Builds the SQLQuery joining the stored Patient view to the given cohorts table. */
   @Nonnull
   Library joinQuery(@Nonnull final String cohortsUrl) {
     final Map<String, String> dependencies = new LinkedHashMap<>();
@@ -403,7 +403,7 @@ class SqlExternalTableIT extends AbstractAsyncExportIT {
     return sqlLibrary(SQL_QUERY_TYPE_CODE, sql, dependenciesByLabel);
   }
 
-  /** Builds the Scenario 5 SQLView selecting every row of the Delta cohorts table. */
+  /** Builds the SQLView selecting every row of the Delta cohorts table. */
   @Nonnull
   Library cohortView() {
     final Library view =

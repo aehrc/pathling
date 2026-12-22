@@ -106,7 +106,7 @@ describe("JobsContent", () => {
     vi.restoreAllMocks();
   });
 
-  // FR-014: listing continues to behave as it does today.
+  // Listing continues to behave as it does today.
   it("lists the jobs returned by the query", () => {
     mockJobsQuery = { data: [runningJob, finishedJob], isLoading: false, error: null };
 
@@ -132,7 +132,7 @@ describe("JobsContent", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("request timed out");
   });
 
-  // FR-014: an in-progress job is confirmed before it is stopped.
+  // An in-progress job is confirmed before it is stopped.
   it("asks for confirmation before cancelling an in-progress job", async () => {
     const user = userEvent.setup();
     mockJobsQuery = { data: [runningJob], isLoading: false, error: null };
@@ -145,7 +145,7 @@ describe("JobsContent", () => {
     expect(mockJobCancel).not.toHaveBeenCalled();
   });
 
-  // FR-014: a finished job is removed straight away.
+  // A finished job is removed straight away.
   it("removes a finished job without confirmation", async () => {
     const user = userEvent.setup();
     mockJobsQuery = { data: [finishedJob], isLoading: false, error: null };

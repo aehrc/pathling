@@ -45,7 +45,7 @@ import org.apache.spark.sql.types.StructType;
  * handles the conversion of YAML-defined test data into a format that can be used for FHIRPath
  * expression evaluation. The subject is read as a defined read of {@link FhirReader}, with the
  * schema derived from the subject's definition alone, so that it is stored in the Parquet on FHIR
- * layout as a FHIR resource of the same definition would be (FR-021b).
+ * layout as a FHIR resource of the same definition would be.
  */
 @Slf4j
 @Value
@@ -54,7 +54,7 @@ public class ArbitraryObjectResolverFactory implements Function<RuntimeContext, 
 
   /**
    * The configuration the subject is read with, which is that of the subjects that are FHIR
-   * resources, so that both paths store primitive metadata alike (R23).
+   * resources, so that both paths store primitive metadata alike.
    */
   @Nonnull
   private static final SchemaConfiguration CONFIGURATION =

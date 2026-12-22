@@ -58,19 +58,19 @@ import scala.jdk.javaapi.CollectionConverters;
  * <ul>
  *   <li>Row limiting: the caller's {@code _limit} is applied when they supply one, and no limit at
  *       all is imposed when they do not. A server-side cap used to truncate every result, which
- *       silently truncated every {@code $sql-export} at one million rows (spec 041 US1, US4).
+ *       silently truncated every {@code $sql-export} at one million rows.
  *   <li>Spark job groups: execution runs under whatever job group the caller established, which is
  *       how an asynchronous job's stages are attributed to it and how a cancellation of that job
- *       reaches the query in flight (spec 041 US3).
+ *       reaches the query in flight.
  *   <li>That a {@code DESCRIBE <label>} statement flows through the same validate → execute →
  *       {@code validateAnalyzed} sequence the executor uses and yields the engine's describe rows.
  *       This exercises the analysed-mode carve-out end to end in the JVM, since the executor calls
- *       {@link SqlValidator#validateAnalyzed} on the eagerly-executed command plan (spec 029 US1).
+ *       {@link SqlValidator#validateAnalyzed} on the eagerly-executed command plan.
  *   <li>That a configured external table leaf is materialised under its request-scoped temp view
- *       and so passes the analysed-plan check, while naming the same data by path is still rejected
- *       (spec 060 US1).
+ *       and so passes the analysed-plan check, while naming the same data by path is still
+ *       rejected.
  *   <li>That a value set leaf is materialised as its five-column relation under its request-scoped
- *       temp view, so the top-level SQL can select from its label (spec 061 US1).
+ *       temp view, so the top-level SQL can select from its label.
  * </ul>
  *
  * @author John Grimes

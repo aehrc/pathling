@@ -15,7 +15,7 @@
 # limitations under the License.
 #
 
-"""Unit tests for the portable Click runner builder (US3 / FR-010).
+"""Unit tests for the portable Click runner builder.
 
 Click 8.2 removed the ``mix_stderr`` parameter from ``CliRunner.__init__``. The
 extracted ``make_cli_runner`` helper must construct a runner on either Click

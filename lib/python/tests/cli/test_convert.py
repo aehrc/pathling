@@ -135,21 +135,21 @@ def test_ndjson_to_parquet_with_summary(
     written = sorted(entry.name for entry in out.iterdir())
     assert any(name.startswith("Patient") for name in written), written
     # The summary names the resource types written, but no longer triggers a
-    # per-type row count (FR-013). The output path is also reported, but is not
-    # asserted here as Rich wraps the long temp path across lines in the narrow
-    # test console; the path is covered by test_summary_does_not_count_per_type.
+    # per-type row count. The output path is also reported, but is not asserted here as
+    # Rich wraps the long temp path across lines in the narrow test console; the path is
+    # covered by test_summary_does_not_count_per_type.
     assert "Patient" in result.stderr
     assert "Condition" in result.stderr
 
 
-# ========== Summary, --type, and discovery (US5, no Spark) ==========
+# ========== Summary, --type, and discovery (no Spark) ==========
 
 
 def test_summary_does_not_count_per_type():
     """The conversion summary lists resource types without a per-type count.
 
     The fake data source raises from ``read`` so any ``read().count()`` in the
-    summary would fail the test (FR-013).
+    summary would fail the test.
     """
     from pathling.cli.convert import _print_summary
 
@@ -165,7 +165,7 @@ def test_summary_does_not_count_per_type():
 
 
 def test_convert_type_passes_through_and_skips_discovery(runner, monkeypatch, tmp_path):
-    """`--type` is used directly and skips driver-side discovery (FR-015)."""
+    """`--type` is used directly and skips driver-side discovery."""
     import pathling.cli.io as io_module
 
     discovery_calls = []
@@ -207,7 +207,7 @@ def test_convert_type_passes_through_and_skips_discovery(runner, monkeypatch, tm
 
 def test_convert_discovery_runs_under_spinner(runner, monkeypatch, tmp_path):
     """Without `--type`, bundle discovery runs under the progress spinner rather
-    than silently before it (FR-016)."""
+    than silently before it."""
     import pathling.cli.convert as convert_module
     import pathling.cli.io as io_module
 

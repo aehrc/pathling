@@ -95,8 +95,7 @@ class NarrowEncoderDecodingTest {
 
   /**
    * A dataset encoded with an encoder including {@code Period} and {@code Quantity} decodes with an
-   * encoder excluding both: the other extension values are correct and the process survives (US2.1,
-   * SC-002).
+   * encoder excluding both: the other extension values are correct and the process survives.
    */
   @Test
   void widerDataDecodesWithNarrowerEncoder() {
@@ -116,7 +115,7 @@ class NarrowEncoderDecodingTest {
 
   /**
    * An extension whose only value is of an excluded type carries no value in the decoded resource,
-   * rather than a value read out of another field (US2.2, FR-002).
+   * rather than a value read out of another field.
    *
    * <p>The stored value field has no counterpart in the narrow encoder's schema, so there is
    * nothing for the encoder to put the value into. What it can represent of that extension is its
@@ -144,7 +143,7 @@ class NarrowEncoderDecodingTest {
 
   /**
    * A dataset encoded with the narrow encoder decodes with the wide encoder, presenting the fields
-   * the data does not carry as absent (US2.3, FR-003).
+   * the data does not carry as absent.
    *
    * <p>This is the direction an un-migrated table is read in after the open types are widened. The
    * wide encoder asks for {@code valuePeriod} and {@code valueQuantity}, for which the narrow table

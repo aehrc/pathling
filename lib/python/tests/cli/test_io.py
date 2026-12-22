@@ -245,15 +245,14 @@ def test_read_source_rejects_resource_format():
         read_source(None, SourceSpec(path=None, format=SourceFormat.RESOURCE))
 
 
-# ========== Prefix-based bundle detection (US5) ==========
+# ========== Prefix-based bundle detection ==========
 
 
 def test_looks_like_bundle_uses_leading_prefix(tmp_path):
     """Bundle detection decides from a leading prefix, not a full parse.
 
     The file is a valid Bundle in its prefix but invalid JSON after it; a full
-    ``json.load`` would fail, so a True result proves only the prefix was read
-    (FR-014).
+    ``json.load`` would fail, so a True result proves only the prefix was read.
     """
     path = tmp_path / "big.json"
     path.write_text(
@@ -273,7 +272,7 @@ def test_looks_like_bundle_false_for_non_bundle(tmp_path):
     assert _looks_like_bundle(path) is False
 
 
-# ========== read_source resource-type passthrough (US5) ==========
+# ========== read_source resource-type passthrough ==========
 
 
 class _RecordingReader:
@@ -295,8 +294,7 @@ class _RecordingPc:
 
 
 def test_read_source_with_types_skips_discovery(tmp_path, monkeypatch):
-    """An explicit ``types`` argument is used directly and skips discovery
-    (FR-015)."""
+    """An explicit ``types`` argument is used directly and skips discovery."""
     calls = []
     monkeypatch.setattr(
         io_module,
@@ -316,7 +314,7 @@ def test_read_source_with_types_skips_discovery(tmp_path, monkeypatch):
 def test_read_source_types_inert_for_non_bundles(tmp_path, monkeypatch):
     """An explicit ``types`` argument has no effect on a non-Bundles source.
 
-    Covers the spec edge case that ``convert --type`` must not change behaviour
+    Covers the edge case that ``convert --type`` must not change behaviour
     for ndjson/parquet/delta inputs.
     """
     calls = []

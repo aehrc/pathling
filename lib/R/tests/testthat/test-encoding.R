@@ -127,7 +127,7 @@ encoded_ids <- function(pc, documents, resource_type, input_type) {
 }
 
 test_that("encode keeps only the requested type", {
-  # Only the documents of the requested type are stored, as before the switch (T070, SC-008).
+  # Only the documents of the requested type are stored, as before the switch.
   spark <- spark_session()
   pc <- pathling_connect(spark)
   for (format in list(list(mixed_json, MimeType$FHIR_JSON), list(mixed_xml, MimeType$FHIR_XML))) {
@@ -144,8 +144,9 @@ test_that("encode keeps only the requested type", {
   }
 })
 
-# XML is read and written without HAPI on the runtime jar (ticket 32): through Spark's XML reader and
-# writer, with a narrative held to L2 and the references between a bundle's entries resolved.
+# XML is read and written without HAPI on the runtime jar: through Spark's XML
+# reader and writer, with a narrative kept as XHTML and the references between a
+# bundle's entries resolved.
 narrative_xml <- paste0(
   '<Patient xmlns="http://hl7.org/fhir"><id value="p1"/><text><status value="generated"/>',
   '<div xmlns="http://www.w3.org/1999/xhtml"><p>Line one&#xa;line two &amp; more</p></div>',
@@ -193,8 +194,8 @@ test_that("XML is read and written without HAPI", {
 
 # The nesting and extension options bound the schema of the dense mode only, which does not exist
 # yet, so they bound nothing in the fitted schema that encoding stores: depth comes from the data,
-# and extensions are stored inline because they are present (contracts/library-api.md, decision
-# 69). The options are still accepted.
+# and extensions are stored inline because they are present. The options are
+# still accepted.
 
 test_that("element_nesting", {
   spark_session <- spark_session()
@@ -255,10 +256,10 @@ test_that("annotate keeps an annotation Pathling does not define", {
   expect_equal(colnames(annotated), colnames(patients))
 })
 
-# Encoding with a schema defined up front (T032, FR-002, FR-012, FR-013, US2), the schema given as
-# the JSON form of a struct type. The schema has gender, birthDate and name.family. The first
-# Patient carries active and name.given, which the schema lacks, and lacks birthDate. The second
-# lacks gender and name.
+# Encoding with a schema defined up front, the schema given as the JSON form of
+# a struct type. The schema has gender, birthDate and name.family. The first
+# Patient carries active and name.given, which the schema lacks, and lacks
+# birthDate. The second lacks gender and name.
 schema_donor_json <- paste0(
   '{"resourceType":"Patient","id":"d","gender":"male","birthDate":"2000-01-01",',
   '"name":[{"family":"Smith"}]}'
@@ -375,7 +376,7 @@ sorted_json <- function(sdf) {
 
 test_that("a stream encoded with a schema is a stream with the schema", {
   # A streaming encode with a schema returns a stream with the schema, whose rows are those of a
-  # batch encode of the same text (FR-012, US2 scenarios 1 and 2).
+  # batch encode of the same text.
   spark <- spark_session()
   pc <- pathling_connect(spark)
   schema <- patient_schema(spark, pc)
@@ -399,8 +400,8 @@ test_that("a stream encoded with a schema is a stream with the schema", {
 
 test_that("a stream encoded without a schema is refused", {
   # A streaming encode without a schema is refused with UnsupportedOperationException and a message
-  # telling the user to pass a schema or encode each batch within foreachBatch (FR-013, US2
-  # scenario 3). An explicit NULL is no schema.
+  # telling the user to pass a schema or encode each batch within foreachBatch.
+  # An explicit NULL is no schema.
   spark <- spark_session()
   pc <- pathling_connect(spark)
   cases <- list(
@@ -436,7 +437,7 @@ test_that("a schema argument that is not a schema is refused", {
 
 test_that("a batch encoded with a schema gives the schema's output", {
   # A batch encode with a schema gives the schema, with the values the documents hold for its
-  # fields, and without the content it has no field for (FR-002).
+  # fields, and without the content it has no field for.
   spark <- spark_session()
   pc <- pathling_connect(spark)
   schema <- patient_schema(spark, pc)

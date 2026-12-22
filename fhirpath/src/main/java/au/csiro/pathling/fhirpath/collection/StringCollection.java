@@ -314,7 +314,7 @@ public class StringCollection extends Collection
   /**
    * {@inheritDoc}
    *
-   * <p>A primitive held with its id and extensions is compared by its value alone (decision 151).
+   * <p>A primitive held with its id and extensions is compared by its value alone.
    */
   @Override
   @Nonnull

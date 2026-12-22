@@ -23,9 +23,10 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
 
 /**
- * Tests for FHIRPath string functions as defined in supported.md: - join([separator: String]) :
- * String - startsWith(prefix: String) : Boolean - endsWith(suffix: String) : Boolean -
- * contains(substring: String) : Boolean
+ * Tests for FHIRPath string functions as defined in the <a
+ * href="https://hl7.org/fhirpath/">FHIRPath specification</a>: - join([separator: String]) : String
+ * - startsWith(prefix: String) : Boolean - endsWith(suffix: String) : Boolean - contains(substring:
+ * String) : Boolean
  */
 public class StringFunctionsDslTest extends FhirPathDslTestBase {
 

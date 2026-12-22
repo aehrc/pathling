@@ -47,7 +47,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Tests that reading raw Parquet files whose schemas differ returns the union of their elements,
- * with no resource lost (US5, FR-041, SC-005).
+ * with no resource lost.
  *
  * <p>Without merging, Spark takes the schema of whichever file it lists first and null-fills every
  * column the other files carry, silently. The fixture diverges in both directions, so that this
@@ -137,7 +137,7 @@ class SchemaMergingTest {
 
   /**
    * A schema set naming a schema equal to the union of the files returns everything a merge would,
-   * with the union's schema (FR-003, FR-008).
+   * with the union's schema.
    */
   @Test
   void aSchemaSetEqualToTheUnionReturnsTheUnionsData() {
@@ -159,8 +159,7 @@ class SchemaMergingTest {
 
   /**
    * A schema set naming a schema narrower than the files is projected to: the output has exactly
-   * that schema, the columns it omits are dropped, and every resource of every file is kept
-   * (FR-003, FR-006, FR-008).
+   * that schema, the columns it omits are dropped, and every resource of every file is kept.
    */
   @Test
   void aSchemaSetNarrowerThanTheFilesIsProjectedTo() {
@@ -179,7 +178,7 @@ class SchemaMergingTest {
     assertEquals(Set.of("p1", "p2", "p3", "p4"), byId(patients, "gender").keySet());
   }
 
-  /** A resource type the schema set does not name is merged as usual (FR-010). */
+  /** A resource type the schema set does not name is merged as usual. */
   @Test
   void typesTheSchemaSetDoesNotNameAreMerged() {
     DivergentBatches.writeParquet(context, warehouse.toString());

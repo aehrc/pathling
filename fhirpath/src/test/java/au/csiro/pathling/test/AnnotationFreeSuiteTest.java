@@ -74,7 +74,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Shows that the engine test suite runs over data written with no annotations, so that a green
- * default run is the evidence SC-004 asks for and FR-022 is exercised by every test in it (T089).
+ * default run shows that the engine gives the same answers without them.
  *
  * <p>The fixtures the suite runs over are read with {@code FhirReader}, which never annotates:
  * annotations are added only by encoding or by {@code annotate}, under a {@code
@@ -98,18 +98,18 @@ import org.springframework.beans.factory.annotation.Autowired;
  *   <li>The check itself can fail. A control injects annotations at the top of a resource and
  *       inside the elements of an array and asserts both are reported, so a scan that never
  *       descended could not pass for a clean writer.
- *   <li>Files written to disk are annotation-free too, as SC-004 literally states. Fixtures are
- *       written to Parquet and the schema is read from the files' own footers, not imposed on the
- *       read, and a handful of expressions are evaluated over them whose answers depend on a value
- *       an annotation would otherwise supply: a decimal from its stored text, a date range from the
- *       stated precision, and a quantity compared across units. These are illustrative only; the
- *       per-kind detail is in {@code DecimalCollectionTest}, {@code QuantityCollectionTest} and the
- *       conformance suites.
+ *   <li>Files written to disk are annotation-free too. Fixtures are written to Parquet and the
+ *       schema is read from the files' own footers, not imposed on the read, and a handful of
+ *       expressions are evaluated over them whose answers depend on a value an annotation would
+ *       otherwise supply: a decimal from its stored text, a date range from the stated precision,
+ *       and a quantity compared across units. These are illustrative only; the per-kind detail is
+ *       in {@code DecimalCollectionTest}, {@code QuantityCollectionTest} and the conformance
+ *       suites.
  * </ul>
  *
  * <p>Annotated data, and data annotated with each kind switched off, are covered per kind by the
  * tests of each kind, and {@code AnnotationDecidedBySchemaTest} asserts that whether an annotation
- * is used is decided from the schema (FR-023).
+ * is used is decided from the schema.
  *
  * @author Piotr Szul
  */
@@ -289,8 +289,8 @@ class AnnotationFreeSuiteTest {
       }
       final String resourceType = resourceTypeNode.asText();
       if ("Bundle".equals(resourceType)) {
-        // A bundle is never stored (FR-007), so the suites' cases over one are excluded and never
-        // reach this layout.
+        // A bundle is never stored, so the suites' cases over one are excluded and never reach this
+        // layout.
         continue;
       }
       final List<String> fileSlots = new ArrayList<>();

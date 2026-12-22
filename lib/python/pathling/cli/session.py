@@ -57,7 +57,7 @@ _QUIET_LOG4J2_RESOURCE = "quiet-log4j2.properties"
 # For a directory-installed wheel the resource is a real file and needs no
 # cleanup; for a zipped install it is a temporary extraction removed when the
 # stack closes at interpreter exit. Either way no per-run temporary file is left
-# behind, unlike the previous NamedTemporaryFile approach (FR-017).
+# behind, unlike the previous NamedTemporaryFile approach.
 _RESOURCE_STACK = ExitStack()
 atexit.register(_RESOURCE_STACK.close)
 
@@ -135,9 +135,9 @@ def _build_quiet_spark(config: CliConfig) -> SparkSession:
         )
         extra_configs["spark.ui.showConsoleProgress"] = "false"
     # Overlay the user-supplied Spark configuration last so that a user value
-    # wins over the CLI's quiet-logging options for the same key (FR-012). A
-    # user-set spark.driver.extraJavaOptions therefore replaces the quiet
-    # log4j2 option, leaving Spark logging at its defaults.
+    # wins over the CLI's quiet-logging options for the same key. A user-set
+    # spark.driver.extraJavaOptions therefore replaces the quiet log4j2 option, leaving
+    # Spark logging at its defaults.
     extra_configs.update(config.spark_conf)
     return _build_spark_session(extra_configs)
 

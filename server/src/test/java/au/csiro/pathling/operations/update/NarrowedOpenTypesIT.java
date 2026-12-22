@@ -50,9 +50,9 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * End-to-end test for user story 3 and quickstart scenario 3: a server whose {@code
- * pathling.encoding.openTypes} has been narrowed against a populated warehouse can still write to
- * and read from the affected resource types, with no configuration change.
+ * End-to-end test for narrowed open types: a server whose {@code pathling.encoding.openTypes} has
+ * been narrowed against a populated warehouse can still write to and read from the affected
+ * resource types, with no configuration change.
  *
  * <p>The prebuilt Delta test data is written with the standard open types. This test starts the
  * server with {@code Address} and {@code Identifier} removed from that set, so the Patient table
@@ -158,8 +158,8 @@ class NarrowedOpenTypesIT {
   }
 
   /**
-   * US3 scenarios 1 and 3: a PUT under a new id succeeds, and a read returns the resource as sent.
-   * This is the reproduction that fails today with {@code 500 Unexpected error occurred} (SC-005).
+   * A PUT under a new id succeeds, and a read returns the resource as sent. This is the
+   * reproduction that fails today with {@code 500 Unexpected error occurred}.
    */
   @Test
   @Order(2)
@@ -191,8 +191,8 @@ class NarrowedOpenTypesIT {
   }
 
   /**
-   * US3 scenario 2: a PUT over an existing id replaces the row rather than duplicating it, and the
-   * replacement reads back.
+   * A PUT over an existing id replaces the row rather than duplicating it, and the replacement
+   * reads back.
    */
   @Test
   @Order(3)
@@ -220,9 +220,9 @@ class NarrowedOpenTypesIT {
   }
 
   /**
-   * US3 scenario 4: the write leaves the table's wider schema in place, so a server later restarted
-   * with the original open types still reads the columns it wrote before. Narrowing the table here
-   * would have discarded data irrecoverably.
+   * The write leaves the table's wider schema in place, so a server later restarted with the
+   * original open types still reads the columns it wrote before. Narrowing the table here would
+   * have discarded data irrecoverably.
    */
   @Test
   @Order(4)
@@ -232,9 +232,9 @@ class NarrowedOpenTypesIT {
   }
 
   /**
-   * US3 scenario 7 and FR-010: {@code $import} in merge mode writes through the core Delta sink
-   * rather than through {@link UpdateExecutor}, so this verifies the core-side fix from {@code
-   * 048-name-based-nested-decode} rather than any server change.
+   * {@code $import} in merge mode writes through the core Delta sink rather than through {@link
+   * UpdateExecutor}, so this verifies the core-side fix from {@code 048-name-based-nested-decode}
+   * rather than any server change.
    */
   @Test
   @Order(5)
@@ -257,9 +257,9 @@ class NarrowedOpenTypesIT {
   }
 
   /**
-   * US3 scenario 8: {@code $import} in overwrite mode still rewrites the table at the encoder's
-   * schema, as it does today, so the stored-only columns are gone afterwards. This runs last
-   * because it destroys the wider schema the tests above depend on.
+   * {@code $import} in overwrite mode still rewrites the table at the encoder's schema, as it does
+   * today, so the stored-only columns are gone afterwards. This runs last because it destroys the
+   * wider schema the tests above depend on.
    */
   @Test
   @Order(6)

@@ -32,12 +32,11 @@ import java.util.TreeSet;
 
 /**
  * The comparison the round trip is judged by: object key order ignored, array order significant,
- * and numbers compared numerically (FR-016).
+ * and numbers compared numerically.
  *
  * <p>A number is compared as the double it parses to, which needs no tolerance: a decimal is stored
  * as the text of a double, so {@code 1.50} returns as {@code 1.5} and a forty-digit value returns
- * at the precision of a double, and each still parses to the same double as its source (decision
- * 68).
+ * at the precision of a double, and each still parses to the same double as its source.
  *
  * <p>The kind of a value is compared before the value is, so that a decimal returned as the string
  * {@code "1.50"} is a difference rather than a match. Without that, a serialiser that quoted every

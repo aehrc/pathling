@@ -71,10 +71,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import scala.Option;
 
 /**
- * Unit tests for {@link SqlRunProvider}, covering the request-validation rows of
- * contracts/sql-run.md: the conditional parameter rules that depend on the subject kind, the
- * unsupported-parameter rejections, the GET restriction, and the combining of a subject failure
- * with filter failures into one outcome.
+ * Unit tests for {@link SqlRunProvider}, covering the request-validation rows of {@code
+ * site/server-docs/operations/sql-run.md}: the conditional parameter rules that depend on the
+ * subject kind, the unsupported-parameter rejections, the GET restriction, and the combining of a
+ * subject failure with filter failures into one outcome.
  *
  * <p>The evaluation engines are mocked, so these tests exercise the provider's contract enforcement
  * and dispatch rather than query execution, which the integration tests cover.

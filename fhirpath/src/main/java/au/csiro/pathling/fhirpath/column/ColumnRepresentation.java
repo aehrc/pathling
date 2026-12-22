@@ -194,12 +194,11 @@ public abstract class ColumnRepresentation {
 
   /**
    * Returns a new {@link ColumnRepresentation} that represents the result of traversing to a nested
-   * field, which yields a null of the given type where the input schema does not carry the field
-   * (FR-054).
+   * field, which yields a null of the given type where the input schema does not carry the field.
    *
    * @param fieldName The name of the field to traverse to
    * @param fhirType The FHIR type of the field
-   * @param fallback The type of the null that stands for the field where it is absent, per FR-055
+   * @param fallback The type of the null that stands for the field where it is absent
    * @return A new {@link ColumnRepresentation} representing the result of the traversal
    */
   @Nonnull
@@ -211,7 +210,7 @@ public abstract class ColumnRepresentation {
   /**
    * Returns a new {@link ColumnRepresentation} that represents the result of traversing to the
    * element with the given definition. Where the input schema does not carry the element, the
-   * result is a null of the type the definition gives it (FR-055).
+   * result is a null of the type the definition gives it.
    *
    * @param definition The definition of the element to traverse to
    * @return A new {@link ColumnRepresentation} representing the result of the traversal
@@ -228,10 +227,10 @@ public abstract class ColumnRepresentation {
 
   /**
    * Returns a new {@link ColumnRepresentation} that represents the result of traversing to a
-   * primitive that is read with its id and extensions (decision 141, D14): a structure of its
-   * value, its {@code id} and {@code extension}, and its annotations, where the schema carries them
-   * (decision 152). Where the input schema does not carry the field, the result is as {@link
-   * #traverse(String, Optional, DataType)} gives it.
+   * primitive that is read with its id and extensions: a structure of its value, its {@code id} and
+   * {@code extension}, and its annotations, where the schema carries them. Where the input schema
+   * does not carry the field, the result is as {@link #traverse(String, Optional, DataType)} gives
+   * it.
    *
    * <p>By default the primitive is traversed as it is without them, which suits a representation
    * that holds no stored data.
@@ -251,8 +250,8 @@ public abstract class ColumnRepresentation {
 
   /**
    * Returns a new {@link ColumnRepresentation} that represents the extensions of the elements in
-   * this representation, which are their inline {@code extension} fields (decision 75). The result
-   * is flattened, and a null position is no item, at every level (FR-013).
+   * this representation, which are their inline {@code extension} fields. The result is flattened,
+   * and a null position is no item, at every level.
    *
    * @return A new {@link ColumnRepresentation} representing the extensions
    */
@@ -286,7 +285,7 @@ public abstract class ColumnRepresentation {
    * results can be nested.
    *
    * <p>Where the field is absent, the result is a null of the given type, so that an expression
-   * built over the result resolves as it does over the present field (FR-025).
+   * built over the result resolves as it does over the present field.
    *
    * @param fieldName The name of the field to traverse to
    * @param fallback The type of the null that stands for the field where it is absent
@@ -592,8 +591,7 @@ public abstract class ColumnRepresentation {
     // is on and ANSI is off, null otherwise. Guarding the null array explicitly makes the result
     // independent of both flags, yielding zero under every configuration. let() binds the operand
     // once so a nondeterministic operand (e.g. a traced column) fires exactly once per row.
-    // The count is taken of an array that stands for the operand and reads less of its elements
-    // (decision 143, L2).
+    // The count is taken of an array that stands for the operand and reads less of its elements.
     return vectorize(
         c -> let(c, x -> countOf(ColumnFunctions.presenceOf(x))),
         c -> when(c.isNull(), 0).otherwise(1));
@@ -609,7 +607,7 @@ public abstract class ColumnRepresentation {
     // size(null) resolves differently across both spark.sql.legacy.sizeOfNull and
     // spark.sql.ansi.enabled, so the null array is guarded explicitly to read as empty under every
     // configuration. let() binds the operand once, and the test is made of an array that stands for
-    // the operand and reads less of its elements (decision 143, L2).
+    // the operand and reads less of its elements.
     return vectorize(c -> let(c, x -> isEmptyOf(ColumnFunctions.presenceOf(x))), Column::isNull);
   }
 
@@ -846,7 +844,7 @@ public abstract class ColumnRepresentation {
    *
    * <p>The variants are coalesced, so they must share a type. The whole ordered list of variants is
    * passed to the unification, rather than folded a pair at a time. A parent holding none of the
-   * selected variants gives no item (FR-013).
+   * selected variants gives no item.
    *
    * @param unify the unification of the variants' columns, which returns them in the same order
    * @param definitions The definitions to traverse to

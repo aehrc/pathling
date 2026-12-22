@@ -60,10 +60,10 @@ import org.mockito.ArgumentCaptor;
 import scala.Option;
 
 /**
- * Unit tests for {@link SqlExportExecutor}, covering the job-level guarantees of
- * contracts/sql-export.md: one output per subject, every subject reading through one snapshot
- * captured at execution start, the format and header settings reaching the file writer, and the
- * all-or-nothing failure behaviour.
+ * Unit tests for {@link SqlExportExecutor}, covering the job-level guarantees of {@code
+ * site/server-docs/operations/sql-export.md}: one output per subject, every subject reading through
+ * one snapshot captured at execution start, the format and header settings reaching the file
+ * writer, and the all-or-nothing failure behaviour.
  *
  * <p>The SQL engine and the file writer are mocked, so these tests exercise the executor's own
  * orchestration. The ViewDefinition path builds its query plan against a live Spark session and is

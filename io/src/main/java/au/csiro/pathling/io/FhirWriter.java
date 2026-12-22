@@ -21,7 +21,7 @@ import au.csiro.pathling.definition.DefinitionContext;
 import jakarta.annotation.Nonnull;
 
 /**
- * Writes resources stored in this layout as FHIR JSON or XML (decision 84).
+ * Writes resources stored in this layout as FHIR JSON or XML.
  *
  * <p>This is where every write begins. A writer for one format is obtained by name, {@link #json()}
  * or {@link #xml()}, or by media type, {@link #format(String)}:

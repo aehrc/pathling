@@ -31,7 +31,7 @@ import scala.jdk.javaapi.CollectionConverters;
 /**
  * Runs Spark's inference of a schema from FHIR JSON or XML with case-sensitive names, so that keys
  * whose names differ only in case are kept as separate fields, and the schema check sees each of
- * them (R40).
+ * them.
  *
  * <p>Under Spark's default, case-insensitive analysis, its inference merges a nested key into
  * another of the same name in another case, and its XML inference does so at any depth, keeping one

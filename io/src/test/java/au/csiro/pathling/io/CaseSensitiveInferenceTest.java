@@ -34,7 +34,7 @@ import scala.Option;
 
 /**
  * Tests that case-sensitive inference leaves the caller's configuration as it is, and sees the
- * caller's runtime settings (R40).
+ * caller's runtime settings.
  */
 class CaseSensitiveInferenceTest {
 

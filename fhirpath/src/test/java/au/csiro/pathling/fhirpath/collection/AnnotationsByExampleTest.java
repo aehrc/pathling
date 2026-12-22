@@ -54,20 +54,20 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * The examples of `design/annotations-by-example.md` §3 to §5, over the example resource of its §1
- * (ticket 51): each engine form, FHIR and System, for annotated and unannotated data, and how the
- * forms connect in output and in merges.
+ * Examples of the forms in which the engine holds annotated values, over one example resource: each
+ * engine form, FHIR and System, for annotated and unannotated data, and how the forms connect in
+ * output and in merges.
  *
- * <p>Each case names the example's section. The forms are the engine's own, as an evaluation
- * returns them: Spark prints a timestamp in the session's time zone, UTC in the tests, and a
- * structure's fields in order without their names. Examples whose behaviour is tested in detail
- * elsewhere are shown here once: a decimal that does not decode and a quantity that does not
- * convert ({@code AnnotatedTypesParityTest}), the comparison key of a complex value ({@code
- * ComparisonKeyTest}) and a date's output ({@code DateDeduplicationTest}).
+ * <p>The forms are the engine's own, as an evaluation returns them: Spark prints a timestamp in the
+ * session's time zone, UTC in the tests, and a structure's fields in order without their names.
+ * Examples whose behaviour is tested in detail elsewhere are shown here once: a decimal that does
+ * not decode and a quantity that does not convert ({@code AnnotatedTypesParityTest}), the
+ * comparison key of a complex value ({@code ComparisonKeyTest}) and a date's output ({@code
+ * DateDeduplicationTest}).
  *
- * <p>A primitive carries the id and extensions the data stores for it (decision 154), which {@code
- * PrimitiveMetadataTest} shows in detail (tickets 52 and 54). Not covered here: the System.Coding
- * of §4.4, whose shape without {@code id} (decision 150) the engine does not build.
+ * <p>A primitive carries the id and extensions the data stores for it, which {@code
+ * PrimitiveMetadataTest} shows in detail. Not covered here: the System.Coding, whose shape without
+ * {@code id} the engine does not build.
  */
 @SpringBootUnitTest
 @TestInstance(Lifecycle.PER_CLASS)
@@ -75,7 +75,7 @@ class AnnotationsByExampleTest {
 
   private static final String UCUM = "http://unitsofmeasure.org";
 
-  /** The example resource of §1, and two quantities that §4.3 shows. */
+  /** The example resource, and two further quantities. */
   private static final List<String> OBSERVATIONS =
       List.of(
           "{\"resourceType\":\"Observation\",\"id\":\"obs1\",\"status\":\"final\","
@@ -161,9 +161,9 @@ class AnnotationsByExampleTest {
   @Nonnull
   Stream<Arguments> examples() {
     return Stream.of(
-        // §3.1 Primitives: struct(value, ...), flat.
+        // Primitives: struct(value, ...), flat.
         arguments(
-            "§3.1 a dateTime over annotated data, with the extension it carries",
+            "a dateTime over annotated data, with the extension it carries",
             "annotated",
             "effective.ofType(dateTime)",
             "struct<value:string,extension:array<struct<url:string,valueString:string>>,"
@@ -171,56 +171,56 @@ class AnnotationsByExampleTest {
             "[2024-03-15T10:30+10:00,ArraySeq([http://example.org/source,device]),"
                 + "2024-03-15 00:30:00.0,2024-03-15 00:30:59.999999]"),
         arguments(
-            "§3.1 the same over unannotated data",
+            "the same over unannotated data",
             "unannotated",
             "effective.ofType(dateTime)",
             "struct<value:string,extension:array<struct<url:string,valueString:string>>>",
             "[2024-03-15T10:30+10:00,ArraySeq([http://example.org/source,device])]"),
         arguments(
-            "§3.1 the same where the schema has __start but not __end",
+            "the same where the schema has __start but not __end",
             "partial",
             "effective.ofType(dateTime)",
             "struct<value:string,__start:timestamp>",
             "[2024-03-15T10:30+10:00,2024-03-15 00:30:00.0]"),
         arguments(
-            "§2.2 an instant, whose bounds are equal",
+            "an instant, whose bounds are equal",
             "annotated",
             "issued",
             "struct<value:string,__start:timestamp,__end:timestamp>",
             "[2024-03-15T10:31:12.345+10:00,2024-03-15 00:31:12.345,2024-03-15 00:31:12.345]"),
         arguments(
-            "§3.1 a decimal: its stored text and its number",
+            "a decimal: its stored text and its number",
             "annotated",
             "valueQuantity.value",
             "struct<value:string,__numeric:decimal(38,8)>",
             "[72.50,72.50000000]"),
         arguments(
-            "§3.1 the same over unannotated data",
+            "the same over unannotated data",
             "unannotated",
             "valueQuantity.value",
             "struct<value:string>",
             "[72.50]"),
         arguments(
-            "§3.1 a string has no annotation kind, so it is its value and the metadata it has",
+            "a string has no annotation kind, so it is its value and the metadata it has",
             "foreign",
             "name.given",
             "array<struct<value:string>>",
             "ArraySeq([Anne], [Mary])"),
         arguments(
-            "§3.1 a code is its value and the metadata it has",
+            "a code is its value and the metadata it has",
             "annotated",
             "status",
             "struct<value:string>",
             "[final]"),
         arguments(
-            "§3.1 another producer's annotation never enters the element",
+            "another producer's annotation never enters the element",
             "foreign",
             "birthDate",
             "struct<value:string,__start:timestamp,__end:timestamp>",
             "[1970-03,1970-03-01 00:00:00.0,1970-03-31 23:59:59.999999]"),
-        // §3.2 Complex types: the stored structure as it is.
+        // Complex types: the stored structure as it is.
         arguments(
-            "§3.2 a FHIR Quantity",
+            "a FHIR Quantity",
             "annotated",
             "valueQuantity",
             "struct<extension:array<struct<url:string,valueString:string>>,value:string,"
@@ -231,47 +231,47 @@ class AnnotationsByExampleTest {
                 + UCUM
                 + ",kg,g,[72500,0]]"),
         arguments(
-            "§3.2 a FHIR Coding: only the fields the data has",
+            "a FHIR Coding: only the fields the data has",
             "annotated",
             "code.coding.first()",
             "struct<id:string,extension:array<struct<url:string,valueString:string>>,"
                 + "system:string,code:string,display:string>",
             "[c1,ArraySeq([http://example.org/origin,lab]),http://loinc.org,29463-7,Body weight]"),
         arguments(
-            "§3.2 a HumanName with another producer's field, carried as stored",
+            "a HumanName with another producer's field, carried as stored",
             "foreign",
             "name.first()",
             "struct<family:string,given:array<string>,__acme_hash:string>",
             "[Smith,ArraySeq(Anne, Mary),77ab]"),
-        // §4.1 Dates.
+        // Dates.
         arguments(
-            "§4.1 the literal @2024-03: constants built at plan time",
+            "the literal @2024-03: constants built at plan time",
             "unannotated",
             "@2024-03",
             "struct<value:string,__start:timestamp,__end:timestamp>",
             "[2024-03,2024-03-01 00:00:00.0,2024-03-31 23:59:59.999999]"),
         arguments(
-            "§4.1 a function result: value only (rule A)",
+            "a function result: value only",
             "annotated",
             "'2024-03-15'.toDate()",
             "struct<value:string>",
             "[2024-03-15]"),
         arguments(
-            "§4.1 converted from the partial element: only __start is kept",
+            "converted from the partial element: only __start is kept",
             "partial",
             "effective.ofType(dateTime) | effective.ofType(dateTime)",
             "array<struct<value:string,__start:timestamp>>",
             "ArraySeq([2024-03-15T10:30+10:00,2024-03-15 00:30:00.0])"),
-        // §4.2 Scalars.
+        // Scalars.
         arguments(
-            "§4.2 System.Decimal: the number only",
+            "System.Decimal: the number only",
             "annotated",
             "valueQuantity.value + 0",
             "decimal(38,8)",
             "72.50000000"),
-        // §4.3 System.Quantity.
+        // System.Quantity.
         arguments(
-            "§4.3 the literal 72.50 'kg': the canonical form as constants",
+            "the literal 72.50 'kg': the canonical form as constants",
             "unannotated",
             "72.50 'kg'",
             "struct<value:decimal(38,8),unit:string,code:string,system:string,"
@@ -279,35 +279,35 @@ class AnnotationsByExampleTest {
                 + "__canonical_value_exact:struct<value:decimal(38,0),scale:int>>",
             "[72.50000000,kg,kg," + UCUM + ",g,[72500,0]]"),
         arguments(
-            "§4.3 the literal 4 days: no canonical form",
+            "the literal 4 days: no canonical form",
             "unannotated",
             "4 days",
             "struct<value:decimal(38,8),unit:string,code:string,system:string>",
             "[4.00000000,days,day,https://hl7.org/fhirpath/N1/calendar-duration]"),
         arguments(
-            "§4.3 the literal 5 seconds: canonicalised to UCUM s",
+            "the literal 5 seconds: canonicalised to UCUM s",
             "unannotated",
             "5 seconds",
             "struct<value:decimal(38,8),unit:string,code:string,system:string,"
                 + "__canonical_code:string,"
                 + "__canonical_value_exact:struct<value:decimal(38,0),scale:int>>",
             "[5.00000000,seconds,second,https://hl7.org/fhirpath/N1/calendar-duration,s,[5,0]]"),
-        // §5.1 Merges.
+        // Merges.
         arguments(
-            "§5.1 birthDate | @2000, annotated data: both sides keep their bounds",
+            "birthDate | @2000, annotated data: both sides keep their bounds",
             "foreign",
             "birthDate | @2000",
             "array<struct<value:string,__start:timestamp,__end:timestamp>>",
             "ArraySeq([1970-03,1970-03-01 00:00:00.0,1970-03-31 23:59:59.999999],"
                 + " [2000,2000-01-01 00:00:00.0,2000-12-31 23:59:59.999999])"),
         arguments(
-            "§4.1 and §5.1 a stored dateTime merged with a literal, unannotated data",
+            "a stored dateTime merged with a literal, unannotated data",
             "unannotated",
             "effective.ofType(dateTime) | @2024-03",
             "array<struct<value:string>>",
             "ArraySeq([2024-03-15T10:30+10:00], [2024-03])"),
         arguments(
-            "§4.3 and §5.1 valueQuantity | 5 'kg', annotated data: the stored canonical fields",
+            "valueQuantity | 5 'kg', annotated data: the stored canonical fields",
             "annotated",
             "valueQuantity | 5 'kg'",
             "array<struct<value:decimal(38,8),unit:string,code:string,system:string,"
@@ -319,7 +319,7 @@ class AnnotationsByExampleTest {
                 + UCUM
                 + ",g,[5000,0]])"),
         arguments(
-            "§4.3 and §5.1 valueQuantity | 5 'kg', unannotated data: no canonical fields",
+            "valueQuantity | 5 'kg', unannotated data: no canonical fields",
             "unannotated",
             "valueQuantity | 5 'kg'",
             "array<struct<value:decimal(38,8),unit:string,code:string,system:string>>",
@@ -342,7 +342,7 @@ class AnnotationsByExampleTest {
   }
 
   /**
-   * §4.3: a stored 1 ns over annotated data carries the canonical form ingest stored, which loses
+   * A stored 1 ns over annotated data carries the canonical form ingest stored, which loses
    * nothing, 0.000000001 s; a quantity with a comparator has no System form, so converting it gives
    * empty.
    */
@@ -362,7 +362,7 @@ class AnnotationsByExampleTest {
   }
 
   /**
-   * §5: a primitive leaves the engine as its value only; its annotation fields are never output. A
+   * A primitive leaves the engine as its value only; its annotation fields are never output. A
    * complex FHIR value is output in its fitted shape, its extensions included.
    */
   @Test

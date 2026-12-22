@@ -42,8 +42,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Round-trips the FHIR R4 specification examples, which is the corpus US2 names alongside Synthea
- * (FR-016, SC-001).
+ * Round-trips the FHIR R4 specification examples, the counterpart of the Synthea corpus of {@link
+ * SyntheaRoundTripTest}.
  *
  * <p>The two corpora fail differently, which is why both exist. Synthea is one generator's idea of
  * FHIR: high volume, narrow variety, the same handful of profiles repeated. These examples are the
@@ -52,27 +52,27 @@ import org.junit.jupiter.params.provider.MethodSource;
  * non-{@code Bundle} resource type once and then every structural corner the selection names;
  * {@code MANIFEST.tsv} beside the data records what each file is there to prove.
  *
- * <p>The round trip runs over every type the corpus carries, with FR-016's exceptions stripped from
- * the expected side and nothing else. Each exception is asserted rather than left to be incidental,
- * because an exclusion that never fires is indistinguishable from one that was never needed, and
- * the difference matters when an exception is removed. Beside them, the two exceptions every round
- * trip carries are asserted too: a type whose examples write a decimal with a trailing zero or an
- * exponent must have a number that matched only numerically, and the base64Binary values carrying
- * whitespace are recorded by type.
+ * <p>The round trip runs over every type the corpus carries, with the exceptions of {@link
+ * RoundTripHarness} stripped from the expected side and nothing else. Each exception is asserted
+ * rather than left to be incidental, because an exclusion that never fires is indistinguishable
+ * from one that was never needed, and the difference matters when an exception is removed. Beside
+ * them, the two exceptions every round trip carries are asserted too: a type whose examples write a
+ * decimal with a trailing zero or an exponent must have a number that matched only numerically, and
+ * the base64Binary values carrying whitespace are recorded by type.
  *
  * <ul>
- *   <li>{@code Bundle} is excluded permanently, per FR-007. A bundle is never stored as a resource
- *       type, so it can never round-trip as one; its contents round-trip as the resources it is
- *       exploded into, which {@code IngestFormatRoundTripTest} covers. The corpus carries bundles
- *       anyway, so the exclusion has something to act on.
- *   <li>{@code contained} resources are excluded permanently, per FR-006. This is the layout's
- *       stated behaviour rather than a carve-out a later ticket removes.
+ *   <li>{@code Bundle} is excluded permanently. A bundle is never stored as a resource type, so it
+ *       can never round-trip as one; its contents round-trip as the resources it is exploded into,
+ *       which {@code IngestFormatRoundTripTest} covers. The corpus carries bundles anyway, so the
+ *       exclusion has something to act on.
+ *   <li>{@code contained} resources are excluded permanently. This is the layout's stated behaviour
+ *       rather than a temporary carve-out.
  *   <li>An inline resource held by an element declared as the abstract {@code Resource}, which is
  *       {@code Parameters.parameter.resource} in this corpus, is excluded permanently.
  *   <li>Primitive id and extension content is excluded where the ingest option that stores it is
- *       off, as it is by default (FR-016's exception 3). Unlike the Synthea corpus these examples
- *       do carry it, so the exclusion count is positive for the types that carry it and zero for
- *       the rest. With the option on it is not excluded, and comes back as it went in.
+ *       off, as it is by default. Unlike the Synthea corpus these examples do carry it, so the
+ *       exclusion count is positive for the types that carry it and zero for the rest. With the
+ *       option on it is not excluded, and comes back as it went in.
  * </ul>
  */
 class SpecExampleRoundTripTest {
@@ -80,7 +80,7 @@ class SpecExampleRoundTripTest {
   /** The vendored corpus, one file of newline-delimited JSON per resource type. */
   @Nonnull private static final String CORPUS = "/data/fhir-spec/R4";
 
-  /** The resource type a bundle is never stored as, per FR-007. */
+  /** The resource type a bundle is never stored as. */
   @Nonnull private static final String EXCLUDED_TYPE = "Bundle";
 
   /** The types whose examples carry primitive id or extension content. */
@@ -135,9 +135,9 @@ class SpecExampleRoundTripTest {
 
   /**
    * Round-trips every type with the ingest option that stores primitive metadata on, through
-   * Parquet, so that the metadata is held to the round trip rather than excluded from it (ticket
-   * 17). This includes {@code ActivityDefinition.timingTiming}, whose only content is {@code
-   * _event}: a repeating primitive carried only as its groups, which comes back as it went in.
+   * Parquet, so that the metadata is held to the round trip rather than excluded from it. This
+   * includes {@code ActivityDefinition.timingTiming}, whose only content is {@code _event}: a
+   * repeating primitive carried only as its groups, which comes back as it went in.
    */
   @ParameterizedTest
   @MethodSource("resourceTypes")
@@ -187,7 +187,7 @@ class SpecExampleRoundTripTest {
 
   /**
    * The types the round trip through XML runs over: a greedy cover of every structural corner
-   * {@code MANIFEST.tsv} names, taken over every type the corpus carries (decision 68, T076).
+   * {@code MANIFEST.tsv} names, taken over every type the corpus carries.
    *
    * <p>Each step takes the type covering the most corners not yet covered, breaking ties by name,
    * so the selection is deterministic. {@code IngestFormatRoundTripTest} runs it through XML.

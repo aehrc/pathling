@@ -72,7 +72,7 @@ describe("BulkSubmit page", () => {
     vi.restoreAllMocks();
   });
 
-  // FR-002 and FR-012: the monitor card displays the failure, so the page wires
+  // The monitor card displays the failure, so the page wires
   // no failure callback into the hook and nothing is announced.
   it("wires no failure callback into the monitoring hook", () => {
     render(<BulkSubmit />);
@@ -82,7 +82,7 @@ describe("BulkSubmit page", () => {
     expect(mockShowToast).not.toHaveBeenCalled();
   });
 
-  // FR-001, FR-005 and FR-006: the failure is displayed in the card, through the
+  // The failure is displayed in the card, through the
   // shared callout, and is announced as an alert.
   it("displays a monitoring failure in the shared callout without a notification", () => {
     mockStatus = "error";

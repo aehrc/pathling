@@ -52,14 +52,13 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Pins the precision of decimal arithmetic (FR-014, research R13, ADR-0009). Arithmetic uses
- * Spark's decimal operators, and every result is System.Decimal, {@code DECIMAL(38,8)}. Every
- * decimal operand is System.Decimal, and an integer operand of decimal arithmetic is converted to
- * it, so each operator keeps one precision whatever the kind of its operands: {@code +} and {@code
- * -} keep seven fractional digits, {@code *} and {@code /} six, rounded half away from zero, and
- * {@code mod} eight. The division of two integers converts only the numerator, and keeps eight.
- * This is a documented deviation from FHIRPath, which requires eight digits, until #3050 makes
- * arithmetic exact.
+ * Pins the precision of decimal arithmetic. Arithmetic uses Spark's decimal operators, and every
+ * result is System.Decimal, {@code DECIMAL(38,8)}. Every decimal operand is System.Decimal, and an
+ * integer operand of decimal arithmetic is converted to it, so each operator keeps one precision
+ * whatever the kind of its operands: {@code +} and {@code -} keep seven fractional digits, {@code
+ * *} and {@code /} six, rounded half away from zero, and {@code mod} eight. The division of two
+ * integers converts only the numerator, and keeps eight. This is an accepted deviation (#3136) from
+ * FHIRPath, which requires eight digits, until #3050 makes arithmetic exact.
  *
  * <p>The operands have a nonzero seventh and eighth fractional digit: the stored decimals {@code x
  * = position.latitude = 1.12345678} and {@code y = position.longitude = -1.12345675}, whose eighth
@@ -113,7 +112,7 @@ class DecimalArithmeticPrecisionTest {
         arguments("position.latitude + 0", "1.12345680"),
         // An eighth digit that is a tie rounds away from zero.
         arguments("position.longitude + 2", "0.87654330"),
-        // A literal's eighth digit is lost too (ADR-0009, decision D1).
+        // A literal's eighth digit is lost too (#3136).
         arguments("0.00000001 + 0", "0E-8"),
         // Subtraction keeps seven fractional digits.
         arguments("position.latitude - position.longitude", "2.24691350"),
@@ -160,7 +159,7 @@ class DecimalArithmeticPrecisionTest {
         arguments("position.longitude mod 2", "-1.12345675"));
   }
 
-  /** Each operator gives System.Decimal, at the precision R13 documents for it. */
+  /** Each operator gives System.Decimal, at the precision documented for it above. */
   @ParameterizedTest(name = "{0}")
   @MethodSource("arithmetic")
   void arithmeticKeepsTheDocumentedPrecision(

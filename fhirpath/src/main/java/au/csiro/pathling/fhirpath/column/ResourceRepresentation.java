@@ -198,9 +198,9 @@ public final class ResourceRepresentation extends ColumnRepresentation {
    * type where the input does not have the column.
    *
    * <p>Unlike nested schema traversal where we use {@code col("ResourceType").getField(fieldName)},
-   * this method creates a direct reference to the table column. The reference is tolerant (decision
-   * 75). When the existence column has been modified (e.g., via filtering with {@code where()}),
-   * the field access is conditional on the existence column being non-null.
+   * this method creates a direct reference to the table column. The reference is tolerant. When the
+   * existence column has been modified (e.g., via filtering with {@code where()}), the field access
+   * is conditional on the existence column being non-null.
    *
    * <p>removeNulls() filters out NULL values from arrays to match the behavior of {@link
    * DefaultRepresentation#traverse(String)}, but the result is not flattened.
@@ -254,8 +254,7 @@ public final class ResourceRepresentation extends ColumnRepresentation {
                 fhirType,
                 repeating,
                 withMetadata));
-    // A position of a repeating field that holds nothing is paired as a null, which is no item
-    // (FR-013).
+    // A position of a repeating field that holds nothing is paired as a null, which is no item.
     return repeating ? stored.removeNulls() : stored;
   }
 
@@ -283,8 +282,8 @@ public final class ResourceRepresentation extends ColumnRepresentation {
   }
 
   /**
-   * Traverses to the extensions of the resource itself (decision 75). The resource's {@code
-   * extension} column is reached through the tolerant table-column reference.
+   * Traverses to the extensions of the resource itself. The resource's {@code extension} column is
+   * reached through the tolerant table-column reference.
    *
    * @return a {@link DefaultRepresentation} holding the extensions of the resource
    */

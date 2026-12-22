@@ -104,7 +104,7 @@ describe("AuthContext", () => {
     sessionStorage.clear();
   });
 
-  // FR-008, FR-010: an expiry while a session is held raises the prompt and
+  // An expiry while a session is held raises the prompt and
   // drops the session so the access check falls back to the login prompt.
   it("raises the expiry prompt and clears the session when authenticated", async () => {
     const user = userEvent.setup();
@@ -123,7 +123,7 @@ describe("AuthContext", () => {
     expect(sessionStorage.getItem("SMART_KEY")).toBeNull();
   });
 
-  // FR-011: there is no session to expire, so no prompt is raised. The stale
+  // There is no session to expire, so no prompt is raised. The stale
   // key is still cleared.
   it("raises no prompt when no session is held", () => {
     sessionStorage.setItem("SMART_KEY", "stale-key");
@@ -137,7 +137,7 @@ describe("AuthContext", () => {
     expect(sessionStorage.getItem("SMART_KEY")).toBeNull();
   });
 
-  // FR-008: this is the defect in #2676. Every expiry is reported, not only
+  // This is the defect in #2676. Every expiry is reported, not only
   // the first one in the life of the page.
   it("raises the prompt again after re-authenticating", async () => {
     const user = userEvent.setup();
@@ -160,7 +160,7 @@ describe("AuthContext", () => {
     expect(screen.getByTestId("expired")).toHaveTextContent("true");
   });
 
-  // FR-009: concurrent failures collapse into a single prompt, so one dismiss
+  // Concurrent failures collapse into a single prompt, so one dismiss
   // is enough to clear it.
   it("produces a single expiry from concurrent failures", async () => {
     const user = userEvent.setup();

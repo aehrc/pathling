@@ -26,27 +26,27 @@ import org.apache.spark.sql.types.StructType;
 
 /**
  * Checks the schema a resource type is read with against the schema the definitions derive, from
- * the two schemas alone, so that no Spark job is run (FR-003). A schema that does not comply fails
- * with a {@link NonConformantSchemaException} naming the resource type, the path, what was expected
- * and what was found.
+ * the two schemas alone, so that no Spark job is run. A schema that does not comply fails with a
+ * {@link NonConformantSchemaException} naming the resource type, the path, what was expected and
+ * what was found.
  *
- * <p>There are three rules, one for each kind of schema (data-model.md):
+ * <p>There are three rules, one for each kind of schema:
  *
  * <ul>
  *   <li>the layout rule, for stored and defined schemas: each primitive exactly at the type the
- *       layout stores it at, each element with the layout's cardinality and structure (FR-007);
+ *       layout stores it at, each element with the layout's cardinality and structure;
  *   <li>the inferred-JSON rule: each primitive at a type Spark's JSON inference gives correctly
- *       encoded FHIR, each element with the definitions' cardinality and structure (FR-004);
- *   <li>the inferred-XML rule: structure only, every value being text (FR-005).
+ *       encoded FHIR, each element with the definitions' cardinality and structure;
+ *   <li>the inferred-XML rule: structure only, every value being text.
  * </ul>
  *
- * <p>A field the definitions do not describe fails the layout rule (FR-006), apart from a field
- * whose name starts with {@code __}. An inferred rule drops it instead, and one warning is logged
- * for the read, naming every path dropped (FR-006, FR-018, R40). FHIR names are case-sensitive, so
- * a name that matches a defined one only when case is ignored is such a field. An inferred schema
- * drops {@code contained} and an inline resource beneath an element declared as the abstract {@code
- * Resource}, which are exceptions the layout does not store (FR-002), and an XML schema drops
- * namespace declarations and other prefixed attributes, all without a warning.
+ * <p>A field the definitions do not describe fails the layout rule, apart from a field whose name
+ * starts with {@code __}. An inferred rule drops it instead, and one warning is logged for the
+ * read, naming every path dropped. FHIR names are case-sensitive, so a name that matches a defined
+ * one only when case is ignored is such a field. An inferred schema drops {@code contained} and an
+ * inline resource beneath an element declared as the abstract {@code Resource}, which are
+ * exceptions the layout does not store, and an XML schema drops namespace declarations and other
+ * prefixed attributes, all without a warning.
  *
  * <p>Any schema may hold any subset of the fields it may hold. Nullability and field metadata are
  * not checked. The rules share one walk over the definitions with {@link SchemaCanonicalisation},
@@ -58,7 +58,7 @@ public final class SchemaCheck {
   private SchemaCheck() {}
 
   /**
-   * Checks a stored or a defined schema by the layout rule (FR-007).
+   * Checks a stored or a defined schema by the layout rule.
    *
    * <p>A structure that names a field more than once fails wherever it is found, inside an
    * annotation whose kind stores a structure too, even when {@code checkAnnotations} is false. Two
@@ -68,7 +68,7 @@ public final class SchemaCheck {
    *
    * <p>A stored schema without a layout column also accepts a known annotation at a type an earlier
    * build stored it at, such as a numeric annotation at {@code DECIMAL(38,6)}, which pre-release
-   * builds wrote; a stored schema with a layout column does not (DEV-11).
+   * builds wrote; a stored schema with a layout column does not (#3133).
    *
    * @param resource the definition of the resource type the schema describes
    * @param schema the schema
@@ -86,8 +86,8 @@ public final class SchemaCheck {
   }
 
   /**
-   * Checks a schema Spark inferred from FHIR JSON by the inferred-JSON rule (FR-004), warning once
-   * of the fields it drops because the definitions do not describe them.
+   * Checks a schema Spark inferred from FHIR JSON by the inferred-JSON rule, warning once of the
+   * fields it drops because the definitions do not describe them.
    *
    * @param resource the definition of the resource type the schema describes
    * @param inferred the inferred schema
@@ -107,10 +107,9 @@ public final class SchemaCheck {
   /**
    * Checks a schema Spark's XML reader inferred from FHIR XML by the inferred-XML rule, for
    * structure only: a singular element that occurs more than once fails, as does text where the
-   * definitions give a complex type, while a repeating element that occurs once passes (FR-005,
-   * R33). An element or an attribute the definitions do not describe, a name that matches a defined
-   * one only when case is ignored included, is dropped, with one warning naming every path dropped
-   * (R40).
+   * definitions give a complex type, while a repeating element that occurs once passes. An element
+   * or an attribute the definitions do not describe, a name that matches a defined one only when
+   * case is ignored included, is dropped, with one warning naming every path dropped.
    *
    * @param resource the definition of the resource type the schema describes
    * @param inferred the inferred schema, in the shape of Spark's XML reader
@@ -123,8 +122,7 @@ public final class SchemaCheck {
 
   /**
    * Logs one warning naming the paths of the fields dropped from an inferred schema because the
-   * definitions do not describe them, which is the single exception to FR-018, so that the loss is
-   * visible (R40).
+   * definitions do not describe them, so that the loss is visible.
    */
   private static void warnOfDropped(
       @Nonnull final ResourceDefinition resource, @Nonnull final List<String> dropped) {

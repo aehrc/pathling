@@ -37,8 +37,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests that ingest writes each annotation as one flat field at every level an element can be
- * stored at (FR-004, FR-005, decisions 145 and 149): a quantity at the root, under a repeating
- * parent and inside an extension, and a repeating date under a repeating parent.
+ * stored at: a quantity at the root, under a repeating parent and inside an extension, and a
+ * repeating date under a repeating parent.
  *
  * <p>Each level is annotated over a fresh schema, which carries no annotations, and over data that
  * already carries them, which the step keeps as they are rather than computing them again.

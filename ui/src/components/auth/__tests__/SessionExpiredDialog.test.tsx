@@ -133,7 +133,7 @@ describe("SessionExpiredDialog", () => {
   });
 
   describe("Dismiss action", () => {
-    // FR-006: dismissing closes the dialog and initiates nothing.
+    // Dismissing closes the dialog and initiates nothing.
     it("closes the dialog without initiating authorisation", async () => {
       const user = userEvent.setup();
       mockSessionExpired = true;
@@ -160,7 +160,7 @@ describe("SessionExpiredDialog", () => {
       expect(mockInitiateAuth).toHaveBeenCalledWith("https://fhir.example.org/fhir");
     });
 
-    // FR-005: the dialog must not close itself when the attempt starts.
+    // The dialog must not close itself when the attempt starts.
     it("leaves the dialog open when Log in is clicked", async () => {
       const user = userEvent.setup();
       mockSessionExpired = true;
@@ -177,7 +177,7 @@ describe("SessionExpiredDialog", () => {
       attempt.resolve();
     });
 
-    // FR-001, FR-002: both controls are locked out while the attempt runs.
+    // Both controls are locked out while the attempt runs.
     it("disables both buttons and shows a pending indication while the attempt is under way", async () => {
       const user = userEvent.setup();
       mockSessionExpired = true;
@@ -199,7 +199,7 @@ describe("SessionExpiredDialog", () => {
       attempt.resolve();
     });
 
-    // FR-003, FR-005: the failure is reported inside the dialog, which stays open.
+    // The failure is reported inside the dialog, which stays open.
     it("shows the failure inside the dialog and keeps it open", async () => {
       const user = userEvent.setup();
       mockSessionExpired = true;
@@ -215,7 +215,7 @@ describe("SessionExpiredDialog", () => {
       expect(mockSetSessionExpired).not.toHaveBeenCalled();
     });
 
-    // FR-003: a rejection that is not an Error still produces a message.
+    // A rejection that is not an Error still produces a message.
     it("shows a fallback message when the failure is not an Error", async () => {
       const user = userEvent.setup();
       mockSessionExpired = true;
@@ -229,7 +229,7 @@ describe("SessionExpiredDialog", () => {
       expect(alert).toHaveTextContent("Authentication failed");
     });
 
-    // FR-004: both controls become usable again so the attempt can be retried.
+    // Both controls become usable again so the attempt can be retried.
     it("re-enables both buttons after a failed attempt", async () => {
       const user = userEvent.setup();
       mockSessionExpired = true;

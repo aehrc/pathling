@@ -42,8 +42,7 @@ import org.apache.spark.sql.types.StructType;
 import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
 
 /**
- * Shapes resources stored in this layout into the structure Spark's XML writer writes as FHIR XML
- * (ticket 32).
+ * Shapes resources stored in this layout into the structure Spark's XML writer writes as FHIR XML.
  *
  * <p>A primitive's value is written as its {@code value} attribute, and the id of an element and
  * the url of an extension as attributes too, by naming each with the underscore that marks an
@@ -56,13 +55,13 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
  * of the layout are not written, as they are not written to JSON.
  *
  * <p>What is written matches the previous writer, which converted the JSON writer's output with the
- * FHIR parser (decision 84), but for a decimal, which is written as the text it is stored as, so
- * that XML keeps its lexical form from end to end (owner, 2026-10-22). A position of a repeating
- * element holding neither a value nor metadata is left out, because XML has no way to write it and
- * none is needed: XML pairs a value with its metadata by element, not by a parallel array.
- * base64Binary is encoded without line breaks, and a structure that holds nothing is left out,
- * which the writer leaves to {@link XmlDocuments#finish}. A narrative is written as the text of its
- * {@code div}, which {@link XmlDocuments#finish} replaces with the markup the text holds.
+ * FHIR parser, but for a decimal, which is written as the text it is stored as, so that XML keeps
+ * its lexical form from end to end. A position of a repeating element holding neither a value nor
+ * metadata is left out, because XML has no way to write it and none is needed: XML pairs a value
+ * with its metadata by element, not by a parallel array. base64Binary is encoded without line
+ * breaks, and a structure that holds nothing is left out, which the writer leaves to {@link
+ * XmlDocuments#finish}. A narrative is written as the text of its {@code div}, which {@link
+ * XmlDocuments#finish} replaces with the markup the text holds.
  */
 final class XmlEgressShape {
 
@@ -103,12 +102,12 @@ final class XmlEgressShape {
       final Column column = source.apply(name);
       final Optional<FHIRDefinedType> primitive = entry.primitiveType();
       if (XmlIngestShape.isAttribute(nodeType, isResource, name)) {
-        // FHIR XML forbids an empty attribute value (ADR-0011).
+        // FHIR XML forbids an empty attribute value (https://hl7.org/fhir/R4/xml.html).
         columns.add(
             nonEmpty(column.cast(DataTypes.StringType)).alias(XmlIngestShape.ATTRIBUTE + name));
       } else if (primitive.filter(FHIRDefinedType.XHTML::equals).isPresent()) {
         // The narrative is written as the text of its div, which XmlDocuments.finish replaces with
-        // the markup it holds. An empty one is left out, as it is from JSON (ADR-0011).
+        // the markup it holds. An empty one is left out, as it is from JSON.
         columns.add(nonEmpty(column).alias(name));
       } else if (primitive.isPresent()) {
         columns.add(
@@ -247,8 +246,9 @@ final class XmlEgressShape {
 
   /**
    * Returns a stored value of a primitive, or null where it is an empty string, or a base64Binary
-   * value of no bytes, which is written as one, since FHIR XML forbids an empty attribute value
-   * (ADR-0011).
+   * value of no bytes, which is written as one, since FHIR XML forbids an empty attribute value.
+   *
+   * @see <a href="https://hl7.org/fhir/R4/xml.html">XML Representation of Resources</a>
    */
   @Nonnull
   private static Column present(@Nonnull final FHIRDefinedType type, @Nonnull final Column value) {

@@ -111,7 +111,7 @@ class SnapshotDeltaSourceTest {
 
   // A snapshot's empty-dataset fallback for a type with no table at the pinned instant has to
   // survive derivation too, or an $sql-export narrowed by patient would fail on a view that
-  // references such a type instead of yielding no rows for it (FR-005).
+  // references such a type instead of yielding no rows for it.
   @Test
   void derivedSourceKeepsTheEmptyDatasetFallback(@TempDir final Path tempDir) {
     final String databasePath = tempDir.toAbsolutePath().toString();

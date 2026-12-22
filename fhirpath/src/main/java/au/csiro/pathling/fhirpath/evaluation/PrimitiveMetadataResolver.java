@@ -23,8 +23,8 @@ import jakarta.annotation.Nonnull;
 import java.util.Optional;
 
 /**
- * A resource resolver whose resources are read with their primitives' ids and extensions (decision
- * 141, D14): it resolves what another resolver does, under definitions that read them (see {@link
+ * A resource resolver whose resources are read with their primitives' ids and extensions: it
+ * resolves what another resolver does, under definitions that read them (see {@link
  * PrimitiveMetadata}).
  */
 final class PrimitiveMetadataResolver implements ResourceResolver {

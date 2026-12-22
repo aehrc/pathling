@@ -31,7 +31,7 @@ import org.apache.spark.sql.types.ArrayType
 
 /**
  * The elements of an array without duplicates, compared by a key that leaves out the annotation
- * fields the engine does not recognise, keeping the first element of each key (decision 151).
+ * fields the engine does not recognise, keeping the first element of each key.
  *
  * The key of each element is computed once: each element is paired with it, and one pass over the
  * pairs keeps an element only where its key has not been seen. A single null element is kept, as

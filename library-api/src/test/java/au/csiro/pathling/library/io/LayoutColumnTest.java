@@ -69,7 +69,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Tests the layout column, {@code __pof_v1}, through the public library API: that ingest adds it,
  * that egress leaves it out, that a document cannot supply it, and that it decides whether a stored
- * annotation at the type pre-release builds wrote is accepted (ADR-0006, FR-065, DEV-11).
+ * annotation at the type pre-release builds wrote is accepted (#2922, #3133).
  *
  * @author Piotr Szul
  */
@@ -272,8 +272,7 @@ class LayoutColumnTest {
 
   /**
    * A dataset of a type the schema set names is classified before it is projected, so one in
-   * another layout is refused rather than labelled by the projection as the supported layout
-   * (FR-037).
+   * another layout is refused rather than labelled by the projection as the supported layout.
    */
   @ParameterizedTest(name = "{1}")
   @MethodSource("datasetsInAnotherLayout")
@@ -327,7 +326,7 @@ class LayoutColumnTest {
    * A numeric annotation at the type pre-release builds stored it at is accepted in a schema
    * without a layout column, which only a dataset can give, since a source refuses a table without
    * one before its schema is checked, and refused by the stored schema check in a schema with one
-   * (DEV-11).
+   * (#3133).
    */
   @Test
   void legacyAnnotationTypeIsAcceptedOnlyWithoutALayoutColumn() {

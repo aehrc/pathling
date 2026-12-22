@@ -32,7 +32,7 @@ import scala.jdk.CollectionConverters._
 
 /**
  * Tests for the comparison key that leaves out another producer's annotation fields,
- * [[StripAnnotations]], and the deduplication by it, [[DistinctOnKey]] (decision 151).
+ * [[StripAnnotations]], and the deduplication by it, [[DistinctOnKey]].
  */
 class DistinctOnKeyTest extends SparkSessionSupport {
 

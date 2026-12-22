@@ -24,7 +24,7 @@ import java.util.function.Function;
 
 /**
  * A computation memoised in a least-recently-used cache held per thread, so that several
- * annotations computed from one value share one computation of it (decision 145, design §4.6).
+ * annotations computed from one value share one computation of it.
  *
  * <p>A Spark task evaluates its rows one at a time on one thread, so a cache per thread needs no
  * locking. The cache holds more than the last input, because a plan can read the annotations in

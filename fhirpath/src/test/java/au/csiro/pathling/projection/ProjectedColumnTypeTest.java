@@ -68,12 +68,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Tests the type of a view's output column over an element absent from the input schema (FR-028 to
- * FR-030), written ahead of T110 to T112.
+ * Tests the type of a view's output column over an element absent from the input schema.
  *
- * <p>Each view is run over the full schema, as the control that passed before T110, and over a
- * schema from which the named elements are removed, which passes since T110. The removed elements
- * are never populated in the source, so the pruned run must also return the control's rows.
+ * <p>Each view is run over the full schema, as the control, and over a schema from which the named
+ * elements are removed. The removed elements are never populated in the source, so the pruned run
+ * must also return the control's rows.
  *
  * <p>The resources are read in the Parquet on FHIR layout, under a schema fitted to them together
  * with filler resources that populate every element a case removes, and the fillers are left out of
@@ -127,7 +126,7 @@ class ProjectedColumnTypeTest {
             "Questionnaire", write("Questionnaire", questionnaire));
   }
 
-  // T106: a view column declaring a FHIR type has that type over an absent element (FR-028).
+  // A view column declaring a FHIR type has that type over an absent element.
 
   @Nonnull
   Stream<Arguments> declaredTypes() {
@@ -194,8 +193,8 @@ class ProjectedColumnTypeTest {
 
   @Test
   void declaredDecimalTypeStaysTextOnOutput() {
-    // A decimal is output as its literal text (decision 76), so a declared decimal column is a
-    // string on either schema, and getSqlType() reports the same type.
+    // A decimal is output as its literal text, so a declared decimal column is a string on either
+    // schema, and getSqlType() reports the same type.
     final String selection =
         """
         {
@@ -229,8 +228,8 @@ class ProjectedColumnTypeTest {
         .isEqualTo("Hello".getBytes(StandardCharsets.UTF_8));
   }
 
-  // T107: a column declaring no type over an absent primitive carries the definitions' type
-  // (FR-030), and a column with no type information fails with a helpful message (FR-029).
+  // A column declaring no type over an absent primitive carries the definitions' type, and a column
+  // with no type information fails with a helpful message.
 
   @Nonnull
   Stream<Arguments> definitionTypes() {

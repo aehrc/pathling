@@ -106,11 +106,11 @@ public class ColumnFunctions {
   /**
    * Creates the tolerant traversal expression: a reference to a field of a structure, or of every
    * element of an array of structures, that resolves to a null of the fallback type where the
-   * resolved input does not carry the field (FR-054).
+   * resolved input does not carry the field.
    *
    * @param child the structure, or array of structures, to take the field from
    * @param fieldName the name of the field
-   * @param fallback the type of the null returned when the field is absent, per FR-055
+   * @param fallback the type of the null returned when the field is absent
    * @return a Column that tolerates the absence of the field
    */
   @Nonnull
@@ -125,7 +125,7 @@ public class ColumnFunctions {
   /**
    * Creates a reference to a field of a structure, or of every element of an array of structures,
    * that resolves to a fallback value where the resolved input does not carry the field. Presence
-   * is decided once for the schema, never per row (FR-023).
+   * is decided once for the schema, never per row.
    *
    * @param child the structure, or array of structures, to take the field from
    * @param fieldName the name of the field
@@ -145,7 +145,7 @@ public class ColumnFunctions {
   /**
    * Creates the accessor of an annotation of an engine element: the annotation field where the
    * element's resolved type carries it, read so that Parquet can push a filter on it down, and the
-   * fallback, the annotation computed from the element's value, where it does not (design §4.3).
+   * fallback, the annotation computed from the element's value, where it does not.
    *
    * @param element the element
    * @param fieldName the name of the annotation field
@@ -166,7 +166,7 @@ public class ColumnFunctions {
   /**
    * Creates an array that is null exactly where an array is, and has as many elements, built so
    * that Spark's schema pruning can narrow a test of presence or a count over it to the fields it
-   * reads (decision 143, L2).
+   * reads.
    *
    * @param array the array
    * @return the array that stands for it in a test of presence or a count
@@ -179,9 +179,8 @@ public class ColumnFunctions {
 
   /**
    * Creates a flat structure of some content and those of the named fields of a source that the
-   * source's resolved type carries, leaving out the fields it lacks (decisions 142 and 152). In its
-   * repeating form, the source is an array of structures and the content is arrays, paired by
-   * position.
+   * source's resolved type carries, leaving out the fields it lacks. In its repeating form, the
+   * source is an array of structures and the content is arrays, paired by position.
    *
    * @param source the structure, or array of structures, to take the named fields from
    * @param fieldNames the names of the fields to take, where present
@@ -209,8 +208,8 @@ public class ColumnFunctions {
 
   /**
    * Creates the deduplication of an array by a key that leaves out the annotation fields that are
-   * not recognised, keeping the first element of each key (decision 151). Where the element type
-   * carries none, it is Spark's {@code array_distinct}.
+   * not recognised, keeping the first element of each key. Where the element type carries none, it
+   * is Spark's {@code array_distinct}.
    *
    * @param array the array to deduplicate
    * @param recognised the names of the annotation fields the engine recognises
@@ -231,8 +230,8 @@ public class ColumnFunctions {
 
   /**
    * Resolves a text field of a structure, or of every structure in an array, to a null string where
-   * the structure does not carry the field, rather than failing (FR-054). The field is read as the
-   * text it is stored as.
+   * the structure does not carry the field, rather than failing. The field is read as the text it
+   * is stored as.
    *
    * @param child the structure, or array of structures
    * @param fieldName the name of the field
@@ -246,7 +245,7 @@ public class ColumnFunctions {
 
   /**
    * Creates a reference to a table-level column that resolves to a null of the fallback type where
-   * the input does not have the column, rather than failing (decision 75).
+   * the input does not have the column, rather than failing.
    *
    * @param columnName the name of the table-level column
    * @param fallback the type of the null returned when the column is absent
@@ -285,8 +284,8 @@ public class ColumnFunctions {
 
   /**
    * Creates the reconciliation expression, which projects one of several operands of the same FHIR
-   * type by name into the recursive field-wise merge of all of their types (FR-056). Every operand
-   * given the same list and canonical structure is projected into the same type.
+   * type by name into the recursive field-wise merge of all of their types. Every operand given the
+   * same list and canonical structure is projected into the same type.
    *
    * @param operands the full, ordered list of operands being reconciled
    * @param index the position in the list of the operand to project
@@ -307,7 +306,7 @@ public class ColumnFunctions {
 
   /**
    * Combines several operands of the same FHIR type, each projected by name into the recursive
-   * field-wise merge of all of their types (FR-056). Unlike {@link #mergeCast(List, int,
+   * field-wise merge of all of their types. Unlike {@link #mergeCast(List, int,
    * CanonicalStructure)}, each operand is held once in the combination, and an operand whose type
    * is already the merged type is left as it is.
    *

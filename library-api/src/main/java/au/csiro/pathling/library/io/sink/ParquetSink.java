@@ -95,10 +95,10 @@ final class ParquetSink implements DataSink {
    *
    * <p>Every resource type is read and its data classified, and the files each type already has in
    * the directory are found, before anything is written, so that a refusal of any kind leaves the
-   * directory as it was rather than some types written and some not (FR-037a, FR-067). The save
-   * mode applies to those files: an append adds beside them, after classifying them; an overwrite
-   * replaces them; an error-if-exists write is refused where there are any; and an ignored write
-   * skips the type where there are any.
+   * directory as it was rather than some types written and some not. The save mode applies to those
+   * files: an append adds beside them, after classifying them; an overwrite replaces them; an
+   * error-if-exists write is refused where there are any; and an ignored write skips the type where
+   * there are any.
    *
    * @param source the data to write
    * @return the files written
@@ -113,7 +113,7 @@ final class ParquetSink implements DataSink {
     final Map<String, Dataset<Row>> datasets = new LinkedHashMap<>();
     source.getResourceTypes().forEach(type -> datasets.put(type, source.read(type)));
     // Data without a supported layout column is refused in every save mode, so that every table
-    // this sink writes identifies its layout (FR-067).
+    // this sink writes identifies its layout.
     datasets.forEach((type, dataset) -> LayoutDetector.checkBatch(type, dataset.schema()));
     final Map<String, List<Path>> existing = new LinkedHashMap<>();
     datasets

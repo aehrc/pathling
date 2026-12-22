@@ -53,10 +53,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * Unit tests for {@link SqlExportRequestParser}, covering the kick-off validation rows of
- * contracts/sql-export.md: the three subject naming forms and their exclusivity, per-subject
- * parameter binding, output-name derivation and uniqueness, the request-level rejections, and the
- * rule that every problem in one body is reported in one outcome.
+ * Unit tests for {@link SqlExportRequestParser}, covering the kick-off validation rows of {@code
+ * site/server-docs/operations/sql-export.md}: the three subject naming forms and their exclusivity,
+ * per-subject parameter binding, output-name derivation and uniqueness, the request-level
+ * rejections, and the rule that every problem in one body is reported in one outcome.
  *
  * <p>Subject resolution, view validation and the SQL pipeline are mocked, so these tests exercise
  * the parser's own contract enforcement rather than resolution or query planning.

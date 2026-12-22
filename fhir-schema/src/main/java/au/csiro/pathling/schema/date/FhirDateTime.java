@@ -30,9 +30,8 @@ import java.util.regex.Pattern;
  * A FHIR {@code date}, {@code dateTime} or {@code instant} parsed with FHIR's date grammar, at the
  * precision it states, and the range of instants that precision implies.
  *
- * <p>This is the one grammar of decision 133's principle 7, shared by the engine and by ingest
- * (decision 135). A time without a timezone is accepted (decision 133's addendum of 2026-10-21),
- * and is taken as UTC.
+ * <p>This is the one grammar of these types, shared by the engine and by ingest. A time without a
+ * timezone is accepted, and is taken as UTC.
  */
 public final class FhirDateTime {
 

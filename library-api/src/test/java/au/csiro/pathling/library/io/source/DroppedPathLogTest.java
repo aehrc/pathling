@@ -50,9 +50,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 
 /**
- * Tests the debug log of the stored paths a schema set drops (T067, FR-006a). The stored Patients
- * carry {@code active} and {@code name.given}, which the defined schema lacks. Paths are logged
- * delimited by backticks.
+ * Tests the debug log of the stored paths a schema set drops. The stored Patients carry {@code
+ * active} and {@code name.given}, which the defined schema lacks. Paths are logged delimited by
+ * backticks.
  */
 class DroppedPathLogTest {
 
@@ -108,7 +108,7 @@ class DroppedPathLogTest {
   /**
    * A source whose stored schema is known without reading rows logs each path the defined schema
    * drops, other than annotations, by the time {@code read} returns and with no Spark job beyond
-   * those the same read runs without a schema set (FR-006a).
+   * those the same read runs without a schema set.
    */
   @ParameterizedTest
   @ValueSource(strings = {"parquet", "delta", "tables", "datasets"})
@@ -131,10 +131,7 @@ class DroppedPathLogTest {
         mentions(messages, AnnotationNames.PREFIX), () -> "should log no annotation: " + messages);
   }
 
-  /**
-   * A text source logs nothing about dropped content, since finding it would need per-row work
-   * (FR-006a).
-   */
+  /** A text source logs nothing about dropped content, since finding it would need per-row work. */
   @ParameterizedTest
   @ValueSource(strings = {"ndjson", "bundlesJson", "bundlesXml"})
   void aTextReadLogsNoDroppedPath(@Nonnull final String kind) {

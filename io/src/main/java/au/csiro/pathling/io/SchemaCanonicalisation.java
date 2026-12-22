@@ -23,16 +23,16 @@ import org.apache.spark.sql.types.StructType;
 
 /**
  * Puts a schema in this layout into canonical field order at every depth, the order an inferred
- * load gives (FR-027). It works on the schema alone, so no data is read and no job is run.
+ * load gives. It works on the schema alone, so no data is read and no job is run.
  *
  * <p>The order is the order of {@link DefinitionCanonicalStructure}: the resource type first, the
  * types of a choice in place, each metadata group after its primitive, and each annotation in the
  * place the annotation step puts it. A field keeps its nullability and its metadata, and an array
- * keeps whether it holds nulls. A field the definitions do not describe is dropped (#2881's
- * FR-027). A field whose type or cardinality contradicts the definitions is refused, as the layout
- * rule of {@link SchemaCheck} refuses it and with the same message, through the walk the two share,
- * and so is a structure that names a field more than once. Annotations are kept in their places,
- * whatever their types.
+ * keeps whether it holds nulls. A field the definitions do not describe is dropped (#2881). A field
+ * whose type or cardinality contradicts the definitions is refused, as the layout rule of {@link
+ * SchemaCheck} refuses it and with the same message, through the walk the two share, and so is a
+ * structure that names a field more than once. Annotations are kept in their places, whatever their
+ * types.
  */
 final class SchemaCanonicalisation {
 

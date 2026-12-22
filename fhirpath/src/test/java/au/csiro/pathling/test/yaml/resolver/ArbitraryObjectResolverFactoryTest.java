@@ -43,16 +43,16 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Tests the load of a YAML case whose subject is not a FHIR resource (path 2 of R11, FR-021b): the
- * subject is read through the defined read of {@code FhirReader}, with the schema derived from the
- * subject's definition alone, rather than a schema fitted to the subject by hand.
+ * Tests the load of a YAML case whose subject is not a FHIR resource: the subject is read through
+ * the defined read of {@code FhirReader}, with the schema derived from the subject's definition
+ * alone, rather than a schema fitted to the subject by hand.
  *
  * @author Piotr Szul
  */
 @SpringBootUnitTest
 class ArbitraryObjectResolverFactoryTest {
 
-  /** The configuration path 1 reads with, which stores the metadata of primitives (R23). */
+  /** The configuration path 1 reads with, which stores the metadata of primitives. */
   private static final SchemaConfiguration PATH_1_CONFIGURATION =
       SchemaConfiguration.builder().storePrimitiveMetadata(true).build();
 

@@ -43,8 +43,8 @@ import org.apache.spark.sql.types.StructType;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the derivation of the observed shape and the layout schema from a schema defined up front
- * (T007, FR-007, FR-008, SC-009), and its canonicalisation (T057, FR-027).
+ * Tests the derivation of the observed shape and the layout schema from a schema defined up front,
+ * and its canonicalisation.
  */
 class DefinedSchemaLogicTest {
 
@@ -76,7 +76,7 @@ class DefinedSchemaLogicTest {
 
   /**
    * Returns the catalog string of a type with every integer written as {@code int}, because the
-   * ingest walk takes a FHIR integer from either Spark integer type (research R2).
+   * ingest walk takes a FHIR integer from either Spark integer type.
    */
   @Nonnull
   private static String withIntegers(@Nonnull final StructType type) {
@@ -90,7 +90,7 @@ class DefinedSchemaLogicTest {
 
   @Test
   void mapsEachPrimitiveKindToItsIngestType() {
-    // A base64Binary is read as its text, and a decimal as a string (research R2, R3).
+    // A base64Binary is read as its text, and a decimal as a string.
     final StructType expected =
         StructType.fromDDL(
             "resourceType STRING, id STRING, active BOOLEAN, gender STRING, birthDate STRING,"
@@ -164,7 +164,7 @@ class DefinedSchemaLogicTest {
   @Test
   void layoutSchemaKeepsGivenFieldOrder() {
     // Out of canonical order at the top level, inside a struct, inside an array of structs, and
-    // inside a primitive metadata group and the extensions it holds (SC-009).
+    // inside a primitive metadata group and the extensions it holds.
     final StructType schema =
         StructType.fromDDL(
             "birthDate STRING, id STRING,"
@@ -271,7 +271,7 @@ class DefinedSchemaLogicTest {
 
   /**
    * Returns the schema an inferred load of FHIR JSON gives, with primitive metadata stored and the
-   * annotations of the default configuration, which is canonical by construction (SC-009).
+   * annotations of the default configuration, which is canonical by construction.
    */
   @Nonnull
   private static StructType inferred(
@@ -504,9 +504,9 @@ class DefinedSchemaLogicTest {
 
   /**
    * A defined schema that does not comply with the layout is refused by the observed shape and the
-   * layout schema, which every defined read reaches, with no Spark job (#2884's T008, US1 scenario
-   * 9, FR-007). That its annotation fields are not refused is tested by {@link
-   * #skipsAnnotationFields} and {@link #acceptsAnnotationFieldsTheDefinitionsDoNotDescribe}.
+   * layout schema, which every defined read reaches, with no Spark job (#2884). That its annotation
+   * fields are not refused is tested by {@link #skipsAnnotationFields} and {@link
+   * #acceptsAnnotationFieldsTheDefinitionsDoNotDescribe}.
    */
   @Test
   void refusesSchemaThatDoesNotComplyWithTheLayoutWithoutRunningAJob() throws TimeoutException {

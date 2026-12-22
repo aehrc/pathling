@@ -48,8 +48,8 @@ import org.apache.spark.sql.types.StructType;
  *
  * <p>Stored data, which already has a schema, is projected onto the layout schema of the set's
  * schema and then annotated as the configuration says, and the stored paths the projection drops
- * are logged at debug level (FR-006a, FR-007). FHIR text is read with the io defined-schema read,
- * which shapes it once, and is annotated in the same way.
+ * are logged at debug level. FHIR text is read with the io defined-schema read, which shapes it
+ * once, and is annotated in the same way.
  */
 @Slf4j
 final class DefinedSchemaReads {

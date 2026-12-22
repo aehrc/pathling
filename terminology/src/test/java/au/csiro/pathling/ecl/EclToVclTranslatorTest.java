@@ -39,8 +39,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Golden tests for the ECL to VCL translator. Each supported construct must map to the expected VCL
- * model node (per research.md R4), and each recognised-but-unsupported construct must raise an
- * {@link UnsupportedEclConstructError} naming it. Malformed input reports its position.
+ * model node, and each recognised-but-unsupported construct must raise an {@link
+ * UnsupportedEclConstructError} naming it. Malformed input reports its position.
  *
  * @author John Grimes
  */

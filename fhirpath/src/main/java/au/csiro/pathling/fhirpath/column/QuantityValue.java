@@ -199,10 +199,10 @@ public class QuantityValue {
   /**
    * Checks if this quantity can be represented as a FHIRPath System.Quantity.
    *
-   * <p>That requires a value the engine's System.Decimal can hold (decision 153), a code, a system
-   * that is UCUM or the FHIRPath calendar duration system, and no comparator. For example, {@code 3
-   * tab} with no system, or {@code <5 mg}, cannot be represented. Formatting and unit conversion
-   * give null for such a quantity: {@link QuantityEncoding#asText} for a bound, and {@link
+   * <p>That requires a value the engine's System.Decimal can hold, a code, a system that is UCUM or
+   * the FHIRPath calendar duration system, and no comparator. For example, {@code 3 tab} with no
+   * system, or {@code <5 mg}, cannot be represented. Formatting and unit conversion give null for
+   * such a quantity: {@link QuantityEncoding#asText} for a bound, and {@link
    * QuantityEncoding#decode} for the rest.
    *
    * @return Column of BooleanType that is false rather than null when any field is missing
@@ -288,7 +288,7 @@ public class QuantityValue {
 
           // Try UCUM conversion (will return null for non-UCUM/non-calendar quantities). The
           // conversion is computed from the quantity's System.Decimal value, as every computation
-          // is (decision 153).
+          // is.
           final Column ucumConverted =
               callUDF(
                   ConvertQuantityToUnit.FUNCTION_NAME,
@@ -304,8 +304,7 @@ public class QuantityValue {
 
           // Return exact match if available (fast path), otherwise UCUM conversion result (or
           // null). Either way the result is a function result, a System quantity with its content
-          // only (rule A, design §6, question 6). A stored quantity with no System form, such as a
-          // bound, does not convert.
+          // only. A stored quantity with no System form, such as a bound, does not convert.
           return when(
               bound.isSystemQuantity(),
               when(exactMatchWithValidSystem, QuantityEncoding.content(qc))

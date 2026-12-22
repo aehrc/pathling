@@ -117,7 +117,7 @@ class SqlDependencyResolverTest {
   }
 
   // ---------------------------------------------------------------------------
-  // Canonical-URL resolution (US1).
+  // Canonical-URL resolution.
   // ---------------------------------------------------------------------------
 
   @Test
@@ -335,7 +335,7 @@ class SqlDependencyResolverTest {
   }
 
   // ---------------------------------------------------------------------------
-  // Configured external tables (spec 060 US1).
+  // Configured external tables.
   // ---------------------------------------------------------------------------
 
   @Test
@@ -390,7 +390,7 @@ class SqlDependencyResolverTest {
   }
 
   // ---------------------------------------------------------------------------
-  // External tables beneath SQLViews (spec 060 US2).
+  // External tables beneath SQLViews.
   // ---------------------------------------------------------------------------
 
   @Test
@@ -445,7 +445,7 @@ class SqlDependencyResolverTest {
   }
 
   // ---------------------------------------------------------------------------
-  // External table faults (spec 060 US3): version pins, collisions and context precedence.
+  // External table faults: version pins, collisions and context precedence.
   // ---------------------------------------------------------------------------
 
   @Test
@@ -563,7 +563,7 @@ class SqlDependencyResolverTest {
   }
 
   // ---------------------------------------------------------------------------
-  // Error surface (US2): not-found, ambiguity, wrong-typed dependency.
+  // Error surface: not-found, ambiguity, wrong-typed dependency.
   // ---------------------------------------------------------------------------
 
   @Test
@@ -633,7 +633,7 @@ class SqlDependencyResolverTest {
   }
 
   // ---------------------------------------------------------------------------
-  // Value sets through the terminology layer (spec 061 US1).
+  // Value sets through the terminology layer.
   // ---------------------------------------------------------------------------
 
   @Test
@@ -756,7 +756,7 @@ class SqlDependencyResolverTest {
   }
 
   // ---------------------------------------------------------------------------
-  // Concept maps through the terminology layer (spec 062 US1).
+  // Concept maps through the terminology layer.
   // ---------------------------------------------------------------------------
 
   @Test
@@ -907,7 +907,7 @@ class SqlDependencyResolverTest {
   }
 
   // ---------------------------------------------------------------------------
-  // Outcomes of the terminology lookups (spec 062 US5): found, absent and unknown.
+  // Outcomes of the terminology lookups: found, absent and unknown.
   // ---------------------------------------------------------------------------
 
   @Test
@@ -1015,7 +1015,7 @@ class SqlDependencyResolverTest {
   }
 
   // ---------------------------------------------------------------------------
-  // Supplied ValueSets (spec 061 US2).
+  // Supplied ValueSets.
   // ---------------------------------------------------------------------------
 
   @Test
@@ -1102,7 +1102,7 @@ class SqlDependencyResolverTest {
   }
 
   // ---------------------------------------------------------------------------
-  // Supplied ConceptMaps (spec 062 US2).
+  // Supplied ConceptMaps.
   // ---------------------------------------------------------------------------
 
   @Test

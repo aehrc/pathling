@@ -36,25 +36,24 @@ import org.apache.spark.sql.types.StructType;
 
 /**
  * The columns of System dates and dateTimes, the form in which the engine holds every date,
- * dateTime and instant (FR-004, FR-022, FR-023).
+ * dateTime and instant.
  *
  * <p>A date is a flat structure of its text, {@code value}, and those of its range annotations, its
  * lower bound, {@code __start}, and its upper bound, {@code __end}, that are available without
- * computing (decisions 141 and 152). A traversed date carries the stored annotations the schema
- * has, read by name, and nothing more, so a date over unannotated data is {@code struct(value)}. A
- * literal carries both, as constants built as the query is built. Any other date, such as the
- * result of {@code toDate()}, carries none (rule A, design §6, question 6). A FHIR date and a
- * System date therefore have the same fields until a primitive's id and extensions are carried
- * (ticket 17), so a FHIR date converts to a System date as it is.
+ * computing. A traversed date carries the stored annotations the schema has, read by name, and
+ * nothing more, so a date over unannotated data is {@code struct(value)}. A literal carries both,
+ * as constants built as the query is built. Any other date, such as the result of {@code toDate()},
+ * carries none. A FHIR date and a System date therefore have the same fields until a primitive's id
+ * and extensions are carried, so a FHIR date converts to a System date as it is.
  *
  * <p>Nothing is computed as a date is traversed. An operation that needs a bound asks for it
  * through {@link #lowerBound} or {@link #upperBound}, which reads the field where the date carries
- * it and computes it from the text otherwise, decided by Spark as it resolves the plan (design
- * §4.3). The two bounds computed from one text share one memoised parse of it (decision 145).
+ * it and computes it from the text otherwise, decided by Spark as it resolves the plan. The two
+ * bounds computed from one text share one memoised parse of it.
  *
  * <p>A text outside FHIR's date grammar, or one that names a date or time that does not exist, is
  * an invalid value. It is still an element, but it has no bounds, so it has no System value: {@link
- * #valid} gives null for it, and every comparison over it is empty (FR-012, FR-015).
+ * #valid} gives null for it, and every comparison over it is empty.
  */
 public final class SystemDateTime {
 
@@ -93,7 +92,7 @@ public final class SystemDateTime {
   /**
    * Returns the System date of a text that may not be a date, as a conversion to a date gives it:
    * null where the text does not follow FHIR's date grammar, or names a date or time that does not
-   * exist. It carries no annotations, as no function result does (rule A).
+   * exist. It carries no annotations, as no function result does.
    *
    * @param text the text
    * @return the System date, null where the text is not a date
@@ -106,7 +105,7 @@ public final class SystemDateTime {
 
   /**
    * Returns a date where it has a System value, and null where it is an invalid value: where its
-   * lower bound, the stored annotation or the bound computed from its text, is null (FR-015).
+   * lower bound, the stored annotation or the bound computed from its text, is null.
    *
    * @param date the date
    * @return the date, null where it is invalid
@@ -120,8 +119,8 @@ public final class SystemDateTime {
 
   /**
    * Returns the System date of a date held with its id and extensions: its text and the range
-   * annotations it carries, without its {@code id} and {@code extension} (decision 142, D8). A date
-   * without a text has no System value. Nothing is computed.
+   * annotations it carries, without its {@code id} and {@code extension}. A date without a text has
+   * no System value. Nothing is computed.
    *
    * @param date the date, held with its id and extensions
    * @return the System date, null where the date or its text is

@@ -106,11 +106,11 @@ public class ChoiceElementCollection extends MixedCollection implements Material
       // DecimalRepresentation)
       return resolveElement(Arrays.stream(selectedTypes).findFirst());
     } else {
-      // The variants are coalesced, so they are unified first, all of them at once (FR-056). A
-      // variant of a structure would be reconciled by name. The variants of one FHIRPath type are
-      // in practice all primitives, which already share their SQL type once each is taken as its
-      // System value: a primitive held with its id and extensions is converted to one, as the
-      // result is a System value whatever FHIR type each variant has (decision 142, D8).
+      // The variants are coalesced, so they are unified first, all of them at once. A variant of a
+      // structure would be reconciled by name. The variants of one FHIRPath type are in practice
+      // all primitives, which already share their SQL type once each is taken as its System value:
+      // a primitive held with its id and extensions is converted to one, as the result is a System
+      // value whatever FHIR type each variant has.
       final Optional<CanonicalStructure> canonical =
           CombiningLogic.canonicalStructureOf(selectedTypes[0]);
       final UnaryOperator<Column> toSystem =

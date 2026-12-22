@@ -269,8 +269,7 @@ describe("ExportCard", () => {
   });
 
   // A download failure has no card of its own to appear in, because the card is
-  // describing a job that succeeded, so it is reported as a notification
-  // (FR-003, FR-004).
+  // describing a job that succeeded, so it is reported as a notification.
   describe("download failure", () => {
     it("raises a notification naming the download", () => {
       mockStatus = "complete";
@@ -315,7 +314,7 @@ describe("ExportCard", () => {
   });
 
   // The export job's own failure is displayed in the card, so it must not also
-  // be announced as a notification (FR-001, FR-002).
+  // be announced as a notification.
   describe("export job failure", () => {
     it("displays the failure and raises no notification", () => {
       mockStatus = "error";
@@ -338,7 +337,7 @@ describe("ExportCard", () => {
       expect(mockShowToast).not.toHaveBeenCalled();
     });
 
-    // FR-005 and FR-006: the failure is rendered by the shared callout, so it
+    // The failure is rendered by the shared callout, so it
     // looks like every other failure and is announced to assistive technology.
     it("displays the failure in the shared callout, announced as an alert", () => {
       mockStatus = "error";

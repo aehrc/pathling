@@ -131,13 +131,13 @@ public class DefaultRepresentation extends ColumnRepresentation {
    * <p>Where this representation holds an array, a present field is read from every element, which
    * yields an array of the field's type, so the null that stands for an absent field is given that
    * array shape too. Whether the field is present or absent, and whether a repeating parent is
-   * present or absent, the traversal then yields one type (decision 88).
+   * present or absent, the traversal then yields one type.
    *
    * <p>A decimal and a date are read as a structure of their stored text and the annotations the
-   * schema carries, with no annotation computed (design §4.1).
+   * schema carries, with no annotation computed.
    *
-   * <p>A null position is no item, at every level (FR-013): the nulls of the parents' arrays are
-   * removed before they are flattened, and, where the field repeats, the nulls of its arrays after.
+   * <p>A null position is no item, at every level: the nulls of the parents' arrays are removed
+   * before they are flattened, and, where the field repeats, the nulls of its arrays after.
    *
    * @param fieldName the name of the field to traverse to
    * @param fhirType the FHIR type of the field
@@ -187,7 +187,7 @@ public class DefaultRepresentation extends ColumnRepresentation {
    * <p>Each parent's values are read from the field and its metadata group, so that the read names
    * only the annotations, a repeating field's annotations paired with its values by position. A
    * parent is evaluated once for both, so that a parent with side effects, such as a trace, fires
-   * once. A null position is no item, at every level (FR-013).
+   * once. A null position is no item, at every level.
    */
   @Nonnull
   private ColumnRepresentation traverseStored(
@@ -232,7 +232,7 @@ public class DefaultRepresentation extends ColumnRepresentation {
   /**
    * Returns whether a stored value and its metadata group hold anything: a value, or, where a
    * primitive's id and extensions are read, an id or a non-empty extension array beside a value
-   * that is absent, which FHIRPath takes as an element with no value (decision 141, D14, FR-013).
+   * that is absent, which FHIRPath takes as an element with no value.
    */
   @Nonnull
   private static Column holdsContent(
@@ -259,18 +259,18 @@ public class DefaultRepresentation extends ColumnRepresentation {
 
   /**
    * Returns the values of a primitive as the engine holds them, read from the stored values and the
-   * metadata groups beside them (FR-004, FR-022, FR-023): a structure of the stored value and the
-   * annotations the schema carries, with no annotation computed (design §4.1, decision 152).
+   * metadata groups beside them: a structure of the stored value and the annotations the schema
+   * carries, with no annotation computed.
    *
    * <p>Without its id and extensions, only a decimal or a date is read in this way, and a value
    * that is absent is no element. With them, any primitive is, its {@code id} and {@code extension}
    * are read too, where the schema carries them, and a value that is absent beside an id or
-   * extensions is an element without a value, as FHIRPath takes it (decision 141, D14). Every field
-   * is read from the group by name, never the group itself.
+   * extensions is an element without a value, as FHIRPath takes it. Every field is read from the
+   * group by name, never the group itself.
    *
    * <p>A repeating field's values are paired with its metadata by position. A position that holds
    * nothing, with no value, no id and no extensions, is paired as a null, as is a singular one, so
-   * that it is a null position, which traversal drops by the same rule as any other (FR-013).
+   * that it is a null position, which traversal drops by the same rule as any other.
    *
    * @param values the stored values, an array of them where the field repeats
    * @param groups the metadata groups beside them, aligned with them by position

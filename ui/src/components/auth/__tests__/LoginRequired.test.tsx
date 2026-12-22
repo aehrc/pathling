@@ -144,7 +144,7 @@ describe("LoginRequired", () => {
       expect(mockInitiateAuth).toHaveBeenCalledWith("https://fhir.example.org/fhir");
     });
 
-    // FR-001, FR-002: the button must show it is busy and refuse a second press.
+    // The button must show it is busy and refuse a second press.
     it("disables the button and shows a pending indication while the attempt is under way", async () => {
       const user = userEvent.setup();
       const attempt = deferred();
@@ -165,7 +165,7 @@ describe("LoginRequired", () => {
       attempt.resolve();
     });
 
-    // FR-002: repeated clicks must not start a second attempt.
+    // Repeated clicks must not start a second attempt.
     it("starts no second attempt while one is already pending", async () => {
       const user = userEvent.setup();
       const attempt = deferred();
@@ -186,7 +186,7 @@ describe("LoginRequired", () => {
       attempt.resolve();
     });
 
-    // FR-003: the reason reported by the failure must be shown.
+    // The reason reported by the failure must be shown.
     it("displays the failure message when authorisation cannot be initiated", async () => {
       const user = userEvent.setup();
       mockInitiateAuth.mockRejectedValue(new Error("Auth failed"));
@@ -199,7 +199,7 @@ describe("LoginRequired", () => {
       expect(alert).toHaveTextContent("Auth failed");
     });
 
-    // FR-003: a rejection that is not an Error still produces a message.
+    // A rejection that is not an Error still produces a message.
     it("displays a fallback message when the failure is not an Error", async () => {
       const user = userEvent.setup();
       mockInitiateAuth.mockRejectedValue("string error");
@@ -212,7 +212,7 @@ describe("LoginRequired", () => {
       expect(alert).toHaveTextContent("Authentication failed");
     });
 
-    // FR-004: the user must be able to retry after a failure.
+    // The user must be able to retry after a failure.
     it("re-enables the button after a failed attempt", async () => {
       const user = userEvent.setup();
       mockInitiateAuth.mockRejectedValue(new Error("Auth failed"));

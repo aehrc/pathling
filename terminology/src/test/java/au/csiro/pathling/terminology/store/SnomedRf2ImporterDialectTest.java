@@ -293,7 +293,7 @@ class SnomedRf2ImporterDialectTest {
     assertEquals("A duplicate preferred term", first.get(Rf2Mini.PANCREAS_STRUCTURE));
   }
 
-  // --- Independence from how the store was built (User Story 4). ---
+  // --- Independence from how the store was built. ---
 
   @Test
   void answersIdenticallyWhateverOrderTheReleasesRowsWereLaidOutIn() {

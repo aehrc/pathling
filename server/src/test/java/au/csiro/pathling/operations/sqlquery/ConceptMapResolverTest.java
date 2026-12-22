@@ -410,7 +410,7 @@ class ConceptMapResolverTest {
   }
 
   // ---------------------------------------------------------------------------
-  // Fault contract (US5): the exact issue text and expression of every fault.
+  // Fault contract: the exact issue text and expression of every fault.
   // ---------------------------------------------------------------------------
 
   @Test

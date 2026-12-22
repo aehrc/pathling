@@ -56,9 +56,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests that each annotated type, a date, a decimal and a quantity, gives the same results over
- * data written with its annotations and without them (FR-022, FR-023; design §8), including values
- * whose text and number order differently: {@code "10"} against {@code "9"}, and {@code 1.0}
- * against {@code 1.00}.
+ * data written with its annotations and without them, including values whose text and number order
+ * differently: {@code "10"} against {@code "9"}, and {@code 1.0} against {@code 1.00}.
  *
  * <p>A decimal is read and written through a double as JSON is ingested, so the stored texts are
  * set directly, before the annotations are computed from them.
@@ -414,7 +413,7 @@ class AnnotatedTypesParityTest {
         Arguments.of("(1.0 | 1.00).count()", List.of("o1=1", "o2=1")),
         Arguments.of("1.0 = 1.00", List.of("o1=true", "o2=true")),
         // Quantities: compared by their canonical forms, computed from the value rounded to eight
-        // fractional digits where the stored annotation is absent, as ingest computes it (FR-008).
+        // fractional digits where the stored annotation is absent, as ingest computes it.
         Arguments.of("valueQuantity > 9 'g'", List.of("o1=true", "o2=false")),
         // The stored "1.0000001 g" keeps its seventh fractional digit in its canonical form.
         Arguments.of("valueQuantity > 1 'g'", List.of("o1=true", "o2=true")),
@@ -424,7 +423,7 @@ class AnnotatedTypesParityTest {
             List.of("o1=true", "o2=null")),
         // Converted to a System quantity, by a union or toQuantity(), the stored "1.0000001 g"
         // keeps its value and its canonical form, as a conversion to a unit, and its value, do
-        // (ADR-0009).
+        // (#2893).
         Arguments.of("(valueQuantity | 1 'g').count()", List.of("o1=2", "o2=2")),
         Arguments.of("valueQuantity.toQuantity() = 1 'g'", List.of("o1=false", "o2=false")),
         Arguments.of("valueQuantity.toQuantity('g') = 1 'g'", List.of("o1=false", "o2=false")),
@@ -442,9 +441,9 @@ class AnnotatedTypesParityTest {
   /**
    * A stored quantity keeps its canonical form when it is converted to a System quantity, by {@code
    * toQuantity()} or a union, because its canonical form and its System.Decimal value are computed
-   * from the one eight-place value (SC-007): the stored 1.0000001 g of o2 is not 1 g however it is
-   * compared, and a quantity parsed from the same text converts to 1000.0001 mg. The results are
-   * the same over data without annotations, with them, and with the numeric annotation disabled.
+   * from the one eight-place value: the stored 1.0000001 g of o2 is not 1 g however it is compared,
+   * and a quantity parsed from the same text converts to 1000.0001 mg. The results are the same
+   * over data without annotations, with them, and with the numeric annotation disabled.
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("conversionParityCases")
@@ -471,7 +470,7 @@ class AnnotatedTypesParityTest {
   /**
    * A stored decimal whose number the engine's System.Decimal cannot hold is an element that
    * converts to empty, singular or under a repeating parent; and a stored quantity without a code
-   * has no System form, so it does not convert to a unit (FHIR R4 FHIRPath binding, §2.9.1.3).
+   * has no System form, so it does not convert to a unit (FHIR R4 FHIRPath binding).
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("edgeCases")
@@ -497,7 +496,7 @@ class AnnotatedTypesParityTest {
             List.of("o3=false", "o4=false")),
         // The null item of a repeating decimal that does not decode, through deduplication,
         // ordering, combining and its string form. Combined with a computed value it is left out,
-        // as it is where it is singular (research R38).
+        // as it is where it is singular.
         Arguments.of("component.valueQuantity.value.distinct().count()", List.of("o3=2", "o4=0")),
         Arguments.of("component.valueQuantity.value.isDistinct()", List.of("o3=true", "o4=true")),
         Arguments.of("(component.valueQuantity.value | 2).count()", List.of("o3=1", "o4=1")),
@@ -522,9 +521,9 @@ class AnnotatedTypesParityTest {
 
   /**
    * The canonical form of a stored quantity is a function of its value rounded to eight fractional
-   * digits and its unit (FR-008): digits of the stored text beyond those do not take part, a value
-   * the numeric annotation cannot hold has no canonical form even where the canonical form would
-   * fit, and the exact canonical value still keeps the canonicalisation of a small unit from losing
+   * digits and its unit: digits of the stored text beyond those do not take part, a value the
+   * numeric annotation cannot hold has no canonical form even where the canonical form would fit,
+   * and the exact canonical value still keeps the canonicalisation of a small unit from losing
    * digits.
    */
   @ParameterizedTest(name = "{0}")
@@ -577,10 +576,10 @@ class AnnotatedTypesParityTest {
   }
 
   /**
-   * A unit conversion computes from the System.Decimal value, as every computation does (decision
-   * 153), which is the value a stored quantity is canonicalised from, rounded to eight fractional
-   * digits (FR-008): the stored 0.0000005 g of o8 converts to 0.0005 mg, and the stored 1.0000001 g
-   * of o9 to 1000.0001 mg, so each converted quantity equals the stored one.
+   * A unit conversion computes from the System.Decimal value, as every computation does, which is
+   * the value a stored quantity is canonicalised from, rounded to eight fractional digits: the
+   * stored 0.0000005 g of o8 converts to 0.0005 mg, and the stored 1.0000001 g of o9 to 1000.0001
+   * mg, so each converted quantity equals the stored one.
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("conversionCases")
@@ -603,9 +602,9 @@ class AnnotatedTypesParityTest {
 
   /**
    * The canonical form of a stored quantity is that of its value rounded half up to eight
-   * fractional digits (FR-008): the stored 0.0000005 g of o8 is 0.0005 mg, and the stored 1.0000001
-   * g of o9 is 1000.0001 mg. A quantity built from text by {@code toQuantity()} is canonicalised
-   * from its value too.
+   * fractional digits: the stored 0.0000005 g of o8 is 0.0005 mg, and the stored 1.0000001 g of o9
+   * is 1000.0001 mg. A quantity built from text by {@code toQuantity()} is canonicalised from its
+   * value too.
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("storedCanonicalCases")
@@ -625,9 +624,9 @@ class AnnotatedTypesParityTest {
 
   /**
    * A quantity built from text by {@code toQuantity()} is canonicalised as a literal of the same
-   * text is, from its value rounded half up to eight fractional digits (FR-008), which is its
-   * System.Decimal value: {@code '1.0000001 \'g\''.toQuantity()} is 1.0000001 g, not 1 g, and
-   * equals the stored 1.0000001 g of o9.
+   * text is, from its value rounded half up to eight fractional digits, which is its System.Decimal
+   * value: {@code '1.0000001 \'g\''.toQuantity()} is 1.0000001 g, not 1 g, and equals the stored
+   * 1.0000001 g of o9.
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("parsedCanonicalCases")
@@ -652,8 +651,7 @@ class AnnotatedTypesParityTest {
   /**
    * A stored decimal's number is its text rounded half up once, to eight fractional digits, whether
    * it is read from the numeric annotation or decoded from the text, and is an element that
-   * converts to empty where the text has more integer digits than the annotation holds (FR-004 to
-   * FR-006, R29).
+   * converts to empty where the text has more integer digits than the annotation holds.
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("decodingCases")
@@ -671,7 +669,7 @@ class AnnotatedTypesParityTest {
             "valueQuantity.value = 0.123457", List.of("o10=false", "o11=false", "o12=null")),
         Arguments.of(
             "valueQuantity.value = 0.1234565", List.of("o10=true", "o11=true", "o12=null")),
-        // A decimal the System decimal cannot hold is an element that converts to empty (R29).
+        // A decimal the System decimal cannot hold is an element that converts to empty.
         Arguments.of("valueQuantity.value.exists()", List.of("o10=true", "o11=true", "o12=true")));
   }
 

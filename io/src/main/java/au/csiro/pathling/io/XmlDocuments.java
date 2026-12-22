@@ -32,25 +32,25 @@ import javax.xml.stream.XMLStreamReader;
 
 /**
  * The passes over FHIR XML documents that Spark's XML reader and writer cannot make themselves,
- * each a streaming parse of one document with the JDK's StAX parser (ticket 32).
+ * each a streaming parse of one document with the JDK's StAX parser.
  *
  * <p>On the way in, {@link #prepare} checks that a document is one well-formed FHIR resource, and
  * rewrites it where Spark would read it wrongly: a prefixed FHIR namespace is made the default, and
  * each narrative is taken out of the document as markup and put back as the {@code value} attribute
- * of its {@code div}, which Spark reads like any primitive (xml-native.md, option 3b). A document
- * in the plain form most writers produce needs neither, and is recognised without a full parse
- * ({@link PlainFhirXml}). {@link #split} does the same for each resource of one type that a bundle
- * carries, and collects what the bundle's references to its own entries resolve to. On the way out,
- * {@link #finish} removes from what Spark wrote the elements left with nothing in them, and writes
- * each narrative back as XHTML.
+ * of its {@code div}, which Spark reads like any primitive. A document in the plain form most
+ * writers produce needs neither, and is recognised without a full parse ({@link PlainFhirXml}).
+ * {@link #split} does the same for each resource of one type that a bundle carries, and collects
+ * what the bundle's references to its own entries resolve to. On the way out, {@link #finish}
+ * removes from what Spark wrote the elements left with nothing in them, and writes each narrative
+ * back as XHTML.
  *
- * <p>Ingest does not validate (FR-018), so a document fails, naming it, only where carrying on
- * would be unsafe or would leave what the data is ambiguous: text that is not well-formed, a second
- * root or text after the root, a document type declaration, and a root outside the FHIR namespace.
- * A document in the plain form is not parsed, so text that is not well-formed in a way that form
- * does not look for is not caught there ({@link PlainFhirXml}). Everything else FHIR does not read
- * is left out without a finding. A document is named by its type and id where they could be read,
- * and by its first characters otherwise.
+ * <p>Ingest does not validate, so a document fails, naming it, only where carrying on would be
+ * unsafe or would leave what the data is ambiguous: text that is not well-formed, a second root or
+ * text after the root, a document type declaration, and a root outside the FHIR namespace. A
+ * document in the plain form is not parsed, so text that is not well-formed in a way that form does
+ * not look for is not caught there ({@link PlainFhirXml}). Everything else FHIR does not read is
+ * left out without a finding. A document is named by its type and id where they could be read, and
+ * by its first characters otherwise.
  *
  * <p>Nothing here builds a FHIR object, and the parser is the JDK's own, so the routes do not
  * depend on which StAX implementation is on the classpath.
@@ -138,7 +138,7 @@ final class XmlDocuments {
   /**
    * Returns the resources of one type that a bundle carries, each as a document in the form {@link
    * #prepare} returns, beside what each of the URNs it mentions resolves to among the bundle's
-   * entries (decision 83, FR-062).
+   * entries.
    *
    * <p>A URN resolves to the relative reference of the entry whose full URL it is, with the entry's
    * version where its metadata names one. Only an entry with an id can be resolved to, and where
@@ -215,7 +215,7 @@ final class XmlDocuments {
    * so that an element whose only content was such elements goes too, and replaces the text of each
    * narrative's {@code div} with the XHTML it holds. The XML writer writes a structure whose every
    * field is null as an empty element, which FHIR does not allow, and which the previous writer
-   * left out (decision 84); and it can write a narrative only as text.
+   * left out; and it can write a narrative only as text.
    *
    * @param document the document, as the XML writer wrote it
    * @param name what names the resource in a failure

@@ -27,7 +27,7 @@ import org.apache.spark.sql.types.StructType;
 
 /**
  * Derives from a schema defined up front what a defined-schema read needs: the observed shape that
- * the ingest walk is given, and the layout schema the read returns (data-model.md).
+ * the ingest walk is given, and the layout schema the read returns.
  */
 final class DefinedSchemaLogic {
 
@@ -76,7 +76,7 @@ final class DefinedSchemaLogic {
    * Returns the JSON-model shape that the ingest walk is given for a schema: its annotation fields
    * dropped, and each leaf typed as the ingest converters read it. The schema is first checked by
    * the layout rule, so that a schema that does not comply fails every defined read before anything
-   * is read (FR-007).
+   * is read.
    *
    * @param resourceType the type of the resources the schema describes
    * @param schema the schema, in this layout
@@ -87,7 +87,7 @@ final class DefinedSchemaLogic {
   @Nonnull
   StructType observedShape(@Nonnull final String resourceType, @Nonnull final StructType schema) {
     // A defined schema's annotation fields are all ignored, since annotations follow the
-    // configuration (FR-007).
+    // configuration.
     SchemaCheck.layout(StorableResourceType.require(definitions, resourceType), schema, false);
     return transformer.observedShape(resourceType, schema);
   }
@@ -95,9 +95,9 @@ final class DefinedSchemaLogic {
   /**
    * Returns the schema that a read with a schema returns before annotation: the output of the
    * ingest walk for the observed shape, in the schema's field order at every depth, followed by the
-   * layout column, which every read gives its resources whether the schema names it or not
-   * (FR-065). Apart from that column, it equals the schema's base schema, with every field nullable
-   * and no field metadata (FR-008).
+   * layout column, which every read gives its resources whether the schema names it or not. Apart
+   * from that column, it equals the schema's base schema, with every field nullable and no field
+   * metadata.
    *
    * @param resourceType the type of the resources the schema describes
    * @param schema the schema, in this layout
@@ -117,7 +117,7 @@ final class DefinedSchemaLogic {
   }
 
   /**
-   * Returns a schema in canonical field order at every depth, without reading any data (FR-027).
+   * Returns a schema in canonical field order at every depth, without reading any data.
    *
    * @param resourceType the type of the resources the schema describes
    * @param schema the schema, in this layout

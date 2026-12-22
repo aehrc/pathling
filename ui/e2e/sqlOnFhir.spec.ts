@@ -465,7 +465,7 @@ test.describe("SQL on FHIR page", () => {
       page,
     }) => {
       // An invalid custom ViewDefinition now returns 422; the OperationOutcome message must be
-      // surfaced clearly rather than as a generic failure (US3).
+      // surfaced clearly rather than as a generic failure.
       const errorOutcome = {
         resourceType: "OperationOutcome",
         issue: [

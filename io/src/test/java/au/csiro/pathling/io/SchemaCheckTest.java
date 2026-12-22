@@ -31,9 +31,8 @@ import org.apache.spark.sql.types.StructType;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the schema check from schemas alone: the layout rule for stored and defined schemas (T005,
- * FR-003, FR-006, FR-007), the inferred-JSON rule (T006, FR-004, FR-006) and the inferred-XML rule
- * (FR-005).
+ * Tests the schema check from schemas alone: the layout rule for stored and defined schemas, the
+ * inferred-JSON rule and the inferred-XML rule.
  */
 class SchemaCheckTest {
 
@@ -129,7 +128,7 @@ class SchemaCheckTest {
     assertEquals(message, error.getMessage());
   }
 
-  // The layout rule (T005).
+  // The layout rule.
 
   @Test
   void layoutPassesEachPrimitiveAtItsStoredType() {
@@ -264,7 +263,7 @@ class SchemaCheckTest {
   @Test
   void storedSchemaChecksKnownAnnotationsAndIgnoresUnknownOnes() {
     assertLayoutPasses("Observation", StructType.fromDDL(ANNOTATED_OBSERVATION), true);
-    // A numeric annotation at the type pre-release builds stored it at is accepted (R35).
+    // A numeric annotation at the type pre-release builds stored it at is accepted.
     assertLayoutPasses(
         "Observation",
         StructType.fromDDL(ANNOTATED_OBSERVATION.replace("DECIMAL(38,8)", "DECIMAL(38,6)")),
@@ -313,7 +312,7 @@ class SchemaCheckTest {
   /**
    * A stored schema accepts {@code bigint}, the type Spark reads the unsigned logical type as, for
    * an {@code unsignedInt} or a {@code positiveInt}, and for no other integer; a defined schema
-   * accepts it for neither (FR-007).
+   * accepts it for neither.
    */
   @Test
   void onlyAStoredSchemaAcceptsBigintForTheUnsignedTypes() {
@@ -385,7 +384,7 @@ class SchemaCheckTest {
     assertLayoutPasses("Observation", observation, true);
   }
 
-  // The inferred-JSON rule (T006).
+  // The inferred-JSON rule.
 
   @Test
   void inferredJsonPassesEveryAcceptedType() {
@@ -512,7 +511,7 @@ class SchemaCheckTest {
             + " resource: STRUCT<resourceType: STRING, id: STRING>>>");
   }
 
-  // The inferred-XML rule (FR-005), on schemas shaped as Spark's XML inference gives them.
+  // The inferred-XML rule, on schemas shaped as Spark's XML inference gives them.
 
   @Test
   void inferredXmlPassesARepeatingElementSeenOnceAndTextInAPrimitive() {

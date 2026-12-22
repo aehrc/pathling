@@ -377,7 +377,7 @@ public class EvaluateFhirPathTest {
     }
   }
 
-  // ========== Rendering complex results as FHIR JSON (T100j) ==========
+  // ========== Rendering complex results as FHIR JSON ==========
 
   private static final String LOCATION_JSON =
       """
@@ -520,8 +520,8 @@ public class EvaluateFhirPathTest {
 
   @Test
   void systemQuantityIsRenderedWithItsValueAsSystemDecimal() {
-    // A System quantity holds its value as the engine's System.Decimal (decision 150), so the value
-    // is rendered at its eight fractional digits, without a scale companion.
+    // A System quantity holds its value as the engine's System.Decimal, so the value is rendered at
+    // its eight fractional digits, without a scale companion.
     final JsonObject quantity =
         singleObject(pathling.evaluateFhirPath("Patient", PATIENT_JSON, "1.50 'mg'"));
 
@@ -543,9 +543,8 @@ public class EvaluateFhirPathTest {
 
   @Test
   void unionOfAStoredAndASystemQuantityIsRenderedAsQuantities() {
-    // The stored quantity meets a System quantity, so both are taken as System quantities
-    // (decision 82). This one has a comparator, so it has no System form and drops out of the union
-    // (decision 150).
+    // The stored quantity meets a System quantity, so both are taken as System quantities. This one
+    // has a comparator, so it has no System form and drops out of the union.
     final SingleInstanceEvaluationResult result =
         pathling.evaluateFhirPath(
             "Observation", EXTENDED_OBSERVATION_JSON, "value.ofType(Quantity) | 7 'g'");

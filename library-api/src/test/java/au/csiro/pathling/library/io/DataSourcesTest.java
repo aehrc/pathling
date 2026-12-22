@@ -794,7 +794,7 @@ class DataSourcesTest {
   /**
    * The catalog sink shares {@code DeltaSink.merge}, so it inherits the tolerance for a source
    * narrower than the target table: the merge succeeds and leaves the target's additional columns
-   * null on the rows it writes (US3.6 of {@code 048-name-based-nested-decode}).
+   * null on the rows it writes.
    */
   @Test
   void tablesMergeWithNarrowerSource() {

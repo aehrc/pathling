@@ -70,11 +70,11 @@ class SecurityEnabledReadOperationTest extends SecurityTest {
   @Autowired private ReadProviderFactory readProviderFactory;
 
   // -------------------------------------------------------------------------
-  // User story 1: narrow per-type instance read.
+  // Narrow per-type instance read.
   // -------------------------------------------------------------------------
 
   @Test
-  @DisplayName("US1: read-resource plus read:Observation reads an Observation by id")
+  @DisplayName("Read-resource plus read:Observation reads an Observation by id")
   @WithMockJwt(
       username = "user",
       authorities = {"pathling:read-resource", "pathling:read:Observation"})
@@ -86,7 +86,7 @@ class SecurityEnabledReadOperationTest extends SecurityTest {
   }
 
   @Test
-  @DisplayName("US1: read-resource plus read:Observation is refused a Patient read")
+  @DisplayName("Read-resource plus read:Observation is refused a Patient read")
   @WithMockJwt(
       username = "user",
       authorities = {"pathling:read-resource", "pathling:read:Observation"})
@@ -98,7 +98,7 @@ class SecurityEnabledReadOperationTest extends SecurityTest {
   }
 
   @Test
-  @DisplayName("US1: read:Observation alone is refused, naming the missing operation authority")
+  @DisplayName("read:Observation alone is refused, naming the missing operation authority")
   @WithMockJwt(
       username = "user",
       authorities = {"pathling:read:Observation"})
@@ -109,7 +109,7 @@ class SecurityEnabledReadOperationTest extends SecurityTest {
   }
 
   @Test
-  @DisplayName("US1: read-resource plus all-types read reads any type by id")
+  @DisplayName("Read-resource plus all-types read reads any type by id")
   @WithMockJwt(
       username = "user",
       authorities = {"pathling:read-resource", "pathling:read"})
@@ -120,11 +120,11 @@ class SecurityEnabledReadOperationTest extends SecurityTest {
   }
 
   // -------------------------------------------------------------------------
-  // User story 2: the data authority no longer grants the operation.
+  // The data authority no longer grants the operation.
   // -------------------------------------------------------------------------
 
   @Test
-  @DisplayName("US2: the all-types read data authority alone no longer permits the interaction")
+  @DisplayName("The all-types read data authority alone no longer permits the interaction")
   @WithMockJwt(
       username = "user",
       authorities = {"pathling:read"})
@@ -138,7 +138,7 @@ class SecurityEnabledReadOperationTest extends SecurityTest {
   }
 
   @Test
-  @DisplayName("US2: the root authority subsumes both the operation and the data authority")
+  @DisplayName("The root authority subsumes both the operation and the data authority")
   @WithMockJwt(
       username = "user",
       authorities = {"pathling"})

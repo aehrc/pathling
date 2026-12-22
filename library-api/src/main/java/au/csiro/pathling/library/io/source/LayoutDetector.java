@@ -35,10 +35,10 @@ import org.apache.spark.sql.types.StructField;
 import org.apache.spark.sql.types.StructType;
 
 /**
- * Classifies a resource table by its layout, from its schema alone (US7, FR-037 to FR-039, FR-066).
+ * Classifies a resource table by its layout, from its schema alone.
  *
  * <p>The layout is identified by its layout column: a root field named {@code __pof_v<n>}, where
- * {@code <n>} is the version of the layout, of boolean type (ADR-0006). A field of that name and
+ * {@code <n>} is the version of the layout, of boolean type (#2922). A field of that name and
  * another type is not a layout column. A schema with exactly one layout column, of a version this
  * release supports, and without the previous layout's root versioned id, is the Parquet on FHIR
  * layout, whatever other fields it has. Every other schema is refused:
@@ -59,11 +59,10 @@ import org.apache.spark.sql.types.StructType;
  * _scale} companion beside a decimal, the {@code id_versioned} companion beside the id, and the
  * {@code _value_canonicalized} and {@code _code_canonicalized} fields of a quantity. Only the
  * {@code id_versioned} beside a string {@code id} at the root, which the previous encoder writes
- * for every resource, with extensions enabled or not (decision 100), takes part in the
- * classification.
+ * for every resource, with extensions enabled or not, takes part in the classification.
  *
  * <p>Detection reads nothing but the schema it is given, so it needs no file access beyond the
- * schema the read already obtains, and it identifies an empty table as well as a full one (FR-038).
+ * schema the read already obtains, and it identifies an empty table as well as a full one.
  *
  * @author Piotr Szul
  */
@@ -163,7 +162,7 @@ public final class LayoutDetector {
 
   /**
    * Classifies the schema of data a sink is about to write and refuses it if its layout is not
-   * accepted, so that every table Pathling writes identifies its layout (FR-067).
+   * accepted, so that every table Pathling writes identifies its layout.
    *
    * @param resourceType the resource type of the data, for the message
    * @param schema the schema of the data
@@ -194,12 +193,12 @@ public final class LayoutDetector {
    * migration of such tables is to come. Data in the previous layout cannot be converted in place,
    * because any rewrite of its fixed-precision decimals would be lossy where a re-import is not, so
    * where there is no source the legacy export converts it to NDJSON for re-import. An overwrite is
-   * not refused, since it leaves one layout behind (decision 105).
+   * not refused, since it leaves one layout behind.
    *
    * <p>Where the data mixes the two layouts, a re-import cannot append to or merge into the data,
-   * which is refused too (decision 99), so it goes to a new location or overwrites. The message
-   * also covers a directory of files, whose files of the earlier layout can be removed instead, so
-   * that it serves every source and sink without being told where the data lives.
+   * which is refused too, so it goes to a new location or overwrites. The message also covers a
+   * directory of files, whose files of the earlier layout can be removed instead, so that it serves
+   * every source and sink without being told where the data lives.
    *
    * @param resourceType the resource type the table holds
    * @param schema the schema of the table

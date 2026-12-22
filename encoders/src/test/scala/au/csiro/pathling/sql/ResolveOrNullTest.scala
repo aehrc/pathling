@@ -36,7 +36,7 @@ import org.junit.jupiter.api.Test
 
 /**
  * Tests for the tolerant traversal expression, the tolerant table-column reference and extension
- * traversal (T038a to T038d), and for the types of the leaves they reach (T089a).
+ * traversal, and for the types of the leaves they reach.
  *
  * Every column under test is built with no reference to any dataset, as the engine builds them,
  * and then applied to data read back from Parquet. Where the same column is applied to data that
@@ -71,7 +71,7 @@ class ResolveOrNullTest extends SparkSessionSupport with AdaptiveSparkPlanHelper
   private def score: Column = columnOrNull("score", IntegerType)
 
   // -----------------------------------------------------------------------------------------------
-  // T038a, decision 75: the tolerant table-column reference.
+  // The tolerant table-column reference.
   // -----------------------------------------------------------------------------------------------
 
   @Test
@@ -140,10 +140,10 @@ class ResolveOrNullTest extends SparkSessionSupport with AdaptiveSparkPlanHelper
   }
 
   /**
-   * The reference in a join condition (T100k). A join resolves its condition across both of its
-   * children, so the reference resolves to the column of whichever side has it, and to the
-   * fallback where neither does. Each side is read once and bound, so that the condition refers to
-   * the attributes of the plan being joined.
+   * The reference in a join condition. A join resolves its condition across both of its children,
+   * so the reference resolves to the column of whichever side has it, and to the fallback where
+   * neither does. Each side is read once and bound, so that the condition refers to the attributes
+   * of the plan being joined.
    */
   @Test
   def tableColumnInJoinCondition(): Unit = {
@@ -310,16 +310,14 @@ class ResolveOrNullTest extends SparkSessionSupport with AdaptiveSparkPlanHelper
   }
 
   /**
-   * A further limit, found while writing these tests and not recorded in the spike: a column that
-   * the table has, but that a projection beneath the operator has dropped, is treated as absent.
-   * A plain reference is resolved there by `ResolveMissingReferences`, which adds the column back
-   * to the projection. The tolerant reference is resolved first against the operator's child, whose
-   * output lacks the name, so the catch answers the fallback before that rule can run. The answer
-   * is silently wrong rather than an error. It reaches the root extension traversal too, which
-   * goes through the same reference. The engine's present sites apply their columns to the table
-   * itself, but T110 emits the reference at every root element, so it must establish whether any
-   * engine site meets this; a caller of the public API certainly can. This test notices if that
-   * changes.
+   * A further limit: a column that the table has, but that a projection beneath the operator has
+   * dropped, is treated as absent. A plain reference is resolved there by
+   * `ResolveMissingReferences`, which adds the column back to the projection. The tolerant
+   * reference is resolved first against the operator's child, whose output lacks the name, so the
+   * catch answers the fallback before that rule can run. The answer is silently wrong
+   * rather than an error. It reaches the root extension traversal too, which goes through the same
+   * reference. The engine's present sites apply their columns to the table itself, but a caller of
+   * the public API can meet this. This test notices if that changes.
    */
   @Test
   def knownLimitColumnDroppedByProjectionBeneathIsTreatedAsAbsent(): Unit = {
@@ -333,7 +331,7 @@ class ResolveOrNullTest extends SparkSessionSupport with AdaptiveSparkPlanHelper
   }
 
   // -----------------------------------------------------------------------------------------------
-  // T038a: the tolerant traversal expression over an unresolved child.
+  // The tolerant traversal expression over an unresolved child.
   // -----------------------------------------------------------------------------------------------
 
   private def structs: DataFrame = parquet("structs",
@@ -353,8 +351,8 @@ class ResolveOrNullTest extends SparkSessionSupport with AdaptiveSparkPlanHelper
 
   @Test
   def childIsUnresolvedAtConstruction(): Unit = {
-    // The positive control T009a names: were the child bound to a dataset before the analyzer ran,
-    // every other test here would pass without testing anything.
+    // The positive control: were the child bound to a dataset before the analyzer ran, every other
+    // test here would pass without testing anything.
     val child = expression(sb).asInstanceOf[ResolveOrNull].child
     assertFalse(child.isInstanceOf[AttributeReference], child.getClass.getName)
     val catalystChild = ResolveOrNull(UnresolvedAttribute("s"), "b", StringType)
@@ -419,7 +417,7 @@ class ResolveOrNullTest extends SparkSessionSupport with AdaptiveSparkPlanHelper
   }
 
   // -----------------------------------------------------------------------------------------------
-  // T038b: a direct field reference where the input carries the field, and a typed null where not.
+  // A direct field reference where the input carries the field, and a typed null where not.
   // -----------------------------------------------------------------------------------------------
 
   @Test
@@ -458,7 +456,7 @@ class ResolveOrNullTest extends SparkSessionSupport with AdaptiveSparkPlanHelper
   }
 
   // -----------------------------------------------------------------------------------------------
-  // T038c: the fallback types of FR-055.
+  // The fallback types of absent elements.
   // -----------------------------------------------------------------------------------------------
 
   private val SingularPrimitive: DataType = StringType
@@ -502,7 +500,7 @@ class ResolveOrNullTest extends SparkSessionSupport with AdaptiveSparkPlanHelper
       F.concat(F.coalesce(missing(RepeatingComplex), F.array()), F.col("arr")).alias("c"))
     assertEquals(Seq("[ArraySeq([p,q], [r,s])]", "[ArraySeq([t,u])]"), rows(combined))
 
-    // A concrete minimal structure does not combine with a wider one (FR-027).
+    // A concrete minimal structure does not combine with a wider one.
     val minimal = StructType(Seq(StructField("a", StringType)))
     val singularError = assertThrows(classOf[AnalysisException],
       () => structs.select(F.coalesce(missing(minimal), F.col("s"))).collect())
@@ -515,7 +513,7 @@ class ResolveOrNullTest extends SparkSessionSupport with AdaptiveSparkPlanHelper
   }
 
   // -----------------------------------------------------------------------------------------------
-  // T038d: pruning is identical to a direct field reference (finding 14).
+  // Pruning is identical to a direct field reference.
   // -----------------------------------------------------------------------------------------------
 
   @Test
@@ -539,7 +537,7 @@ class ResolveOrNullTest extends SparkSessionSupport with AdaptiveSparkPlanHelper
   }
 
   // -----------------------------------------------------------------------------------------------
-  // T038a, decision 75: extension traversal over the parent.
+  // Extension traversal over the parent.
   // -----------------------------------------------------------------------------------------------
 
   // Extensions are inline. The nested extension has no extensions, so its type has no `extension`
@@ -582,8 +580,8 @@ class ResolveOrNullTest extends SparkSessionSupport with AdaptiveSparkPlanHelper
 
   @Test
   def rootExtensionInEveryPlanShape(): Unit = {
-    // The shapes decision 75 requires the root to work in: select, filter, grouping key, aggregate
-    // value, sort, and inside a lambda.
+    // The shapes the root must work in: select, filter, grouping key, aggregate value, sort, and
+    // inside a lambda.
     val hasA = F.array_contains(rootUrls, "urn:a")
     assertEquals(Seq("[r1]"), rows(newLayout.filter(hasA).select("id")))
     assertEquals(Seq("[ArraySeq(urn:a),1]", "[null,1]"),
@@ -672,7 +670,7 @@ class ResolveOrNullTest extends SparkSessionSupport with AdaptiveSparkPlanHelper
   }
 
   // -----------------------------------------------------------------------------------------------
-  // T089a: every leaf reached through extension traversal has one type, whether the extensions are
+  // Every leaf reached through extension traversal has one type, whether the extensions are
   // present or absent.
   // -----------------------------------------------------------------------------------------------
 
@@ -710,7 +708,7 @@ class ResolveOrNullTest extends SparkSessionSupport with AdaptiveSparkPlanHelper
   }
 
   // -----------------------------------------------------------------------------------------------
-  // T089a: a decimal is traversed as the text it is stored as.
+  // A decimal is traversed as the text it is stored as.
   // -----------------------------------------------------------------------------------------------
 
   // Decimals at the root, under a singular parent, under a repeating one, and as a repeating decimal
@@ -782,7 +780,7 @@ class ResolveOrNullTest extends SparkSessionSupport with AdaptiveSparkPlanHelper
   }
 
   // -----------------------------------------------------------------------------------------------
-  // T089a: a quantity is traversed as the structure it is stored as.
+  // A quantity is traversed as the structure it is stored as.
   // -----------------------------------------------------------------------------------------------
 
   // Quantities at the root and under a repeating parent, pruned to the elements they populate.

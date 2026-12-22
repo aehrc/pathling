@@ -64,7 +64,7 @@ import org.junit.jupiter.api.Test;
  * Tests that merging into a Delta table through the library API accepts a source whose schema
  * differs from the target's in either direction. A source narrower than the target leaves the
  * target's additional columns null on the written rows; a source wider than the target widens it,
- * as an append does (decision 41, T117a).
+ * as an append does.
  *
  * <p>Under a schema fitted to the data, two batches of the same resource type differ whenever their
  * resources populate different elements, so both directions are ordinary use. The resources are
@@ -105,7 +105,7 @@ class NarrowMergeTest {
 
   /**
    * Merging a source that lacks a column the target carries succeeds, leaves that column null on
-   * the written rows, and replaces the row whose id already existed (US3.1, US3.2, SC-007).
+   * the written rows, and replaces the row whose id already existed.
    */
   @Test
   void narrowerSourceMergesAndLeavesTheMissingColumnNull() {
@@ -134,7 +134,7 @@ class NarrowMergeTest {
         "the row matching an existing id should have been replaced");
   }
 
-  /** The target keeps its own schema after a narrower source is merged into it (US3.3). */
+  /** The target keeps its own schema after a narrower source is merged into it. */
   @Test
   void mergeLeavesTheTargetSchemaUnchanged() {
     // Arrange.
@@ -151,7 +151,7 @@ class NarrowMergeTest {
 
   /**
    * A source whose extensions carry fewer choice values than the target's merges into it, and the
-   * rows written before it keep their values (US3.1, SC-007).
+   * rows written before it keep their values.
    *
    * <p>This is the state the reporter of #2697 described, at the level of nested struct fields
    * rather than whole columns: the target's extension struct carries {@code valuePeriod}, and the
@@ -182,8 +182,7 @@ class NarrowMergeTest {
 
   /**
    * A source whose extensions carry a choice value the target's do not widens the target inside the
-   * extension structure, rather than being refused as it was under the previous layout (decision
-   * 41, T117a).
+   * extension structure, rather than being refused as it was under the previous layout.
    *
    * <p>This is the inverse of {@link #narrowerExtensionSourceMergesIntoAWiderTable}.
    */
@@ -212,7 +211,7 @@ class NarrowMergeTest {
 
   /**
    * A source carrying a top-level element the target lacks widens the target with that column,
-   * leaving it null on the rows the source did not write (decision 41, T117a).
+   * leaving it null on the rows the source did not write.
    */
   @Test
   void widerTopLevelSourceWidensTheTarget() {
@@ -235,7 +234,7 @@ class NarrowMergeTest {
 
   /**
    * A source that differs from the target in both directions at once merges, widening the target
-   * with what it carries and leaving null what it lacks on the rows it wrote (decision 41, T117a).
+   * with what it carries and leaving null what it lacks on the rows it wrote.
    */
   @Test
   void sourceDifferingInBothDirectionsWidensTheTarget() {
@@ -264,7 +263,7 @@ class NarrowMergeTest {
 
   /**
    * A source carrying a column the definitions do not describe widens the target with it, as an
-   * append does, rather than ignoring it as the merge did before it widened (decision 41, T117a).
+   * append does, rather than ignoring it as the merge did before it widened.
    */
   @Test
   void sourceWithAnUndescribedColumnWidensTheTarget() {
@@ -292,7 +291,7 @@ class NarrowMergeTest {
         AdministrativeGender.MALE.toCode(), valuesById(warehouse, "gender").get("target-only"));
   }
 
-  /** A merge whose source and target schemas are aligned behaves as it does today (US3.7). */
+  /** A merge whose source and target schemas are aligned behaves as it does today. */
   @Test
   void alignedMergeIsUnaffected() {
     // Arrange.

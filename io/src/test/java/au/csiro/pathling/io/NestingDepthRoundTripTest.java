@@ -28,14 +28,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Round-trips a recursive element nested far deeper than any corpus carries (FR-017, driver 3).
+ * Round-trips a recursive element nested far deeper than any corpus carries (driver 3).
  *
  * <p>The depth of a recursive type is the data's to choose, and neither the specification examples
  * nor the Synthea corpus goes beyond a handful of levels. A transform whose expression grew with
- * the depth of the schema would pass over both and fail on a real questionnaire, which is what the
- * first review of the rescoped milestone found: the pruning each level applied was built from the
- * columns of the level below it, so the expression doubled per level and a depth of eight exhausted
- * the heap. Decision 71 removed the pruning, and this pins what the removal bought.
+ * the depth of the schema would pass over both and fail on a real questionnaire, as an earlier
+ * implementation did: the pruning each level applied was built from the columns of the level below
+ * it, so the expression doubled per level and a depth of eight exhausted the heap. The pruning was
+ * removed, and this pins what the removal bought.
  */
 class NestingDepthRoundTripTest {
 

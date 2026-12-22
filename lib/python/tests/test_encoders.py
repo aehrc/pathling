@@ -152,7 +152,7 @@ def _documents(spark_session, documents):
 
 
 def test_encode_keeps_only_the_requested_type_from_json(spark_session, def_pathling):
-    # Only the documents of the requested type are stored, as before the switch (T070, SC-008).
+    # Only the documents of the requested type are stored, as before the switch.
     documents = _documents(spark_session, MIXED_JSON)
     patients = def_pathling.encode(documents, "Patient", MimeType.FHIR_JSON)
     assert sorted(row["id"] for row in patients.select("id").collect()) == ["p1", "p2"]
@@ -187,7 +187,7 @@ def test_encode_keeps_only_the_requested_type_from_xml(spark_session, def_pathli
 # The nesting, extension and open-type options bound the schema of the dense mode only, which does
 # not exist yet, so they bound nothing in the fitted schema that encoding stores: depth comes from
 # the data, extensions are stored inline because they are present, and open types resolve as
-# observed (contracts/library-api.md, decision 69). The options are still accepted.
+# observed. The options are still accepted.
 
 
 def test_element_nesting(spark_session, json_resources_df):
@@ -264,8 +264,9 @@ def test_open_types(spark_session, json_resources_df):
         assert value_keys == _get_extension_value_keys(patient)
 
 
-# XML is read and written without HAPI on the runtime jar (ticket 32): through Spark's XML reader
-# and writer, with a narrative held to L2 and the references between a bundle's entries resolved.
+# XML is read and written without HAPI on the runtime jar: through Spark's XML reader
+# and writer, with a narrative kept as equal XHTML and the references between a bundle's
+# entries resolved.
 NARRATIVE_XML = (
     '<Patient xmlns="http://hl7.org/fhir"><id value="p1"/><text><status value="generated"/>'
     '<div xmlns="http://www.w3.org/1999/xhtml"><p>Line one&#xa;line two &amp; more</p></div>'
@@ -304,9 +305,9 @@ def test_resolves_references_in_an_xml_bundle(spark_session, def_pathling):
     ]
 
 
-# Encoding with a schema defined up front (T031, FR-002, FR-012, FR-013, US2). The schema has
-# gender, birthDate and name.family. The first Patient carries active and name.given, which the
-# schema lacks, and lacks birthDate. The second lacks gender and name.
+# Encoding with a schema defined up front. The schema has gender, birthDate and
+# name.family. The first Patient carries active and name.given, which the schema lacks,
+# and lacks birthDate. The second lacks gender and name.
 SCHEMA_DONOR_JSON = (
     '{"resourceType":"Patient","id":"d","gender":"male","birthDate":"2000-01-01",'
     '"name":[{"family":"Smith"}]}'
@@ -388,7 +389,7 @@ def test_stream_encoded_with_schema_is_a_stream_with_the_schema(
     spark_session, def_pathling, patient_schema, tmp_path, case
 ):
     # A streaming encode with a schema returns a stream with the schema, whose rows are those of
-    # a batch encode of the same text (FR-012, US2 scenarios 1 and 2).
+    # a batch encode of the same text.
     method, mime_type, lines = SCHEMA_CASES[case]
     encode = getattr(def_pathling, method)
     stream = _stream(spark_session, tmp_path, lines)
@@ -409,8 +410,8 @@ def test_stream_encoded_without_schema_is_refused(
     spark_session, def_pathling, tmp_path, method, schema_given
 ):
     # A streaming encode without a schema is refused with UnsupportedOperationException and a
-    # message telling the user to pass a schema or encode each batch within foreachBatch (FR-013,
-    # US2 scenario 3). An explicit None is no schema.
+    # message telling the user to pass a schema or encode each batch within
+    # foreachBatch. An explicit None is no schema.
     lines = PATIENT_JSON if method == "encode" else [BUNDLE_JSON]
     stream = _stream(spark_session, tmp_path, lines)
     arguments = {"schema": None} if schema_given else {}
@@ -447,7 +448,7 @@ def test_batch_encoded_with_schema_gives_the_schemas_output(
     spark_session, def_pathling, patient_schema, case
 ):
     # A batch encode with a schema gives the schema, with the values the documents hold for its
-    # fields, and without the content it has no field for (FR-002).
+    # fields, and without the content it has no field for.
     method, mime_type, lines = SCHEMA_CASES[case]
     encoded = getattr(def_pathling, method)(
         _documents(spark_session, lines), "Patient", mime_type, schema=patient_schema

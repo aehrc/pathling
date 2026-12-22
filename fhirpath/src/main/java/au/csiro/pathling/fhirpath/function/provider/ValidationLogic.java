@@ -124,7 +124,7 @@ class ValidationLogic {
     // Use Nothing when the type is not known to enforce default value for a non-convertible type
     final FhirPathType sourceType = input.getType().orElse(FhirPathType.NOTHING);
     final boolean isIdentity = sourceType == targetType && sourceType != FhirPathType.QUANTITY;
-    // An invalid value is an element with no System value, so it converts to nothing (FR-015).
+    // An invalid value is an element with no System value, so it converts to nothing.
     final Column validated =
         let(
             singularValue,

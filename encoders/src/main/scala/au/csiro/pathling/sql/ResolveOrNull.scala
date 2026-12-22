@@ -29,20 +29,20 @@ import org.apache.spark.sql.types.DataType
 /**
  * The tolerant traversal expression: a reference to a field of its child that resolves to the field
  * where the child's resolved type carries it, and to a null of the declared fallback type where it
- * does not (FR-054).
+ * does not.
  *
  * Presence is decided from the resolved input rather than when the expression is built, so one
  * column is valid over every schema that conforms to the definitions. The fallback type is supplied
- * by the caller, from the definitions, following FR-055: a singular primitive takes the
- * definition's type, a repeating primitive an array of it, a singular complex element the bottom
- * type, and a repeating complex element an array of the bottom type.
+ * by the caller, from the definitions: a singular primitive takes the definition's type, a
+ * repeating primitive an array of it, a singular complex element the bottom type, and a repeating
+ * complex element an array of the bottom type.
  *
  * The child may be a structure, or an array of structures, in which case the field is extracted
  * from every element, as a direct field reference over an array does. Any other child type,
  * including the bottom type and an array of it that an absent parent resolves to, yields the
  * fallback. Field names are matched exactly, because FHIR names are case-sensitive.
  *
- * The construction follows the one the T009a spike proved (`evidence/t009a-analyzer-gate.md`):
+ * The construction is as follows:
  *
  *  - `UnaryLike` rather than `InheritAnalysisRules`, so that the traversal target is the child
  *    and resolving it is what the analyzer does;

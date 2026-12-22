@@ -25,8 +25,8 @@ import org.apache.spark.sql.Column;
 /**
  * The comparator of stored decimals, which are held as their text and numeric annotation (see
  * {@link StoredDecimal}). They are compared and deduplicated by their numbers, never by their text
- * or by the structure that holds them (decision 151), so that {@code 1.0} equals {@code 1.00} and
- * {@code 10} is greater than {@code 9}. The number of each is read once per element as the key of a
+ * or by the structure that holds them, so that {@code 1.0} equals {@code 1.00} and {@code 10} is
+ * greater than {@code 9}. The number of each is read once per element as the key of a
  * deduplication.
  */
 public final class StoredDecimalComparator implements ColumnComparator, ElementWiseEquality {
@@ -82,7 +82,7 @@ public final class StoredDecimalComparator implements ColumnComparator, ElementW
    *
    * <p>A decimal is keyed by its number. One whose number is null, an invalid value, one the
    * System.Decimal cannot hold or one without a value, compares as empty, so it has no key and is
-   * never a duplicate (R26).
+   * never a duplicate.
    */
   @Override
   @Nonnull

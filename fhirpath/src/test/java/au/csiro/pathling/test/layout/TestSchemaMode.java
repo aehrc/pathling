@@ -22,12 +22,12 @@ import java.util.Properties;
 
 /**
  * The schema mode dimension of the test framework: how much of the layout a fixture's schema
- * carries (T037).
+ * carries.
  *
  * <p>Pruned is the only mode. The dense mode that Parquet on FHIR planned is superseded by the
- * defined-schema loads of the YAML suites (specification 2881, R23), so a request for any other
- * value fails rather than being answered with a pruned schema, and so does a near miss of the
- * property's name.
+ * defined-schema loads of the YAML suites (specification 2881), so a request for any other value
+ * fails rather than being answered with a pruned schema, and so does a near miss of the property's
+ * name.
  *
  * <p>The mode describes the new-layout arm of the fixtures. The previous layout carries the schema
  * its encoders write, whatever the mode.

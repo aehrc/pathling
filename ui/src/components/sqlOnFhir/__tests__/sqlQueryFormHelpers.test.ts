@@ -114,7 +114,7 @@ describe("buildInlineSqlQueryLibrary", () => {
     ]);
   });
 
-  // FR-008: the value entered against a row is runtime-only state, so the
+  // The value entered against a row is runtime-only state, so the
   // saved declaration carries exactly name, use and type. The emitted key set
   // is asserted in full: `ParameterDefinition` has no default-value element,
   // and no extension may be introduced to smuggle one in.

@@ -123,7 +123,7 @@ public class TimeCollection extends Collection
 
   /**
    * Returns a time where it parses, and null where it does not: a stored time that does not parse
-   * is an invalid value, which has no System value (FR-015).
+   * is an invalid value, which has no System value.
    *
    * @param time the time
    * @return the time, null where it is invalid
@@ -149,7 +149,7 @@ public class TimeCollection extends Collection
 
   /**
    * Returns each valid value, which is what a time is given to a caller as. An invalid time has no
-   * System value, so it gives nothing (FR-017a).
+   * System value, so it gives nothing.
    *
    * @return each valid value
    */
@@ -162,7 +162,7 @@ public class TimeCollection extends Collection
   /**
    * {@inheritDoc}
    *
-   * <p>A primitive held with its id and extensions is compared by its value alone (decision 151).
+   * <p>A primitive held with its id and extensions is compared by its value alone.
    */
   @Override
   @Nonnull

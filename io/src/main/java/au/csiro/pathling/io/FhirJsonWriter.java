@@ -32,15 +32,15 @@ import org.apache.spark.sql.types.DataType;
 
 /**
  * Writes resources stored in this layout as FHIR JSON text, to a dataset of documents or to files
- * of newline-delimited JSON (decisions 70 and 84). It is obtained from {@link FhirWriter#json()}.
+ * of newline-delimited JSON. It is obtained from {@link FhirWriter#json()}.
  *
- * <p>A field which is null is left out rather than written as null, which is what FR-019 now asks
- * for. The rest of FR-019 is deferred (decision 71): a structure whose every field is null is
- * written as an empty object and an array holding nulls as it stands. For conformant input that
- * happens only where a primitive's id and extensions were not stored, which the ingest option that
- * stores them decides (decision 71's addendum), and the layout is assumed to carry neither for any
- * other reason. Where they were stored, a primitive's metadata group is written beside it, and the
- * positional nulls of a repeating primitive align with its groups (decision 63).
+ * <p>A field which is null is left out rather than written as null. Emptiness within a field is not
+ * pruned (#3123): a structure whose every field is null is written as an empty object and an array
+ * holding nulls as it stands. For conformant input that happens only where a primitive's id and
+ * extensions were not stored, which the ingest option that stores them decides, and the layout is
+ * assumed to carry neither for any other reason. Where they were stored, a primitive's metadata
+ * group is written beside it, and the positional nulls of a repeating primitive align with its
+ * groups.
  */
 public final class FhirJsonWriter implements FhirFormatWriter {
 
@@ -89,7 +89,7 @@ public final class FhirJsonWriter implements FhirFormatWriter {
 
   /**
    * Returns the FHIR JSON of the values of one element stored in this layout, such as an element
-   * that a query returns whole (T100j, decision 80).
+   * that a query returns whole.
    *
    * <p>The values are a structure, or an array of them, of the type the definition describes, and
    * each is written as one JSON object, as a resource's elements are by {@link #write(String,

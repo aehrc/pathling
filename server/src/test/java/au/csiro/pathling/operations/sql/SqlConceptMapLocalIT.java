@@ -86,17 +86,15 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.EntityExchangeResult;
 
 /**
- * End-to-end integration test for concept map dependencies in SQL on FHIR queries (spec 062), in
- * LOCAL terminology mode over a store built from the {@code rf2-mini} SNOMED CT fixture with the
- * worked example concept map imported. Covers User Story 1 scenario 4: the left join and the
- * relation itself give the same rows as in SERVER mode. Covers scenarios 5 and 6: a pinned
- * reference reads that version and an unpinned one the latest. Covers scenario 14: a pinned
+ * End-to-end integration test for concept map dependencies in SQL on FHIR queries, in LOCAL
+ * terminology mode over a store built from the {@code rf2-mini} SNOMED CT fixture with the worked
+ * example concept map imported. The left join and the relation itself give the same rows as in
+ * SERVER mode. A pinned reference reads that version and an unpinned one the latest. A pinned
  * reference to a concept map, or to a value set, imported at a canonical URL that carries a query
- * resolves as that artefact. Covers User Story 4 scenarios 1-5: each of the four SNOMED CT implicit
- * concept maps holds one row per association row, with the store's displays and the relationship
- * THO defines; a concept with three POSSIBLY EQUIVALENT TO targets has three rows; the version
- * comes from an edition/version base or, for a bare base, is the store's default; and a reference
- * set outside the four is not found.
+ * resolves as that artefact. Each of the four SNOMED CT implicit concept maps holds one row per
+ * association row, with the store's displays and the relationship THO defines; a concept with three
+ * POSSIBLY EQUIVALENT TO targets has three rows; the version comes from an edition/version base or,
+ * for a bare base, is the store's default; and a reference set outside the four is not found.
  *
  * <p>The store is imported once per class into a temporary directory before the application context
  * starts, since the local terminology service opens the store at context creation. Both fixture
@@ -385,7 +383,7 @@ class SqlConceptMapLocalIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 4: the same rows as SERVER mode.
+  // The same rows as SERVER mode.
   // -------------------------------------------------------------------------
 
   @Test
@@ -415,7 +413,7 @@ class SqlConceptMapLocalIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenarios 5 and 6: pinned and unpinned version selection.
+  // Pinned and unpinned version selection.
   // -------------------------------------------------------------------------
 
   @Test
@@ -439,7 +437,7 @@ class SqlConceptMapLocalIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 14: a pinned artefact imported at a canonical URL that carries a query.
+  // A pinned artefact imported at a canonical URL that carries a query.
   // -------------------------------------------------------------------------
 
   @Test
@@ -463,7 +461,7 @@ class SqlConceptMapLocalIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US4 scenarios 1-3: the four SNOMED CT implicit concept maps.
+  // The four SNOMED CT implicit concept maps.
   // -------------------------------------------------------------------------
 
   @Test
@@ -565,7 +563,7 @@ class SqlConceptMapLocalIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US4 scenario 4: the version comes from the base of the URL.
+  // The version comes from the base of the URL.
   // -------------------------------------------------------------------------
 
   @Test
@@ -587,7 +585,7 @@ class SqlConceptMapLocalIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US4 scenario 5: a reference set outside the four.
+  // A reference set outside the four.
   // -------------------------------------------------------------------------
 
   @Test
@@ -614,7 +612,7 @@ class SqlConceptMapLocalIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US5 scenario 9: a pinned SNOMED CT implicit concept map URL.
+  // A pinned SNOMED CT implicit concept map URL.
   // -------------------------------------------------------------------------
 
   @Test

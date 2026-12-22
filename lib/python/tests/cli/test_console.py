@@ -20,7 +20,7 @@
 The banner builder is unit tested as a plain function; the IPython embedding is
 tested with ``IPython.start_ipython`` monkeypatched, asserting the namespace,
 configuration, and eager startup order. Real REPL behaviour is verified by
-manual demonstration per the feature quickstart.
+manual demonstration.
 
 Author: John Grimes.
 """
@@ -46,7 +46,7 @@ def test_banner_contains_version_variables_and_exit_hint():
 
 
 def test_banner_names_pc_as_the_context_not_pathling():
-    """The banner names pc as the context and does not call pathling one (FR-015).
+    """The banner names pc as the context and does not call pathling one.
 
     The name in scope is what a user copies into their next command, so the
     banner must not point them at a name that holds the module.
@@ -58,8 +58,7 @@ def test_banner_names_pc_as_the_context_not_pathling():
 
 
 def test_banner_mentions_preimported_functions_and_tx_display():
-    """The banner announces the pre-imported functions and names tx_display
-    (FR-008)."""
+    """The banner announces the pre-imported functions and names tx_display."""
     banner = build_banner()
 
     # A couple of representative pre-imported names and the tx_display note.
@@ -92,8 +91,7 @@ def test_console_starts_ipython_with_namespace(runner, patched_context, monkeypa
     assert user_ns["spark"] is patched_context.spark
     assert user_ns["pc"] is patched_context
     # The namespace is the public API minus display, plus spark, pc, the pathling
-    # module, and tx_display (INV-2), derived from __all__ rather than a
-    # hard-coded list.
+    # module, and tx_display, derived from __all__ rather than a hard-coded list.
     expected = (set(pathling.__all__) - {"display"}) | {
         "spark",
         "pc",
@@ -110,7 +108,7 @@ def test_console_binds_the_module_not_the_context_to_pathling(
 ):
     """``pathling`` is the module, so typing ``import pathling`` leaves pc intact.
 
-    The context is reachable only as ``pc`` (FR-012, FR-013, FR-014).
+    The context is reachable only as ``pc``.
     """
     captured = {}
 
@@ -133,7 +131,7 @@ def test_console_binds_the_module_not_the_context_to_pathling(
 
 def test_console_namespace_display_split(runner, patched_context, monkeypatch):
     """display is absent so IPython's built-in wins; tx_display is Pathling's
-    terminology display (INV-4, FR-005)."""
+    terminology display."""
     captured = {}
 
     def fake_start_ipython(argv=None, user_ns=None, config=None, **kwargs):
@@ -152,7 +150,7 @@ def test_console_namespace_display_split(runner, patched_context, monkeypatch):
 
 
 def test_console_namespace_binds_public_functions(runner, patched_context, monkeypatch):
-    """Other public names are bound under their own names, as in run (FR-002)."""
+    """Other public names are bound under their own names, as in run."""
     captured = {}
 
     def fake_start_ipython(argv=None, user_ns=None, config=None, **kwargs):

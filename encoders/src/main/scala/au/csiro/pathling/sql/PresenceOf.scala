@@ -31,8 +31,8 @@ import org.apache.spark.sql.types.{ArrayType, BooleanType, MapType, StructType}
 /**
  * An array that stands for another in a test of presence or a count: it is null exactly where the
  * other is, and has as many elements, but is built in the forms that Spark's schema pruning can
- * narrow to the fields they read (decision 143, L2; `evidence/annotations-design-rewrites-layer1.md`,
- * rewrites E1 and E2). Spark 4.0 prunes neither through a lambda; Spark 4.3 prunes both.
+ * narrow to the fields they read. Spark 4.0 prunes neither form below through a lambda; Spark 4.3
+ * prunes both.
  *
  * A test of presence or a count needs the number of elements, not their content, and Spark's
  * schema pruning reads the whole element of an array whose size is taken. So:

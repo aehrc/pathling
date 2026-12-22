@@ -27,7 +27,7 @@ import org.apache.spark.sql.types.DataTypes;
 import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
 
 /**
- * The types of the null that traversal yields for an element absent from the input schema (FR-055).
+ * The types of the null that traversal yields for an element absent from the input schema.
  *
  * <p>The type is the one the definitions give the element wherever that type is unambiguous, and
  * the bottom type wherever a concrete shape would over-constrain later combination: a singular
@@ -37,7 +37,7 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
  *
  * <p>A decimal takes the text it is stored as, so that every branch of the traversal yields the
  * same type. The engine decodes the text to {@link au.csiro.pathling.utilities.SystemDecimal#TYPE}
- * after traversal (FR-035).
+ * after traversal.
  *
  * @author Piotr Szul
  */
@@ -48,7 +48,7 @@ public class AbsentElementTypes {
    * Gets the type of the null that stands for an absent element.
    *
    * @param definition the definition of the element
-   * @return the fallback type, per FR-055
+   * @return the fallback type
    */
   @Nonnull
   public static DataType of(@Nonnull final ElementDefinition definition) {

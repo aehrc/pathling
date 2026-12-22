@@ -141,7 +141,7 @@ class LocalTerminologyServiceLookupTest {
     assertEquals("Diabetes mellitus", display(snomed(Rf2Mini.DIABETES), "en"));
   }
 
-  // --- Dialect-aware display selection (User Story 1). ---
+  // --- Dialect-aware display selection. ---
 
   @Test
   void returnsTheTermOfTheRequestedDialect() {
@@ -259,7 +259,7 @@ class LocalTerminologyServiceLookupTest {
     assertEquals(Rf2Mini.DIVERGENT_US_PANCREAS, ((Coding) findingSites.get(0)).getDisplay());
   }
 
-  // --- Weighted language preferences (User Story 3). ---
+  // --- Weighted language preferences. ---
 
   @Test
   void takesTheTermOfTheHighestWeightedDialectTheStoreCanSatisfy() {
@@ -307,7 +307,7 @@ class LocalTerminologyServiceLookupTest {
     assertEquals(Rf2Mini.DIVERGENT_US_PANCREAS, display(snomed(Rf2Mini.PANCREAS_STRUCTURE), ";;;"));
   }
 
-  // --- Determinism of designations (User Story 4). ---
+  // --- Determinism of designations. ---
 
   @Test
   void returnsAnIdenticalDesignationListOnEveryCall() {

@@ -42,7 +42,7 @@ import org.slf4j.LoggerFactory;
  * Tests that a name matching a defined name only when case is ignored is an undescribed field on
  * every route without a defined schema, whatever the caller's {@code spark.sql.caseSensitive}: it
  * is dropped and named in the warning, the defined name holds exactly its own value, and the read
- * does not fail (FR-006, R40).
+ * does not fail.
  */
 class CaseVariantReadTest {
 
@@ -227,7 +227,7 @@ class CaseVariantReadTest {
   /**
    * A contained resource is written within a wrapper named by its type, which can match a defined
    * name only when case is ignored, as {@code Patient} matches {@code patient}. It is within
-   * content the layout does not store (FR-002), so the read is as it would be without it.
+   * content the layout does not store, so the read is as it would be without it.
    */
   @Test
   void containedResourceNamedLikeAnElementLeavesTheReadAsItIs() {

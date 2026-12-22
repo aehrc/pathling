@@ -13,8 +13,8 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-# Tests the schema set file functions of the R API, which delegate to the Java SchemaSets (T062,
-# FR-028).
+# Tests the schema set file functions of the R API, which delegate to the Java
+# SchemaSets.
 
 spark <- def_spark()
 

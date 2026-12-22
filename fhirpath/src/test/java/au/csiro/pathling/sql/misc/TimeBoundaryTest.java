@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Tests that the time boundary functions give null for a text that is not a time, and do not throw,
- * so that an invalid time compares as empty (FR-011).
+ * so that an invalid time compares as empty.
  */
 class TimeBoundaryTest {
 

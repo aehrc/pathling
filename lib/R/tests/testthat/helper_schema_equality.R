@@ -13,8 +13,8 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-# The schema equality of spec SC-002, used by the tests of a schema that is the same. Schemas are
-# the JSON text of a Spark struct type, as StructType.json() writes it.
+# Schema equality, used by the tests of a schema that is the same. Schemas are the JSON text of a
+# Spark struct type, as StructType.json() writes it.
 #
 # Two schemas are the same when their base schemas are equal field for field, in order at every
 # depth, ignoring nullability (of fields, array elements and map values) and field metadata.

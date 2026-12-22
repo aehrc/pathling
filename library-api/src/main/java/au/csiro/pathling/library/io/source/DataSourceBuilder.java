@@ -35,9 +35,9 @@ import org.apache.spark.sql.types.StructType;
  *
  * <p>The sources that read stored data (Parquet, Delta and catalog tables) classify the layout of
  * each resource type's data as it is read, and refuse data in a layout this release does not read,
- * such as the layout written by earlier releases, with an {@link UnsupportedLayoutException}
- * (FR-037). Detection cannot be disabled, so a stored table is read only when it carries the layout
- * column {@code __pof_v1} (FR-040).
+ * such as the layout written by earlier releases, with an {@link UnsupportedLayoutException}.
+ * Detection cannot be disabled, so a stored table is read only when it carries the layout column
+ * {@code __pof_v1}.
  *
  * <p>Data in the earlier layout given to {@link #datasets()} is refused with an {@link
  * UnsupportedLayoutException} where the schema set names its type, since such a dataset is

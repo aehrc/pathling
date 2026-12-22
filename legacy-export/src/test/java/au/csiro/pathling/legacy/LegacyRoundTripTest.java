@@ -49,7 +49,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 /**
  * Exports a table written by the legacy encoder, re-imports the result into the Parquet on FHIR
  * layout through {@link FhirReader}, and asserts that it holds every resource of the source, equal
- * to it except for the losses the module documents (SC-012, US9).
+ * to it except for the losses the module documents.
  *
  * <p>The comparison is made on FHIR JSON: what the re-imported table writes back through {@link
  * FhirWriter} against the source with each documented loss applied by {@link DocumentedLosses}.

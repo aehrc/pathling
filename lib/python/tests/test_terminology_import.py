@@ -19,7 +19,7 @@
 
 The FHIR animal-species fixtures are imported through ``pc.import_fhir_terminology``, a local-mode
 context is created over the resulting store, and ``member_of`` is evaluated over a DataFrame with no
-network access (quickstart scenario 2).
+network access.
 """
 
 import hashlib

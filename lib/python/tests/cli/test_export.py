@@ -90,12 +90,12 @@ def _patch_bulk(monkeypatch, on_bulk):
     return pc
 
 
-# ========== Failure classification (US1, no Spark) ==========
+# ========== Failure classification (no Spark) ==========
 
 
 def test_non_auth_failure_reports_root_cause(runner, monkeypatch, tmp_path):
     """A non-auth failure under configured auth reports the root cause and does
-    not claim authentication failed (FR-001)."""
+    not claim authentication failed."""
 
     def boom(_kwargs):
         raise RuntimeError("HTTP 500 Internal Server Error during download")
@@ -125,7 +125,7 @@ def test_non_auth_failure_reports_root_cause(runner, monkeypatch, tmp_path):
 
 
 def test_auth_failure_reports_auth_message(runner, monkeypatch, tmp_path):
-    """A genuine auth failure names the mechanism and token endpoint (FR-001)."""
+    """A genuine auth failure names the mechanism and token endpoint."""
 
     def boom(_kwargs):
         # The real SMART backend-services setup failure surfaces this message.
@@ -158,7 +158,7 @@ def test_auth_failure_reports_auth_message(runner, monkeypatch, tmp_path):
 
 def test_export_resolves_bulk_auth_from_resolved_config(runner, monkeypatch, tmp_path):
     """Export resolves bulk auth from the resolved config's [bulk-auth] table,
-    not by re-reading a config file path (FR-003)."""
+    not by re-reading a config file path."""
     captured = {}
 
     def spy_resolve(file_bulk_auth, **_kwargs):
@@ -219,7 +219,7 @@ class _SummaryFakeDataSource:
 
 def test_export_summary_reports_files_types_path_without_count():
     """The export summary reports the file count, resource types, and output
-    path without a per-type row count (FR-013)."""
+    path without a per-type row count."""
     from pathling.cli.export import _print_summary
 
     buffer = _io.StringIO()

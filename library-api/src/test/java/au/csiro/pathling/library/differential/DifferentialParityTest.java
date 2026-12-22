@@ -68,7 +68,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Differential parity suite for local terminology mode (success criterion SC-001).
+ * Differential parity suite for local terminology mode.
  *
  * <p>The suite evaluates a corpus of queries covering all seven terminology functions - {@code
  * member_of} (SNOMED implicit value sets, the supported ECL subset, and VCL URLs), {@code
@@ -164,7 +164,7 @@ class DifferentialParityTest {
 
   /**
    * Imports the configured RF2 archive into the store when the store is empty and an archive path
-   * is supplied, timing the import so its duration can be recorded for the scale validation (T053).
+   * is supplied, timing the import so its duration can be recorded for the scale validation.
    */
   private static void provisionStoreIfEmpty(
       @Nonnull final SparkSession spark, @Nonnull final String storagePath) {

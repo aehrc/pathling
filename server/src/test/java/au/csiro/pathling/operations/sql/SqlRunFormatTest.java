@@ -32,8 +32,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Unit tests for {@link SqlRunFormat}, covering the per-subject-kind format sets Pathling declares
- * as partial support, and the {@code _format} / {@code Accept} precedence rules from
- * contracts/sql-run.md.
+ * as partial support, and the {@code _format} / {@code Accept} precedence rules from {@code
+ * site/server-docs/operations/sql-run.md}.
  *
  * @author John Grimes
  */

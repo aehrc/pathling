@@ -49,8 +49,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests that {@code |} compares a complex value by a key that leaves out another producer's
- * annotation fields, at every depth, and keeps the first of each set of equal values (decision
- * 151), and that {@code =} and {@code distinct()} stay rejected on such values, as on main.
+ * annotation fields, at every depth, and keeps the first of each set of equal values, and that
+ * {@code =} and {@code distinct()} stay rejected on such values, as on main.
  *
  * <p>The two names of the Patient are equal but for a foreign annotation, {@code __acme_hash}, on
  * each name and on each name's period, whose values differ, so that a comparison that took the
@@ -115,8 +115,7 @@ class ComparisonKeyTest {
 
   /**
    * Equality on a complex type other than Quantity and Coding stays rejected, as on main, whether
-   * or not the values carry another producer's annotations; it is for the equality review of ticket
-   * 26 (decision 151).
+   * or not the values carry another producer's annotations.
    */
   @ParameterizedTest(name = "{0}")
   @ValueSource(strings = {"name[0] = name[1]", "name[0] != name[1]", "name.distinct()"})

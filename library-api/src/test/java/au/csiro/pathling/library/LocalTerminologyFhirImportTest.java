@@ -61,7 +61,7 @@ import org.junit.jupiter.api.io.TempDir;
  * End-to-end test of FHIR terminology import through the public library API: the animal-species
  * fixtures are imported with {@link PathlingContext#importFhirTerminology}, a local-mode context is
  * created over the resulting store, and {@code member_of} and {@code translate} are evaluated as
- * UDFs (quickstart scenario 2 at the Java level).
+ * UDFs.
  *
  * @author John Grimes
  */

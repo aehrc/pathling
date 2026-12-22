@@ -37,17 +37,16 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
  *
  * <p>These fields have no definition element to take a position from, so their positions are
  * declared here. Without a stated rule two implementations could both order by the definitions and
- * still produce structures that compare positionally wrong, which is the failure FR-057 exists to
- * prevent. The rule is:
+ * still produce structures that compare positionally wrong, which the rule exists to prevent. It
+ * is:
  *
  * <ul>
  *   <li>{@code resourceType} is the first field of a resource.
  *   <li>The metadata group of a primitive sits immediately after the element it accompanies.
- *   <li>An annotation lives in the container its element already owns (decision 135, part 4). A
- *       primitive's annotations are the last fields of its metadata group, after {@code id} and
- *       {@code extension}, and a complex element's are the last fields of its own structure, after
- *       its elements. Where a type carries more than one, the two bounds of a date range, their
- *       order is fixed here too.
+ *   <li>An annotation lives in the container its element already owns. A primitive's annotations
+ *       are the last fields of its metadata group, after {@code id} and {@code extension}, and a
+ *       complex element's are the last fields of its own structure, after its elements. Where a
+ *       type carries more than one, the two bounds of a date range, their order is fixed here too.
  * </ul>
  *
  * <p>Whether an annotation is actually written is decided elsewhere: annotations are optional by
@@ -64,8 +63,8 @@ public final class LayoutFields {
 
   /**
    * The layout column of the version of the layout this release writes and reads, {@code __pof_v1}:
-   * a nullable boolean at the root of every resource table, whose every value is null (ADR-0006,
-   * FR-065). It is not an annotation, although its name begins as one does.
+   * a nullable boolean at the root of every resource table, whose every value is null (#2922). It
+   * is not an annotation, although its name begins as one does.
    */
   @Nonnull
   public static final StructField LAYOUT_COLUMN =
@@ -73,7 +72,7 @@ public final class LayoutFields {
 
   /**
    * The name of a layout column of any version, {@code __pof_v<n>}, where {@code <n>} is a positive
-   * integer (FR-066).
+   * integer.
    */
   @Nonnull
   private static final Pattern LAYOUT_COLUMN_NAME =
@@ -110,19 +109,19 @@ public final class LayoutFields {
 
   /**
    * The annotation carrying the code of the canonical units of a quantity: the UCUM base units it
-   * is canonicalised to (decision 149).
+   * is canonicalised to.
    */
   @Nonnull
   public static final String CANONICAL_CODE_ANNOTATION = ANNOTATION_PREFIX + "canonical_code";
 
   /**
    * The annotation carrying the value of a quantity in its canonical units, at a precision that
-   * preserves magnitude: a flexible decimal whose scale is never negative (decision 149).
+   * preserves magnitude: a flexible decimal whose scale is never negative.
    *
    * <p>The two canonical annotations are the only ones a quantity carries. The specification's
    * {@code __canonical} types its value as a fixed-point decimal whose absolute precision is
    * constant regardless of magnitude, so quantities differing by orders of magnitude compare equal
-   * and no engine can compare on it. Annotations are optional, so it is not offered (decision 137).
+   * and no engine can compare on it. Annotations are optional, so it is not offered.
    */
   @Nonnull
   public static final String CANONICAL_VALUE_EXACT_ANNOTATION =
@@ -154,8 +153,8 @@ public final class LayoutFields {
   /**
    * Returns whether a field is a layout column, of any version: a field named {@code __pof_v<n>},
    * where {@code <n>} is a positive integer, of boolean type. A field of that name and another type
-   * is not one (FR-066). Only a field at the root of a table can be a layout column, which the
-   * caller ensures.
+   * is not one. Only a field at the root of a table can be a layout column, which the caller
+   * ensures.
    *
    * @param field the field
    * @return true where the field is a layout column

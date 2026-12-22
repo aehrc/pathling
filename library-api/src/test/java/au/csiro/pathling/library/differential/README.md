@@ -1,8 +1,8 @@
 # Differential parity suite
 
-`DifferentialParityTest` validates success criterion **SC-001**: that local
-terminology mode returns the same results as a reference FHIR terminology server
-loaded with the same content, across all seven terminology functions.
+`DifferentialParityTest` validates that local terminology mode returns the same
+results as a reference FHIR terminology server loaded with the same content,
+across all seven terminology functions.
 
 The suite is tagged `differential` and is skipped by default. It runs only when
 a reference server and a local store are supplied through system properties, so

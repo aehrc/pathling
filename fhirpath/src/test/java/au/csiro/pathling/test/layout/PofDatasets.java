@@ -143,7 +143,7 @@ public final class PofDatasets {
       @Nonnull final String resourceType,
       @Nonnull final List<String> json) {
     // The ids and extensions of primitives are stored, so that the engine reads them as it does
-    // wherever they were stored (decision 154).
+    // wherever they were stored.
     return fromJson(spark, fhirContext, resourceType, json, true);
   }
 

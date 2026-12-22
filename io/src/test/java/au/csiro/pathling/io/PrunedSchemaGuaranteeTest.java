@@ -30,15 +30,12 @@ import org.junit.jupiter.api.io.TempDir;
 import org.opentest4j.AssertionFailedError;
 
 /**
- * Tests FR-017 on a pruned schema (US2, scenario 3).
+ * Tests that a round trip preserves content on a pruned schema.
  *
- * <p>The round trip holds subject to FR-016's exception list, and the dense bounds do not apply,
- * because the schema is fitted to the data (FR-044). The one exception the source here exercises is
- * primitive element ids and extensions, which are not written until ticket 17. That exception is
- * exercised rather than assumed: the source carries such content, and the round trip admits its
- * loss only where the harness strips it.
- *
- * <p>The dense mode itself arrives with ticket 18.
+ * <p>The round trip holds subject to the exceptions of {@link RoundTripHarness}. The one exception
+ * the source here exercises is primitive element ids and extensions, which are not written where
+ * the ingest option that stores them is off. That exception is exercised rather than assumed: the
+ * source carries such content, and the round trip admits its loss only where the harness strips it.
  */
 class PrunedSchemaGuaranteeTest {
 
@@ -70,8 +67,8 @@ class PrunedSchemaGuaranteeTest {
 
   @Test
   void appliesNoBoundsOnAPrunedSchema(@TempDir @Nonnull final Path directory) throws IOException {
-    // The bounds do not apply to a schema fitted to the data (FR-044), so an extension the dense
-    // bounds would drop comes back with nothing excluded.
+    // The bounds do not apply to a schema fitted to the data, so an extension the dense bounds
+    // would drop comes back with nothing excluded.
     final Path corpus = corpus(directory, PATIENT_WITH_EXTENSION);
 
     RoundTripHarness.unconditional().assertRoundTrip("Patient", corpus);

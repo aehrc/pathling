@@ -32,7 +32,7 @@ import scala.jdk.CollectionConverters._
 
 /**
  * Tests for the deferred projection of annotation fields, [[ResolveOrNone]], and for the accessor
- * of an annotation, [[AnnotationOrElse]] (design §4.3).
+ * of an annotation, [[AnnotationOrElse]].
  *
  * Every column is built with no reference to the data, and applied to data whose metadata group
  * carries both annotations, one of them, or none, so that the shape is seen to follow the schema.
@@ -133,9 +133,9 @@ class ResolveOrNoneTest extends SparkSessionSupport {
 
   /**
    * The accessor reads a stored annotation past the traversal's guard on the value, which relies
-   * on the trust contract: an annotation is null exactly where its value is (ticket 31). Data that
-   * breaks it, with an annotation beside an absent value, gives that annotation, where the guarded
-   * element itself is absent. This is what lets a filter on a stored bound be pushed down.
+   * on the trust contract: an annotation is null exactly where its value is. Data that breaks it,
+   * with an annotation beside an absent value, gives that annotation, where the guarded element
+   * itself is absent. This is what lets a filter on a stored bound be pushed down.
    */
   @Test
   def accessorReliesOnAnAnnotationBeingNullWhereItsValueIs(): Unit = {

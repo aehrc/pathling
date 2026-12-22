@@ -46,8 +46,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Tests that a structure whose fields are in a non-canonical order, as a schema obtained from
- * storage may be, is reconciled with one in definition order by name rather than by position
- * (decision 85, T118d).
+ * storage may be, is reconciled with one in definition order by name rather than by position.
  *
  * <p>The table is a Delta table widened by an append. Its first batch carries {@code name.family}
  * and {@code maritalStatus.coding.display} alone, and its second adds {@code name.text} and {@code

@@ -28,7 +28,7 @@ import org.apache.spark.sql.types.StructType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-/** Tests the building, parsing and checking of a schema set (T005, research R10). */
+/** Tests the building, parsing and checking of a schema set. */
 class SchemaSetTest {
 
   @Nonnull

@@ -91,7 +91,7 @@ def test_view_accepts_delimiter_and_header_options(
 
     Adding the two options to the shared ``output_options`` decorator would break
     every command that applies it unless each accepts and forwards them; this
-    guards ``view`` against that regression (T007).
+    guards ``view`` against that regression.
     """
     result = runner.invoke(
         cli,
@@ -150,14 +150,14 @@ def test_view_to_csv_file(runner, patched_context, ndjson_source, view_file, tmp
     assert result.exit_code == 0, result.stderr
     assert out.is_file()
     assert "Wrote csv output to" in result.stderr
-    # The row count is intentionally not reported (FR-012).
+    # The row count is intentionally not reported.
     assert "rows" not in result.stderr
 
 
 def test_view_to_tsv_file_is_tab_separated(
     runner, patched_context, ndjson_source, view_file, tmp_path, wide_stderr
 ):
-    """``view -o out.tsv`` writes tab-separated output with no --delimiter (T007).
+    """``view -o out.tsv`` writes tab-separated output with no --delimiter.
 
     ``view`` reads FHIR data rather than CSV, so only the ``-o`` extension takes
     part in delimiter resolution.
@@ -182,7 +182,7 @@ def test_view_to_tsv_file_is_tab_separated(
 def test_view_to_csv_file_stays_comma_separated(
     runner, patched_context, ndjson_source, view_file, tmp_path
 ):
-    """``view -o out.csv`` still writes commas and announces nothing (T007)."""
+    """``view -o out.csv`` still writes commas and announces nothing."""
     out = tmp_path / "results.csv"
 
     result = runner.invoke(
@@ -336,7 +336,7 @@ def test_view_empty_result_prints_zero_rows(
     assert "0 rows" in result.stdout
 
 
-# ========== Bundles read uses the view resource type, no discovery (US5) ==========
+# ========== Bundles read uses the view resource type, no discovery ==========
 
 
 class _FakeResultDF:
@@ -360,7 +360,7 @@ class _FakeViewSource:
 
 def test_view_bundles_uses_view_resource_type(runner, monkeypatch, tmp_path):
     """A view over a Bundles source reads using the ViewDefinition's resource
-    type and runs no driver-side discovery pass (FR-015)."""
+    type and runs no driver-side discovery pass."""
     import pathling.cli.io as io_module
 
     discovery_calls = []

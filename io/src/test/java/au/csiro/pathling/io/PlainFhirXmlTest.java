@@ -26,7 +26,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests that the plain-form check recognises only documents that need neither rewriting nor a full
- * parse, and leaves everything else, valid or not, to the full parse (ticket 32).
+ * parse, and leaves everything else, valid or not, to the full parse.
  */
 class PlainFhirXmlTest {
 

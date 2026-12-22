@@ -42,8 +42,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests reads with a schema defined up front, for each way resources are read: JSON files, JSON
- * documents, JSON bundles, XML documents and XML bundles (T008), and their refusal of a schema that
- * does not comply with the layout (#2884's T008, US1 scenario 9).
+ * documents, JSON bundles, XML documents and XML bundles, and their refusal of a schema that does
+ * not comply with the layout (#2884).
  */
 class DefinedSchemaReadTest {
 
@@ -389,7 +389,7 @@ class DefinedSchemaReadTest {
 
   /**
    * A defined schema with a field the definitions do not describe, or with a primitive of another
-   * type than the layout stores it at, fails every read with no Spark job (US1 scenario 9, FR-007).
+   * type than the layout stores it at, fails every read with no Spark job.
    */
   @ParameterizedTest
   @CsvSource(

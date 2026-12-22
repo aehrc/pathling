@@ -58,14 +58,14 @@ import org.apache.spark.sql.Column;
  * FHIRPath combining operators.
  *
  * <p>Every site that needs two or more operands to share a type promotes their FHIR types and then
- * unifies their SQL shapes, in that order (FR-056). Equality, comparison, arithmetic, membership
- * and choice traversal do both through the entry point {@link #unify(List)}. Union and combine
- * promote the types through {@link #promoteTypes(List)}, and unify the shapes in {@link
- * #union(Collection, Collection)} and {@link #combine(Collection, Collection)} as they combine the
- * operands. The two steps answer different questions. Promotion is driven by the definitions, and
- * decides, for example, that an integer meets a decimal as a decimal. Shape unification is
- * structural: one FHIR type can be stored in a different shape at every path, and the operands are
- * projected by name into the merged shape of all of them.
+ * unifies their SQL shapes, in that order. Equality, comparison, arithmetic, membership and choice
+ * traversal do both through the entry point {@link #unify(List)}. Union and combine promote the
+ * types through {@link #promoteTypes(List)}, and unify the shapes in {@link #union(Collection,
+ * Collection)} and {@link #combine(Collection, Collection)} as they combine the operands. The two
+ * steps answer different questions. Promotion is driven by the definitions, and decides, for
+ * example, that an integer meets a decimal as a decimal. Shape unification is structural: one FHIR
+ * type can be stored in a different shape at every path, and the operands are projected by name
+ * into the merged shape of all of them.
  *
  * <p>A site that does not unify the shapes of its operands fails, where their shapes differ, with a
  * Spark analysis error that the engine cannot name.
@@ -94,21 +94,20 @@ public class CombiningLogic {
 
   /**
    * Unifies operands that must share a type: promotes their FHIR types to a common type where one
-   * exists, then unifies their SQL shapes (FR-056).
+   * exists, then unifies their SQL shapes.
    *
    * <p>Shape unification takes one of two forms.
    *
    * <ul>
    *   <li>Where every operand holds stored FHIR structures, each operand is projected by name into
-   *       the merged structure of all of them, under the canonical order of the definitions
-   *       (FR-057). A combination of two FHIR operands therefore keeps their extensions (decision
-   *       79).
+   *       the merged structure of all of them, under the canonical order of the definitions. A
+   *       combination of two FHIR operands therefore keeps their extensions.
    *   <li>Where only some operands hold stored FHIR structures, a System value takes part, such as
    *       a literal. The stored operands are then taken in the form the engine computes with (see
    *       {@link Collection#toEngineForm()}), which they share with the System value. Those
    *       operands have no extensions, as a System value has none. A stored quantity is the
    *       exception: its comparator reads either form, and reads a stored quantity's canonical form
-   *       from its stored text where its annotations are absent (decision 150).
+   *       from its stored text where its annotations are absent.
    * </ul>
    *
    * <p>A primitive needs no shape unification here. Two decimals of different precision are given
@@ -154,8 +153,8 @@ public class CombiningLogic {
 
   /**
    * Unifies the SQL shapes of columns of one FHIR type, projecting each by name into the merged
-   * type of all of them (FR-056). This is the core of {@link #unify(List)}, for a site that has
-   * columns rather than collections.
+   * type of all of them. This is the core of {@link #unify(List)}, for a site that has columns
+   * rather than collections.
    *
    * <p>Where no canonical structure is given, the type is a primitive, which has no structure to
    * reconcile, and the columns are returned as they are. The columns of a structure must all be
@@ -199,9 +198,9 @@ public class CombiningLogic {
   @Nonnull
   private static List<Collection> unifyShapes(@Nonnull final List<Collection> given) {
     // A primitive held with its id and extensions is compared and computed with as the System value
-    // it converts to, which has neither (decisions 142 and 151). A date is the exception: its
-    // comparator reads its text and bounds alone, and converting it first would keep Spark from
-    // pushing a filter on a stored bound down to the scan.
+    // it converts to, which has neither. A date is the exception: its comparator reads its text and
+    // bounds alone, and converting it first would keep Spark from pushing a filter on a stored
+    // bound down to the scan.
     final List<Collection> operands =
         given.stream()
             .map(operand -> keepsItsForm(operand) ? operand : operand.withoutPrimitiveMetadata())
@@ -214,7 +213,7 @@ public class CombiningLogic {
     }
     // The operands are compared, so each is taken in the form the engine computes with, except a
     // quantity: its comparison reads a stored quantity's canonical form from its stored annotation
-    // or else its stored text, which converting it first would lose (decision 150).
+    // or else its stored text, which converting it first would lose.
     return operands.stream()
         .map(
             operand ->
@@ -233,8 +232,8 @@ public class CombiningLogic {
    * Takes the operands in the form the engine computes with, unless every one of them holds stored
    * structures, which are reconciled by name and keep what they stored. A stored value with no
    * System value, such as an invalid decimal or an invalid date, is left out of the combination,
-   * singular or repeating (R38): a decimal converts to a null item, and a date or time, which keeps
-   * its text in the engine's form, is taken as null where it does not parse.
+   * singular or repeating: a decimal converts to a null item, and a date or time, which keeps its
+   * text in the engine's form, is taken as null where it does not parse.
    */
   @Nonnull
   private static List<Collection> alignForm(@Nonnull final List<Collection> operands) {
@@ -286,7 +285,7 @@ public class CombiningLogic {
    * them, and that of a date, where every operand is a date, whose annotation fields depend on the
    * schema and on how it was made, that of a System quantity, where every operand is one, and that
    * of a stored decimal, where every operand is one, so that the merge keeps only the annotations
-   * every operand has (decision 142, D9).
+   * every operand has.
    */
   @Nonnull
   private static Optional<CanonicalStructure> mergeStructureOf(
@@ -294,7 +293,7 @@ public class CombiningLogic {
     if (operands.stream().allMatch(Collection::holdsPrimitiveMetadata)) {
       // FHIR primitives held with their ids and extensions, which are combined as they are only
       // where every operand is one, union their ids and extensions and keep the annotations every
-      // operand has (decision 142, D9).
+      // operand has.
       return primitiveStructureOf(operands.get(0));
     }
     if (operands.stream()
@@ -478,10 +477,9 @@ public class CombiningLogic {
    * Deduplicates the values in an array using the appropriate equality strategy, keeping the first
    * of each set of equal values. Types that use default SQL equality are compared by their value
    * without another producer's annotation fields, with Spark's {@code array_distinct} where there
-   * are none (decision 151). Types whose equality a key decides, such as dates and times, are
-   * deduplicated by that key, computed once for each element; the other types with custom equality
-   * (Quantity, Coding) use element-wise comparison via {@link
-   * SqlFunctions#arrayDistinctWithEquality}.
+   * are none. Types whose equality a key decides, such as dates and times, are deduplicated by that
+   * key, computed once for each element; the other types with custom equality (Quantity, Coding)
+   * use element-wise comparison via {@link SqlFunctions#arrayDistinctWithEquality}.
    *
    * @param arrayColumn the array column to deduplicate
    * @param comparator the equality comparator that defines element equality

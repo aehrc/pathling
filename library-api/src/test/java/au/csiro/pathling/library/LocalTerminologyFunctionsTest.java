@@ -57,8 +57,7 @@ import org.junit.jupiter.api.io.TempDir;
  * End-to-end test of the SNOMED terminology functions in local mode: {@code subsumes}, {@code
  * subsumed_by}, {@code display}, {@code property_of}, and {@code designation} are evaluated as UDFs
  * over the rf2-mini store imported through the public library API, and {@code translate} returns
- * the unknown-content fallback for a value set with no imported concept map (quickstart scenario 4
- * at the Java level).
+ * the unknown-content fallback for a value set with no imported concept map.
  *
  * @author John Grimes
  */

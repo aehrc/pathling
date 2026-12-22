@@ -49,9 +49,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * Tests the range annotations the annotation step stores beside a date (T053, FR-004, decision
- * 135): {@code __start} and {@code __end} are the last fields of the date's metadata group, and
- * hold the earliest and the latest instant the precision the value states allows.
+ * Tests the range annotations the annotation step stores beside a date: {@code __start} and {@code
+ * __end} are the last fields of the date's metadata group, and hold the earliest and the latest
+ * instant the precision the value states allows.
  */
 class DateRangeAnnotationTest {
 
@@ -255,8 +255,8 @@ class DateRangeAnnotationTest {
   @Test
   void bothBoundsComeFromOneParse() {
     // A singular date, a date under a repeating parent, and a repeating date. Each bound is
-    // computed on its own, once for each date, and the two share one memoised parse (decision
-    // 145), so computing them parses each date at most once.
+    // computed on its own, once for each date, and the two share one memoised parse, so computing
+    // them parses each date at most once.
     assertParsedOnce(annotate("Patient", PATIENT).select("_birthDate"), 1);
     assertParsedOnce(annotate("Patient", PATIENT).select("name"), 2);
     assertParsedOnce(annotate("MedicationRequest", TIMING).select("dosageInstruction"), 2);

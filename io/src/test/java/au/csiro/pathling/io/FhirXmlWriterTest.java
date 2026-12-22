@@ -43,7 +43,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Tests that resources stored in this layout are written as the FHIR XML of what was stored, which
- * keeps the XML output the previous encoder's decoding offered (FR-043, decision 84).
+ * keeps the XML output the previous encoder's decoding offered.
  */
 class FhirXmlWriterTest {
 
@@ -93,8 +93,8 @@ class FhirXmlWriterTest {
 
   /**
    * XML has no way to carry the null that keeps a repeating primitive's position, which the JSON
-   * writer writes until M5 stores the metadata it aligns with (decision 71). The value is kept and
-   * the null is not.
+   * writer writes where the metadata it aligns with is not stored. The value is kept and the null
+   * is not.
    */
   @Test
   void leavesOutThePositionalNullOfARepeatingPrimitive() {
@@ -114,7 +114,7 @@ class FhirXmlWriterTest {
 
   /**
    * A structure that holds nothing, such as one whose only content was a primitive's extension, is
-   * left out, as the previous writer left it out (decisions 72 and 84).
+   * left out, as the previous writer left it out.
    */
   @Test
   void leavesOutAStructureThatHoldsNothing() {
@@ -135,10 +135,10 @@ class FhirXmlWriterTest {
   /**
    * What is written is the resource that was stored, for every type of the specification's
    * examples: the document parses, with HAPI, to the resource HAPI parses from what the JSON writer
-   * writes, narrative included (L2), with decimals compared by value. It is also what the previous
+   * writes, narrative included, with decimals compared by value. It is also what the previous
    * writer wrote, which converted the JSON writer's output with HAPI, but for a narrative's
-   * whitespace, which that writer collapsed and this one keeps (decision 83), and a decimal's text,
-   * which this one writes as stored (owner, 2026-10-22).
+   * whitespace, which that writer collapsed and this one keeps, and a decimal's text, which this
+   * one writes as stored.
    */
   @ParameterizedTest
   @MethodSource("au.csiro.pathling.io.XmlJsonParityTest#specificationTypes")
@@ -164,7 +164,7 @@ class FhirXmlWriterTest {
       final Resource expected = (Resource) json.parseResource(asJson.get(i));
       final Resource actual = (Resource) xml.parseResource(written.get(i));
       // Decimals are compared by value: the JSON writer emits a double, and the XML writer the
-      // stored text (owner, 2026-10-22).
+      // stored text.
       assertEquals(
           Optional.empty(),
           SemanticJson.difference(

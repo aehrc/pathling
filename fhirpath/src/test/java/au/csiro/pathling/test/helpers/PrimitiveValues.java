@@ -22,9 +22,9 @@ import jakarta.annotation.Nonnull;
 
 /**
  * Takes the result of an evaluation as the values it hands on. A primitive reached by traversal is
- * held during evaluation as a structure of its value, its id and extensions, and its annotations
- * (decisions 152 and 154), and the engine hands it on as its System value. A test that reads the
- * values of a result, rather than the form evaluation holds them in, reads them in that form.
+ * held during evaluation as a structure of its value, its id and extensions, and its annotations,
+ * and the engine hands it on as its System value. A test that reads the values of a result, rather
+ * than the form evaluation holds them in, reads them in that form.
  */
 public final class PrimitiveValues {
 

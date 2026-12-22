@@ -57,7 +57,7 @@ class PersistedRoundTripTest {
         .assertRoundTrip(resourceType, corpus("fhir-spec", resourceType));
   }
 
-  /** The same sample with the ingest option that stores primitive metadata on (ticket 17). */
+  /** The same sample with the ingest option that stores primitive metadata on. */
   @ParameterizedTest
   @CsvSource({"Patient", "ActivityDefinition"})
   void roundTripsSpecificationExamplesWithTheirPrimitiveMetadata(

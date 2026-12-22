@@ -42,10 +42,9 @@ import org.apache.spark.sql.types.StructType;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the numeric annotation the annotation step stores beside a decimal (T050a, FR-002, decision
- * 135): it is the last field of the decimal's metadata group, at {@code DECIMAL(38,8)}, and holds
- * the stored text rounded half up to eight fractional digits, while the text stays the stored
- * value.
+ * Tests the numeric annotation the annotation step stores beside a decimal: it is the last field of
+ * the decimal's metadata group, at {@code DECIMAL(38,8)}, and holds the stored text rounded half up
+ * to eight fractional digits, while the text stays the stored value.
  */
 class DecimalTransformTest {
 

@@ -53,7 +53,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests that a chain of unions or combinations of stored structures grows the analysed plan
- * linearly in the length of the chain (FR-056).
+ * linearly in the length of the chain.
  *
  * <p>Each operand of a combination of structures is projected into the merged structure of all of
  * them, and the projection of one operand depends on the types of the others. Were each operand's

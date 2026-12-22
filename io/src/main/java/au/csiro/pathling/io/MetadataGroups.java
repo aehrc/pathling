@@ -69,7 +69,7 @@ final class MetadataGroups {
   /**
    * Returns whether a stored metadata group has content: an id that is not null, or an extension
    * array holding an extension, of the two fields the group's type has. An empty extension array,
-   * or one holding only nulls, has none, so a group holding nothing else is not written (FR-019).
+   * or one holding only nulls, has none, so a group holding nothing else is not written.
    *
    * @param group the type of the group
    * @param value the group's value

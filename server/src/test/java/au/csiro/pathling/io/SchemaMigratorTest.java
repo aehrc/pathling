@@ -62,8 +62,7 @@ class SchemaMigratorTest {
   @Autowired private FhirEncoders fhirEncoders;
 
   // Verifies that a drifted table is migrated when the flag is enabled: the schema gains the
-  // missing fields, no rows are added, and existing rows present the new fields as null (FR-002,
-  // FR-007).
+  // missing fields, no rows are added, and existing rows present the new fields as null.
   @Test
   void driftedTableIsMigratedWhenFlagEnabled(@TempDir final Path tempDir) {
     final String databasePath = tempDir.toAbsolutePath().toString();
@@ -82,7 +81,7 @@ class SchemaMigratorTest {
   }
 
   // Verifies that an undrifted table produces no Delta write: the table version is unchanged
-  // after migration runs (FR-008).
+  // after migration runs.
   @Test
   void undriftedTableIsNotWritten(@TempDir final Path tempDir) {
     final String databasePath = tempDir.toAbsolutePath().toString();
@@ -142,8 +141,7 @@ class SchemaMigratorTest {
     assertThat(newMigrator(missingPath, true).migrate()).isEmpty();
   }
 
-  // Verifies that each migration is logged at INFO with the resource type and the added fields
-  // (FR-010).
+  // Verifies that each migration is logged at INFO with the resource type and the added fields.
   @Test
   void migrationIsLoggedWithTypeAndFields(@TempDir final Path tempDir) {
     final String databasePath = tempDir.toAbsolutePath().toString();
@@ -165,7 +163,7 @@ class SchemaMigratorTest {
   }
 
   // Verifies that with the flag off, drifted tables are not written, a WARN names the type, the
-  // missing fields, and the remedy, and the type is reported in the drifted set (FR-004).
+  // missing fields, and the remedy, and the type is reported in the drifted set.
   @Test
   void flagOffLogsWarningAndReportsDriftedType(@TempDir final Path tempDir) {
     final String databasePath = tempDir.toAbsolutePath().toString();
@@ -191,8 +189,7 @@ class SchemaMigratorTest {
   }
 
   // Verifies that a migration failure for one table is logged with its cause, does not propagate,
-  // does not prevent other tables from migrating, and reports the failed type in the drifted set
-  // (FR-006).
+  // does not prevent other tables from migrating, and reports the failed type in the drifted set.
   @Test
   void migrationFailureIsIsolatedAndReported(@TempDir final Path tempDir) throws IOException {
     final String databasePath = tempDir.toAbsolutePath().toString();
@@ -224,12 +221,12 @@ class SchemaMigratorTest {
     }
   }
 
-  // ---- reporting the excess direction at startup (FR-005, SC-002) ----
+  // ---- reporting the excess direction at startup ----
 
   // Verifies that a table carrying fields the encoder does not emit is reported at startup, naming
   // the type and those paths, at a level reflecting that the condition is tolerated rather than
   // fatal. The type is not added to the drifted set and no migration is attempted, because the
-  // columns cannot be reconstructed (US2 scenario 2).
+  // columns cannot be reconstructed.
   @Test
   void excessFieldsTableIsReportedAtStartup(@TempDir final Path tempDir) {
     final String databasePath = tempDir.toAbsolutePath().toString();
@@ -275,7 +272,7 @@ class SchemaMigratorTest {
 
   // Verifies that a table differing in both directions at once produces both messages,
   // distinguishably: the missing direction is migrated and logged as such, and the excess direction
-  // is reported separately (US2 edge case, FR-005).
+  // is reported separately.
   @Test
   void tableDifferingInBothDirectionsProducesBothMessages(@TempDir final Path tempDir) {
     final String databasePath = tempDir.toAbsolutePath().toString();
@@ -309,7 +306,7 @@ class SchemaMigratorTest {
     }
   }
 
-  // Verifies that a warehouse whose tables all reconcile produces neither message (US2 scenario 3).
+  // Verifies that a warehouse whose tables all reconcile produces neither message.
   @Test
   void reconcilingTableProducesNoMessage(@TempDir final Path tempDir) {
     final String databasePath = tempDir.toAbsolutePath().toString();
@@ -327,8 +324,7 @@ class SchemaMigratorTest {
   }
 
   // Verifies that startup succeeds against any warehouse state, including one holding a table of
-  // each difference direction alongside entries that cannot be inspected at all (US2 scenario 4,
-  // FR-005).
+  // each difference direction alongside entries that cannot be inspected at all.
   @Test
   void startupSucceedsForEveryWarehouseState(@TempDir final Path tempDir) throws IOException {
     final String databasePath = tempDir.toAbsolutePath().toString();

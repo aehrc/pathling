@@ -469,10 +469,10 @@ public class DefaultYamlTestExecutor implements YamlTestExecutor {
   }
 
   /**
-   * Normalizes a Quantity Row for comparison, to its content: its value, unit, code and system
-   * (decision 150), by name. The value is compared as the engine holds it, a decimal of six
-   * fractional digits. A canonical annotation a System quantity carries is left out: it is derived
-   * from the content, and is pinned where quantities are compared.
+   * Normalizes a Quantity Row for comparison, to its content: its value, unit, code and system, by
+   * name. The value is compared as the engine holds it, a decimal of six fractional digits. A
+   * canonical annotation a System quantity carries is left out: it is derived from the content, and
+   * is pinned where quantities are compared.
    *
    * @param quantityRow the Quantity Row to normalize
    * @return a List representing the normalized quantity

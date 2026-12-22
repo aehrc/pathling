@@ -222,8 +222,7 @@ public class PathlingContextTest {
    * The nesting, extension and open-type options bound the schema of the dense mode only, which
    * does not exist yet, so they bound nothing in the fitted schema that encoding stores: depth
    * comes from the data, extensions appear because they are present, and open types resolve as
-   * observed (contracts/library-api.md, decision 69). The options are still accepted and reported
-   * back.
+   * observed. The options are still accepted and reported back.
    */
   @Test
   void testEncoderOptions() {
@@ -560,9 +559,9 @@ public class PathlingContextTest {
 
   /**
    * The ingest option that stores the ids and extensions of primitives reaches encoding through the
-   * context, and what it stores is annotated and decoded back out unchanged (ticket 17): a singular
-   * primitive's group beside its annotations, a repeating primitive's positional null, and a
-   * repeating annotated primitive carried only as its groups.
+   * context, and what it stores is annotated and decoded back out unchanged: a singular primitive's
+   * group beside its annotations, a repeating primitive's positional null, and a repeating
+   * annotated primitive carried only as its groups.
    */
   @Test
   void storesAndDecodesPrimitiveMetadataWhereTheSchemaConfigurationAsks() throws IOException {

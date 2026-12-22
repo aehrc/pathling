@@ -35,7 +35,7 @@ import org.hl7.fhir.r4.model.Enumerations.ResourceType;
  * Factory for creating DatasetEvaluator instances from HAPI FHIR resources. This implementation
  * handles the conversion of HAPI FHIR resource objects into a format suitable for FHIRPath
  * expression evaluation using flat schema. The resource is serialised to FHIR JSON and read in the
- * Parquet on FHIR layout (T036).
+ * Parquet on FHIR layout.
  */
 @Value
 @AllArgsConstructor(staticName = "of")

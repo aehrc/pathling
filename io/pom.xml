@@ -44,7 +44,7 @@
 
     <!--
          The R4 enumeration of FHIR types names the type of each element, which fhir-schema reports
-         it as. No route parses or writes with HAPI (ticket 32): the parser is banned by an import
+         it as. No route parses or writes with HAPI: the parser is banned by an import
          check below, and HAPI is used as an oracle by the tests alone.
      -->
     <dependency>
@@ -121,7 +121,7 @@
                built from column expressions and therefore needs spark-sql, which is the artifact
                that carries the Catalyst classes. It is enforced as an import check instead, in a
                configuration of its own so that it applies to this module and no other: `encoders`
-               keeps its Catalyst imports under FR-051. This execution runs alongside the inherited
+               keeps its Catalyst imports. This execution runs alongside the inherited
                one that applies the shared configuration.
            -->
           <execution>
@@ -136,7 +136,7 @@
             </configuration>
           </execution>
           <!--
-               No route in this module parses with HAPI or builds a FHIR object (FR-061, ticket 32).
+               No route in this module parses with HAPI or builds a FHIR object.
                The tests use HAPI as an oracle, so this applies to the main sources alone.
            -->
           <execution>

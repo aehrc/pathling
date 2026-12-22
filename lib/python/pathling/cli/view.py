@@ -149,7 +149,7 @@ def view(
 
     pc = session.create_context(config, console)
     # The view already knows its single subject resource type, so pass it to the
-    # Bundles reader to avoid a redundant driver-side discovery pass (FR-015).
+    # Bundles reader to avoid a redundant driver-side discovery pass.
     data_source = read_source(pc, spec, types=[resource_type])
 
     if filter_expr:

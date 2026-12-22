@@ -287,11 +287,11 @@ class ErrorHandlingInterceptorTest {
     assertThat(result.getStatusCode()).isEqualTo(400);
   }
 
-  // ---- Delta schema mismatch translation (FR-001, FR-002, FR-003) ----
+  // ---- Delta schema mismatch translation ----
 
   // A Delta schema mismatch where the source carries fields the table lacks must be translated into
   // an actionable message naming the missing field paths and the remedy for that direction, rather
-  // than falling through to the generic "Unexpected error occurred" (FR-001).
+  // than falling through to the generic "Unexpected error occurred".
   @Test
   void convertsDeltaSchemaMismatchWithMissingFieldsToActionableDiagnostics() {
     final Throwable e = schemaMismatch("struct<path:string,forEach:string>", "struct<path:string>");
@@ -307,7 +307,7 @@ class ErrorHandlingInterceptorTest {
   }
 
   // The resource type is not carried by the Delta exception, so it is supplied by the caller that
-  // knows it. When supplied it must appear in the diagnostics (FR-001).
+  // knows it. When supplied it must appear in the diagnostics.
   @Test
   void namesTheResourceTypeWhenItIsKnown() {
     final Throwable e = schemaMismatch("struct<path:string,forEach:string>", "struct<path:string>");
@@ -320,7 +320,7 @@ class ErrorHandlingInterceptorTest {
 
   // A Delta schema mismatch where the table carries fields the encoder does not emit must name
   // those paths and point at the encoding configuration rather than at schemaAutoMerge, because
-  // that direction is not migratable (FR-001).
+  // that direction is not migratable.
   @Test
   void convertsDeltaSchemaMismatchWithExcessFieldsToActionableDiagnostics() {
     final Throwable e =
@@ -351,7 +351,7 @@ class ErrorHandlingInterceptorTest {
   }
 
   // The translated message must not leak the raw exception text, which embeds the full struct
-  // definitions of both schemas, nor any warehouse path (FR-002, SC-003).
+  // definitions of both schemas, nor any warehouse path.
   @Test
   void translatedDiagnosticsExposeNoStructDefinitionOrWarehousePath() {
     final Throwable e = schemaMismatch("struct<path:string,forEach:string>", "struct<path:string>");
@@ -397,7 +397,7 @@ class ErrorHandlingInterceptorTest {
   }
 
   // A Delta exception carrying a different condition is not a schema mismatch, so it must continue
-  // to yield the existing generic message with no internal detail added (FR-003).
+  // to yield the existing generic message with no internal detail added.
   @Test
   void otherDeltaConditionsStillYieldTheGenericMessage() {
     final Throwable e =
@@ -416,7 +416,7 @@ class ErrorHandlingInterceptorTest {
 
   // A struct can carry hundreds of fields, and a response body is not the place to enumerate them
   // all. The rendered list is bounded and the remainder summarised by a count, so a wide struct
-  // cannot produce an unbounded message (FR-002).
+  // cannot produce an unbounded message.
   @Test
   void boundsTheNumberOfFieldPathsReported() {
     final StringBuilder wide = new StringBuilder("struct<kept:string");

@@ -36,7 +36,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Tests that the writer's two outputs agree: the files it writes hold exactly the documents it
- * returns as a dataset, with the null fields left out of both (decision 70, FR-019).
+ * returns as a dataset, with the null fields left out of both.
  *
  * <p>The files are written by the JSON writer from the shaped dataset directly and the documents by
  * {@code to_json}, so the two go through different serialisers and could drift apart.

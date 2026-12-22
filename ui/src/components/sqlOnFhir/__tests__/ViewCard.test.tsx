@@ -257,7 +257,7 @@ describe("ViewCard", () => {
     });
 
     // The failure message already names the operation, so the card must not
-    // name it again (FR-007).
+    // name it again.
     it("adds no prefix of its own to the failure message", () => {
       mockStatus = "error";
       // This is the shape the API layer produces for a failed run.
@@ -272,7 +272,7 @@ describe("ViewCard", () => {
       ).not.toBeInTheDocument();
     });
 
-    // FR-001 and FR-002: the card displays the failure, so nothing else
+    // The card displays the failure, so nothing else
     // announces it.
     it("displays the failure without raising a notification", () => {
       mockStatus = "error";
@@ -289,7 +289,7 @@ describe("ViewCard", () => {
       expect(mockShowToast).not.toHaveBeenCalled();
     });
 
-    // FR-005 and FR-006: the failure is rendered by the shared callout rather
+    // The failure is rendered by the shared callout rather
     // than the bare red line of text it used to be, so it is announced.
     it("displays the failure in the shared callout, announced as an alert", () => {
       mockStatus = "error";
@@ -302,7 +302,7 @@ describe("ViewCard", () => {
       expect(container.querySelector(".rt-CalloutIcon svg")).toBeInTheDocument();
     });
 
-    // FR-009: the outcome's diagnostics are preferred over the flattened
+    // The outcome's diagnostics are preferred over the flattened
     // message, which would otherwise repeat the operation's name.
     it("shows the outcome diagnostics with no prefix added by the card", () => {
       mockStatus = "error";

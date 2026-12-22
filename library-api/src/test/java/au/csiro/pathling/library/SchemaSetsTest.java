@@ -36,7 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Tests the conversion of a schema set to and from a schema set file (T060, FR-028). */
+/** Tests the conversion of a schema set to and from a schema set file. */
 class SchemaSetsTest {
 
   @Nonnull private static final ObjectMapper MAPPER = new ObjectMapper();

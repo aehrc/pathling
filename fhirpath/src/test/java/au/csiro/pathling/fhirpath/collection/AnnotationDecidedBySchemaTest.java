@@ -51,8 +51,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Tests that whether the engine uses an annotation is decided from the schema, never per row
- * (FR-023), for each annotation kind.
+ * Tests that whether the engine uses an annotation is decided from the schema, never per row, for
+ * each annotation kind.
  *
  * <p>The same resources are stored three ways: without annotations, annotated, and annotated with
  * the annotations of the first resource set to null, as a table merged from annotated and

@@ -55,7 +55,7 @@ import org.apache.spark.sql.types.StructType;
 
 /**
  * Annotates resources stored in this layout: the step that stores the annotations each kind
- * computes, as a {@link SchemaConfiguration} says (decision 135, part 3).
+ * computes, as a {@link SchemaConfiguration} says.
  *
  * <p>It is a step of its own rather than part of reading, so that it applies to any input in this
  * layout, including Parquet or Delta written without annotations. Encoding runs it, and nothing
@@ -70,8 +70,8 @@ import org.apache.spark.sql.types.StructType;
  * step has nothing to do for are returned unchanged.
  *
  * <p>Whether an annotation is stored is decided from the schema, never per row. The step checks
- * nothing itself: encoding checks the schema before it runs (FR-003). A value its kind cannot read,
- * such as an invalid date or decimal, is given null annotations (FR-016).
+ * nothing itself: encoding checks the schema before it runs. A value its kind cannot read, such as
+ * an invalid date or decimal, is given null annotations.
  */
 public final class Annotator {
 
@@ -323,7 +323,7 @@ public final class Annotator {
     if (!holdsContent && derived.isEmpty() && kept.isEmpty()) {
       return Optional.of(field -> List.of());
     }
-    // The value a primitive the input does not carry takes, which is the typed null of decision 72.
+    // The value a primitive the input does not carry takes, which is a typed null.
     final Column absent = functions.lit(null).cast(storageType(primitive));
     return Optional.of(
         field -> {
@@ -341,8 +341,8 @@ public final class Annotator {
 
   /**
    * Returns the group of a repeating primitive, built position by position from the value and the
-   * group at each position, over the longer of the values and the groups (FR-014). A group beyond
-   * the last value is built as a primitive without a value, which the engine pairs it with.
+   * group at each position, over the longer of the values and the groups. A group beyond the last
+   * value is built as a primitive without a value, which the engine pairs it with.
    *
    * @param values the values of the primitive, where the input carries them
    * @param groups the groups beside them, where the input carries them
@@ -455,8 +455,7 @@ public final class Annotator {
    *
    * <p>Each annotation is computed on its own from the value. Where a kind computes several from
    * one computation of the value, such as the two bounds of a date from one parse of it, the kind
-   * memoises that computation, so the value is computed once however many of them are (decision
-   * 145).
+   * memoises that computation, so the value is computed once however many of them are.
    *
    * @param derived the kinds applied in the container, by the annotation each stores there
    * @param observed the container the input carries, where it carries one
@@ -485,7 +484,7 @@ public final class Annotator {
   /**
    * Returns how this step resolves an annotation in a container, knowing the schema of the dataset
    * it rebuilds: to the stored annotation where the container the input carries has it and
-   * annotations are not recomputed, and to the computed one otherwise (decision 135).
+   * annotations are not recomputed, and to the computed one otherwise.
    *
    * @param observed the container the input carries, where it carries one
    */
@@ -580,8 +579,7 @@ public final class Annotator {
   /**
    * Returns whether this step computes an annotation, rather than keeping the one the container the
    * input carries: where the container does not carry it, or annotations are recomputed. This is
-   * how the step resolves an annotation, knowing the schema of the dataset it rebuilds (decision
-   * 135).
+   * how the step resolves an annotation, knowing the schema of the dataset it rebuilds.
    */
   private boolean computes(
       @Nonnull final Optional<StructType> observed, @Nonnull final String name) {
@@ -603,7 +601,7 @@ public final class Annotator {
   /**
    * Returns whether a field is an annotation, by its name. The layout column is not one, although
    * its name begins as an annotation's does, so it keeps its place and is never left out, whatever
-   * the configuration says (FR-065).
+   * the configuration says.
    */
   private static boolean isAnnotation(@Nonnull final String name) {
     return AnnotationNames.isAnnotation(name) && !LayoutFields.isLayoutColumnName(name);

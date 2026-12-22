@@ -59,8 +59,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 /**
  * End-to-end integration test for the {@code $sql-run} operation against stored SQLView {@code
  * Library} resources. Drives the full pipeline - dependency resolution, graph materialisation, and
- * result streaming - for a SQLQuery that composes a SQLView (US1) and for nested and cyclic graphs
- * (US2).
+ * result streaming - for a SQLQuery that composes a SQLView and for nested and cyclic graphs.
  *
  * <p>Backed by {@link SqlViewTestConfiguration}, which substitutes an in-memory data source holding
  * the ViewDefinitions, SQLViews, and FHIR data the queries resolve against.

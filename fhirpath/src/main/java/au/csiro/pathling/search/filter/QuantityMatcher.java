@@ -51,16 +51,16 @@ import org.apache.spark.sql.types.DataTypes;
  * UCUM library. This enables matching across equivalent unit representations (e.g., {@code 1000 mg}
  * matches {@code 1 g}). The canonical form of the element is its {@code __canonical_code} and
  * {@code __canonical_value_exact} annotation where the schema carries it, and is computed from its
- * value, system and code otherwise (FR-022), as {@link QuantityEncoding#canonical(String, Column)}
- * gives it. It is used only for an element whose system is UCUM. Under {@code eq} and {@code ne},
- * the boundaries of the implicit range of the search value are canonicalized, so that the range is
+ * value, system and code otherwise, as {@link QuantityEncoding#canonical(String, Column)} gives it.
+ * It is used only for an element whose system is UCUM. Under {@code eq} and {@code ne}, the
+ * boundaries of the implicit range of the search value are canonicalized, so that the range is
  * compared in the canonical unit. If canonicalization fails, the matcher falls back to standard
  * matching in the unit of the search.
  *
  * <p>Every field of the element is read by name through the tolerant traversal, so the element may
- * have any shape the definitions allow, including one pruned to the fields it populates (FR-054).
- * Its value is its numeric annotation where the schema carries it, and is decoded from the text it
- * is stored as otherwise, as {@link QuantityEncoding#numericValue(Column)} gives it.
+ * have any shape the definitions allow, including one pruned to the fields it populates. Its value
+ * is its numeric annotation where the schema carries it, and is decoded from the text it is stored
+ * as otherwise, as {@link QuantityEncoding#numericValue(Column)} gives it.
  *
  * <p>Supported search formats:
  *
@@ -185,8 +185,8 @@ public class QuantityMatcher implements ElementMatcher {
         .flatMap(
             code -> {
               // The search value is canonicalised from its value rounded to eight fractional
-              // digits, as a stored element is (FR-008). One outside the range of the numeric
-              // annotation has no canonical form, and the standard match then matches nothing.
+              // digits, as a stored element is. One outside the range of the numeric annotation has
+              // no canonical form, and the standard match then matches nothing.
               final BigDecimal numericValue =
                   DecimalNumericKind.annotationValue(
                       NumericMatchingSupport.parseNumber(parsedValue.getNumericValue()));

@@ -40,8 +40,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Tests the transform on datasets built with an explicit schema rather than read from JSON text
- * (decision 70).
+ * Tests the transform on datasets built with an explicit schema rather than read from JSON text.
  *
  * <p>The transform is structured in and structured out, so its contract is stated over schemas, and
  * some of the schemas it has to answer for are ones JSON inference never produces, such as a

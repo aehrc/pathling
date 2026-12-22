@@ -364,7 +364,7 @@ abstract class FhirViewTest {
                 mapping(Object::toString, toList())))
         .forEach(
             (resourceType, jsonStrings) -> {
-              // The JSON is read in the Parquet on FHIR layout as it stands (T035).
+              // The JSON is read in the Parquet on FHIR layout as it stands.
               final Dataset<Row> resourceDataset =
                   PofDatasets.fromJson(spark, fhirContext, resourceType, jsonStrings).cache();
               result.put(resourceType, resourceDataset);

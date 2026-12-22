@@ -39,7 +39,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Tests that a file-based source resolves the schema of a resource type only when that type is
- * read, rather than resolving every type in the warehouse when it is constructed (T118b).
+ * read, rather than resolving every type in the warehouse when it is constructed.
  *
  * <p>With schema merging on, resolving a type reads the footer of every one of its files, so doing
  * it eagerly multiplies that cost by the number of types in the warehouse before a single query

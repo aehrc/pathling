@@ -79,15 +79,13 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Tests traversal to elements that the definitions describe but the input schema does not carry
- * (FR-024, FR-026 and FR-027), written ahead of the tolerant traversal that T110 emits.
+ * Tests traversal to elements that the definitions describe but the input schema does not carry.
  *
  * <p>The input is read in the Parquet on FHIR layout, written to Parquet and read back twice: once
  * with the schema it was written with, and once with chosen elements removed from the schema, as
  * they are from a pruned table. The removed elements are never populated in the source, so every
  * answer over the pruned schema is the answer over the full schema. Each case is therefore run
- * twice. The run over the full schema is the control, and passed before T110; the run over the
- * pruned schema is the test, and passes since T110.
+ * twice. The run over the full schema is the control; the run over the pruned schema is the test.
  *
  * <p>The schema is fitted to the source together with filler resources that populate every element
  * a case removes, and the fillers are left out of what is written. The full schema therefore
@@ -104,11 +102,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 class AbsentElementTest {
 
   /**
-   * The name of the known divergence from the released encoder that decision 72 records, so that a
-   * test of the layout's behaviour can refer to it rather than discover it.
+   * The name of the known divergence from the released encoder, so that a test of the layout's
+   * behaviour can refer to it rather than discover it.
    */
-  static final String KNOWN_DIVERGENCE_DECISION_72 =
-      "Known divergence (decision 72): a structure whose only content is a repeating primitive's"
+  static final String KNOWN_DIVERGENCE =
+      "Known divergence: a structure whose only content is a repeating primitive's"
           + " metadata is kept by the layout and dropped by the released encoder";
 
   private static final Parser PARSER = new Parser();
@@ -151,7 +149,7 @@ class AbsentElementTest {
             List.of(questionnaireFiller()));
   }
 
-  // T101: traversal to an element the definitions describe but the schema lacks yields empty.
+  // Traversal to an element the definitions describe but the schema lacks yields empty.
 
   @Nonnull
   Stream<Arguments> absentPatientElements() {
@@ -257,13 +255,13 @@ class AbsentElementTest {
         .isEqualTo(new StructType().add("given", DataTypes.createArrayType(DataTypes.StringType)));
 
     assertThat(evaluate(layout, "Patient", "name.count()"))
-        .as(KNOWN_DIVERGENCE_DECISION_72 + ": the layout answers 1")
+        .as(KNOWN_DIVERGENCE + ": the layout answers 1")
         .containsExactly("p1=1");
     // Against the specification rather than the released encoder: fhirpath.js answers 2, counting
     // a value-less primitive per `_given` entry, while the layout, which stores none of them,
-    // answers 0. T061 decides the alignment that settles it.
+    // answers 0.
     assertThat(evaluate(layout, "Patient", "name.given.count()"))
-        .as(KNOWN_DIVERGENCE_DECISION_72 + ": the layout answers 0 for the value-less primitives")
+        .as(KNOWN_DIVERGENCE + ": the layout answers 0 for the value-less primitives")
         .containsExactly("p1=0");
   }
 
@@ -286,9 +284,9 @@ class AbsentElementTest {
 
   @Test
   void nameHoldingOnlyRepeatingPrimitiveMetadataCountsItsElementsWhereTheMetadataIsStored() {
-    // The same name, stored with the metadata of its primitives (decision 154): `_given` is kept
-    // beside `given`, and each of its entries is a primitive without a value but with an id, so
-    // it is an element, as fhirpath.js counts it.
+    // The same name, stored with the metadata of its primitives: `_given` is kept beside `given`,
+    // and each of its entries is a primitive without a value but with an id, so it is an element,
+    // as fhirpath.js counts it.
     final Dataset<Row> layout =
         PofDatasets.fromJson(
             spark,
@@ -311,8 +309,8 @@ class AbsentElementTest {
 
   @Test
   void nameHoldingOnlySingularPrimitiveMetadataCountsItsElementWhereTheMetadataIsStored() {
-    // The same name, stored with the metadata of its primitives (decision 154): `_family` is kept
-    // beside `family`, and is a primitive without a value but with an id, so it is an element.
+    // The same name, stored with the metadata of its primitives: `_family` is kept beside `family`,
+    // and is a primitive without a value but with an id, so it is an element.
     final Dataset<Row> layout =
         PofDatasets.fromJson(
             spark,
@@ -342,9 +340,9 @@ class AbsentElementTest {
         .read("Patient", spark.createDataset(json, Encoders.STRING()));
   }
 
-  // T102: traversal to an element the definitions do not describe yields empty (FR-025, as
-  // amended by decision 76). The engine resolves the name against the definitions before it emits
-  // any column, so the answer does not depend on what the schema carries.
+  // Traversal to an element the definitions do not describe yields empty. The engine resolves the
+  // name against the definitions before it emits any column, so the answer does not depend on what
+  // the schema carries.
 
   @Nonnull
   Stream<Arguments> undescribedPatientElements() {
@@ -374,7 +372,7 @@ class AbsentElementTest {
     assertEmpty(patients.readWithout("active", "telecom", "name.period"), expression);
   }
 
-  // T103: selecting a choice variant absent from the schema yields empty.
+  // Selecting a choice variant absent from the schema yields empty.
 
   @Nonnull
   Stream<Arguments> absentChoiceVariants() {
@@ -420,7 +418,7 @@ class AbsentElementTest {
         .containsExactlyInAnyOrder(expected1, expected2);
   }
 
-  // This passes before T110, because selecting one variant reads no other variant's column.
+  // Selecting one variant reads no other variant's column.
   @ParameterizedTest(name = "{0} with its sibling variants absent from the schema")
   @MethodSource("populatedVariantsBesideAbsentOnes")
   void populatedVariantBesideAbsentVariants(
@@ -438,7 +436,7 @@ class AbsentElementTest {
         .containsExactlyInAnyOrder(expected1, expected2);
   }
 
-  // FR-026: the type of a choice element is read from its variants through the tolerant traversal,
+  // The type of a choice element is read from its variants through the tolerant traversal,
   // so a variant absent from the schema is taken to be unpopulated rather than failing.
 
   @Nonnull
@@ -470,7 +468,7 @@ class AbsentElementTest {
         .containsExactlyInAnyOrder(expected1, expected2);
   }
 
-  // T110a: recursive traversal stops where it reaches an element absent from the schema, and
+  // Recursive traversal stops where it reaches an element absent from the schema, and
   // yields what it collected up to there.
 
   @Nonnull
@@ -520,7 +518,7 @@ class AbsentElementTest {
         .containsExactlyInAnyOrder(expected1, expected2);
   }
 
-  // T104: combining an absent element with a populated one succeeds (FR-027).
+  // Combining an absent element with a populated one succeeds.
 
   @Nonnull
   Stream<Arguments> combinationsWithAbsentElements() {
@@ -566,10 +564,10 @@ class AbsentElementTest {
         .containsExactlyInAnyOrder(expected1, expected2);
   }
 
-  // T042: a repeating complex element absent on both sides of a combination (SC-005). The cases
-  // above combine an absent element with a populated one; here neither side is in the schema. Each
-  // combination pairs elements of one type, at repeating and singular cardinality, at the root and
-  // nested under a repeating parent.
+  // A repeating complex element absent on both sides of a combination. The cases above combine an
+  // absent element with a populated one; here neither side is in the schema. Each combination pairs
+  // elements of one type, at repeating and singular cardinality, at the root and nested under a
+  // repeating parent.
 
   @Nonnull
   Stream<Arguments> combinationsOfAbsentElements() {
@@ -617,9 +615,9 @@ class AbsentElementTest {
         .containsExactlyInAnyOrder(expected1, expected2);
   }
 
-  // T042: a primitive metadata group absent inside a repeating complex element (SC-005). The
-  // filler stores an id on each of these primitives, so the full schema carries their groups as
-  // nulls, while the pruned schema carries the values without the groups beside them.
+  // A primitive metadata group absent inside a repeating complex element. The filler stores an id
+  // on each of these primitives, so the full schema carries their groups as nulls, while the pruned
+  // schema carries the values without the groups beside them.
 
   /**
    * The metadata groups the next cases remove, inside a repeating or a singular complex element.

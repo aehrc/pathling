@@ -79,8 +79,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import scala.jdk.javaapi.CollectionConverters;
 
 /**
- * Tests the shapes the engine emits so that Spark can prune the read (decision 143, L2; design §8,
- * ticket 51), on the Spark version Pathling builds on.
+ * Tests the shapes the engine emits so that Spark can prune the read, on the Spark version Pathling
+ * builds on.
  *
  * <ul>
  *   <li><b>Existence tests.</b> {@code exists()}, {@code count()} and {@code empty()}, with or
@@ -95,9 +95,8 @@ import scala.jdk.javaapi.CollectionConverters;
  *
  * <p>On Spark 4.0 the read of an array is not pruned through a lambda, so a pruned read is asserted
  * only where Spark 4.0 prunes it: a repeating primitive under a singular parent. Elsewhere the
- * shape is asserted (decision 143). The third shape of decision 143, computing a view's result
- * before generating its rows, is not emitted until Pathling builds on a Spark that prunes through
- * it (owner, 2026-11-12; design §8).
+ * shape is asserted. A third shape, computing a view's result before generating its rows, is not
+ * emitted until Pathling builds on a Spark that prunes through it.
  */
 @SpringBootUnitTest
 @TestInstance(Lifecycle.PER_CLASS)
@@ -307,7 +306,7 @@ class EmissionShapesTest {
    * groups, never of the group itself, which {@link #assertPairedDirectly} checks in the plan. The
    * read schema cannot show it here, because the fixture's group holds only the fields that are
    * read. The extensions are read with the annotations, because they decide whether a position
-   * without a value is an element (decision 154).
+   * without a value is an element.
    */
   @Test
   void aRepeatingPrimitiveIsPairedWithItsMetadataAndAnnotations() {
@@ -384,8 +383,8 @@ class EmissionShapesTest {
   /**
    * The size and null tests in a plan that are taken of an array of whole elements, which Spark's
    * schema pruning reads in full. An array of primitives as the engine pairs them, each a structure
-   * of its value and the fields it names from its metadata group (decision 154), is not one: it is
-   * built from the fields the expression reads, not read whole.
+   * of its value and the fields it names from its metadata group, is not one: it is built from the
+   * fields the expression reads, not read whole.
    */
   @Nonnull
   private static List<Expression> testsOfWholeElements(@Nonnull final LogicalPlan plan) {

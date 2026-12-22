@@ -93,38 +93,37 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.EntityExchangeResult;
 
 /**
- * End-to-end integration test for concept map dependencies in SQL on FHIR queries (spec 062), in
- * SERVER terminology mode over a WireMock terminology server. Follows User Story 1 of the feature:
- * a SQLQuery left-joins a stored Condition ViewDefinition to a concept map found through a
- * ConceptMap search and read, selects the relation itself, converts every R4 equivalence, chooses
- * the pinned or the latest version, describes it, reads an empty map, translates in reverse, and
- * deduplicates and flattens content as the specification states. Every concept map is preceded by
- * one {@code $expand} of its URL, which WireMock answers {@code 404} because nothing stubs it.
+ * End-to-end integration test for concept map dependencies in SQL on FHIR queries, in SERVER
+ * terminology mode over a WireMock terminology server. A SQLQuery left-joins a stored Condition
+ * ViewDefinition to a concept map found through a ConceptMap search and read, selects the relation
+ * itself, converts every R4 equivalence, chooses the pinned or the latest version, describes it,
+ * reads an empty map, translates in reverse, and deduplicates and flattens content as the
+ * specification states. Every concept map is preceded by one {@code $expand} of its URL, which
+ * WireMock answers {@code 404} because nothing stubs it.
  *
  * <p>Also proves that value set dependencies are unaffected: a value set that expands makes no
  * ConceptMap request, and neither does an implicit value set URL whose expansion fails.
  *
- * <p>Follows User Story 2 for a ConceptMap supplied as {@code context}: it is used without any
- * request to the terminology server, outranks a canonical the server could resolve, is matched to a
- * pinned dependency only when the versions agree, and is rejected with a {@code 400} when it
- * matches no dependency, shares its URL with another entry, or carries no URL.
+ * <p>Covers a ConceptMap supplied as {@code context}: it is used without any request to the
+ * terminology server, outranks a canonical the server could resolve, is matched to a pinned
+ * dependency only when the versions agree, and is rejected with a {@code 400} when it matches no
+ * dependency, shares its URL with another entry, or carries no URL.
  *
- * <p>Follows User Story 3 for concept maps reached through a stored SQLView and in export jobs: a
- * SQLQuery over the SQLView translates, the SQLView exports as a subject, two subjects reaching the
- * map resolve it once and agree, a kick-off whose map is missing or unrepresentable is rejected
- * before any job exists, two kick-offs inlining different maps are two jobs, the {@code patient}
- * filter narrows the FHIR side of a join and never the map, and a translation combines with a value
- * set semi-join.
+ * <p>Covers concept maps reached through a stored SQLView and in export jobs: a SQLQuery over the
+ * SQLView translates, the SQLView exports as a subject, two subjects reaching the map resolve it
+ * once and agree, a kick-off whose map is missing or unrepresentable is rejected before any job
+ * exists, two kick-offs inlining different maps are two jobs, the {@code patient} filter narrows
+ * the FHIR side of a join and never the map, and a translation combines with a value set semi-join.
  *
- * <p>Follows User Story 4 scenario 6: a SNOMED CT implicit concept map URL that the terminology
+ * <p>Covers implicit concept maps: a SNOMED CT implicit concept map URL that the terminology
  * server's ConceptMap search does not return is a {@code 404} stating that such maps are resolved
  * only in local terminology mode, and no value set expansion is attempted for it.
  *
- * <p>Follows User Story 5: every fault has its specified status and exact issue text, on {@code
- * $sql-run} and, for a representative set, on a {@code $sql-export} kick-off that creates no job;
- * and a failure of either terminology lookup is kept rather than ending resolution, so that a
- * concept map at a URL whose {@code $expand} fails still resolves, and a URL that neither lookup
- * resolves reports every kept failure in lookup order.
+ * <p>Covers faults: every fault has its specified status and exact issue text, on {@code $sql-run}
+ * and, for a representative set, on a {@code $sql-export} kick-off that creates no job; and a
+ * failure of either terminology lookup is kept rather than ending resolution, so that a concept map
+ * at a URL whose {@code $expand} fails still resolves, and a URL that neither lookup resolves
+ * reports every kept failure in lookup order.
  *
  * <p>Backed by {@link SqlConceptMapTestConfiguration} for the stored ViewDefinition and SQLView,
  * the Condition data and the Patients. The terminology server's HTTP response cache is disabled so
@@ -166,7 +165,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   /** The canonical URL of a concept map with unmapped, targetless and target-less content. */
   static final String SPARSE_URL = "http://example.org/ConceptMap/sparse";
 
-  /** The canonical URL of the cardiovascular disease value set of feature 061's example. */
+  /** The canonical URL of the cardiovascular disease value set of the example. */
   static final String CVD_URL = "http://example.org/ValueSet/cardiovascular-disease";
 
   /** A SNOMED CT implicit value set URL. */
@@ -209,14 +208,14 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
           + "': no ViewDefinition, SQLView, external table, concept map or value set matches that"
           + " canonical URL";
 
-  /** The kept value set issue of the contract's example. */
+  /** The kept value set issue of a failed lookup. */
   static final String KEPT_VALUE_SET_ISSUE =
       "Failed to resolve the dependency for label 'sct_to_icd10' with reference '"
           + SCT_TO_ICD10_URL
           + "|2026': expanding it as a value set failed: the terminology server returned HTTP 422:"
           + " Unable to expand: not a ValueSet";
 
-  /** The kept concept map issue of the contract's example. */
+  /** The kept concept map issue of a failed lookup. */
   static final String KEPT_CONCEPT_MAP_ISSUE =
       "Failed to resolve the dependency for label 'sct_to_icd10' with reference '"
           + SCT_TO_ICD10_URL
@@ -285,7 +284,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 1: a left join translates each condition, or leaves the map columns null.
+  // A left join translates each condition, or leaves the map columns null.
   // -------------------------------------------------------------------------
 
   @Test
@@ -312,7 +311,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 2: the relation itself, one row per target and one per unmatched element.
+  // The relation itself, one row per target and one per unmatched element.
   // -------------------------------------------------------------------------
 
   @Test
@@ -358,7 +357,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 3: every R4 equivalence converts to its relationship.
+  // Every R4 equivalence converts to its relationship.
   // -------------------------------------------------------------------------
 
   @Test
@@ -418,7 +417,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 5: a pinned reference reads exactly that version.
+  // A pinned reference reads exactly that version.
   // -------------------------------------------------------------------------
 
   @Test
@@ -438,7 +437,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 6: an unpinned reference reads the latest version only.
+  // An unpinned reference reads the latest version only.
   // -------------------------------------------------------------------------
 
   @Test
@@ -460,7 +459,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 7: DESCRIBE lists the nine string columns.
+  // DESCRIBE lists the nine string columns.
   // -------------------------------------------------------------------------
 
   @Test
@@ -476,7 +475,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 8: a concept map with no mappings is an empty relation, not an error.
+  // A concept map with no mappings is an empty relation, not an error.
   // -------------------------------------------------------------------------
 
   @Test
@@ -492,7 +491,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 9: joining on the target columns translates in reverse from the same relation.
+  // Joining on the target columns translates in reverse from the same relation.
   // -------------------------------------------------------------------------
 
   @Test
@@ -515,7 +514,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 10: a value set that expands makes no ConceptMap request.
+  // A value set that expands makes no ConceptMap request.
   // -------------------------------------------------------------------------
 
   @Test
@@ -541,7 +540,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 11: a repeated element and a repeated target are one row, first displays kept.
+  // A repeated element and a repeated target are one row, first displays kept.
   // -------------------------------------------------------------------------
 
   @Test
@@ -583,7 +582,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 12: unmapped and targetless elements add nothing; a group without a target is null.
+  // Unmapped and targetless elements add nothing; a group without a target is null.
   // -------------------------------------------------------------------------
 
   @Test
@@ -627,7 +626,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 13: an implicit value set URL is never searched for as a concept map.
+  // An implicit value set URL is never searched for as a concept map.
   // -------------------------------------------------------------------------
 
   @Test
@@ -678,7 +677,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US4 scenario 6: a SNOMED CT implicit concept map URL in SERVER mode.
+  // A SNOMED CT implicit concept map URL in SERVER mode.
   // -------------------------------------------------------------------------
 
   @Test
@@ -702,7 +701,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US2 scenario 1: a supplied concept map is used and the terminology layer is not consulted.
+  // A supplied concept map is used and the terminology layer is not consulted.
   // -------------------------------------------------------------------------
 
   @Test
@@ -725,7 +724,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US2 scenario 2: a supplied concept map outranks a canonical the server could resolve.
+  // A supplied concept map outranks a canonical the server could resolve.
   // -------------------------------------------------------------------------
 
   @Test
@@ -751,7 +750,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US2 scenario 3: a pinned dependency matches a supplied map only when the versions agree.
+  // A pinned dependency matches a supplied map only when the versions agree.
   // -------------------------------------------------------------------------
 
   @Test
@@ -798,7 +797,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US2 scenario 5: a supplied concept map matching no dependency is a 400.
+  // A supplied concept map matching no dependency is a 400.
   // -------------------------------------------------------------------------
 
   @Test
@@ -816,7 +815,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US2 scenario 6: a ValueSet and a ConceptMap sharing a URL are a 400.
+  // A ValueSet and a ConceptMap sharing a URL are a 400.
   // -------------------------------------------------------------------------
 
   @Test
@@ -838,7 +837,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US2 scenario 7: a supplied concept map without a url is a 400.
+  // A supplied concept map without a url is a 400.
   // -------------------------------------------------------------------------
 
   @Test
@@ -861,7 +860,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US3 scenario 1: a SQLQuery over a stored SQLView that depends on the concept map.
+  // A SQLQuery over a stored SQLView that depends on the concept map.
   // -------------------------------------------------------------------------
 
   @Test
@@ -874,7 +873,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US3 scenario 2: the stored SQLView as an export subject.
+  // The stored SQLView as an export subject.
   // -------------------------------------------------------------------------
 
   @Test
@@ -896,7 +895,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US3 scenario 3: two subjects reaching one concept map resolve it once and agree.
+  // Two subjects reaching one concept map resolve it once and agree.
   // -------------------------------------------------------------------------
 
   @Test
@@ -927,7 +926,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US3 scenario 4: a concept map fault rejects the kick-off and creates no job.
+  // A concept map fault rejects the kick-off and creates no job.
   // -------------------------------------------------------------------------
 
   @Test
@@ -984,7 +983,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US5 scenario 1: a URL nothing resolves is a 404 naming the label and the reference.
+  // A URL nothing resolves is a 404 naming the label and the reference.
   // -------------------------------------------------------------------------
 
   @Test
@@ -999,7 +998,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US5 scenarios 2-4: content the relation cannot represent is a 422 naming the fault.
+  // Content the relation cannot represent is a 422 naming the fault.
   // -------------------------------------------------------------------------
 
   @Test
@@ -1071,7 +1070,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US5 scenario 5: a concept map over the configured maximum is a 422 naming the maximum.
+  // A concept map over the configured maximum is a 422 naming the maximum.
   // -------------------------------------------------------------------------
 
   @Test
@@ -1084,7 +1083,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US5 scenario 6: a version that cannot be determined is a 404.
+  // A version that cannot be determined is a 404.
   // -------------------------------------------------------------------------
 
   @Test
@@ -1132,7 +1131,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US5 scenarios 7 and 8: the outcome of a failed ConceptMap search after an absent value set.
+  // The outcome of a failed ConceptMap search after an absent value set.
   // -------------------------------------------------------------------------
 
   @Test
@@ -1169,7 +1168,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US5 scenario 10: the faults above reject a $sql-export kick-off and create no job.
+  // The faults above reject a $sql-export kick-off and create no job.
   // -------------------------------------------------------------------------
 
   @Test
@@ -1221,7 +1220,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US5 scenario 11: naming the map by anything but its label is rejected as today.
+  // Naming the map by anything but its label is rejected as today.
   // -------------------------------------------------------------------------
 
   @Test
@@ -1236,7 +1235,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US5 scenario 13: a failed $expand is kept while the ConceptMap search runs.
+  // A failed $expand is kept while the ConceptMap search runs.
   // -------------------------------------------------------------------------
 
   @Test
@@ -1297,7 +1296,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US3 scenario 5: kick-offs differing only in the inline ConceptMap are two jobs.
+  // Kick-offs differing only in the inline ConceptMap are two jobs.
   // -------------------------------------------------------------------------
 
   @Test
@@ -1341,7 +1340,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US3 scenario 6: the patient filter narrows the FHIR side of the join and never the map.
+  // The patient filter narrows the FHIR side of the join and never the map.
   // -------------------------------------------------------------------------
 
   @Test
@@ -1367,7 +1366,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US3 scenario 7: a translation combined with a value set semi-join on the target columns.
+  // A translation combined with a value set semi-join on the target columns.
   // -------------------------------------------------------------------------
 
   @Test
@@ -1490,7 +1489,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
     return bundle;
   }
 
-  /** The cardiovascular disease expansion of feature 061's example, without its grouping entry. */
+  /** The cardiovascular disease expansion of the example, without its grouping entry. */
   @Nonnull
   private static ValueSet cvdExpansion() {
     final ValueSet valueSet = new ValueSet();
@@ -1737,7 +1736,7 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   // Request helpers
   // -------------------------------------------------------------------------
 
-  /** Builds the Scenario 1 SQLQuery left-joining the Condition view to the given concept map. */
+  /** Builds the SQLQuery left-joining the Condition view to the given concept map. */
   @Nonnull
   Library leftJoinQuery(@Nonnull final String conceptMapCanonical) {
     final Map<String, String> dependencies = new LinkedHashMap<>();
@@ -1827,9 +1826,9 @@ class SqlConceptMapIT extends AbstractAsyncExportIT {
   }
 
   /**
-   * Builds the SQLQuery of quickstart scenario 6: each condition is translated through the pinned
-   * concept map where the relationship is {@code equivalent}, and the translation is kept only
-   * where its target system and code are members of the cardiovascular disease value set.
+   * Builds the SQLQuery in which each condition is translated through the pinned concept map where
+   * the relationship is {@code equivalent}, and the translation is kept only where its target
+   * system and code are members of the cardiovascular disease value set.
    */
   @Nonnull
   Library translatedCardiovascularQuery() {

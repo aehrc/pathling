@@ -30,7 +30,7 @@ import lombok.Value;
  *
  * <p>This class can parse FHIRPath date/dateTime strings, determine their precision, and compute
  * lower and upper boundary Instants based on that precision. The grammar and the boundaries are
- * {@link FhirDateTime}'s, which ingest shares (decision 135).
+ * {@link FhirDateTime}'s, which ingest shares.
  */
 @Value
 @AllArgsConstructor(access = lombok.AccessLevel.PRIVATE)

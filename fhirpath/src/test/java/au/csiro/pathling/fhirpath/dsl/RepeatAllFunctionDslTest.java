@@ -58,8 +58,7 @@ public class RepeatAllFunctionDslTest extends FhirPathDslTestBase {
   /**
    * Provides a FhirEncoders bean with maxNestingLevel=3 to support deeply nested items in test
    * Questionnaire resources. Overrides the default bean which uses maxNestingLevel=0. The setting
-   * binds only the previous layout; the new layout's pruned schema takes its depth from the data
-   * (FR-044).
+   * binds only the previous layout; the new layout's pruned schema takes its depth from the data.
    */
   @TestConfiguration
   static class Config {

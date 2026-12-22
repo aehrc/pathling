@@ -57,7 +57,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Tests that the expression-to-column API is independent of the schema of the dataset a column is
- * applied to (FR-054, SC-010, FR-030).
+ * applied to.
  *
  * <p>The engine's expression-level test set is taken to be the FHIRPath conformance cases the
  * {@code fhirpath} module runs from the fhirpath.js test suite, restricted to those that name an
@@ -122,7 +122,7 @@ class FhirPathToColumnTest {
           "phq9.json",
           // quantity-example.json is left out: its QuestionnaireResponse.item.answer is an object
           // where FHIR JSON requires an array, so the schema inferred from it fails the schema
-          // check (FR-019).
+          // check.
           "questionnaire-example.json",
           "questionnaire-response-example.json",
           "valueset-example-expansion.json");
@@ -153,7 +153,7 @@ class FhirPathToColumnTest {
   /**
    * One column, built without reference to any dataset, gives equal results over a narrow and a
    * wide fitted dataset holding the same resource, for every case of the expression-level test set
-   * that names an input resource (FR-054, SC-010).
+   * that names an input resource.
    */
   @Test
   void oneColumnGivesEqualResultsOverFittedSchemasOfDifferingWidth() {
@@ -219,8 +219,7 @@ class FhirPathToColumnTest {
 
   /**
    * A column over an absent primitive element, reaching a caller through the expression-to-column
-   * API, carries the element's type rather than the null type, and can be written to Parquet
-   * (FR-030).
+   * API, carries the element's type rather than the null type, and can be written to Parquet.
    */
   @Test
   void absentPrimitiveColumnIsTypedAndWritableToParquet() {
@@ -277,7 +276,7 @@ class FhirPathToColumnTest {
                 + " where the element is");
       }
       // The column has the type it has where the element is present, including the arrays a
-      // repeating parent adds, whether or not the parent itself is present (decision 88).
+      // repeating parent adds, whether or not the parent itself is present.
       if (DataTypes.NullType.equals(absentType) || !presentType.equals(absentType)) {
         failures.add(
             expression + ": " + absentType + " where absent, " + presentType + " where present");

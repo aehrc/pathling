@@ -153,8 +153,8 @@ class UpdateExecutorSchemaAutoMergeTest {
 
   /**
    * When the warmup write evolves the table schema, the executor must refresh the data source entry
-   * for the resource type so that in-process consumers see the evolved schema (FR-001), and must
-   * log the fields that were added at INFO level (FR-010).
+   * for the resource type so that in-process consumers see the evolved schema, and must log the
+   * fields that were added at INFO level.
    */
   @Test
   void warmupWriteTriggersRefreshAndLogsAddedFields() throws Exception {
@@ -181,8 +181,7 @@ class UpdateExecutorSchemaAutoMergeTest {
 
   /**
    * When the table schema already matches the encoder output, no warmup write occurs and no refresh
-   * must be invoked, so undrifted updates carry no extra cost (FR-008 analogue for the update
-   * path).
+   * must be invoked, so undrifted updates carry no extra cost.
    */
   @Test
   void mergeWithoutDriftDoesNotTriggerRefresh() {
@@ -197,11 +196,11 @@ class UpdateExecutorSchemaAutoMergeTest {
     verify(dataSource, never()).refresh(anyString());
   }
 
-  // ---- the narrowing direction: a table wider than the running encoder (US3, FR-008, FR-009) ----
+  // ---- the narrowing direction: a table wider than the running encoder ----
 
   /**
-   * US3 scenario 1: a merge into a table carrying fields the encoder does not emit succeeds, and
-   * the table keeps its wider schema. Without the tolerance this fails with {@code
+   * A merge into a table carrying fields the encoder does not emit succeeds, and the table keeps
+   * its wider schema. Without the tolerance this fails with {@code
    * DELTA_UPDATE_SCHEMA_MISMATCH_EXPRESSION}, which is the #2697 reproduction.
    */
   @Test
@@ -217,9 +216,8 @@ class UpdateExecutorSchemaAutoMergeTest {
   }
 
   /**
-   * US3 scenario 1, the null-fill half: the row written by the narrow encoder carries nothing for
-   * the fields it cannot express, so reading it back with the wide encoder finds no Period
-   * extension.
+   * The row written by the narrow encoder carries nothing for the fields it cannot express, so
+   * reading it back with the wide encoder finds no Period extension.
    */
   @Test
   void mergeIntoWiderTable_leavesStoredOnlyColumnsNull() {
@@ -232,8 +230,8 @@ class UpdateExecutorSchemaAutoMergeTest {
   }
 
   /**
-   * US3 scenario 4: the rows written before the configuration was narrowed are untouched, so a
-   * server later restarted with the original open types still reads the columns it wrote before.
+   * The rows written before the configuration was narrowed are untouched, so a server later
+   * restarted with the original open types still reads the columns it wrote before.
    */
   @Test
   void mergeIntoWiderTable_leavesEarlierWideRowsIntact() {
@@ -249,9 +247,7 @@ class UpdateExecutorSchemaAutoMergeTest {
         .startsWith("2020-01-01");
   }
 
-  /**
-   * US3 scenario 2: a merge matching an existing id replaces that row rather than duplicating it.
-   */
+  /** A merge matching an existing id replaces that row rather than duplicating it. */
   @Test
   void mergeIntoWiderTable_replacesAMatchedRow() {
     seedWidePatientTable();
@@ -268,9 +264,9 @@ class UpdateExecutorSchemaAutoMergeTest {
   }
 
   /**
-   * FR-009: where the table differs in both directions at once, the widening direction stays under
-   * the existing policy. With {@code schemaAutoMerge} disabled the merge still fails, so the
-   * tolerance has not quietly overridden the flag.
+   * Where the table differs in both directions at once, the widening direction stays under the
+   * existing policy. With {@code schemaAutoMerge} disabled the merge still fails, so the tolerance
+   * has not quietly overridden the flag.
    */
   @Test
   void mergeIntoBothDirectionsTable_withoutAutoMerge_stillFails() throws IOException {
@@ -283,9 +279,9 @@ class UpdateExecutorSchemaAutoMergeTest {
   }
 
   /**
-   * FR-009: with {@code schemaAutoMerge} enabled the two directions are settled in order - the
-   * warmup write adds the fields the encoder requires, after which the remaining difference is
-   * purely narrowing and the tolerance applies.
+   * With {@code schemaAutoMerge} enabled the two directions are settled in order - the warmup write
+   * adds the fields the encoder requires, after which the remaining difference is purely narrowing
+   * and the tolerance applies.
    */
   @Test
   void mergeIntoBothDirectionsTable_withAutoMerge_succeeds() throws IOException {
@@ -304,8 +300,8 @@ class UpdateExecutorSchemaAutoMergeTest {
   }
 
   /**
-   * FR-007 and FR-009: a table that reconciles with the running encoder takes neither the warmup
-   * write nor the tolerance, so the ordinary write path is unchanged.
+   * A table that reconciles with the running encoder takes neither the warmup write nor the
+   * tolerance, so the ordinary write path is unchanged.
    */
   @Test
   void mergeIntoReconcilingTable_isUnaffectedByTheTolerance() {

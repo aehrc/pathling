@@ -56,9 +56,9 @@ import scala.Tuple3;
 import scala.jdk.javaapi.CollectionConverters;
 
 /**
- * Tests that cross-unit quantity comparison computes canonicalisation when no annotation is present
- * (T087, FR-022), and takes the {@code __canonical_code} and {@code __canonical_value_exact}
- * annotations as a fast path where it is, with the same answers (T087a).
+ * Tests that cross-unit quantity comparison computes canonicalisation when no annotation is
+ * present, and takes the {@code __canonical_code} and {@code __canonical_value_exact} annotations
+ * as a fast path where it is, with the same answers.
  *
  * <p>Each fixture is given as FHIR JSON and read in the Parquet on FHIR layout, once as read, which
  * carries no annotation, and once annotated, as encoding stores it. The expected answers are the
@@ -104,8 +104,7 @@ class QuantityCollectionTest {
           observation("o4", quantity("3", "tab", "http://example.org/units", "tab"), ""),
           observation("o5", quantity("0.0000002", "kg", UCUM, "kg"), ""),
           observation("o6", quantity("37", "Cel", UCUM, "Cel"), ""),
-          // A UCUM code under another system is not a UCUM quantity, so it has no canonical form
-          // (T096b).
+          // A UCUM code under another system is not a UCUM quantity, so it has no canonical form.
           observation("o7", quantity("2", "kg", "http://example.org/units", "kg"), ""));
 
   @Autowired SparkSession spark;
@@ -185,7 +184,7 @@ class QuantityCollectionTest {
                 "o6=37 'Cel'",
                 "o7=null")),
         // toQuantity() converts the System.Decimal value, which keeps the seventh fractional digit
-        // of the stored 0.0000002 kg of o5 (owner, 2026-11-12, decision 153).
+        // of the stored 0.0000002 kg of o5.
         arguments(
             "value.ofType(Quantity).toQuantity('g').value",
             List.of(
@@ -222,8 +221,8 @@ class QuantityCollectionTest {
   @Nonnull
   Stream<Arguments> precisionCases() {
     // A quantity is canonicalised from its value rounded to eight fractional digits, not from every
-    // digit of its stored text (FR-008). So the stored 0.0000002 kg of o5 is 0.2 mg, which is more
-    // than 0.1 mg, over annotated data as over unannotated data.
+    // digit of its stored text. So the stored 0.0000002 kg of o5 is 0.2 mg, which is more than 0.1
+    // mg, over annotated data as over unannotated data.
     return Stream.of(
         arguments(
             "value.ofType(Quantity) = 0.2 'mg'",

@@ -182,7 +182,7 @@
           </exclusion>
           <!-- Woodstox registers itself as the StAX implementation, which Spark's XML writer then
                finds in place of the copy Hadoop shades, and fails on a property only that copy
-               recognises. UCUM's XML reading works with any StAX implementation (ticket 32). It is
+               recognises. UCUM's XML reading works with any StAX implementation. It is
                excluded here so that every module using UCUM leaves it out; an application
                that brings Woodstox in some other way must keep it behind Hadoop's on the
                classpath. -->

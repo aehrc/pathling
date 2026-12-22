@@ -50,10 +50,10 @@ import org.openjdk.jmh.annotations.TearDown;
  * two modes: {@code local} (the executor-side index service reading a Delta terminology store) or
  * {@code remote} (a FHIR terminology server, with a client-side expansion cache).
  *
- * <p>The benchmark exists to characterise success criterion SC-003: local-mode {@code member_of}
- * over a large coding dataset should be at least as fast as remote mode with a warm cache. Both the
- * local store path and the remote server URL are supplied through system properties so the same
- * benchmark can run against any environment:
+ * <p>The benchmark exists to measure the goal that local-mode {@code member_of} over a large coding
+ * dataset should be at least as fast as remote mode with a warm cache. Both the local store path
+ * and the remote server URL are supplied through system properties so the same benchmark can run
+ * against any environment:
  *
  * <ul>
  *   <li>{@code pathling.benchmark.terminology.storagePath} - path to a terminology store already

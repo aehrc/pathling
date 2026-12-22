@@ -39,16 +39,15 @@ import org.apache.spark.sql.types.StructType;
 
 /**
  * The range annotations of a {@code date}, {@code dateTime} or {@code instant}, {@code __start} and
- * {@code __end} (FR-004, decision 135): the earliest and the latest instant the precision the value
- * states allows, as {@link FhirDateTime} computes them.
+ * {@code __end}: the earliest and the latest instant the precision the value states allows, as
+ * {@link FhirDateTime} computes them.
  *
  * <p>Each bound is its own function of the value, {@code date_start} and {@code date_end}, so that
  * either can be read without the other. Both come from one parse of the value, which is memoised in
  * a cache held per thread, so that computing both bounds of a value parses it once, whether they
- * are computed side by side or in separate passes over an array (decision 145). It is the
- * computation the engine compares dates with where the schema does not carry the annotations, so
- * that the stored and the computed range agree. A time without a timezone is taken as UTC, as the
- * engine takes it (owner, 2026-10-21).
+ * are computed side by side or in separate passes over an array. It is the computation the engine
+ * compares dates with where the schema does not carry the annotations, so that the stored and the
+ * computed range agree. A time without a timezone is taken as UTC, as the engine takes it.
  *
  * <p>The annotations are fields of the date's metadata group, {@code _<element>}, after its {@code
  * id} and {@code extension}, at Spark's {@code TimestampType}. The upper bound is the latest
@@ -62,7 +61,7 @@ public final class DateRangeKind extends AnnotationKind {
   /**
    * The number of parsed dates each thread's cache holds. A plan that reads the two bounds of the
    * dates of an array in two passes parses each date once only where the array is no longer than
-   * this ({@code evidence/annotations-design-memoisation.md}).
+   * this.
    */
   public static final int CACHE_CAPACITY = 64;
 
@@ -98,7 +97,7 @@ public final class DateRangeKind extends AnnotationKind {
    * Computes one bound of the range of a date from its stored text.
    *
    * <p>A text that does not follow FHIR's date grammar, or names a date or time that does not
-   * exist, has no bound: the computation gives null and never fails (FR-011).
+   * exist, has no bound: the computation gives null and never fails.
    *
    * @param field the bound, {@code __start} or {@code __end}
    * @param value the stored text of the date
@@ -145,7 +144,7 @@ public final class DateRangeKind extends AnnotationKind {
   /**
    * The lower bound of a parsed date. The bounds are given to Spark as instants, which it takes as
    * they are, on the proleptic Gregorian calendar and in no time zone, as it takes the literals the
-   * engine compares them with (decision 138).
+   * engine compares them with.
    */
   @Nullable
   static Instant startOf(@Nullable final String text) {

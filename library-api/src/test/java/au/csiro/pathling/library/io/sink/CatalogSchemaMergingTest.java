@@ -44,7 +44,7 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Tests that appending into an existing catalog table whose schema differs from the batch's widens
  * a Delta table, as every other write into an existing Delta table does, and refuses before
- * anything is written for a table in a format that cannot be widened (decision 86, FR-042).
+ * anything is written for a table in a format that cannot be widened.
  *
  * <p>A Parquet catalog table's stored schema cannot gain a nested field through any public route,
  * and Spark refuses a differing append at every level anyway, narrower included. The refusal here

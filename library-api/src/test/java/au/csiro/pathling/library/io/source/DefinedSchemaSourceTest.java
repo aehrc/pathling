@@ -64,7 +64,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests that every source given a schema set projects each resource type the set names to its
- * schema, and infers every other type as it does without one (T019, US1).
+ * schema, and infers every other type as it does without one.
  */
 class DefinedSchemaSourceTest {
 
@@ -104,8 +104,7 @@ class DefinedSchemaSourceTest {
   /**
    * A named type has exactly the base schema of the set, plus the annotations the configuration
    * enables, from a batch that lacks elements of the schema and carries elements it does not have:
-   * the missing elements are null and the extra content is dropped, with no error (FR-001,
-   * FR-006–FR-008, SC-003, US1 scenarios 2 and 3).
+   * the missing elements are null and the extra content is dropped, with no error.
    */
   @ParameterizedTest
   @ValueSource(
@@ -144,7 +143,7 @@ class DefinedSchemaSourceTest {
 
   /**
    * A type the set does not name is inferred, exactly as the same source infers it without a set,
-   * while the named type beside it is projected (FR-010, US1 scenario 7).
+   * while the named type beside it is projected.
    */
   @ParameterizedTest
   @ValueSource(
@@ -174,7 +173,7 @@ class DefinedSchemaSourceTest {
   /**
    * A named type read from NDJSON or bundles is shaped once, by the io defined read: its plan is
    * that of the io defined read of the same files with the same schema, annotated, with no
-   * projection on top (T019).
+   * projection on top.
    */
   @ParameterizedTest
   @ValueSource(strings = {"ndjson", "bundlesJson", "bundlesXml"})
@@ -209,10 +208,7 @@ class DefinedSchemaSourceTest {
         .replaceAll("\\bx_\\d+", "x");
   }
 
-  /**
-   * A schema set is a map, and is accepted with more types than {@code Map.of} can take (FR-004,
-   * FR-005).
-   */
+  /** A schema set is a map, and is accepted with more types than {@code Map.of} can take. */
   @Test
   void aSchemaSetOfMoreThanTenTypesIsAccepted() {
     final StructType idOnly = new StructType().add("id", DataTypes.StringType);
@@ -241,7 +237,7 @@ class DefinedSchemaSourceTest {
     assertTrue(SchemaEquality.same(idOnly, source.read(CONDITION).schema()));
   }
 
-  /** The Parquet source's own schema option is gone, replaced by the schema set (FR-003). */
+  /** The Parquet source's own schema option is gone, replaced by the schema set. */
   @Test
   void parquetWithSchemasIsGone() {
     assertThrows(
@@ -252,8 +248,7 @@ class DefinedSchemaSourceTest {
   /**
    * A stored field whose name differs from the schema's only in case fails the stored schema check,
    * naming the resource type and the stored field's path, rather than being read as a match or as
-   * an unrelated field (spec edge case "A stored field whose name differs from the defined schema's
-   * only in case", #2884 FR-007).
+   * an unrelated field (#2884).
    */
   @ParameterizedTest
   @ValueSource(strings = {"parquet", "delta", "tables"})
@@ -278,8 +273,7 @@ class DefinedSchemaSourceTest {
   /**
    * A struct holding two fields whose names differ only in case fails the stored schema check when
    * it is added to a source, naming the resource type and the path of the field the definitions do
-   * not describe, rather than with Spark's ambiguous reference (spec edge case "A stored field
-   * whose name differs from the defined schema's only in case", #2884 FR-007).
+   * not describe, rather than with Spark's ambiguous reference (#2884).
    *
    * <p>The struct is held by a dataset, because neither Parquet nor Delta can give one to a source:
    * Delta refuses to store it, and Spark refuses to load a Parquet file holding it, top-level or
@@ -305,9 +299,8 @@ class DefinedSchemaSourceTest {
   /**
    * A struct holding two fields whose names differ only in case fails the stored schema check when
    * it is added to a source, even where the defined schema names neither of them, naming the path
-   * of the field the definitions do not describe (spec edge case "A stored field whose name differs
-   * from the defined schema's only in case", #2884 FR-007). The struct is held by a dataset, for
-   * the reason given on {@link #aStoredStructWithFieldsDifferingOnlyInCaseFailsWhenAdded}.
+   * of the field the definitions do not describe (#2884). The struct is held by a dataset, for the
+   * reason given on {@link #aStoredStructWithFieldsDifferingOnlyInCaseFailsWhenAdded}.
    */
   @Test
   void aStoredStructWithFieldsDifferingOnlyInCaseFailsWhenAddedEvenIfTheSchemaNamesNeither() {
@@ -341,7 +334,7 @@ class DefinedSchemaSourceTest {
   /**
    * A stored source given a schema carrying annotation fields, under a configuration that enables
    * no annotations, has no annotations: the annotations of the given schema are not kept, but
-   * recomputed as the configuration says (FR-007).
+   * recomputed as the configuration says.
    */
   @ParameterizedTest
   @ValueSource(strings = {"parquet", "delta", "tables", "datasets"})
@@ -375,7 +368,7 @@ class DefinedSchemaSourceTest {
 
   /**
    * A stored read with a schema runs no Spark job beyond those of a read of the same source without
-   * one, since the layout schema it projects to is computed from the schema alone (FR-007).
+   * one, since the layout schema it projects to is computed from the schema alone.
    */
   @ParameterizedTest
   @ValueSource(strings = {"parquet", "delta", "tables", "datasets"})
@@ -395,7 +388,7 @@ class DefinedSchemaSourceTest {
 
   /**
    * A schema set whose key is not a resource type, or whose schema is null, is refused when it is
-   * given, naming the key (FR-004).
+   * given, naming the key.
    */
   @Test
   void aSchemaSetWithAnUnknownTypeOrANullSchemaIsRefused() {

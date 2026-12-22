@@ -49,9 +49,9 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
 /**
  * Represents a collection of decimals.
  *
- * <p>A decimal is either stored or computed, as its collection's definition tells (decision 147). A
- * stored decimal, reached by traversal, is held as its stored text and its numeric annotation (see
- * {@link StoredDecimal}), and keeps its definition through {@code where()}, {@code first()}, {@code
+ * <p>A decimal is either stored or computed, as its collection's definition tells. A stored
+ * decimal, reached by traversal, is held as its stored text and its numeric annotation (see {@link
+ * StoredDecimal}), and keeps its definition through {@code where()}, {@code first()}, {@code
  * distinct()} and a union of stored decimals. A computed decimal, such as a literal, the result of
  * arithmetic or {@code toDecimal()}, or an integer promoted to a decimal, has no definition, and is
  * held as the engine's System.Decimal, {@link SystemDecimal#TYPE}. A stored decimal is converted to
@@ -111,7 +111,7 @@ public class DecimalCollection extends Collection
   /**
    * Returns a new instance, parsed from a FHIRPath literal. The literal is typed as System.Decimal,
    * {@link SystemDecimal#TYPE}, whatever its own digits, so that arithmetic on it keeps the
-   * precision it keeps for any other decimal (ADR-0009).
+   * precision it keeps for any other decimal (#2893).
    *
    * @param literal the FHIRPath representation of the literal
    * @return a new instance of {@link DecimalCollection}
@@ -227,7 +227,7 @@ public class DecimalCollection extends Collection
 
   /**
    * Stored decimals are held in the shape the stored data gives them, so a combination of them
-   * alone keeps them stored (decision 147). A combination with a computed decimal converts them.
+   * alone keeps them stored. A combination with a computed decimal converts them.
    *
    * @return true where the values are stored decimals
    */
@@ -238,7 +238,7 @@ public class DecimalCollection extends Collection
 
   /**
    * Gets this collection as computed decimals: a stored decimal is taken as its number, the stored
-   * numeric annotation or else its decoded text, deferred until it is read (decision 142, D8).
+   * numeric annotation or else its decoded text, deferred until it is read.
    *
    * @return the collection, as computed decimals
    */
@@ -250,8 +250,8 @@ public class DecimalCollection extends Collection
     }
     // A decimal held with its id and extensions that has no value has no number, and is left out.
     // An invalid decimal, or one the System.Decimal cannot hold, is an element, so it is kept, as a
-    // null item where it repeats, and counts towards the cardinality of the collection (FR-012,
-    // R29). It is left out only where it is combined with a computed value (R38).
+    // null item where it repeats, and counts towards the cardinality of the collection. It is left
+    // out only where it is combined with a computed value.
     final ColumnRepresentation decimals =
         holdsPrimitiveMetadata() ? withoutValuelessItems().getColumn() : getColumn();
     return DecimalCollection.build(decimals.transform(StoredDecimal::number));
@@ -261,7 +261,7 @@ public class DecimalCollection extends Collection
    * {@inheritDoc}
    *
    * <p>A stored decimal is invalid where it has no number: where its text does not decode, or the
-   * System.Decimal cannot hold it (R29).
+   * System.Decimal cannot hold it.
    */
   @Override
   @Nonnull
@@ -272,7 +272,7 @@ public class DecimalCollection extends Collection
   /**
    * Returns this collection without the stored decimals that have no text, which only a decimal
    * held with its id and extensions without a value can be. A decimal whose text does not decode is
-   * an element, and is kept (FR-012).
+   * an element, and is kept.
    *
    * @return this collection, without the decimals that have no text
    */
@@ -290,7 +290,7 @@ public class DecimalCollection extends Collection
    * {@inheritDoc}
    *
    * <p>A stored decimal is an item wherever it has a text, whether or not it has a number, so a
-   * decimal whose text does not decode is a value of its type (FR-015.2).
+   * decimal whose text does not decode is a value of its type.
    */
   @Override
   @Nonnull
@@ -336,8 +336,8 @@ public class DecimalCollection extends Collection
    * {@inheritDoc}
    *
    * <p>A decimal is given as its number, without trailing fractional zeros, a stored one as well as
-   * a computed one, so a stored {@code 1.50} gives {@code 1.5} (R25). A stored decimal without a
-   * number gives nothing (FR-015.1).
+   * a computed one, so a stored {@code 1.50} gives {@code 1.5}. A stored decimal without a number
+   * gives nothing.
    */
   @Override
   @Nonnull
@@ -366,8 +366,8 @@ public class DecimalCollection extends Collection
    * {@inheritDoc}
    *
    * <p>A stored decimal that the engine's System.Decimal holds is output as its stored text, and a
-   * computed one as its number (R28). A stored decimal without a number, an invalid one or one the
-   * System.Decimal cannot hold, has no System value and is left out (FR-017, FR-017a, R29).
+   * computed one as its number. A stored decimal without a number, an invalid one or one the
+   * System.Decimal cannot hold, has no System value and is left out.
    */
   @Override
   @Nonnull
@@ -394,12 +394,12 @@ public class DecimalCollection extends Collection
    * {@inheritDoc}
    *
    * <p>A decimal is given to a caller as its number, the engine's System.Decimal, whether stored or
-   * computed (decision 147).
+   * computed.
    */
   @Override
   @Nonnull
   public ColumnRepresentation getOutputColumn() {
-    // A decimal without a number has no System value, so it is left out (FR-017a).
+    // A decimal without a number has no System value, so it is left out.
     return toEngineForm().getColumn().removeNulls();
   }
 

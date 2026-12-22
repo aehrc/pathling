@@ -62,7 +62,7 @@ final class TransformFixtures {
               .config("spark.ui.enabled", "false")
               .config("spark.sql.shuffle.partitions", "1")
               // Range annotations are stored as INT64 microseconds, as the sessions Pathling
-              // builds write them (decision 138), so that the fixtures match the production layout.
+              // builds write them, so that the fixtures match the production layout.
               .config(TimestampStorage.OUTPUT_TIMESTAMP_TYPE, TimestampStorage.TIMESTAMP_MICROS)
               .getOrCreate();
       // The suite also runs with ANSI mode off, selected by the property that the fhirpath
@@ -86,7 +86,7 @@ final class TransformFixtures {
 
   /**
    * Returns the reader of every format, over the R4 definitions and the shared session, that stores
-   * the ids and extensions of primitives (ticket 17).
+   * the ids and extensions of primitives.
    */
   @Nonnull
   public static FhirReader metadataReader() {

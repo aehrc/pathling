@@ -153,8 +153,7 @@ class SqlExportSupportTest {
   }
 
   // A value set leaf's rows are its members, so two kick-offs that inline different memberships at
-  // the one canonical URL would export different rows and must not share a job (spec 061, US3
-  // scenario 5).
+  // the one canonical URL would export different rows and must not share a job.
   @Test
   void aDifferentValueSetMembershipAtTheSameUrlProducesADifferentKey() {
     final String first =
@@ -168,8 +167,7 @@ class SqlExportSupportTest {
   }
 
   // A concept map leaf's rows are its mappings, so two kick-offs that inline different maps at the
-  // one canonical URL would export different translations and must not share a job (spec 062, US3
-  // scenario 5).
+  // one canonical URL would export different translations and must not share a job.
   @Test
   void aDifferentConceptMapAtTheSameUrlProducesADifferentKey() {
     final String first =

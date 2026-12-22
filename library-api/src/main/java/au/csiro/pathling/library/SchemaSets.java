@@ -26,7 +26,7 @@ import org.apache.spark.sql.types.StructType;
 
 /**
  * Converts a schema set to and from the content of a schema set file: one JSON object mapping each
- * resource type code to the JSON form of its struct type (FR-028).
+ * resource type code to the JSON form of its struct type.
  */
 public final class SchemaSets {
 

@@ -43,7 +43,7 @@ import org.apache.spark.sql.catalog.Table;
  *
  * <p>The layout of each table is classified from its schema as it is read, and a table in a layout
  * this release does not read, such as the layout written by earlier releases, is refused with an
- * {@link UnsupportedLayoutException} (FR-037). This cannot be disabled (FR-040).
+ * {@link UnsupportedLayoutException}. This cannot be disabled.
  *
  * @author John Grimes
  * @author Piotr Szul

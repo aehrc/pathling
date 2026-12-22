@@ -41,8 +41,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests that the range of a date before the Gregorian cutover is the true instant, on the proleptic
- * Gregorian calendar (decision 138), whatever the time zone of the JVM: computed from the text, as
- * a literal, and as stored in Parquet and read back.
+ * Gregorian calendar, whatever the time zone of the JVM: computed from the text, as a literal, and
+ * as stored in Parquet and read back.
  */
 @SpringBootUnitTest
 class SystemDateTimeCutoverTest {

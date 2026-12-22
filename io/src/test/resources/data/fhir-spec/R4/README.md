@@ -1,8 +1,8 @@
 # FHIR R4 specification examples
 
 A curated subset of the example resources published with the FHIR R4
-specification, used by `SpecExampleRoundTripTest` to prove FR-016 and SC-001
-over a corpus that is not machine-generated.
+specification, used by `SpecExampleRoundTripTest` to prove that a round trip
+preserves content over a corpus that is not machine-generated.
 
 ## Provenance
 
@@ -76,9 +76,9 @@ else in any file was altered.
 
 ## Bundles
 
-`Bundle.ndjson` is present and is never round-tripped. FR-007 means a bundle is
-never stored as a resource type, so it cannot round-trip as one; its contents
-round-trip as the resources it is exploded into, which is M3's concern. The
+`Bundle.ndjson` is present and is never round-tripped. A bundle is never stored
+as a resource type, so it cannot round-trip as one; its contents round-trip as
+the resources it is exploded into, which `IngestFormatRoundTripTest` covers. The
 bundles are here so that the exclusion has something to act on and cannot pass
 vacuously.
 

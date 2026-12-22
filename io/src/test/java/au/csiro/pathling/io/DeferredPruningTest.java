@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Pins what M1 stores and writes where it does not prune (decision 71 and its addendum, T080c).
+ * Pins the empty content that ingest stores and egress writes, neither of which prunes it (#3123).
  *
  * <p>Conformant input leaves two kinds of emptiness in the layout, and both are kept on purpose
  * where the ingest option that stores primitive metadata is off, as it is here and by default.
@@ -38,9 +38,9 @@ import org.junit.jupiter.api.io.TempDir;
  * primitive's id and extensions is an element that exists: FHIRPath counts it, and so does the
  * released encoder, so pruning it would change query answers. It is kept whatever other conformant
  * documents are read with it, because the primitive is stored as a null of the type the definitions
- * give it (decision 72); where that primitive repeats, the released encoder drops it and the layout
- * does not. A repeating primitive's null is positional, and FHIR aligns it with the metadata array.
- * Neither is written as conformant FHIR unless that metadata is stored and written beside it.
+ * give it; where that primitive repeats, the released encoder drops it and the layout does not. A
+ * repeating primitive's null is positional, and FHIR aligns it with the metadata array. Neither is
+ * written as conformant FHIR unless that metadata is stored and written beside it.
  *
  * <p>No conformance suite carries most of these shapes, so a later change that pruned them would
  * pass everything else. These tests are what fails.
@@ -81,7 +81,7 @@ class DeferredPruningTest {
       @TempDir @Nonnull final Path directory) {
     // The same name as above, but the only one in the file, so nothing else observed gives its
     // column a type. The definitions do, so the primitive is stored as a null and the name keeps
-    // its place, as it does in the released encoder (decision 72).
+    // its place, as it does in the released encoder.
     final String path =
         TransformFixtures.corpus(
             directory,
@@ -104,7 +104,7 @@ class DeferredPruningTest {
       @TempDir @Nonnull final Path directory) {
     // Here the layout departs from the released encoder, and on purpose. The parser that encoder
     // reads through discards a _given array with no given array beside it, so it drops the name.
-    // FHIR says the element exists, and the layout keeps it (decision 72).
+    // FHIR says the element exists, and the layout keeps it.
     final String path =
         TransformFixtures.corpus(
             directory,
@@ -194,8 +194,7 @@ class DeferredPruningTest {
             .map(row -> row.getString(0))
             .toList(),
         "the nulls keep their positions");
-    // With no metadata beside them, FHIR JSON has no place for the nulls, so they are not written
-    // (FR-010b).
+    // With no metadata beside them, FHIR JSON has no place for the nulls, so they are not written.
     assertTrue(documents.contains("\"given\":[\"Ann\",\"Bee\"]"), documents);
     assertTrue(documents.contains("\"name\":[{\"family\":\"F\"}]"), documents);
     assertFalse(documents.contains("_given"), "the metadata they align with is not stored");

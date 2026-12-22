@@ -43,7 +43,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Tests the export component: legacy Parquet and Delta tables to FHIR NDJSON (FR-064). */
+/** Tests the export component: legacy Parquet and Delta tables to FHIR NDJSON. */
 class LegacyExportTest {
 
   @Nonnull private static final String PATIENT = "Patient";

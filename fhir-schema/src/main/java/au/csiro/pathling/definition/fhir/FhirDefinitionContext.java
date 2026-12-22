@@ -106,9 +106,8 @@ public class FhirDefinitionContext implements DefinitionContext {
 
   /**
    * Returns the definition of a child that every element has, its {@code id} or its {@code
-   * extension}, as the Element type declares it. A primitive has them too (FR-003), though its
-   * definition declares no children, so they are taken from the Extension type, which is an
-   * Element.
+   * extension}, as the Element type declares it. A primitive has them too, though its definition
+   * declares no children, so they are taken from the Extension type, which is an Element.
    *
    * @param name the name of the child, {@code id} or {@code extension}
    * @return the definition of the child

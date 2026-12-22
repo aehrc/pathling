@@ -22,7 +22,7 @@
   "https://checkstyle.org/dtds/configuration_1_3.dtd">
 
 <!--
-    Bans internal Spark Catalyst API from the new encoding code (FR-049).
+    Bans internal Spark Catalyst API from the new encoding code.
 
     The prohibition cannot be expressed as a banned dependency, because the encoding is built from
     column expressions and therefore needs spark-sql, which is the artifact that carries the
@@ -30,8 +30,8 @@
 
     This configuration is referenced only by the `io` module, as a second execution of the
     Checkstyle plugin alongside the shared `config/checkstyle/checkstyle.xml`. It is deliberately
-    not part of the shared configuration, which applies to every module: `encoders` is required by
-    FR-051 to retain its Catalyst imports unchanged.
+    not part of the shared configuration, which applies to every module: `encoders` carries
+    the previous encoding implementation, and keeps its Catalyst imports.
  -->
 
 <module name="Checker">
@@ -45,7 +45,7 @@
       <property name="id" value="NoCatalystImports"/>
       <property name="illegalPkgs" value="org.apache.spark.sql.catalyst"/>
       <message key="import.illegal"
-        value="Illegal import - {0}. FR-049: the new encoding code must not reference internal Spark Catalyst API."/>
+        value="Illegal import - {0}. The new encoding code must not reference internal Spark Catalyst API."/>
     </module>
   </module>
 

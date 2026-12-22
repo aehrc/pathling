@@ -90,7 +90,7 @@ def test_csv_has_header_and_rows():
 
 
 def test_render_csv_uses_supplied_delimiter():
-    """render_csv separates fields with a supplied delimiter (T008)."""
+    """render_csv separates fields with a supplied delimiter."""
     output = render_csv(COLUMNS, ROWS, delimiter="\t")
 
     parsed = list(csv.reader(io.StringIO(output), delimiter="\t"))
@@ -99,14 +99,14 @@ def test_render_csv_uses_supplied_delimiter():
 
 
 def test_render_csv_semicolon_delimiter():
-    """render_csv honours a semicolon delimiter (T008)."""
+    """render_csv honours a semicolon delimiter."""
     output = render_csv(COLUMNS, ROWS, delimiter=";")
 
     assert output.splitlines()[0] == "id;family"
 
 
 def test_render_csv_omits_header_when_disabled():
-    """render_csv omits the header line when the header is disabled (T015)."""
+    """render_csv omits the header line when the header is disabled."""
     output = render_csv(COLUMNS, ROWS, header=False)
 
     parsed = list(csv.reader(io.StringIO(output)))
@@ -116,13 +116,13 @@ def test_render_csv_omits_header_when_disabled():
 
 
 def test_render_csv_includes_header_by_default():
-    """render_csv includes the header line by default (T015)."""
+    """render_csv includes the header line by default."""
     output = render_csv(COLUMNS, ROWS)
 
     assert list(csv.reader(io.StringIO(output)))[0] == COLUMNS
 
 
-# ========== Delimiter decoding and validation (T002) ==========
+# ========== Delimiter decoding and validation ==========
 
 
 def test_decode_delimiter_defaults_and_passes_single_chars():
@@ -183,7 +183,7 @@ def test_ndjson_is_one_object_per_line():
     assert json.loads(lines[0]) == {"id": "1", "family": "Smith"}
 
 
-# ========== JSON-array format removal (T015) ==========
+# ========== JSON-array format removal ==========
 
 
 def test_format_json_is_not_an_accepted_choice():
@@ -310,7 +310,7 @@ def test_departition_flag_appears_in_command_help():
     assert "--no-departition" in result.output
 
 
-# ========== Delimiter and header resolution (T005) ==========
+# ========== Delimiter and header resolution ==========
 
 
 def test_resolve_output_delimiter_and_header_default():
@@ -345,7 +345,7 @@ def test_delimiter_and_header_flags_appear_in_command_help():
     assert "--no-header" in result.output
 
 
-# ========== Extension-derived delimiter defaults (T004) ==========
+# ========== Extension-derived delimiter defaults ==========
 
 
 @pytest.mark.parametrize(

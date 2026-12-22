@@ -15,10 +15,10 @@
 # limitations under the License.
 #
 
-"""Tests that every command's --help is documented per the CLI contract.
+"""Tests that every command's --help is documented.
 
-The CLI contract (contracts/cli.md) requires every command to be documented
-with at least one usage example, and the root help to describe the config file.
+Every command must be documented with at least one usage example, and the root help
+must describe the config file.
 
 Author: John Grimes.
 """
@@ -91,7 +91,7 @@ def test_help_names_the_context_pc(runner, command_name):
     """Both commands' help refer to the context as pc, in prose and examples.
 
     A snippet copied out of the help must work at the prompt, so the help cannot
-    describe the context under the name that holds the module (FR-016).
+    describe the context under the name that holds the module.
     """
     result = runner.invoke(cli, [command_name, "--help"])
 

@@ -49,16 +49,16 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Pins the unnesting constraint of FR-036 against the real engine, using the divergent-schema
- * fixture in {@code viewTests/divergent_schema/}. Its two files disagree on a leaf of a repeating
- * element: every {@code Patient.name} in the first carries a {@code family}, and none in the second
- * does. The view unnests {@code name} and projects only {@code family}.
+ * Pins that unnesting loses no rows where files diverge, against the real engine, using the
+ * divergent-schema fixture in {@code viewTests/divergent_schema/}. Its two files disagree on a leaf
+ * of a repeating element: every {@code Patient.name} in the first carries a {@code family}, and
+ * none in the second does. The view unnests {@code name} and projects only {@code family}.
  *
  * <p>If unnesting were reduced to a read of that single leaf, the second file would contribute no
  * rows and the loss would be silent. So the assertion is that each file's elements come back, one
- * row per element, whether or not the leaf is populated. T027a extends the fixture so that the leaf
- * is absent from one file's schema rather than merely null, which exercises tolerant traversal over
- * divergent files and not only the unnesting shape.
+ * row per element, whether or not the leaf is populated. In the second case the leaf is absent from
+ * one file's schema rather than merely null, which exercises tolerant traversal over divergent
+ * files and not only the unnesting shape.
  *
  * <p>The resources are read in the Parquet on FHIR layout. The first case needs the leaf carried as
  * a null in the second file, so it reads both batches together, under the one fitted schema that
@@ -124,8 +124,8 @@ class DivergentSchemaViewTest {
   @Test
   void unnestingReturnsRowsFromBothFilesWhenTheLeafIsAbsentFromOneFile() throws IOException {
     // The second file lacks the projected leaf from its schema entirely, rather than carrying it as
-    // a null, as a pruned table would store it (T027a). Read on its own, the second batch's fitted
-    // schema lacks the leaf, because the batch populates none.
+    // a null, as a pruned table would store it. Read on its own, the second batch's fitted schema
+    // lacks the leaf, because the batch populates none.
     final String patientDir = tempDir.resolve("Patient").toString();
     encode("batch-1.ndjson").coalesce(1).write().mode(SaveMode.Overwrite).parquet(patientDir);
     final Dataset<Row> withoutLeaf = encode("batch-2.ndjson");

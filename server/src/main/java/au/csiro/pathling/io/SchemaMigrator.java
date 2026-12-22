@@ -106,7 +106,7 @@ public class SchemaMigrator {
 
   /**
    * Compares one table against its encoder schema and migrates it if drifted and permitted,
-   * recording the type in the drifted set when it remains unmigrated. Never throws (FR-006).
+   * recording the type in the drifted set when it remains unmigrated. Never throws.
    */
   private void checkTable(
       @Nonnull final String resourceCode, @Nonnull final Set<String> driftedTypes) {

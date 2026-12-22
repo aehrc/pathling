@@ -44,9 +44,9 @@ import org.apache.spark.sql.types.StructType;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the canonical annotations the annotation step stores in a quantity (T054, FR-005, decisions
- * 137 and 149): they are present, flat, at their types and at the end of the quantity, and they
- * keep the magnitude canonicalisation shifts.
+ * Tests the canonical annotations the annotation step stores in a quantity: they are present, flat,
+ * at their types and at the end of the quantity, and they keep the magnitude canonicalisation
+ * shifts.
  */
 class QuantityCanonicalAnnotationTest {
 

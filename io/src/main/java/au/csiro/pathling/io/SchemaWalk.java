@@ -55,12 +55,12 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
  *
  * <p>A walk is made for one rule, which decides the type a primitive must have, whether a field the
  * definitions do not describe fails or is dropped, and whether annotations are checked. The layout
- * rule fails such a field (FR-006, FR-007). An inferred rule drops it and records its path, so that
- * the check can warn of it, a name that matches a defined one only when case is ignored included,
- * as FHIR names are case-sensitive (FR-006, R40). Canonicalisation drops it without a record. Every
- * rule requires an array exactly where the definitions give one, a structure where they give a
- * complex type, and a metadata group of the shape FHIR gives it. A failure names the resource type,
- * the path, what was expected and what was found.
+ * rule fails such a field. An inferred rule drops it and records its path, so that the check can
+ * warn of it, a name that matches a defined one only when case is ignored included, as FHIR names
+ * are case-sensitive. Canonicalisation drops it without a record. Every rule requires an array
+ * exactly where the definitions give one, a structure where they give a complex type, and a
+ * metadata group of the shape FHIR gives it. A failure names the resource type, the path, what was
+ * expected and what was found.
  *
  * <p>Schemas Spark's XML reader infers have a shape of their own, so they are walked separately,
  * for structure only, by {@link #walkXml}.
@@ -103,7 +103,7 @@ final class SchemaWalk {
   /**
    * Whether a known annotation may also have a type an earlier build stored it at, which holds only
    * for a schema without a layout column, since every build that writes the column stores each
-   * annotation at its type (DEV-11).
+   * annotation at its type (#3133).
    */
   private final boolean earlierTypesAccepted;
 
@@ -131,7 +131,7 @@ final class SchemaWalk {
   /**
    * Returns the walk that canonicalises a schema in this layout: primitives by the layout rule,
    * fields the definitions do not describe dropped, and annotations kept in their places unchecked
-   * (#2881's FR-027).
+   * (#2881).
    *
    * @param resource the resource type the schema describes
    * @return the walk
@@ -142,8 +142,8 @@ final class SchemaWalk {
   }
 
   /**
-   * Returns the walk of the layout rule, for stored and defined schemas (FR-007). A field the
-   * definitions do not describe fails, unless its name starts with {@code __}.
+   * Returns the walk of the layout rule, for stored and defined schemas. A field the definitions do
+   * not describe fails, unless its name starts with {@code __}.
    *
    * <p>A stored schema also accepts {@code bigint} for an {@code unsignedInt} or a {@code
    * positiveInt}, which is the type Spark reads the unsigned logical type {@code INT(32, false)}
@@ -151,7 +151,7 @@ final class SchemaWalk {
    *
    * <p>A stored schema without a layout column also accepts a known annotation at a type an earlier
    * build stored it at, which pre-release builds wrote and which such a schema can only reach
-   * through a dataset the caller supplies (DEV-11). A stored schema with a layout column accepts
+   * through a dataset the caller supplies (#3133). A stored schema with a layout column accepts
    * each annotation at its type alone.
    *
    * @param resource the resource type the schema describes
@@ -169,11 +169,11 @@ final class SchemaWalk {
   }
 
   /**
-   * Returns the walk of the inferred-JSON rule (FR-004). A field the definitions do not describe is
-   * dropped and its path recorded (FR-006, R40), as is one whose name matches a defined name only
-   * when case is ignored, since FHIR names are case-sensitive. A field whose name starts with
-   * {@code __}, an annotation, which the rule does not expect, and a field the definitions describe
-   * and the layout does not store, as {@code contained} (FR-002), are dropped without a record.
+   * Returns the walk of the inferred-JSON rule. A field the definitions do not describe is dropped
+   * and its path recorded, as is one whose name matches a defined name only when case is ignored,
+   * since FHIR names are case-sensitive. A field whose name starts with {@code __}, an annotation,
+   * which the rule does not expect, and a field the definitions describe and the layout does not
+   * store, as {@code contained}, are dropped without a record.
    *
    * @param resource the resource type the schema describes
    * @return the walk
@@ -212,13 +212,13 @@ final class SchemaWalk {
    * primitive's value among them, as fields prefixed with an underscore, which hold text and are
    * not checked; a repeating element that occurs once is a single value; and a primitive is a
    * structure holding its value, id and extensions. An element or an attribute the definitions do
-   * not describe is dropped and its path recorded (FR-006, R40), as is one whose name matches a
-   * defined name only when case is ignored, since FHIR names are case-sensitive. Dropped without a
-   * record are a namespace declaration or another prefixed attribute, which is XML-level content, a
-   * field whose name starts with {@code __}, and an element the definitions describe and the layout
-   * does not store, as {@code contained} (FR-002). The other XML-level content, comments and
-   * whitespace, never reaches Spark's schema. This is the inferred-XML rule (FR-005), whose walk is
-   * made here, so that it cannot be applied with the flags of another rule.
+   * not describe is dropped and its path recorded, as is one whose name matches a defined name only
+   * when case is ignored, since FHIR names are case-sensitive. Dropped without a record are a
+   * namespace declaration or another prefixed attribute, which is XML-level content, a field whose
+   * name starts with {@code __}, and an element the definitions describe and the layout does not
+   * store, as {@code contained}. The other XML-level content, comments and whitespace, never
+   * reaches Spark's schema. This is the inferred-XML rule, whose walk is made here, so that it
+   * cannot be applied with the flags of another rule.
    *
    * @param resource the resource type the schema describes
    * @param schema the inferred schema
@@ -250,8 +250,8 @@ final class SchemaWalk {
                   describedField(node, entry, field, path)
                       .ifPresent(type -> kept.put(field.name(), type)),
               () -> {
-                // An element the layout does not store is one of FR-002's exceptions, and is
-                // dropped where the schema was inferred from the content.
+                // An element the layout does not store is dropped where the schema was inferred
+                // from the content.
                 if (!(inferredJson && node.omits(field.name()))) {
                   undescribed(field, path);
                 }
@@ -524,8 +524,7 @@ final class SchemaWalk {
    * is dropped; otherwise it fails where this walk fails such fields, is dropped and its path
    * recorded under the inferred-JSON rule, and is dropped when canonicalising. The exception is a
    * key named as the layout column in a document, which is recorded under the inferred-JSON rule as
-   * any other key the definitions do not describe, so that the documents cannot supply the column
-   * (FR-065).
+   * any other key the definitions do not describe, so that the documents cannot supply the column.
    */
   private void undescribed(@Nonnull final StructField field, @Nonnull final String path) {
     if (field.name().startsWith(LayoutFields.ANNOTATION_PREFIX)
@@ -573,7 +572,7 @@ final class SchemaWalk {
     final String name = field.name();
     if (isLayoutColumnKey(name)) {
       // An element named as the layout column cannot supply it, and is reported as any other
-      // element the definitions do not describe (FR-065).
+      // element the definitions do not describe.
       dropped.add(path(parentPath, name));
       return;
     }

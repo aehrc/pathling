@@ -77,12 +77,11 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.EntityExchangeResult;
 
 /**
- * End-to-end integration test for value set dependencies in SQL on FHIR queries (spec 061), in
- * LOCAL terminology mode over a store built from the {@code rf2-mini} SNOMED CT fixture. Covers
- * User Story 1 scenario 3: the relation carries the SNOMED CT system, the store's version URI, the
- * stored displays and the inactive flag, and a semi-join to a SNOMED CT implicit value set keeps
- * the expected conditions. Covers User Story 2 scenario 5: a {@code context} ValueSet carrying only
- * a compose is evaluated by the store.
+ * End-to-end integration test for value set dependencies in SQL on FHIR queries, in LOCAL
+ * terminology mode over a store built from the {@code rf2-mini} SNOMED CT fixture. The relation
+ * carries the SNOMED CT system, the store's version URI, the stored displays and the inactive flag,
+ * and a semi-join to a SNOMED CT implicit value set keeps the expected conditions. A {@code
+ * context} ValueSet carrying only a compose is evaluated by the store.
  *
  * <p>The store is imported once per class into a temporary directory before the application context
  * starts, since the local terminology service opens the store at context creation. The fixture
@@ -225,7 +224,7 @@ class SqlValueSetLocalIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 3: the relation carries the system, the store's version, displays and inactive.
+  // The relation carries the system, the store's version, displays and inactive.
   // -------------------------------------------------------------------------
 
   @Test
@@ -290,7 +289,7 @@ class SqlValueSetLocalIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US2 scenario 5: a compose-only supplied ValueSet is evaluated by the store.
+  // A compose-only supplied ValueSet is evaluated by the store.
   // -------------------------------------------------------------------------
 
   @Test

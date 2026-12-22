@@ -22,8 +22,7 @@ import org.apache.spark.sql.SparkSession;
 
 /**
  * How Spark writes timestamps to Parquet, which for this layout must be as {@code INT64}
- * microseconds adjusted to UTC, the type the range annotations of a date are stored as (decision
- * 138).
+ * microseconds adjusted to UTC, the type the range annotations of a date are stored as.
  */
 public final class TimestampStorage {
 

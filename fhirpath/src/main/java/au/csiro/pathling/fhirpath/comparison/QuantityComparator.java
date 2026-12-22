@@ -35,8 +35,8 @@ import org.apache.spark.sql.Column;
  *
  * <p>Each operand may be a stored quantity or a System quantity, and every field is read by name. A
  * canonical form is the stored annotation where the quantity carries it, and is otherwise computed
- * from the quantity's System.Decimal value, as ingest computes it (decision 153): the value the
- * System.Decimal holds for a stored quantity's text, and a System quantity's decimal.
+ * from the quantity's System.Decimal value, as ingest computes it: the value the System.Decimal
+ * holds for a stored quantity's text, and a System quantity's decimal.
  *
  * <p>A quantity that carries a comparator (e.g. {@code <5 mg}) records a bound rather than a known
  * value, so any comparison involving one is empty.

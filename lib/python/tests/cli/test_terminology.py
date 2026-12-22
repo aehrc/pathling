@@ -114,7 +114,7 @@ def test_coding_column_uses_code_column_when_no_fixed_code(pathling_ctx):
 
 def test_coding_column_matches_library_schema(pathling_ctx):
     """The CLI Coding column matches the library's Coding schema (field names and
-    order), so it cannot drift from the library definition (FR-018)."""
+    order), so it cannot drift from the library definition."""
     from pyspark.sql.functions import lit
 
     from pathling.cli.terminology import _coding_column
@@ -136,11 +136,11 @@ def test_coding_column_matches_library_schema(pathling_ctx):
     assert cli_fields == library_fields
 
 
-# ========== CSV read delimiter (US1) ==========
+# ========== CSV read delimiter ==========
 
 
 def test_read_dataset_parses_tab_separated(pathling_ctx, delimited_csv):
-    """_read_dataset parses a tab-separated CSV into the correct columns (T010)."""
+    """_read_dataset parses a tab-separated CSV into the correct columns."""
     from pathling.cli.terminology import _read_dataset
 
     path = delimited_csv(
@@ -158,7 +158,7 @@ def test_read_dataset_parses_tab_separated(pathling_ctx, delimited_csv):
 
 
 def test_read_dataset_parses_semicolon_separated(pathling_ctx, delimited_csv):
-    """_read_dataset parses a semicolon-separated CSV into columns (T010)."""
+    """_read_dataset parses a semicolon-separated CSV into columns."""
     from pathling.cli.terminology import _read_dataset
 
     path = delimited_csv(
@@ -192,7 +192,7 @@ def test_read_dataset_reads_tsv_extension(pathling_ctx, delimited_csv):
 
 
 def test_member_of_tsv_round_trip(runner, patched_context, delimited_csv, tmp_path):
-    """member-of round-trips a .tsv file to a .tsv output (quickstart P1)."""
+    """member-of round-trips a .tsv file to a .tsv output."""
     dataset = delimited_csv(
         [["368529001", SNOMED], ["439319006", SNOMED]],
         header=["code", "system"],
@@ -228,7 +228,7 @@ def test_member_of_tsv_round_trip(runner, patched_context, delimited_csv, tmp_pa
 def test_member_of_tab_separated_round_trip(
     runner, patched_context, delimited_csv, tmp_path
 ):
-    """member-of round-trips a tab-separated dataset to stdout and a file (T011)."""
+    """member-of round-trips a tab-separated dataset to stdout and a file."""
     dataset = delimited_csv(
         [["368529001", SNOMED], ["439319006", SNOMED]],
         header=["code", "system"],
@@ -263,7 +263,7 @@ def test_member_of_tab_separated_round_trip(
     assert file_rows[0] == ["code", "system", "member_of"]
 
 
-# ========== Extension-derived delimiter inference (T006) ==========
+# ========== Extension-derived delimiter inference ==========
 
 
 def _member_of_args(dataset):
@@ -287,7 +287,7 @@ def _member_of_args(dataset):
 def test_tsv_input_parses_without_a_delimiter_flag(
     runner, patched_context, delimited_csv
 ):
-    """A .tsv input parses into its columns with no --delimiter (FR-002)."""
+    """A .tsv input parses into its columns with no --delimiter."""
     dataset = delimited_csv(
         [["368529001", SNOMED]],
         header=["code", "system"],
@@ -306,7 +306,7 @@ def test_tsv_input_parses_without_a_delimiter_flag(
 def test_tsv_input_prints_the_input_side_notice(
     runner, patched_context, delimited_csv, wide_stderr
 ):
-    """The inferred tab on the input side is announced on stderr (FR-007)."""
+    """The inferred tab on the input side is announced on stderr."""
     dataset = delimited_csv(
         [["368529001", SNOMED]],
         header=["code", "system"],
@@ -324,7 +324,7 @@ def test_tsv_input_prints_the_input_side_notice(
 
 
 def test_csv_input_reads_with_a_comma_and_no_notice(runner, patched_context, codes_csv):
-    """A .csv input keeps the comma default and prints no notice (FR-008)."""
+    """A .csv input keeps the comma default and prints no notice."""
     result = runner.invoke(cli, _member_of_args(codes_csv) + ["--format", "csv"])
 
     assert result.exit_code == 0, result.stderr
@@ -335,7 +335,7 @@ def test_csv_input_reads_with_a_comma_and_no_notice(runner, patched_context, cod
 def test_explicit_delimiter_overrides_the_extension_on_both_sides(
     runner, patched_context, delimited_csv, tmp_path
 ):
-    """An explicit --delimiter wins over both path extensions (FR-003)."""
+    """An explicit --delimiter wins over both path extensions."""
     # A semicolon-separated file deliberately named .tsv: the explicit flag must
     # win, otherwise the read would fail to find the code column.
     dataset = delimited_csv(
@@ -376,7 +376,7 @@ def test_explicit_comma_on_a_tsv_path_yields_a_comma(
 def test_tsv_path_with_from_parquet_involves_no_delimiter(
     runner, patched_context, tmp_path, pathling_ctx
 ):
-    """A .tsv path read as Parquet uses no delimiter and prints no notice (FR-005)."""
+    """A .tsv path read as Parquet uses no delimiter and prints no notice."""
     # A Parquet dataset directory deliberately named .tsv, read with an explicit
     # --from, so the resolved format is not CSV.
     dataset = _write_parquet(
@@ -400,8 +400,7 @@ def test_tsv_path_with_from_csv_still_infers_a_tab(
 ):
     """Inference is independent of --from, so an explicit csv still infers a tab.
 
-    The extension governs the delimiter; ``--from`` governs only the format
-    (FR-006).
+    The extension governs the delimiter; ``--from`` governs only the format.
     """
     dataset = delimited_csv(
         [["368529001", SNOMED]],
@@ -422,10 +421,9 @@ def test_tsv_path_with_from_csv_still_infers_a_tab(
 def test_zero_flag_tsv_round_trip(
     runner, patched_context, delimited_csv, tmp_path, wide_stderr
 ):
-    """A .tsv in and .tsv out round trip needs no delimiter flag (SC-001).
+    """A .tsv in and .tsv out round trip needs no delimiter flag.
 
-    This is quickstart Scenario 1: both sides infer a tab from their own path,
-    and both announce it.
+    Both sides infer a tab from their own path, and both announce it.
     """
     dataset = delimited_csv(
         [["368529001", SNOMED], ["439319006", SNOMED]],
@@ -449,7 +447,7 @@ def test_zero_flag_tsv_round_trip(
 def test_tsv_in_csv_out_resolves_each_side_independently(
     runner, patched_context, delimited_csv, tmp_path, wide_stderr
 ):
-    """A .tsv input and .csv output resolve separately (quickstart Scenario 2)."""
+    """A .tsv input and .csv output resolve separately."""
     dataset = delimited_csv(
         [["368529001", SNOMED]],
         header=["code", "system"],
@@ -523,11 +521,11 @@ def test_from_offers_no_tsv_value(runner, patched_context, delimited_csv):
     assert "is not one of" in result.stderr
 
 
-# ========== Headerless CSV input (US3) ==========
+# ========== Headerless CSV input ==========
 
 
 def test_read_dataset_headerless_uses_positional_columns(pathling_ctx, delimited_csv):
-    """_read_dataset treats the first line as data when input-header is off (T019)."""
+    """_read_dataset treats the first line as data when input-header is off."""
     from pathling.cli.terminology import _read_dataset
 
     path = delimited_csv([["368529001", SNOMED]], header=None, name="headerless.csv")
@@ -540,7 +538,7 @@ def test_read_dataset_headerless_uses_positional_columns(pathling_ctx, delimited
 
 
 def test_member_of_headerless_input(runner, patched_context, delimited_csv):
-    """member-of runs against a headerless dataset via --no-input-header (T020)."""
+    """member-of runs against a headerless dataset via --no-input-header."""
     dataset = delimited_csv(
         [["368529001", SNOMED], ["439319006", SNOMED]],
         header=None,
@@ -571,11 +569,11 @@ def test_member_of_headerless_input(runner, patched_context, delimited_csv):
     assert rows[1][2] == "True"
 
 
-# ========== Non-CSV no-op (T023) ==========
+# ========== Non-CSV no-op ==========
 
 
 def test_output_options_ignored_for_ndjson(runner, patched_context, delimited_csv):
-    """--delimiter/--header are accepted but do not affect NDJSON output (T023).
+    """--delimiter/--header are accepted but do not affect NDJSON output.
 
     The delimiter still applies to the CSV *input* read (here a semicolon file),
     but the NDJSON output path never consults the delimiter or header, so the
@@ -616,7 +614,7 @@ def test_output_options_ignored_for_ndjson(runner, patched_context, delimited_cs
 
 
 def test_output_options_ignored_for_table(runner, patched_context, codes_csv):
-    """--no-header does not suppress the table's header (T023)."""
+    """--no-header does not suppress the table's header."""
     result = runner.invoke(
         cli,
         [
@@ -1191,7 +1189,7 @@ def test_target_validation_runs_before_context_creation(runner, monkeypatch, tmp
     """Invalid target options fail before any Spark session is created.
 
     A spy replaces the context factory and fails if invoked, proving the
-    target-side validation runs ahead of the Spark cold start (SC-002).
+    target-side validation runs ahead of the Spark cold start.
     """
     created = []
 
@@ -1430,7 +1428,7 @@ def test_local_mode_skips_server_enrichment(
     """In local mode a failure names the store path, not a terminology server.
 
     The connection-failure enrichment that names the remote server URL must be
-    skipped when a store is configured (FR-011); the message instead names the
+    skipped when a store is configured; the message instead names the
     store and suggests the import commands.
     """
 
@@ -1464,7 +1462,7 @@ def test_local_mode_skips_server_enrichment(
     assert "ontoserver" not in result.stderr
 
 
-# ========== --from input format: explicit (US1) ==========
+# ========== --from input format: explicit ==========
 
 
 def test_from_delta_reads_delta_table(runner, patched_context, tmp_path):
@@ -1612,7 +1610,7 @@ def test_from_csv_missing_path_is_usage_error(runner, monkeypatch, tmp_path):
     assert "does not exist" in result.stderr.lower()
 
 
-# ========== --from input format: auto-detection (US2) ==========
+# ========== --from input format: auto-detection ==========
 
 
 def test_autodetect_delta_directory(runner, patched_context, tmp_path):
@@ -1670,7 +1668,7 @@ def test_autodetect_parquet_directory(runner, patched_context, tmp_path):
 
 def test_roundtrip_own_parquet_output(runner, patched_context, codes_csv, tmp_path):
     """The CLI's own Parquet output reads back into a second command without
-    --from (SC-002)."""
+    --from."""
     out = tmp_path / "out.parquet"
     first = runner.invoke(
         cli,

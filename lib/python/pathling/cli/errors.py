@@ -135,7 +135,7 @@ def _categorise(root_message: str) -> Optional[str]:
     if _AUTH_PATTERN.search(root_message):
         return "auth"
     # Require a FHIRPath-specific signal rather than the bare substring "parse
-    # error", which can appear in unrelated parse failures (FR-012).
+    # error", which can appear in unrelated parse failures.
     if "fhirpath" in lowered:
         return "fhirpath"
     return None
@@ -178,15 +178,15 @@ def friendly_message(
     :param server_url: a server URL to name in connection errors, or None.
     :param store_path: a local terminology store path to name in local-mode
            failures, or None. When set, the message names the store and suggests
-           the import commands, and never names a terminology server (FR-011).
+           the import commands, and never names a terminology server.
     :return: the message to present to the user.
     """
     root = unwrap_java_exception(exc)
     category = _categorise(root)
 
     # In local mode, name the store and point at the import commands rather than
-    # naming a server that was never contacted (FR-011). This takes precedence
-    # over the connection-error branch below.
+    # naming a server that was never contacted. This takes precedence over the
+    # connection-error branch below.
     if store_path is not None:
         # The library failure usually already names the store path, so only
         # restate it when the root cause has not, to avoid a repeated path.

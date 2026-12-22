@@ -436,7 +436,7 @@ class SqlRunProviderIT {
 
   @Test
   void serialisesTimestampNtzAsIso8601StringInNdjson() {
-    // US1: a TIMESTAMP_NTZ column returns 200 in NDJSON, carrying the canonical ISO-8601 string.
+    // A TIMESTAMP_NTZ column returns 200 in NDJSON, carrying the canonical ISO-8601 string.
     final JsonObject row = onlyNdjsonRow(SqlRunTestConfiguration.JAVA_TIME_TYPES_ID);
 
     assertThat(row.get("ts_ntz").getAsString()).isEqualTo("2020-01-01T12:00");
@@ -444,7 +444,7 @@ class SqlRunProviderIT {
 
   @Test
   void serialisesTimestampNtzAsIso8601StringInJson() {
-    // US1: the same holds for the single-document JSON array form, which serialises the whole
+    // The same holds for the single-document JSON array form, which serialises the whole
     // result through one Gson call rather than one per row.
     final JsonObject row = onlyJsonRow(SqlRunTestConfiguration.JAVA_TIME_TYPES_ID);
 
@@ -453,7 +453,7 @@ class SqlRunProviderIT {
 
   @Test
   void serialisesIntervalsAsIso8601StringsInNdjson() {
-    // US2: both interval kinds return 200 in NDJSON, as an ISO-8601 duration and period
+    // Both interval kinds return 200 in NDJSON, as an ISO-8601 duration and period
     // respectively.
     final JsonObject row = onlyNdjsonRow(SqlRunTestConfiguration.JAVA_TIME_TYPES_ID);
 
@@ -463,7 +463,7 @@ class SqlRunProviderIT {
 
   @Test
   void serialisesIntervalsAsIso8601StringsInJson() {
-    // US2: and in the JSON array form.
+    // And in the JSON array form.
     final JsonObject row = onlyJsonRow(SqlRunTestConfiguration.JAVA_TIME_TYPES_ID);
 
     assertThat(row.get("dt").getAsString()).isEqualTo("PT1H");
@@ -472,7 +472,7 @@ class SqlRunProviderIT {
 
   @Test
   void ndjsonJsonAndCsvAgreeOnJavaTimeValues() {
-    // US3: one value has one serialised form, whichever format asked for it. CSV is the reference,
+    // One value has one serialised form, whichever format asked for it. CSV is the reference,
     // because it already emitted the canonical strings before the fix - so the CSV assertions here
     // hold both before and after it, pinning CSV as unchanged while the JSON forms are brought
     // into line with it.
@@ -500,7 +500,7 @@ class SqlRunProviderIT {
 
   @Test
   void fhirFormatMapsTimestampNtzToValueDateTime() {
-    // US5: the fhir format does not go through Gson's object model at all - it writes a typed
+    // The fhir format does not go through Gson's object model at all - it writes a typed
     // value[x] per column - so its handling of TIMESTAMP_NTZ must be untouched by the fix. The
     // subject here carries no interval column, since one of those is refused outright below.
     final String body =
@@ -520,7 +520,7 @@ class SqlRunProviderIT {
 
   @Test
   void fhirFormatRejectsAnIntervalColumn() {
-    // US5: an interval column has no FHIR primitive equivalent, so the fhir format refuses the
+    // An interval column has no FHIR primitive equivalent, so the fhir format refuses the
     // result as unprocessable and names the offending column. The fix must not turn that refusal
     // into a success by serialising the interval as a string.
     final String body =

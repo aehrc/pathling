@@ -43,8 +43,8 @@ public record ProjectedColumn(
   /**
    * Gets the column value from the collection and aliases it with the requested name. If a SQL type
    * is specified in the requested column, the column value will be cast to that type. Otherwise, if
-   * a FHIR type is declared on the column, the value is cast to the SQL type of that FHIR type
-   * (FR-028), so that a column over an element absent from the input schema has the declared type.
+   * a FHIR type is declared on the column, the value is cast to the SQL type of that FHIR type, so
+   * that a column over an element absent from the input schema has the declared type.
    *
    * @return The column value with the appropriate alias
    * @throws InvalidUserInputError if the column declares a FHIR type that differs from the type of
@@ -102,9 +102,9 @@ public record ProjectedColumn(
   /**
    * Casts a column to the SQL type requested by its tag. An instant cast to a timestamp without a
    * time zone is cast to a timestamp first. An instant is a point in time, held as text carrying
-   * its offset (decision 81), and a direct cast from text would discard the offset, keeping the
-   * wall time instead. Through a timestamp, it gives the point in time in the session time zone.
-   * Every other value keeps the direct cast, so text of any other type keeps its wall time.
+   * its offset, and a direct cast from text would discard the offset, keeping the wall time
+   * instead. Through a timestamp, it gives the point in time in the session time zone. Every other
+   * value keeps the direct cast, so text of any other type keeps its wall time.
    *
    * @param value the column to cast
    * @param sqlType the requested SQL type
@@ -149,8 +149,8 @@ public record ProjectedColumn(
   /**
    * Maps a FHIRPath type to the SQL type of the column values that {@link #getValue()} produces for
    * it. That differs from the internal representation for a decimal, which is output as its literal
-   * text so that its precision is preserved (decision 76), and for a base64Binary value, which is
-   * output as the bytes it encodes.
+   * text so that its precision is preserved, and for a base64Binary value, which is output as the
+   * bytes it encodes.
    *
    * @param type the FHIRPath type
    * @param fhirType the FHIR type, which distinguishes base64Binary from other string types

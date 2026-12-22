@@ -30,8 +30,7 @@ import org.junit.jupiter.api.Assertions._
 import org.junit.jupiter.api.Test
 
 /**
- * Tests for the array that stands for another in a test of presence or a count, [[PresenceOf]]
- * (decision 143, L2).
+ * Tests for the array that stands for another in a test of presence or a count, [[PresenceOf]].
  *
  * Each form is checked for its shape, and for having the size and the nullness of the array it
  * stands for in every row of data with an absent array, an empty one, null elements, an element

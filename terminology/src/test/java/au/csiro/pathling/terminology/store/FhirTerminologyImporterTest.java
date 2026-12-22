@@ -290,7 +290,7 @@ class FhirTerminologyImporterTest {
         () -> importer.importFrom(patient.toString(), false, null));
   }
 
-  // --- Streaming import (feature 024). ---
+  // --- Streaming import. ---
 
   @Test
   void importsTheNestedFixtureEquivalentlyAcrossSourceShapes(@TempDir final Path dir)
@@ -1112,7 +1112,7 @@ class FhirTerminologyImporterTest {
     return rows;
   }
 
-  // --- Provenance and registry verification (feature 059). ---
+  // --- Provenance and registry verification. ---
 
   @Test
   void packageImportRecordsVerifiedProvenanceOnEveryRow(@TempDir final Path dir) throws Exception {
@@ -1293,7 +1293,7 @@ class FhirTerminologyImporterTest {
     assertEquals(0, registry.getAllServeEvents().size());
   }
 
-  // --- Source fingerprint (feature 059, user story 2). ---
+  // --- Source fingerprint. ---
 
   @Test
   void jsonFileSourceRecordsTheFileSha256(@TempDir final Path dir) throws Exception {

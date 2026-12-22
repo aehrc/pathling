@@ -139,7 +139,7 @@ public class DateCollection extends Collection
   @Override
   public ColumnRepresentation getOutputColumn() {
     // A date held with its id and extensions is given as its System value, without the elements
-    // that have no value. An invalid date has no System value, so it gives nothing (FR-017a).
+    // that have no value. An invalid date has no System value, so it gives nothing.
     return withoutPrimitiveMetadata()
         .getColumn()
         .transform(date -> SystemDateTime.text(validOrNull(date)))

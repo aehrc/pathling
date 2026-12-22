@@ -65,7 +65,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * The users of System.Decimal, {@code DECIMAL(38,8)}, beyond the operators: a view's output, the
- * text of a decimal, and unit conversion (ADR-0009). Each keeps the seventh and eighth fractional
+ * text of a decimal, and unit conversion (#2893). Each keeps the seventh and eighth fractional
  * digits.
  *
  * <p>The stored decimals have a nonzero seventh and eighth fractional digit: {@code
@@ -129,8 +129,8 @@ class SystemDecimalUsersTest {
 
   /**
    * A view outputs a computed decimal column as the text of its System.Decimal number without
-   * trailing zeros (decision 76), so it keeps eight places, and a stored one as its stored text
-   * (R28), so {@code 1.123456789} is output as it is stored.
+   * trailing zeros, so it keeps eight places, and a stored one as its stored text, so {@code
+   * 1.123456789} is output as it is stored.
    */
   @Test
   void aViewOutputsADecimalAsTheTextOfItsNumber() {
@@ -204,7 +204,7 @@ class SystemDecimalUsersTest {
         arguments("(position.latitude + 0).toString()", "1.1234568"),
         arguments("(position.latitude * 1).toString()", "1.123457"),
         arguments("'1.123456789'.toDecimal().toString()", "1.12345679"),
-        // A stored decimal renders its System.Decimal number (R25).
+        // A stored decimal renders its System.Decimal number.
         arguments("position.latitude.toString()", "1.12345678"),
         arguments("position.altitude.toString()", "1.12345679"),
         // A quantity converted from a computed decimal keeps its eight places.

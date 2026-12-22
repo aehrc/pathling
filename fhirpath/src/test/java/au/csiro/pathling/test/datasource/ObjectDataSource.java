@@ -35,9 +35,7 @@ import org.apache.spark.sql.SparkSession;
 import org.hl7.fhir.instance.model.api.IBase;
 import org.hl7.fhir.instance.model.api.IBaseResource;
 
-/**
- * A data source over resources built as HAPI objects, held in the Parquet on FHIR layout (T036).
- */
+/** A data source over resources built as HAPI objects, held in the Parquet on FHIR layout. */
 public class ObjectDataSource implements DataSource {
 
   @Nonnull private final Map<String, Dataset<Row>> data = new HashMap<>();

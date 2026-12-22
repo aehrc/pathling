@@ -32,10 +32,10 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
  *
  * <p>Three of these deserve note. A decimal is stored as text, as the Parquet on FHIR specification
  * requires, and the numeric annotation supplies the value where one is needed; the text is that of
- * the number as read, so it is numerically equal to the source rather than textually identical
- * (decision 68). A date or time is stored in the lexical form of the source, because the stated
- * precision is part of the value. And a base64Binary value is stored as the bytes it encodes, which
- * is the Parquet on FHIR mapping of it to binary with no logical type.
+ * the number as read, so it is numerically equal to the source rather than textually identical. A
+ * date or time is stored in the lexical form of the source, because the stated precision is part of
+ * the value. And a base64Binary value is stored as the bytes it encodes, which is the Parquet on
+ * FHIR mapping of it to binary with no logical type.
  */
 public final class PrimitiveTypes {
 

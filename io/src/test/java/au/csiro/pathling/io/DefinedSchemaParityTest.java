@@ -34,9 +34,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Tests that a schema defined up front gives the same data whatever the resources are read from
- * (T009, FR-009, FR-021a, SC-004). A decimal is compared by value, since the JSON read takes it as
- * the text Spark makes of the number and the XML read takes the text the XML carries (research R3).
+ * Tests that a schema defined up front gives the same data whatever the resources are read from. A
+ * decimal is compared by value, since the JSON read takes it as the text Spark makes of the number
+ * and the XML read takes the text the XML carries.
  */
 class DefinedSchemaParityTest {
 
@@ -110,7 +110,7 @@ class DefinedSchemaParityTest {
         annotate(reader.json().read("Observation", strings(json), SCHEMA));
     final Dataset<Row> fromXml = annotate(reader.xml().read("Observation", strings(xml), SCHEMA));
     // The stored resources were written by a read without a schema, and are projected onto the
-    // layout schema, as a stored source does (research R6).
+    // layout schema, as a stored source does.
     final String stored = directory.resolve("stored").toString();
     reader.json().read("Observation", strings(json)).write().parquet(stored);
     final StructType layout =
@@ -131,7 +131,7 @@ class DefinedSchemaParityTest {
   @Test
   void definedLoadWithInferredSchemaGivesInferredLoad() {
     // Integers mixed with fractions are inferred as a double, so the inferred read stores 100.0
-    // where the defined read stores 100, which is equal in value (research R3).
+    // where the defined read stores 100, which is equal in value.
     final List<String> json = List.of(observationJson("o1", "100"), observationJson("o2", "1.5"));
     final List<String> xml = List.of(observationXml("o1", "100"), observationXml("o2", "1.5"));
     final FhirReader reader = TransformFixtures.fhirReader();

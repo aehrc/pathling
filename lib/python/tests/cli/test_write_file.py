@@ -111,7 +111,7 @@ def _assert_only_target(target: Path, parent: Path) -> None:
     assert leftovers == [], f"unexpected entries beside the target: {leftovers}"
 
 
-# ========== CSV single-file output (T004) ==========
+# ========== CSV single-file output ==========
 
 
 def test_csv_yields_single_file_with_header(spark, tmp_path):
@@ -130,7 +130,7 @@ def test_csv_yields_single_file_with_header(spark, tmp_path):
     assert {tuple(row) for row in rows[1:]} == {("1", "Smith"), ("2", "")}
 
 
-# ========== CSV delimiter on file output (T009) ==========
+# ========== CSV delimiter on file output ==========
 
 
 def test_csv_file_written_with_supplied_delimiter(spark, tmp_path):
@@ -149,11 +149,11 @@ def test_csv_file_written_with_supplied_delimiter(spark, tmp_path):
     assert {tuple(row) for row in rows[1:]} == {("1", "Smith"), ("2", "Jones")}
 
 
-# ========== CSV output header control (T016) ==========
+# ========== CSV output header control ==========
 
 
 def test_csv_file_omits_header_when_disabled(spark, tmp_path):
-    """A CSV file omits the header row when the spec disables it (T016)."""
+    """A CSV file omits the header row when the spec disables it."""
     df = spark.createDataFrame([("1", "Smith")], "id string, family string")
     out = tmp_path / "out.csv"
 
@@ -165,7 +165,7 @@ def test_csv_file_omits_header_when_disabled(spark, tmp_path):
     assert rows == [["1", "Smith"]]
 
 
-# ========== NDJSON single-file output (T005) ==========
+# ========== NDJSON single-file output ==========
 
 
 def test_ndjson_yields_single_file_with_null_fields(spark, tmp_path):
@@ -186,7 +186,7 @@ def test_ndjson_yields_single_file_with_null_fields(spark, tmp_path):
     assert {record["family"] for record in records} == {"Smith", None}
 
 
-# ========== Parquet single-file type fidelity (T006) ==========
+# ========== Parquet single-file type fidelity ==========
 
 
 def test_parquet_yields_single_file_preserving_types(spark, tmp_path):
@@ -210,7 +210,7 @@ def test_parquet_yields_single_file_preserving_types(spark, tmp_path):
     assert pa.types.is_list(schema.field("scores").type)
 
 
-# ========== Delta directory output (T007) ==========
+# ========== Delta directory output ==========
 
 
 def test_delta_output_is_a_table_directory(spark, tmp_path):
@@ -224,7 +224,7 @@ def test_delta_output_is_a_table_directory(spark, tmp_path):
     assert (out / "_delta_log").is_dir()
 
 
-# ========== Overwrite handling (T008) ==========
+# ========== Overwrite handling ==========
 
 
 def test_existing_target_without_overwrite_errors_and_writes_nothing(spark, tmp_path):
@@ -267,7 +267,7 @@ def test_overwrite_replaces_an_existing_directory(spark, tmp_path):
     assert "Smith" in out.read_text()
 
 
-# ========== Empty result (T009) ==========
+# ========== Empty result ==========
 
 
 def test_empty_result_csv_is_header_only(spark, tmp_path):
@@ -305,7 +305,7 @@ def test_empty_result_parquet_is_schema_only(spark, tmp_path):
     assert table.schema.names == ["id", "family"]
 
 
-# ========== Opt out of departitioning (T013) ==========
+# ========== Opt out of departitioning ==========
 
 
 @pytest.mark.parametrize(
@@ -353,7 +353,7 @@ def test_no_departition_has_no_effect_on_delta(spark, tmp_path):
     assert (out / "_delta_log").is_dir()
 
 
-# ========== Cleanup and confirmation (T010) ==========
+# ========== Cleanup and confirmation ==========
 
 
 def test_temp_directory_removed_on_write_failure(spark, tmp_path, monkeypatch):
@@ -388,7 +388,7 @@ def test_confirmation_names_format_and_path_without_row_count(spark, tmp_path):
     assert "row" not in message.lower()
 
 
-# ========== Inferred-tab notice on the output side (T005) ==========
+# ========== Inferred-tab notice on the output side ==========
 
 
 def test_inferred_tab_prints_the_output_side_notice(spark, tmp_path):

@@ -97,8 +97,7 @@ class UpdateExecutorConcurrentCreateTest {
 
   /**
    * Two threads released simultaneously each create the first ever resource of a type. Both calls
-   * must complete without error and both resources must be persisted (FR-001, acceptance scenario
-   * 1).
+   * must complete without error and both resources must be persisted.
    */
   @Test
   void twoConcurrentCreatesBothSucceed() throws Exception {
@@ -122,7 +121,7 @@ class UpdateExecutorConcurrentCreateTest {
 
   /**
    * A single uncontended create must behave exactly as before the fix: the table is created and the
-   * resource is persisted (acceptance scenario 2, regression guard).
+   * resource is persisted (regression guard).
    */
   @Test
   void uncontendedCreateSucceeds() {
@@ -136,8 +135,7 @@ class UpdateExecutorConcurrentCreateTest {
   /**
    * A create that fails for a reason unrelated to concurrent table creation - here a database path
    * whose parent is a regular file, so the table directory cannot be created - must still surface
-   * its original error rather than being masked by the race handling (FR-002, acceptance scenario
-   * 3).
+   * its original error rather than being masked by the race handling.
    */
   @Test
   void unrelatedCreateFailureStillSurfaces() throws IOException {

@@ -24,18 +24,18 @@ import org.apache.spark.sql.types.StructType;
 
 /**
  * Reads FHIR resources written in one format into this layout, whether each document is a resource
- * or a bundle carrying resources (decision 84).
+ * or a bundle carrying resources.
  *
  * <p>A reader for a particular format is obtained from {@link FhirReader}. How a format is parsed
  * is not part of this contract, so that it can change without changing what a caller writes.
  *
  * <p>Every read is for one resource type. {@code Bundle} is never a type that is stored, and asking
- * for it, or for a name that is not a resource type, is refused before anything is read (FR-007).
+ * for it, or for a name that is not a resource type, is refused before anything is read.
  *
  * <p>The schema a resource type is read with is checked against the definitions before any row is
  * stored, and a {@link NonConformantSchemaException} names what does not comply: the schema
- * inferred from the documents (FR-004, FR-005), or a schema defined up front, which is checked by
- * the layout rule before anything is read (FR-007).
+ * inferred from the documents, or a schema defined up front, which is checked by the layout rule
+ * before anything is read.
  */
 public sealed interface FhirFormatReader permits FhirJsonReader, FhirXmlReader {
 
@@ -45,7 +45,7 @@ public sealed interface FhirFormatReader permits FhirJsonReader, FhirXmlReader {
    * <p>What happens to a document whose resource is of another type depends on the format. The XML
    * reader leaves it out, because it parses each document and so knows its type. The JSON reader
    * does not look, and stores it as though it were of the type asked for, so a caller holding JSON
-   * documents of several types selects those of one type first (decisions 70 and 84).
+   * documents of several types selects those of one type first.
    *
    * @param resourceType the type of the resources to read
    * @param documents the documents
@@ -59,7 +59,7 @@ public sealed interface FhirFormatReader permits FhirJsonReader, FhirXmlReader {
 
   /**
    * Reads a dataset of FHIR resources, one document per row, into this layout with a schema defined
-   * up front, which gives the shape they are stored in (FR-006).
+   * up front, which gives the shape they are stored in.
    *
    * <p>A batch is checked as a read without a schema checks it: its schema is inferred and checked
    * against the definitions before any row is stored, with the same errors and the same warning of
@@ -69,8 +69,8 @@ public sealed interface FhirFormatReader permits FhirJsonReader, FhirXmlReader {
    *
    * <p>The output has the layout schema of the defined schema: its base schema, every field
    * nullable and without metadata, in the defined field order. An element the documents lack is
-   * null, and content the schema lacks is dropped (FR-006, FR-008). Annotation fields in the schema
-   * are ignored, since annotations follow the configuration (FR-007).
+   * null, and content the schema lacks is dropped. Annotation fields in the schema are ignored,
+   * since annotations follow the configuration.
    *
    * @param resourceType the type of the resources to read
    * @param documents the documents
@@ -105,10 +105,10 @@ public sealed interface FhirFormatReader permits FhirJsonReader, FhirXmlReader {
    *
    * <p>A reference that is a URN naming the full URL of another entry in the same bundle is
    * resolved to that entry's relative reference, {@code Type/id}, with {@code /_history/version}
-   * where the entry's metadata names a version, and every other reference is kept as written
-   * (decision 83, FR-062). Only an element the definitions type as a {@code Reference} is resolved.
-   * An entry without a resource contributes nothing, and a bundle carried as the resource of an
-   * entry is neither returned nor read in turn.
+   * where the entry's metadata names a version, and every other reference is kept as written. Only
+   * an element the definitions type as a {@code Reference} is resolved. An entry without a resource
+   * contributes nothing, and a bundle carried as the resource of an entry is neither returned nor
+   * read in turn.
    *
    * <p>The resources of the type asked for are taken out of each bundle and read as the documents
    * of that type are read, so what is stored is what {@link #read} stores for the same resources,

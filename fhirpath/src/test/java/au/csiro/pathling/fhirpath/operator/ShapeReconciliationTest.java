@@ -57,13 +57,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests that two collections of the same FHIR type whose SQL shapes differ are reconciled wherever
- * they must share a type (T104a, T104b, FR-056, FR-057).
+ * they must share a type.
  *
  * <p>Each fixture is given as FHIR JSON and read in the Parquet on FHIR layout, whose schema is
  * pruned to the elements the fixtures populate, so one type reached by two paths has two shapes,
  * and so does one recursive type met at two depths. Each shape-sensitive test asserts the shapes it
  * relies on before it asserts anything else, because a pruned schema is derived from the whole
- * fixture set and a new fixture could silently make the shapes agree (T109).
+ * fixture set and a new fixture could silently make the shapes agree.
  *
  * <p>Equality and membership are covered with the complex types that have a FHIRPath type, which
  * are Coding and Quantity. The engine does not support equality of any other complex type, which it
@@ -137,12 +137,12 @@ class ShapeReconciliationTest {
   }
 
   // -----------------------------------------------------------------------------------------------
-  // T104a: one complex type reached by two paths whose fitted shapes differ.
+  // One complex type reached by two paths whose fitted shapes differ.
   // -----------------------------------------------------------------------------------------------
 
   @Test
   void humanNamesHaveTwoShapes() {
-    // The precondition of every HumanName case below (T109).
+    // The precondition of every HumanName case below.
     final Dataset<Row> dataset = patients;
     assertThat(elementFields(valueType(dataset, ResourceType.PATIENT, "name")))
         .containsExactly("use", "family", "given");
@@ -180,14 +180,14 @@ class ShapeReconciliationTest {
       strings = {"name | contact.name", "contact.name | name", "name.combine(contact.name)"})
   void combinedHumanNamesAreInDefinitionOrder(@Nonnull final String expression) {
     // The merged structure carries the fields of both shapes, in the order of the definition of
-    // HumanName, whichever operand comes first (FR-057).
+    // HumanName, whichever operand comes first.
     assertThat(elementFields(valueType(patients, ResourceType.PATIENT, expression)))
         .containsExactly("use", "text", "family", "given");
   }
 
   @Test
   void codingsAndQuantitiesHaveTwoShapes() {
-    // The precondition of every Coding and Quantity case below (T109).
+    // The precondition of every Coding and Quantity case below.
     final Dataset<Row> dataset = observations;
     assertThat(elementFields(valueType(dataset, ResourceType.OBSERVATION, "code.coding")))
         .containsExactly("system", "code", "display");
@@ -260,7 +260,7 @@ class ShapeReconciliationTest {
     return Stream.of(
         // A decimal literal is System.Decimal, DECIMAL(38,8), so Spark computes the quotient of
         // two literals at six places, 0.001497, rounded once from 0.00149745..., and casts it
-        // back to System.Decimal (ADR-0009).
+        // back to System.Decimal (#2893).
         arguments("1.5 / 1001.7", List.of("p1=0.00149700", "p2=0.00149700")),
         arguments("(1.5 / 1001.7) = 0.001498", List.of("p1=false", "p2=false")),
         arguments("(1.5 / 1001.7) > 0.001497", List.of("p1=false", "p2=false")),
@@ -278,13 +278,12 @@ class ShapeReconciliationTest {
   }
 
   // -----------------------------------------------------------------------------------------------
-  // T104b: one recursive type met at two depths.
+  // One recursive type met at two depths.
   // -----------------------------------------------------------------------------------------------
 
   @Test
   void itemsAtTwoDepthsHaveTwoShapes() {
-    // The precondition of every item case below (T109). The innermost item has no items of its
-    // own.
+    // The precondition of every item case below. The innermost item has no items of its own.
     final Dataset<Row> dataset = questionnaires;
     final DataType item = valueType(dataset, ResourceType.QUESTIONNAIRE, "item");
     final DataType nested = valueType(dataset, ResourceType.QUESTIONNAIRE, "item.item");

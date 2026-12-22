@@ -287,7 +287,7 @@ test.describe("Authentication", () => {
         page.getByText("You need to login before you can use this page."),
       ).toBeVisible();
 
-      // FR-013: no further job list request is made once access is withdrawn.
+      // No further job list request is made once access is withdrawn.
       let jobsAfterExpiry = 0;
       await page.route("**/$jobs*", async (route) => {
         jobsAfterExpiry += 1;

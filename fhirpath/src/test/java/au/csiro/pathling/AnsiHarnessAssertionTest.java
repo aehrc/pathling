@@ -27,8 +27,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 /**
  * Verifies that the test harness resolves {@code spark.sql.ansi.enabled} consistently with the
  * {@code pathling.test.ansiEnabled} system property: ANSI is on by default (property unset) and off
- * only when the property is explicitly {@code false} (FR-009). This guards against the supported
- * default silently regressing.
+ * only when the property is explicitly {@code false}. This guards against the supported default
+ * silently regressing.
  *
  * @author John Grimes
  */

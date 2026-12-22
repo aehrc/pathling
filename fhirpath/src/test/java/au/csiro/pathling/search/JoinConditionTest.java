@@ -41,13 +41,12 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Tests a column built from a FHIRPath expression or a search used directly in a join condition
- * (T100k, `evidence/join-condition-limit.md`).
+ * Tests a column built from a FHIRPath expression or a search used directly in a join condition.
  *
  * <p>Such a column refers to the columns of the resource tolerantly, with no reference to any
- * dataset (decision 75). In a join condition it reads the column from whichever side has it, and
- * treats a column neither side has as absent, giving what joining first and then filtering gives,
- * which is the control. A name both sides have is ambiguous, as a plain reference to it is.
+ * dataset. In a join condition it reads the column from whichever side has it, and treats a column
+ * neither side has as absent, giving what joining first and then filtering gives, which is the
+ * control. A name both sides have is ambiguous, as a plain reference to it is.
  *
  * @author Piotr Szul
  */

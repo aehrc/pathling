@@ -48,8 +48,7 @@ public class DefaultComparator implements ColumnComparator {
 
   /**
    * The annotation fields the engine recognises. They stay in a comparison key, because the value
-   * determines them; any other annotation field is another producer's, and is left out of it
-   * (decision 151).
+   * determines them; any other annotation field is another producer's, and is left out of it.
    */
   @Nonnull
   public static final List<String> RECOGNISED_ANNOTATIONS =
@@ -59,8 +58,7 @@ public class DefaultComparator implements ColumnComparator {
 
   /**
    * Returns the deduplication of an array by the key of each element, keeping the first element of
-   * each key, which is Spark's {@code array_distinct} where the key is the element itself (decision
-   * 151).
+   * each key, which is Spark's {@code array_distinct} where the key is the element itself.
    *
    * @param array the array to deduplicate
    * @return the deduplicated array
