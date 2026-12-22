@@ -1,6 +1,6 @@
 # Which files may change, and how. CI checks every pull request against the copy of this file on
 # the base branch (see the "Check protected paths" job in workflows/test.yml), and
-# .claude/CLAUDE.md and CONTRIBUTING.md ("Protected test files") refer to it.
+# AGENTS.md and CONTRIBUTING.md ("Protected test files") refer to it.
 #
 # The frozen paths are repeated as deny rules in .claude/settings.json. Keep the two in step.
 
