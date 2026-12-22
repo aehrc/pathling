@@ -21,8 +21,12 @@ mvn test -pl fhirpath -Dtest='StringFunctionsDslTest#testUpper'   # the new test
 mvn test -pl fhirpath -Dtest=StringFunctionsDslTest               # the capability
 mvn test -pl fhirpath -Dtest=YamlReferenceImplTest                # fhirpath.js corpus
 mvn test -pl fhirpath -Dtest=YamlFhirPathTest                     # Pathling corpus
-mvn test -pl fhirpath                                             # the module
+mvn test -pl fhirpath \
+  -Dtest='au.csiro.pathling.views.**.*,AnsiSqlTypeParserTest'     # SQL on FHIR views
 ```
+
+Leave the module's full suite to CI, apart from the run with ANSI off that "Local checks" in
+`AGENTS.md` asks for.
 
 ## Three gotchas that bite here
 
@@ -33,7 +37,7 @@ All are recorded in `AGENTS.md`; they matter at this step specifically.
   is broken. Rebuild them with `-am`. If `-am` alone does not clear it — `Unresolved compilation
 problem: log cannot be resolved` at runtime, for instance — add `clean`.
 
-- **The last rung needs the `sql-on-fhir` submodule.** `mvn test -pl fhirpath` runs
+- **The last rung needs the `sql-on-fhir` submodule.** The view tests include
   `FhirViewShareableComplianceTest`, which reads the corpus from the `sql-on-fhir/` submodule, so it
   needs `git submodule update --init` first. This bites under `--worktree` in particular:
   `git worktree add` does not populate submodules, so a fresh worktree always starts without it.

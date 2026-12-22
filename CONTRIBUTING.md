@@ -321,8 +321,9 @@ scripts/isolated.sh uv run --project lib/python python explore.py
 ```
 
 Each run starts a Spark session, which takes several seconds, so evaluate several
-expressions in one script rather than one command each. Run the full Python and
-R suites through `scripts/mvn-isolated.sh` once before you push.
+expressions in one script rather than one command each. Before you push, run the
+tests that cover your change. You do not need to run the full Python and R suites,
+because CI runs them on every pull request that affects them.
 
 ## Server
 
@@ -652,6 +653,9 @@ Some files are protected, and `.github/protected-paths.yml` lists them at three 
   upstream sync is the only change to these files, and it is a pull request of its own.
 - **ask-first** files, such as the exclusion baselines and the workflows, change only with a
   maintainer's agreement to the specific change, which should be reached before the work is done.
+  The exception is an exclusion that a YAML suite reports as obsolete, with "Excluded test passed":
+  remove it, or narrow it to the cases that still fail, and list the change in the pull request
+  description.
 - **review-at-merge** files, the existing Java tests, can change freely, but list any test you
   modify or delete in the pull request description.
 
