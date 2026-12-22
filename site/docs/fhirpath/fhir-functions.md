@@ -69,8 +69,9 @@ The `resolve()` function in Pathling extracts type information only and does
 **not** support field traversal. Attempting to access fields on a resolved
 reference (e.g., `resolve().name`) will result in an error.
 
-For accessing data from referenced resources, use the `reverseResolve()`
-function instead. See [Extension functions](extension-functions.md) for details.
+To access data in referenced resources, create a view of each resource type and
+join them on the keys that
+[`getResourceKey()` and `getReferenceKey()`](sql-on-fhir-functions.md) produce.
 
 ## memberOf
 
@@ -143,10 +144,11 @@ collection with a Boolean value for each source concept, each value being true
 if the concept subsumes any of the concepts within the argument collection, and
 false otherwise.
 
-Example:
+Example, which is `true` for a Condition coded as type 1 diabetes mellitus
+(`46635009`):
 
 ```
-Patient.reverseResolve(Condition.subject).code.subsumes(http://snomed.info/sct|770581008)
+Condition.code.subsumes(http://snomed.info/sct|46635009)
 ```
 
 :::note
@@ -166,10 +168,11 @@ The `subsumedBy` function is the inverse of the [subsumes](#subsumes) function,
 examining whether each input concept is _subsumed by_ any of the argument
 concepts.
 
-Example:
+Example, which is `true` for a Condition coded as type 1 diabetes mellitus,
+because that is a kind of diabetes mellitus (`73211009`):
 
 ```
-Patient.reverseResolve(Condition.subject).code.subsumedBy(http://snomed.info/sct|73211009)
+Condition.code.subsumedBy(http://snomed.info/sct|73211009)
 ```
 
 :::note

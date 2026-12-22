@@ -17,9 +17,9 @@ to standard error, so that piped output stays clean.
 
 ## Installation
 
-The CLI is part of the `pathling` package and requires a supported Java runtime
-to be present (as already required by the underlying PySpark dependency). The
-CLI reports the absence of Java clearly but does not install it.
+The CLI is part of the `pathling` package and requires Java 21 to be installed.
+The CLI does not install it. If Java is missing, Spark fails to start; re-run
+with `--verbose` to see the message from the Java launcher.
 
 The simplest way to run it is with [uv](https://docs.astral.sh/uv/):
 
@@ -62,7 +62,7 @@ Commands that read FHIR data take a positional `SOURCE` path. The format is
 auto-detected from the path contents (ndjson, FHIR Bundles, Parquet, or Delta)
 and can be set explicitly with `--from ndjson|bundles|parquet|delta`. If the
 format cannot be determined, the error lists what was found and shows how to
-specify `--from`.
+specify `--from`. FHIR Bundles must be in JSON format; XML Bundles are not read.
 
 ## Object storage and other URIs
 
@@ -157,12 +157,12 @@ pathling convert bundles/ --from bundles --to ndjson -o out/
 pathling convert bundles/ --from bundles --type Patient --type Condition --to ndjson -o out/
 ```
 
-The `--mode overwrite|error|append|merge` option controls the save mode for
-Parquet and Delta output (`merge` is valid for Delta only). For a Bundles
-source, the repeatable `--type` option names the resource types to read; when
-given, those types are used directly and the driver-side discovery pass is
-skipped. A summary of the resource types written and the output location is
-printed at the end.
+The `--mode overwrite|error|append|merge` option controls the save mode for all
+output formats (`merge` is valid for Delta only). The default is `error`, and
+`--overwrite` is equivalent to `--mode overwrite`. For a Bundles source, the
+repeatable `--type` option names the resource types to read; when given, those
+types are used directly and the driver-side discovery pass is skipped. A summary
+of the resource types written and the output location is printed at the end.
 
 ### view
 
@@ -210,8 +210,11 @@ pathling export https://server/fhir -o out/ --group 123
 A system-level export runs by default; `--group ID` and repeatable
 `--patient REF` select group-level and patient-level exports (the two are
 mutually exclusive). The export supports `--type`, `--elements`, `--since`,
-`--type-filter`, `--include-associated-data`, `--timeout`, and
-`--max-downloads`.
+`--type-filter`, `--include-associated-data`, `--timeout`, `--max-downloads` and
+`--overwrite`. The `--since` value is an ISO 8601 timestamp with a time zone, such
+as `2024-01-01T00:00:00Z`; one without a time zone is a usage error. `--timeout`
+is in seconds, and `--max-downloads` limits concurrent downloads (default 10).
+`--overwrite` replaces an existing output directory.
 
 SMART backend services authentication is configured with `--client-id`,
 `--token-endpoint`, `--scope`, and exactly one of `--private-key-jwk` or
@@ -277,8 +280,9 @@ Execution follows Python interpreter semantics: the module runs as
 `__main__`; for file scripts `__file__` is set and the script's directory is
 prepended to `sys.path`; trailing arguments arrive in `sys.argv` with
 `sys.argv[0]` being the script path, `-c`, or `-` as the interpreter would
-set it. Dash-prefixed arguments pass through to the script rather than being
-parsed by the CLI.
+set it. Dash-prefixed arguments pass through to the script, except for `-h`,
+`--help`, `-c` and `--code`, which `run` takes itself. Put `--` before the
+arguments to pass these to the script, as in `pathling run etl.py -- --help`.
 
 The exit code is `0` on success and `1` for an uncaught exception or syntax
 error, with a standard Python traceback (no CLI frames) printed to standard
@@ -352,7 +356,31 @@ pathling member-of warehouse/codes --code-column code \
 
 The default result column names (`member_of`, `translated_system` and
 `translated_code`, `subsumes`, `subsumed_by`, `display`, `property`,
-`designation`) can be overridden with `--result-column`.
+`designation`) can be overridden with `--result-column`. For `translate`, the
+value is a prefix: `--result-column x` gives the columns `x_system` and `x_code`.
+
+`translate` returns one row for each translation, so an input row with several
+translations is repeated. A row with no translation is kept, with empty results.
+
+All of these commands accept `--system-version` to give the code system version.
+The following options are specific to one command:
+
+| Command       | Option                 | Description                                         |
+| ------------- | ---------------------- | --------------------------------------------------- |
+| `translate`   | `--concept-map URI`    | The concept map to translate with. Required.        |
+| `translate`   | `--reverse`            | Reverse the direction of the translation.           |
+| `translate`   | `--equivalence CODE`   | Equivalence to include. Repeatable.                 |
+| `member-of`   | `--value-set URI`      | The value set to test against. Required.            |
+| `property-of` | `--property CODE`      | The property to look up. Required.                  |
+| `property-of` | `--property-type TYPE` | The type of the property (default `string`).        |
+| `property-of` | `--accept-language`    | Preferred language or languages.                    |
+| `display`     | `--accept-language`    | Preferred language or languages.                    |
+| `designation` | `--use 'system\|code'` | Return only designations with this use.             |
+| `designation` | `--language`           | Return only designations in this language.          |
+
+`property-of` and `designation` return an array for each row. Arrays can be
+written to standard output as CSV, but not to a CSV file: use NDJSON or Parquet
+for file output. The same applies to a `view` with a `collection` column.
 
 CSV input is read with the shared `--delimiter` (so a semicolon-separated
 dataset is read correctly); a `.tsv` file is read as CSV and, with no
@@ -417,7 +445,8 @@ shift more between releases - see
 It also accepts `--default-dialect`, which names the dialect whose preferred
 synonyms become each concept's stored display: a tag such as `en-GB`, or a
 language reference set identifier. When the flag is omitted, the
-`tx-store.default-dialect` config key applies; when neither is set, the dialect
+`tx-store.default-dialect` config key applies, provided that `tx-store.path` or
+`--tx-store` is also set; when neither the flag nor the key applies, the dialect
 is chosen from the release. A release holding several language reference sets
 that is not the International edition fails the import, listing the candidates,
 so that one can be named - see [dialects](../terminology/local.md#dialects).

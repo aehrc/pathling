@@ -26,8 +26,14 @@ operations, along with data manipulation and visualisation libraries.
 <TabItem value="python" label="Python">
 
 ```python
-from pathling import PathlingContext
-from pyspark.sql.functions import col, month
+from pathling import (
+    PathlingContext,
+    display,
+    member_of,
+    to_ecl_value_set,
+    to_snomed_coding,
+)
+from pyspark.sql.functions import col, month, when
 import plotly.express as px
 ```
 
@@ -84,7 +90,7 @@ transformed_df = source_df.select(
     col("primary_diagnosis_concept")
 ).withColumn(
     "Primary Diagnosis Term",
-    pc.snomed.display(col("primary_diagnosis_concept"))
+    display(to_snomed_coding(col("primary_diagnosis_concept")))
 )
 ```
 
@@ -96,9 +102,9 @@ source_df <- pathling_spark(pc) %>%
         spark_read_csv("snomed_data.csv", header = TRUE)
 
 transformed_df <- source_df %>%
-        select(
+        transmute(
                 id,
-                "Arrival Month" = month(arrive_at),
+                `Arrival Month` = month(arrive_at),
                 primary_diagnosis_concept
         ) %>%
         mutate(
@@ -121,20 +127,21 @@ explore SNOMED hierarchies and create these ECL expressions.
 <TabItem value="python" label="Python">
 
 ```python
-viral_infection_ecl = "<< 64572001"  # Viral disease
-musculoskeletal_injury_ecl = "<< 263534002"  # Injury of musculoskeletal system
-mental_health_ecl = "<< 40733004 |Mental state finding|"
+viral_infection_ecl = "<< 34014006 |Viral infection|"
+musculoskeletal_injury_ecl = "<< 105606008 |Injury of musculoskeletal system|"
+mental_health_ecl = "<< 36456004 |Mental state finding|"
+
+diagnosis = to_snomed_coding(col("primary_diagnosis_concept"))
 
 categorized_df = transformed_df.withColumn(
     "Viral Infection",
-    pc.snomed.member_of(col("primary_diagnosis_concept"), viral_infection_ecl)
+    member_of(diagnosis, to_ecl_value_set(viral_infection_ecl))
 ).withColumn(
     "Musculoskeletal Injury",
-    pc.snomed.member_of(col("primary_diagnosis_concept"),
-                        musculoskeletal_injury_ecl)
+    member_of(diagnosis, to_ecl_value_set(musculoskeletal_injury_ecl))
 ).withColumn(
     "Mental Health Problem",
-    pc.snomed.member_of(col("primary_diagnosis_concept"), mental_health_ecl)
+    member_of(diagnosis, to_ecl_value_set(mental_health_ecl))
 )
 ```
 
@@ -142,9 +149,9 @@ categorized_df = transformed_df.withColumn(
 <TabItem value="r" label="R">
 
 ```r
-viral_infection_ecl <- "<< 64572001"  # Viral disease
-musculoskeletal_injury_ecl <- "<< 263534002"  # Injury of musculoskeletal system
-mental_health_ecl <- "<< 40733004 |Mental state finding|"
+viral_infection_ecl <- "<< 34014006 |Viral infection|"
+musculoskeletal_injury_ecl <- "<< 105606008 |Injury of musculoskeletal system|"
+mental_health_ecl <- "<< 36456004 |Mental state finding|"
 
 categorized_df <- transformed_df %>%
         mutate(

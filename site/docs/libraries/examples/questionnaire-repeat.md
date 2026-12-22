@@ -17,7 +17,6 @@ The `repeat` directive enables automatic flattening of hierarchical FHIR data to
 
 - QuestionnaireResponse items (nested questions and answers)
 - Extension hierarchies (nested extensions)
-- Organization hierarchies (nested part-of relationships)
 
 Unlike `forEach`, which only unnests a single level, `repeat` traverses all levels of nesting.
 
@@ -39,6 +38,7 @@ pc = PathlingContext.create()
 <TabItem value="r" label="R">
 
 ```r
+library(sparklyr)
 library(pathling)
 
 pc <- pathling_connect()
@@ -72,6 +72,11 @@ data <- pc %>% pathling_read_ndjson("/path/to/questionnaire-responses")
 
 QuestionnaireResponse resources can have deeply nested item structures, where items can contain nested items to represent sub-questions or grouped questions. The `repeat` directive allows us to flatten all items regardless of their nesting depth.
 
+`repeat` follows only the paths that you list. Items can be nested directly under
+another item (`item.item`) or under one of its answers (`answer.item`), so list
+both paths to reach every item. The answers are unnested with `forEachOrNull`,
+because an item can have more than one.
+
 <Tabs>
 <TabItem value="python" label="Python">
 
@@ -104,7 +109,7 @@ flattened_items = data.view(
             ]
         },
         {
-            "repeat": ["item"],
+            "repeat": ["item", "answer.item"],
             "column": [
                 {
                     "name": "item_link_id",
@@ -115,26 +120,33 @@ flattened_items = data.view(
                     "name": "item_text",
                     "path": "text",
                     "description": "Question text"
-                },
+                }
+            ],
+            "select": [
                 {
-                    "name": "answer_value_string",
-                    "path": "answer.value.ofType(string)",
-                    "description": "String answer value"
-                },
-                {
-                    "name": "answer_value_integer",
-                    "path": "answer.value.ofType(integer)",
-                    "description": "Integer answer value"
-                },
-                {
-                    "name": "answer_value_boolean",
-                    "path": "answer.value.ofType(boolean)",
-                    "description": "Boolean answer value"
-                },
-                {
-                    "name": "answer_value_date",
-                    "path": "answer.value.ofType(date)",
-                    "description": "Date answer value"
+                    "forEachOrNull": "answer",
+                    "column": [
+                        {
+                            "name": "answer_value_string",
+                            "path": "value.ofType(string)",
+                            "description": "String answer value"
+                        },
+                        {
+                            "name": "answer_value_integer",
+                            "path": "value.ofType(integer)",
+                            "description": "Integer answer value"
+                        },
+                        {
+                            "name": "answer_value_boolean",
+                            "path": "value.ofType(boolean)",
+                            "description": "Boolean answer value"
+                        },
+                        {
+                            "name": "answer_value_date",
+                            "path": "value.ofType(date)",
+                            "description": "Date answer value"
+                        }
+                    ]
                 }
             ]
         }
@@ -175,7 +187,7 @@ flattened_items <- data %>%
                 )
             ),
             list(
-                repeat = list("item"),
+                `repeat` = list("item", "answer.item"),
                 column = list(
                     list(
                         name = "item_link_id",
@@ -186,26 +198,33 @@ flattened_items <- data %>%
                         name = "item_text",
                         path = "text",
                         description = "Question text"
-                    ),
+                    )
+                ),
+                select = list(
                     list(
-                        name = "answer_value_string",
-                        path = "answer.value.ofType(string)",
-                        description = "String answer value"
-                    ),
-                    list(
-                        name = "answer_value_integer",
-                        path = "answer.value.ofType(integer)",
-                        description = "Integer answer value"
-                    ),
-                    list(
-                        name = "answer_value_boolean",
-                        path = "answer.value.ofType(boolean)",
-                        description = "Boolean answer value"
-                    ),
-                    list(
-                        name = "answer_value_date",
-                        path = "answer.value.ofType(date)",
-                        description = "Date answer value"
+                        forEachOrNull = "answer",
+                        column = list(
+                            list(
+                                name = "answer_value_string",
+                                path = "value.ofType(string)",
+                                description = "String answer value"
+                            ),
+                            list(
+                                name = "answer_value_integer",
+                                path = "value.ofType(integer)",
+                                description = "Integer answer value"
+                            ),
+                            list(
+                                name = "answer_value_boolean",
+                                path = "value.ofType(boolean)",
+                                description = "Boolean answer value"
+                            ),
+                            list(
+                                name = "answer_value_date",
+                                path = "value.ofType(date)",
+                                description = "Date answer value"
+                            )
+                        )
                     )
                 )
             )
@@ -235,7 +254,8 @@ flattened_items %>% head(10) %>% collect()
 </TabItem>
 </Tabs>
 
-The result will contain one row per item at any nesting level:
+The result will contain one row per item at any nesting level, or one row per
+answer for an item with several answers:
 
 | id                  | questionnaire                       | patient_id  | authored                  | item_link_id | item_text          | answer_value_string | answer_value_integer | answer_value_boolean | answer_value_date |
 | ------------------- | ----------------------------------- | ----------- | ------------------------- | ------------ | ------------------ | ------------------- | -------------------- | -------------------- | ----------------- |
@@ -252,7 +272,10 @@ Note how all items are flattened into a single table, regardless of their nestin
 
 ## Filtering nested items
 
-You can combine the `repeat` directive with `where` clauses to filter the results. For example, to only include items with answers:
+A view's `where` clause filters whole resources, not the rows that `repeat`
+produces. To restrict the rows, use `forEach` inside `repeat`, which produces no
+row for an item where its expression is empty. For example, to include only
+string answers, at any depth:
 
 <Tabs>
 <TabItem value="python" label="Python">
@@ -276,25 +299,26 @@ answered_items = data.view(
             ]
         },
         {
-            "repeat": ["item"],
+            "repeat": ["item", "answer.item"],
             "column": [
                 {
                     "name": "item_link_id",
                     "path": "linkId",
                     "description": "Item identifier"
-                },
+                }
+            ],
+            "select": [
                 {
-                    "name": "answer_value",
-                    "path": "answer.value.ofType(string)",
-                    "description": "String answer"
+                    "forEach": "answer.value.ofType(string)",
+                    "column": [
+                        {
+                            "name": "answer_value",
+                            "path": "$this",
+                            "description": "String answer"
+                        }
+                    ]
                 }
             ]
-        }
-    ],
-    where=[
-        {
-            "description": "Only items with string answers",
-            "path": "item.exists(answer.value.ofType(string).exists())"
         }
     ]
 )
@@ -323,25 +347,26 @@ answered_items <- data %>%
                 )
             ),
             list(
-                repeat = list("item"),
+                `repeat` = list("item", "answer.item"),
                 column = list(
                     list(
                         name = "item_link_id",
                         path = "linkId",
                         description = "Item identifier"
-                    ),
+                    )
+                ),
+                select = list(
                     list(
-                        name = "answer_value",
-                        path = "answer.value.ofType(string)",
-                        description = "String answer"
+                        forEach = "answer.value.ofType(string)",
+                        column = list(
+                            list(
+                                name = "answer_value",
+                                path = "$this",
+                                description = "String answer"
+                            )
+                        )
                     )
                 )
-            )
-        ),
-        where = list(
-            list(
-                description = "Only items with string answers",
-                path = "item.exists(answer.value.ofType(string).exists())"
             )
         )
     )
@@ -355,7 +380,7 @@ answered_items <- data %>%
 The key difference between `repeat` and `forEach`:
 
 - **forEach**: Unnests a single level of a collection (e.g., `forEach: "address"` creates one row per address)
-- **repeat**: Recursively traverses nested structures to any depth (e.g., `repeat: ["item"]` creates one row per item at any nesting level)
+- **repeat**: Recursively traverses nested structures to any depth (e.g., `repeat: ["item", "answer.item"]` creates one row per item at any nesting level)
 
 Use `forEach` when you have a simple collection to unnest. Use `repeat` when you have recursive or deeply nested structures.
 
@@ -375,18 +400,6 @@ The `repeat` directive can be used with any recursive FHIR structure:
 }
 ```
 
-**Organisation hierarchies:**
-
-```python
-{
-    "repeat": ["partOf.resolve()"],
-    "column": [
-        {"name": "org_id", "path": "getResourceKey()"},
-        {"name": "org_name", "path": "name"}
-    ]
-}
-```
-
 The `repeat` directive provides a powerful way to work with hierarchical FHIR data, making it easy to analyse deeply nested structures using familiar tabular operations.
 
 ## Understanding traversal depth limits
@@ -396,6 +409,9 @@ The `repeat` directive includes a configurable depth limit to prevent infinite r
 ### When the depth limit applies
 
 Pathling uses a **type-aware depth limiting mechanism**. The depth counter only decrements when a level of the traversal produces a value of the **same type** as the level it was applied to. This guards against projections that would otherwise never end, such as a FHIRPath expression like `name.repeatAll(first())`, which yields a value of the same type at every level.
+
+When the limit is reached, a traversal of extensions stops and returns what it
+has collected, without reporting it. Any other traversal fails with an error.
 
 ### When the depth limit does NOT apply
 

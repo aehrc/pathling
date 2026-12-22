@@ -11,11 +11,13 @@ import TabItem from "@theme/TabItem";
 By default, the [terminology functions](./index.md) are evaluated by sending requests to
 a [FHIR terminology server](https://hl7.org/fhir/R4/terminology-service.html).
 Any server that implements the R4 terminology operations (`$validate-code`,
-`$translate`, `$subsumes` and `$lookup`) can be used. Pathling is developed and
-tested against [Ontoserver](https://ontoserver.csiro.au/), and the default
-server is a public Ontoserver instance at `https://tx.ontoserver.csiro.au/fhir`.
-The default server is suitable for testing purposes only. Point Pathling at your
-own server for anything beyond that.
+`$translate`, `$subsumes` and `$lookup`) can be used. The
+[`value_set` function](./sql.md) also needs `ValueSet/$expand`, and
+`concept_map` needs to search and read ConceptMap resources. Pathling is
+developed and tested against [Ontoserver](https://ontoserver.csiro.au/), and the
+default server is a public Ontoserver instance at
+`https://tx.ontoserver.csiro.au/fhir`. The default server is suitable for testing
+purposes only. Point Pathling at your own server for anything beyond that.
 
 Terminology requests are made from the Spark executors, so the server must be
 reachable from every node in the cluster, not just the driver.
@@ -103,6 +105,10 @@ details.
 </TabItem>
 </Tabs>
 
+In server mode, every context in the same JVM must use the same terminology
+configuration. A second context with different server, cache or authentication
+settings fails when it first uses terminology.
+
 The following parameters control the connection to the server. The Python and R
 names are given first, with the corresponding Java configuration in brackets.
 
@@ -110,8 +116,9 @@ names are given first, with the corresponding Java configuration in brackets.
   of the FHIR R4 terminology server.
 - `terminology_verbose_request_logging`
   (`TerminologyConfiguration.verboseLogging`): logs the details of each request
-  at the `DEBUG` level. Logging is subject to the Spark logging level, which you
-  can set using `SparkContext.setLogLevel`.
+  and response. Summaries and headers are logged at `INFO`, and bodies at
+  `DEBUG`. Logging is subject to the Spark logging level, which you can set using
+  `SparkContext.setLogLevel`.
 - `accept_language` (`TerminologyConfiguration.acceptLanguage`): the default
   value of the `Accept-Language` header sent with each request. See
   [multi-language support](./index.md#multi-language-support).
@@ -123,20 +130,25 @@ names are given first, with the corresponding Java configuration in brackets.
   the size of the HTTP connection pool on each executor. Default to 32 and 16.
 - `terminology_retry_enabled` and `terminology_retry_count`
   (`HttpClientConfiguration.retryEnabled` and `retryCount`): whether requests
-  that fail for possibly transient reasons, such as network or DNS problems, are
-  retried, and how many times. Default to enabled and 2.
+  that fail on an established connection, for example because it is dropped or
+  reset, are retried, and how many times. Default to enabled and 2. DNS
+  failures, refused connections, timeouts, TLS errors and HTTP error statuses
+  are not retried.
 
 ## Caching
 
 Responses from the server are cached on each executor, so that repeated
 requests for the same code do not result in repeated round trips. Caching is
 enabled by default and honours the expiry information the server sends in its
-response headers. It is not recommended to disable it.
+response headers. It is not recommended to disable it. The results of
+`value_set` and `concept_map` are not held in this cache.
 
 - `enable_cache` (`HttpClientCachingConfiguration.enabled`): whether responses
   are cached.
 - `cache_max_entries` (`HttpClientCachingConfiguration.maxEntries`): the maximum
-  number of entries held in the cache. Defaults to 200,000.
+  number of entries held in memory by each of the four caches (membership,
+  subsumption, translation and lookup). Defaults to 200,000. It does not limit
+  the size of a disk cache.
 - `cache_storage_type` (`HttpClientCachingConfiguration.storageType`): `memory`
   (the default), which is reset when the application restarts, or `disk`, which
   is persisted between restarts.
@@ -145,11 +157,15 @@ response headers. It is not recommended to disable it.
 - `cache_default_expiry` (`HttpClientCachingConfiguration.defaultExpiry`): the
   expiry time in seconds used when the server does not provide one. Defaults to 600.
 - `cache_override_expiry` (`HttpClientCachingConfiguration.overrideExpiry`): if
-  set, an expiry time in seconds that overrides whatever the server provides.
+  set, an expiry time in seconds that overrides what the server provides for
+  successful responses. A rejected request is still cached for the server's
+  expiry, or the default expiry.
 
 A disk cache is useful when the same codes are looked up across many sessions,
 for example in a scheduled job. Set `cache_storage_path` to a location that is
-local to each executor.
+local to each executor. Cache entries are keyed by the request parameters only,
+not by the server URL or the session `accept_language`, so use a separate
+directory for each combination of server and default language.
 
 ## Authentication
 
@@ -272,6 +288,12 @@ The following parameters control authentication:
   `clientSecret`): the client credentials.
 - `scope` (`TerminologyAuthConfiguration.scope`): an optional scope value to
   request with the token.
+- `TerminologyAuthConfiguration.privateKeyJwk` (Java and Scala only): a private
+  key in JWK format for private key JWT authentication. It takes precedence over
+  the client secret.
+- `TerminologyAuthConfiguration.useFormForBasicAuth` (Java and Scala only):
+  sends the client ID and secret in the request body rather than using HTTP
+  Basic authentication. Off by default.
 - `token_expiry_tolerance` (`TerminologyAuthConfiguration.tokenExpiryTolerance`):
   the minimum number of seconds a token must have before expiry for it to be
   sent with a request; a token closer to expiry than this is refreshed first.

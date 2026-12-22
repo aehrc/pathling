@@ -53,16 +53,30 @@ MIMIC-IV is available from Physionet. It comes in two variants:
 - [A demo sample](https://physionet.org/content/mimic-iv-fhir-demo/2.1.0/)
   (approximately 1M resources).
 
-Because MIMIC-IV uses a non-standard naming convention for its files, we need to
-provide a custom file name mapper to correctly identify the resource type for
-each file:
+MIMIC-IV uses a non-standard naming convention for its files, such as
+`MimicObservationLabevents.ndjson.gz`. The files are also gzip-compressed, so
+their extension is `gz` rather than `ndjson`, and we need to say so when
+reading them. Spark decompresses them as it reads.
+
+In Python, we provide a custom file name mapper to identify the resource type
+for each file. The R API does not support file name mappers, so in R we first
+copy the files to new names that start with the resource type, such as
+`Observation.1.gz`:
 
 <Tabs>
 <TabItem value="python" label="Python">
 
 ```python
+import re
+
+from pathling import PathlingContext
+
+pc = PathlingContext.create()
+spark = pc.spark
+
 data = pc.read.ndjson(
     "/usr/share/staging/ndjson",
+    extension="gz",
     file_name_mapper=lambda file_name: re.findall(r"Mimic(\w+?)(?:ED|ICU|"
                                                   r"Chartevents|Datetimeevents|Labevents|MicroOrg|MicroSusc|MicroTest|"
                                                   r"Outputevents|Lab|Mix|VitalSigns|VitalSignsED)?$",
@@ -77,13 +91,24 @@ library(sparklyr)
 library(pathling)
 
 pc <- pathling_connect()
-data <- pc %>%
-        pathling_read_ndjson(
-                "/usr/share/staging/ndjson",
-                file_name_mapper = function(file_name) {
-                    stringr::str_extract(file_name, "(?<=Mimic)\\w+?(?=ED|ICU|Chartevents|Datetimeevents|Labevents|MicroOrg|MicroSusc|MicroTest|Outputevents|Lab|Mix|VitalSigns|VitalSignsED|$)")
-                }
-        )
+
+source_dir <- "/usr/share/staging/ndjson"
+renamed_dir <- "/usr/share/staging/renamed"
+dir.create(renamed_dir, showWarnings = FALSE)
+
+files <- list.files(source_dir, pattern = "^Mimic.*\\.ndjson\\.gz$")
+resource_types <- sub(
+        "^Mimic(\\w+?)(?:ED|ICU|Chartevents|Datetimeevents|Labevents|MicroOrg|MicroSusc|MicroTest|Outputevents|Lab|Mix|VitalSigns|VitalSignsED)?\\.ndjson\\.gz$",
+        "\\1",
+        files,
+        perl = TRUE
+)
+file.copy(
+        file.path(source_dir, files),
+        file.path(renamed_dir, paste0(resource_types, ".", seq_along(files), ".gz"))
+)
+
+data <- pc %>% pathling_read_ndjson(renamed_dir, extension = "gz")
 ```
 
 </TabItem>
@@ -119,7 +144,8 @@ only the fields needed for the analysis.
 
 The view definitions are also capable of coercing the types of fields using
 column tags. This ensures that timestamps, numeric values, and coded fields
-are represented correctly for downstream analysis.
+are represented correctly for downstream analysis. Without an `ansi/type` tag,
+a `decimal` column is output as a string.
 
 ### Patient demographics (`rv_patient.json`)
 
@@ -144,9 +170,19 @@ race/ethnicity:
                     "type": "code"
                 },
                 {
+                    "name": "race_system",
+                    "path": "extension('http://hl7.org/fhir/us/core/StructureDefinition/us-core-race').extension('ombCategory').value.ofType(Coding).system",
+                    "type": "uri"
+                },
+                {
                     "name": "race_code",
                     "path": "extension('http://hl7.org/fhir/us/core/StructureDefinition/us-core-race').extension('ombCategory').value.ofType(Coding).code",
                     "type": "code"
+                },
+                {
+                    "name": "ethnicity_system",
+                    "path": "extension('http://hl7.org/fhir/us/core/StructureDefinition/us-core-ethnicity').extension('ombCategory').value.ofType(Coding).system",
+                    "type": "uri"
                 },
                 {
                     "name": "ethnicity_code",
@@ -275,7 +311,13 @@ and oxygen saturation:
                 {
                     "name": "valuenum",
                     "path": "value.ofType(Quantity).value",
-                    "type": "decimal"
+                    "type": "decimal",
+                    "tag": [
+                        {
+                            "name": "ansi/type",
+                            "value": "DECIMAL(18,6)"
+                        }
+                    ]
                 },
                 {
                     "name": "itemid",
@@ -352,7 +394,13 @@ This view captures oxygen flow rates from respiratory equipment:
                 {
                     "name": "valuenum",
                     "path": "value.ofType(Quantity).value",
-                    "type": "decimal"
+                    "type": "decimal",
+                    "tag": [
+                        {
+                            "name": "ansi/type",
+                            "value": "DECIMAL(18,6)"
+                        }
+                    ]
                 },
                 {
                     "name": "itemid",
@@ -490,7 +538,13 @@ This view extracts laboratory results from blood gas analyses:
                 {
                     "name": "valuenum",
                     "path": "value.ofType(Quantity).value",
-                    "type": "decimal"
+                    "type": "decimal",
+                    "tag": [
+                        {
+                            "name": "ansi/type",
+                            "value": "DECIMAL(18,6)"
+                        }
+                    ]
                 },
                 {
                     "name": "itemid",
@@ -535,12 +589,27 @@ clinical concepts. This process transforms individual observations into the
 types
 of measurements that clinicians and researchers typically work with.
 
+The SQL in this section and the next is shown as excerpts, which omit or
+simplify parts of the logic. The complete statements are in the
+[aehrc/sql-on-fhir-evaluation](https://github.com/aehrc/sql-on-fhir-evaluation)
+repository:
+
+- [`src/sof_typed.spark`](https://github.com/aehrc/sql-on-fhir-evaluation/tree/main/src/sof_typed.spark)
+  creates a typed `dv_` table from each `rv_` view. The SQL below reads from
+  these.
+- [`src/mimic-fhir`](https://github.com/aehrc/sql-on-fhir-evaluation/tree/main/src/mimic-fhir)
+  builds the clinical concepts (`md_`).
+- [`src/study`](https://github.com/aehrc/sql-on-fhir-evaluation/tree/main/src/study)
+  builds the study datasets (`st_`).
+
 ### Vital signs processing (`md_vitalsigns.sql`)
 
 This step takes the individual vital sign measurements and combines them into a
-single table with clean, validated values:
+single table with clean, validated values
+([full source](https://github.com/aehrc/sql-on-fhir-evaluation/blob/main/src/mimic-fhir/md_vitalsigns.sql)):
 
 ```sql
+-- Excerpt.
 CREATE TABLE md_vitalsigns AS
 SELECT ce.subject_id,
        ce.stay_id,
@@ -557,7 +626,7 @@ SELECT ce.subject_id,
                WHEN itemid IN (220277)
                    AND valuenum > 0 AND valuenum <= 100
                    THEN valuenum END) AS spo2
-FROM rv_obs_vitalsigns ce
+FROM dv_obs_vitalsigns ce
 WHERE ce.stay_id IS NOT NULL
 GROUP BY ce.subject_id, ce.stay_id, ce.charttime;
 ```
@@ -577,9 +646,12 @@ erroneous values and provides clinically meaningful measurements.
 ### Oxygen delivery processing (`md_oxygen_delivery.sql`)
 
 This creates a comprehensive view of oxygen therapy by combining flow rates and
-delivery device information:
+delivery device information
+([full source](https://github.com/aehrc/sql-on-fhir-evaluation/blob/main/src/mimic-fhir/md_oxygen_delivery.sql)):
 
 ```sql
+-- Excerpt: the steps that build combined_data from ce_stg1 and the delivery
+-- devices are omitted.
 CREATE TABLE md_oxygen_delivery AS
 WITH ce_stg1 AS (SELECT ce.subject_id,
                         ce.stay_id,
@@ -589,49 +661,19 @@ WITH ce_stg1 AS (SELECT ce.subject_id,
                             WHEN itemid IN (223834, 227582) THEN 223834
                             ELSE itemid END AS itemid,
                         valuenum
-                 FROM rv_obs_o2_flow ce
+                 FROM dv_obs_o2_flow ce
                  WHERE ce.valuenum IS NOT NULL),
--- Additional processing steps...
-     SELECT
-    subject_id,
-    MAX
-(
-    stay_id
-) AS stay_id,
-    charttime,
-    MAX
-(
-    CASE
-    WHEN
-    itemid =
-    223834
-    THEN
-    valuenum
-    END
-) AS o2_flow,
-    MAX
-(
-    CASE
-    WHEN
-    itemid =
-    227287
-    THEN
-    valuenum
-    END
-) AS o2_flow_additional,
-    MAX
-(
-    CASE
-    WHEN
-    rn =
-    1
-    THEN
-    o2_device
-    END
-) AS o2_delivery_device_1
-    -- Up to 4 devices can be used simultaneously
-    FROM combined_data
-    GROUP BY subject_id, charttime;
+-- ...
+SELECT subject_id,
+       MAX(stay_id)                                       AS stay_id,
+       charttime,
+       MAX(CASE WHEN itemid = 223834 THEN valuenum END)   AS o2_flow,
+       MAX(CASE WHEN itemid = 227287 THEN valuenum END)   AS o2_flow_additional,
+       -- Up to 4 devices can be used simultaneously
+       MAX(CASE WHEN rn = 1 THEN o2_device END)           AS o2_delivery_device_1
+       -- ...
+FROM combined_data
+GROUP BY subject_id, charttime;
 ```
 
 **What this accomplishes**:
@@ -649,9 +691,11 @@ researchers capture the complete picture of oxygen therapy.
 ### Blood gas analysis processing (`md_bg.sql`)
 
 This step processes laboratory blood gas results, which provide the most
-accurate oxygen measurements:
+accurate oxygen measurements
+([full source](https://github.com/aehrc/sql-on-fhir-evaluation/blob/main/src/mimic-fhir/md_bg.sql)):
 
 ```sql
+-- Excerpt: only some of the blood gas parameters are shown.
 CREATE TABLE md_bg AS
 SELECT MAX(subject_id)                                 AS subject_id,
        MAX(hadm_id)                                    AS hadm_id,
@@ -661,9 +705,9 @@ SELECT MAX(subject_id)                                 AS subject_id,
                WHEN itemid = 50817 AND valuenum <= 100
                    THEN valuenum END)                  AS so2,
        MAX(CASE WHEN itemid = 50818 THEN valuenum END) AS pco2
-FROM rv_obs_bg le
-WHERE le.itemid IN (52033, 50817, 50818, -- additional blood gas parameters
-    GROUP BY le . specimen_id;
+FROM dv_obs_bg le
+WHERE le.itemid IN (52033, 50817, 50818 /* , ... */)
+GROUP BY le.specimen_id;
 ```
 
 **What this accomplishes**:
@@ -685,9 +729,14 @@ create datasets that directly answer the research questions.
 
 ### Defining the study population (`st_subject.sql`)
 
-This step identifies which patients and time periods to include in the analysis:
+This step identifies which patients and time periods to include in the analysis
+([full source](https://github.com/aehrc/sql-on-fhir-evaluation/blob/main/src/study/st_subject.sql)).
+It depends on ICU stay details (`md_icustay_detail`) and ventilation status
+(`st_ventilation`):
 
 ```sql
+-- Excerpt: first_icu_stay_with_intervention, which joins md_icustay_detail to
+-- first_vent_intervention, is omitted.
 CREATE
 OR REPLACE TEMP VIEW st_subject AS
 WITH vent_intervention AS (
@@ -731,9 +780,11 @@ of comparisons between racial groups.
 ### Extracting oxygen flow measurements (`st_reading_o2_flow.sql`)
 
 This creates the primary outcome dataset showing how much oxygen each patient
-received:
+received
+([full source](https://github.com/aehrc/sql-on-fhir-evaluation/blob/main/src/study/st_reading_o2_flow.sql)):
 
 ```sql
+-- Simplified excerpt: the full source restricts to nasal cannula flows.
 CREATE
 OR REPLACE TEMP VIEW st_reading_o2_flow AS
 SELECT sbj.subject_id,
@@ -753,7 +804,8 @@ WHERE odd.charttime BETWEEN sbj.ip_starttime AND sbj.ip_endtime
 
 ### Extracting pulse oximetry readings (`st_reading_spo2.sql`)
 
-This creates the dataset of oxygen saturation measured by pulse oximeters:
+This creates the dataset of oxygen saturation measured by pulse oximeters
+([full source](https://github.com/aehrc/sql-on-fhir-evaluation/blob/main/src/study/st_reading_spo2.sql)):
 
 ```sql
 CREATE
@@ -769,9 +821,11 @@ WHERE vs.charttime BETWEEN sbj.ip_starttime AND sbj.ip_endtime
 
 ### Extracting blood oxygen measurements (`st_reading_so2.sql`)
 
-This creates the dataset of oxygen saturation measured from blood samples:
+This creates the dataset of oxygen saturation measured from blood samples
+([full source](https://github.com/aehrc/sql-on-fhir-evaluation/blob/main/src/study/st_reading_so2.sql)):
 
 ```sql
+-- Simplified excerpt: the full source restricts to arterial specimens.
 CREATE
 OR REPLACE TEMP VIEW st_reading_so2 AS
 SELECT sbj.subject_id,
@@ -794,7 +848,11 @@ for assessing whether pulse oximeters work equally well for all patient groups.
 ## Running the data extraction process
 
 The data extraction system processes these layered views using Pathling's
-datasources API.
+datasources API. The code below assumes the following files:
+
+- `views/sof`: the view definitions shown above.
+- `views/typed`, `views/clinical` and `views/study`: the complete SQL files from
+  `src/sof_typed.spark`, `src/mimic-fhir` and `src/study` in the repository.
 
 ### Processing the view definitions
 
@@ -819,19 +877,34 @@ for view_name in view_definitions:
     with open(view_path) as f:
         view_json = f.read()
         # Execute the view definition
-        df = datasource.view(json=view_json)
+        df = data.view(json=view_json)
         # Register as temporary view for SQL processing
         df.createOrReplaceTempView(view_name)
 
+
+def run_sql_file(sql_path):
+    # Each statement creates its own table or view. Spark runs one at a time.
+    with open(sql_path) as f:
+        for statement in f.read().split(";"):
+            if statement.strip():
+                spark.sql(statement)
+
+
+# Create the typed tables that the clinical SQL reads
+typed_views = [
+    "dv_patient", "dv_icu_encounter", "dv_obs_vitalsigns",
+    "dv_obs_o2_flow", "dv_o2_delivery_device", "dv_obs_bg"
+]
+
+for view_name in typed_views:
+    run_sql_file(f"views/typed/{view_name}.sql")
+
 # Process clinical concept views using SQL
-clinical_views = ["md_vitalsigns", "md_oxygen_delivery", "md_bg"]
+clinical_views = ["md_icustay_detail", "md_vitalsigns", "md_oxygen_delivery",
+                  "md_bg"]
 
 for view_name in clinical_views:
-    sql_path = f"views/clinical/{view_name}.sql"
-    with open(sql_path) as f:
-        sql_query = f.read()
-        # Execute SQL and register result
-        spark.sql(sql_query).createOrReplaceTempView(view_name)
+    run_sql_file(f"views/clinical/{view_name}.sql")
 ```
 
 </TabItem>
@@ -849,21 +922,38 @@ for (view_name in view_definitions) {
     view_json <- paste(readLines(view_path), collapse = "")
 
     # Execute the view definition
-    df <- data %>% ds_view(json = view_json)
+    resource <- jsonlite::fromJSON(view_json)$resource
+    df <- data %>% ds_view(resource, json = view_json)
     # Register as temporary view for SQL processing
     sdf_register(df, view_name)
 }
 
+run_sql_file <- function(sql_path) {
+    # Each statement creates its own table or view. Spark runs one at a time.
+    sql_text <- paste(readLines(sql_path), collapse = "\n")
+    for (statement in strsplit(sql_text, ";", fixed = TRUE)[[1]]) {
+        if (nzchar(trimws(statement))) {
+            DBI::dbExecute(pathling_spark(pc), statement)
+        }
+    }
+}
+
+# Create the typed tables that the clinical SQL reads
+typed_views <- c(
+        "dv_patient", "dv_icu_encounter", "dv_obs_vitalsigns",
+        "dv_obs_o2_flow", "dv_o2_delivery_device", "dv_obs_bg"
+)
+
+for (view_name in typed_views) {
+    run_sql_file(file.path("views", "typed", paste0(view_name, ".sql")))
+}
+
 # Process clinical concept views using SQL
-clinical_views <- c("md_vitalsigns", "md_oxygen_delivery", "md_bg")
+clinical_views <- c("md_icustay_detail", "md_vitalsigns", "md_oxygen_delivery",
+                    "md_bg")
 
 for (view_name in clinical_views) {
-    sql_path <- file.path("views", "clinical", paste0(view_name, ".sql"))
-    sql_query <- paste(readLines(sql_path), collapse = "\n")
-
-    # Execute SQL and register result
-    result_df <- spark_sql(pc, sql_query)
-    sdf_register(result_df, view_name)
+    run_sql_file(file.path("views", "clinical", paste0(view_name, ".sql")))
 }
 ```
 
@@ -872,11 +962,11 @@ for (view_name in clinical_views) {
 
 **What this accomplishes**:
 
-- The `datasource.view(json=...)` method executes each SQL on FHIR view
-  definition, handling type hints automatically
+- The `data.view(json=...)` method (`ds_view` in R) executes each SQL on FHIR
+  view definition, handling type hints automatically
 - Results are registered as Spark temporary views, making them available for SQL
   queries
-- Clinical concept views can then reference these base views in their SQL
+- The typed and clinical SQL can then reference these base views
 
 ### Running study-specific views and exporting to CSV
 
@@ -887,25 +977,26 @@ CSV files using Spark's CSV writer:
 <TabItem value="python" label="Python">
 
 ```python
-# Execute study-specific views and export to CSV
-study_views = ["st_subject", "st_reading_o2_flow", "st_reading_spo2",
-               "st_reading_so2"]
-output_directory = "output"
+# Create the study-specific views, in dependency order
+study_views = ["st_ventilation", "st_subject", "st_reading_o2_flow",
+               "st_reading_spo2", "st_reading_so2"]
 
 for view_name in study_views:
-    sql_path = f"views/study/{view_name}.sql"
-    with open(sql_path) as f:
-        sql_query = f.read()
-        # Execute the SQL query
-        df = spark.sql(sql_query)
+    run_sql_file(f"views/study/{view_name}.sql")
 
-        # Export to CSV with proper naming
-        csv_name = view_name.replace("st_", "")  # Remove "st_" prefix
-        output_path = f"{output_directory}/{csv_name}"
+# Export the study datasets to CSV
+export_views = ["st_subject", "st_reading_o2_flow", "st_reading_spo2",
+                "st_reading_so2"]
+output_directory = "output"
 
-        df.write.mode("overwrite")
-        .option("header", "true")
-        .csv(output_path)
+for view_name in export_views:
+    csv_name = view_name.replace("st_", "")  # Remove "st_" prefix
+    output_path = f"{output_directory}/{csv_name}"
+
+    (spark.table(view_name)
+     .write.mode("overwrite")
+     .option("header", "true")
+     .csv(output_path))
 
 print("Data extraction complete. CSV files saved to output directory.")
 ```
@@ -914,23 +1005,24 @@ print("Data extraction complete. CSV files saved to output directory.")
 <TabItem value="r" label="R">
 
 ```r
-# Execute study-specific views and export to CSV
-study_views <- c("st_subject", "st_reading_o2_flow", "st_reading_spo2",
-                 "st_reading_so2")
-output_directory <- "output"
+# Create the study-specific views, in dependency order
+study_views <- c("st_ventilation", "st_subject", "st_reading_o2_flow",
+                 "st_reading_spo2", "st_reading_so2")
 
 for (view_name in study_views) {
-    sql_path <- file.path("views", "study", paste0(view_name, ".sql"))
-    sql_query <- paste(readLines(sql_path), collapse = "\n")
+    run_sql_file(file.path("views", "study", paste0(view_name, ".sql")))
+}
 
-    # Execute the SQL query
-    df <- spark_sql(pc, sql_query)
+# Export the study datasets to CSV
+export_views <- c("st_subject", "st_reading_o2_flow", "st_reading_spo2",
+                  "st_reading_so2")
+output_directory <- "output"
 
-    # Export to CSV with proper naming
+for (view_name in export_views) {
     csv_name <- gsub("^st_", "", view_name)  # Remove "st_" prefix
     output_path <- file.path(output_directory, csv_name)
 
-    df %>% spark_write_csv(
+    dplyr::tbl(pathling_spark(pc), view_name) %>% spark_write_csv(
             path = output_path,
             mode = "overwrite",
             header = TRUE
@@ -945,40 +1037,38 @@ cat("Data extraction complete. CSV files saved to output directory.\n")
 
 **What this accomplishes**:
 
-- Executes each study-specific SQL view in sequence
+- Creates each study-specific SQL view in dependency order
 - Uses Spark's native CSV writer with headers enabled
-- Overwrites existing files to ensure clean output
-- Creates properly named CSV files ready for analysis
+- Overwrites existing output to ensure clean results
+- Creates a named CSV dataset for each study view
 
 ### Output datasets
 
-The extraction process creates five CSV files ready for analysis:
+The extraction process creates four CSV datasets ready for analysis. Spark
+writes each one as a directory under `output`, containing one or more `part-*.csv`
+files, each with a header row:
 
-1. **`subject.csv`**: Study population with demographics
+1. **`subject/`**: Study population with demographics
     - `subject_id`: Patient identifier
+    - `stay_id`: ICU stay identifier
     - `gender`: Patient gender
     - `race_category`: Racial/ethnic group
     - `ip_starttime`, `ip_endtime`: Study observation period
 
-2. **`reading_o2_flow.csv`**: Oxygen delivery measurements
+2. **`reading_o2_flow/`**: Oxygen delivery measurements
     - `subject_id`: Patient identifier
     - `chart_time`: When measurement was recorded
     - `o2_flow`: Oxygen flow rate in litres per minute
 
-3. **`reading_spo2.csv`**: Pulse oximetry readings
+3. **`reading_spo2/`**: Pulse oximetry readings
     - `subject_id`: Patient identifier
     - `chart_time`: When measurement was taken
     - `spo2`: Oxygen saturation percentage from pulse oximeter
 
-4. **`reading_so2.csv`**: Blood gas oxygen measurements
+4. **`reading_so2/`**: Blood gas oxygen measurements
     - `subject_id`: Patient identifier
     - `chart_time`: When blood sample was drawn
     - `so2`: Oxygen saturation percentage from blood analysis
-
-5. **`ventilation.csv`**: Mechanical ventilation status
-    - `subject_id`: Patient identifier
-    - `chart_time`: When status was recorded
-    - `ventilation_status`: Type of respiratory support
 
 ## Further reading
 

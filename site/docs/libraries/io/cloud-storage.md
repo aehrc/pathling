@@ -8,7 +8,11 @@ description: Configure the Pathling library to read and write FHIR data in Amazo
 Every path accepted by the Pathling read and write functions is resolved by
 Spark through the [Hadoop FileSystem](https://hadoop.apache.org/docs/r3.4.2/hadoop-project-dist/hadoop-common/filesystem/index.html)
 API. This means that a cloud storage location can be used anywhere that a local
-path can, provided that the Spark session has been configured with:
+path can, provided that the Spark session has been configured with the items
+below. The exceptions are the
+[bulk export output directory](./index.md#where-the-files-are-written) in R,
+Java and Scala, and [schema set files](./schema.md#saving-a-schema-set).
+The session needs:
 
 1. A **connector** for the storage service on its classpath, usually added with
    the `spark.jars.packages` configuration property.

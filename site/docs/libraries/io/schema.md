@@ -22,7 +22,10 @@ application must tolerate the absence of any other field.
 Pathling stores [FHIR R4](https://hl7.org/fhir/R4) resources. Every R4 resource
 type can be stored except `Bundle`, which is treated as a carrier of other
 resources: reading bundles extracts the resources they hold into a table for
-each resource type.
+each resource type. `Parameters`, `StructureDefinition` and `StructureMap` can
+be encoded, read from [datasets](./index.md#datasets) and written, but the
+sources that read from files or catalog tables ignore them, so data of those
+types cannot be read back.
 
 ### The rule
 
@@ -48,7 +51,8 @@ only those is conformant.
   [Streams with a defined schema](#streams-with-a-defined-schema).
 - **No value makes a read fail.** A value that does not fit its field is absent,
   and the rest of its resource is kept. Only input that is not well-formed JSON
-  or XML fails a read. In JSON, keeping the rest of the resource relies on the
+  or XML fails a read, and, with a defined schema, an NDJSON line that holds an
+  array of resources. In JSON, keeping the rest of the resource relies on the
   Spark setting `spark.sql.json.enablePartialResults`, which is on by default.
   With it off, a value that does not fit inside a structure or an array empties
   the whole element that holds it, and the elements after that one in the
@@ -662,10 +666,11 @@ The options are named in the Python and R form; in Java they are
   unscaled `DECIMAL(38,0)` and a scale, so that quantities that differ by orders
   of magnitude stay distinct. They are stored as the last fields of the
   quantity's own structure, where the specification places them, and are null
-  for a quantity whose unit UCUM cannot convert. The value is not always at the
-  smallest scale that represents it, which the specification requires: a
-  conversion with an offset keeps trailing zeros, so `37 Cel` is stored as a
-  `value` of `31015000000000000000000` at a `scale` of 20, where `310.15 K` is
+  for a quantity whose `system` is not UCUM, or whose unit UCUM cannot convert.
+  The value is not always at the smallest scale that represents it, which the
+  specification requires: a conversion with an offset keeps trailing zeros, so
+  `37 Cel` is stored as a `value` of `31015000000000000000000` at a `scale` of
+  20, where `310.15 K` is
   `31015` at a scale of 2, and a conversion whose result does not terminate is
   carried to 20 fractional digits rather than 38 significant digits. Compare
   canonical values numerically rather than by their fields.
@@ -935,7 +940,10 @@ in any binding, uses the same set. The file holds one JSON object, which maps
 each resource type code to the JSON form that Spark gives a struct type. Reading
 the file keeps the order of its resource types. Reading refuses a file that is
 not a JSON object, a value that is not a struct type, and a resource type that
-appears more than once, naming the file or the resource type.
+appears more than once, naming the file or the resource type. The Python and R
+functions take a path on the local file system of the driver, not a URL such as
+`s3a://`. The Java and Scala methods convert to and from a string, which you can
+store anywhere.
 
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
@@ -1164,6 +1172,7 @@ root
  |    |    |    |    |    |-- code: string (nullable = true)
  |    |    |    |    |    |-- display: string (nullable = true)
  |    |    |    |-- text: string (nullable = true)
+ |-- __pof_v1: boolean (nullable = true)
 ```
 
 ## The layout column
@@ -1326,9 +1335,9 @@ cannot be recovered:
   type than the encoder's nesting level, which was three by default in the
   Pathling library, was not stored. Extensions were not bounded in this way.
 - **Extensions** were stored only where they were enabled, as they were by
-  default in the Pathling library, and an extension's value only where its type
-  was among the encoder's open types. An extension that carried only a value of
-  another type is absent from the export.
+  default in Java and Scala but not in Python and R, and an extension's value
+  only where its type was among the encoder's open types. An extension that
+  carried only a value of another type is absent from the export.
 - **Modifier extensions** were not stored.
 - **The id and extensions of primitive elements** were not stored. The
   primitive's value is exported.

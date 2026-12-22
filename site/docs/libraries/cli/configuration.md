@@ -218,7 +218,13 @@ the library is never broken:
   catalog. Setting it to that value is a no-op; setting it to anything else is an
   error.
 
-**Quiet-mode logging.** By default the CLI suppresses Spark and JVM logging by
-setting `spark.driver.extraJavaOptions`. If you set that key yourself, your value
-replaces the CLI's, so Spark logging is no longer suppressed. To keep both, run
-with `--verbose`, or include the quiet log4j2 option in the value you supply.
+Pathling also sets `spark.sql.parquet.outputTimestampType` to
+`TIMESTAMP_MICROS`, and the CLI sets `spark.sql.execution.arrow.pyspark.enabled`
+to `true`. You can override either.
+
+**Quiet-mode logging.** Unless `--verbose` is given, the CLI suppresses Spark and
+JVM logging. It passes a quiet log4j2 configuration in
+`spark.driver.extraJavaOptions`, turns Spark's log level off once the session has
+started, hides startup output and disables the console progress bar. If you set
+`spark.driver.extraJavaOptions` yourself, your value replaces the CLI's, but
+logging remains suppressed. Use `--verbose` to see it.

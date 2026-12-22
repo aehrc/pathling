@@ -48,6 +48,10 @@ codes. Let's load a CSV file with condition records:
 <TabItem value="python" label="Python">
 
 ```python
+from pathling import PathlingContext, display, to_snomed_coding
+
+pc = PathlingContext.create()
+
 # Load sample data with medical condition codes
 csv = pc.spark.read.options(header=True).csv("conditions.csv")
 
@@ -59,6 +63,12 @@ csv.show()
 <TabItem value="r" label="R">
 
 ```r
+library(sparklyr)
+library(pathling)
+library(dplyr)
+
+pc <- pathling_connect()
+
 # Load sample data with medical condition codes
 csv <- pathling_spark(pc) %>%
         spark_read_csv("conditions.csv", header = TRUE)
@@ -192,7 +202,7 @@ loinc_french = loinc_data.withColumn(
 # Get display terms in multiple languages
 loinc_multilingual = loinc_data.withColumn(
     "DISPLAY_EN",
-    display(to_loinc_coding(loinc_data.CODE))  # Default language (English)
+    display(to_loinc_coding(loinc_data.CODE))  # No language requested: the server chooses
 ).withColumn(
     "DISPLAY_FR",
     display(to_loinc_coding(loinc_data.CODE), accept_language="fr")
@@ -231,7 +241,7 @@ loinc_french <- loinc_data %>%
 # Get display terms in multiple languages
 loinc_multilingual <- loinc_data %>%
         mutate(
-                DISPLAY_EN = !!tx_display(!!tx_to_loinc_coding(CODE)),  # Default language (English)
+                DISPLAY_EN = !!tx_display(!!tx_to_loinc_coding(CODE)),  # No language requested: the server chooses
                 DISPLAY_FR = !!tx_display(!!tx_to_loinc_coding(CODE), accept_language = "fr"),
                 DISPLAY_DE = !!tx_display(!!tx_to_loinc_coding(CODE), accept_language = "de")
         )
@@ -249,10 +259,13 @@ This produces multilingual display terms like:
 
 | CODE    | DISPLAY_EN                        | DISPLAY_FR                                       | DISPLAY_DE                         |
 |---------|-----------------------------------|--------------------------------------------------|------------------------------------|
-| 8302-2  | Body Height                       | Taille du patient [Longueur] Patient ; Numérique | Körpergröße                        |
-| 29463-7 | Body Weight                       | Poids corporel [Masse] Patient ; Numérique       | Körpergewicht                      |
+| 8302-2  | Body height                       | Taille du patient [Longueur] Patient ; Numérique | Körpergröße                        |
+| 29463-7 | Body weight                       | Poids corporel [Masse] Patient ; Numérique       | Körpergewicht                      |
 | 718-7   | Hemoglobin [Mass/volume] in Blood | Hémoglobine [Masse/Volume] Sang ; Numérique      | Hämoglobin [Masse/Volumen] in Blut |
-| 8867-4  | Heart rate                        | Fréquence cardiaque                              | Herzfrequenz                       |
+| 8867-4  | Heart rate                        | Heart rate                                       | Herzfrequenz                       |
+
+Where the server has no term in the requested language, it returns one in
+another language, as for the French display of `8867-4` here.
 
 ### Language configuration options
 
@@ -283,10 +296,11 @@ Pathling includes an internal terminology request cache that automatically
 optimises repeated code lookups. This means you can process large datasets
 directly without worrying about duplicate terminology server requests.
 
-The internal cache ensures that once a code has been looked up, subsequent
-requests for the same code return immediately without contacting the terminology
-server. This makes the simple, direct approach both performant and easy to
-understand.
+Once a code has been looked up, requests for the same code are answered from the
+cache until the entry expires, after which the server is contacted again. The
+server sets the expiry, and where it gives none an entry lasts 600 seconds
+(`cache_default_expiry`). The cache holds up to 200,000 entries by default
+(`cache_max_entries`).
 
 ## Further reading
 

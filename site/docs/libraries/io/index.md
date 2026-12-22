@@ -20,21 +20,35 @@ the [FHIR Bulk Data Access API](https://hl7.org/fhir/uv/bulkdata/). This allows
 you to efficiently extract large amounts of data from a FHIR server for
 analysis.
 
+:::danger[Python deletes an existing output directory]
+
+In Python, `pc.read.bulk` **recursively deletes `output_dir`, with everything in
+it,** before it exports, because its `overwrite` argument defaults to `True`.
+Never point `output_dir` at a directory that holds anything you want to keep.
+With `overwrite=False`, the export instead fails if the directory exists.
+
+:::
+
+R, Java and Scala delete nothing: the export fails with "Destination directory
+already exists", so give each export a new directory.
+
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>
 <TabItem value="python" label="Python">
 
 ```python
+from datetime import datetime, timezone
+
 # Basic system-level export
 data = pc.read.bulk(
     fhir_endpoint_url="https://bulk-data.smarthealthit.org/fhir",
-    output_dir="/tmp/bulk_export"
+    output_dir="/tmp/bulk_export_system"
 )
 
 # Customized group-level export
 data = pc.read.bulk(
     fhir_endpoint_url="https://bulk-data.smarthealthit.org/fhir",
-    output_dir="/tmp/bulk_export",
+    output_dir="/tmp/bulk_export_group",
     group_id="BMCHealthNet",
     types=["Patient", "Condition", "Observation"],
     elements=["id", "status"],
@@ -44,7 +58,7 @@ data = pc.read.bulk(
 # Patient-level export with specific patients
 data = pc.read.bulk(
     fhir_endpoint_url="https://bulk-data.smarthealthit.org/fhir",
-    output_dir="/tmp/bulk_export",
+    output_dir="/tmp/bulk_export_patient",
     patients=[
         "Patient/736a19c8-eea5-32c5-67ad-1947661de21a",
         "Patient/26d06b50-7868-829d-cf71-9f9a68901a81"
@@ -54,7 +68,7 @@ data = pc.read.bulk(
 # Export with authentication
 data = pc.read.bulk(
     fhir_endpoint_url="https://bulk-data.smarthealthit.org/fhir",
-    output_dir="/tmp/bulk_export",
+    output_dir="/tmp/bulk_export_auth",
     auth_config={
         "enabled": True,
         "client_id": "my-client-id",
@@ -71,13 +85,13 @@ data = pc.read.bulk(
 # Basic system-level export
 data <- pc %>% pathling_read_bulk(
         fhir_endpoint_url = "https://bulk-data.smarthealthit.org/fhir",
-        output_dir = "/tmp/bulk_export"
+        output_dir = "/tmp/bulk_export_system"
 )
 
 # Customized group-level export
 data <- pc %>% pathling_read_bulk(
         fhir_endpoint_url = "https://bulk-data.smarthealthit.org/fhir",
-        output_dir = "/tmp/bulk_export",
+        output_dir = "/tmp/bulk_export_group",
         group_id = "BMCHealthNet",
         types = c("Patient", "Condition", "Observation"),
         elements = c("id", "status"),
@@ -87,7 +101,7 @@ data <- pc %>% pathling_read_bulk(
 # Patient-level export with specific patients
 data <- pc %>% pathling_read_bulk(
         fhir_endpoint_url = "https://bulk-data.smarthealthit.org/fhir",
-        output_dir = "/tmp/bulk_export",
+        output_dir = "/tmp/bulk_export_patient",
         patients = c(
                 "Patient/736a19c8-eea5-32c5-67ad-1947661de21a",
                 "Patient/26d06b50-7868-829d-cf71-9f9a68901a81"
@@ -97,7 +111,7 @@ data <- pc %>% pathling_read_bulk(
 # Export with authentication
 data <- pc %>% pathling_read_bulk(
         fhir_endpoint_url = "https://bulk-data.smarthealthit.org/fhir",
-        output_dir = "/tmp/bulk_export",
+        output_dir = "/tmp/bulk_export_auth",
         auth_config = list(
                 enabled = TRUE,
                 client_id = "my-client-id",
@@ -111,11 +125,14 @@ data <- pc %>% pathling_read_bulk(
 <TabItem value="scala" label="Scala">
 
 ```scala
+import au.csiro.fhir.model.Reference
+import scala.jdk.CollectionConverters._
+
 // Basic system-level export
 val data = pc.read().bulk(
     BulkExportClient.systemBuilder()
             .withFhirEndpointUrl("https://bulk-data.smarthealthit.org/fhir")
-            .withOutputDir("/tmp/bulk_export")
+            .withOutputDir("/tmp/bulk_export_system")
             .build()
 )
 
@@ -123,9 +140,9 @@ val data = pc.read().bulk(
 val data = pc.read().bulk(
     BulkExportClient.groupBuilder("BMCHealthNet")
             .withFhirEndpointUrl("https://bulk-data.smarthealthit.org/fhir")
-            .withOutputDir("/tmp/bulk_export")
-            .withTypes(List("Patient", "Condition", "Observation"))
-            .withElements(List("id", "status"))
+            .withOutputDir("/tmp/bulk_export_group")
+            .withTypes(List("Patient", "Condition", "Observation").asJava)
+            .withElements(List("id", "status").asJava)
             .withSince(Instant.parse("2015-01-01T00:00:00Z"))
             .build()
 )
@@ -134,11 +151,11 @@ val data = pc.read().bulk(
 val data = pc.read().bulk(
     BulkExportClient.patientBuilder()
             .withFhirEndpointUrl("https://bulk-data.smarthealthit.org/fhir")
-            .withOutputDir("/tmp/bulk_export")
+            .withOutputDir("/tmp/bulk_export_patient")
             .withPatients(List(
-                "Patient/736a19c8-eea5-32c5-67ad-1947661de21a",
-                "Patient/26d06b50-7868-829d-cf71-9f9a68901a81"
-            ))
+                Reference.of("Patient/736a19c8-eea5-32c5-67ad-1947661de21a"),
+                Reference.of("Patient/26d06b50-7868-829d-cf71-9f9a68901a81")
+            ).asJava)
             .build()
 )
 
@@ -153,7 +170,7 @@ val authConfig = AuthConfig.builder()
 val data = pc.read().bulk(
     BulkExportClient.systemBuilder()
             .withFhirEndpointUrl("https://bulk-data.smarthealthit.org/fhir")
-            .withOutputDir("/tmp/bulk_export")
+            .withOutputDir("/tmp/bulk_export_auth")
             .withAuthConfig(authConfig)
             .build()
 )
@@ -163,20 +180,22 @@ val data = pc.read().bulk(
 <TabItem value="java" label="Java">
 
 ```java
+import au.csiro.fhir.model.Reference;
+
 // Basic system-level export
-DataSource data = pc.read().bulk(
+QueryableDataSource data = pc.read().bulk(
                 BulkExportClient.systemBuilder()
                         .withFhirEndpointUrl(
                                 "https://bulk-data.smarthealthit.org/fhir")
-                        .withOutputDir("/tmp/bulk_export")
+                        .withOutputDir("/tmp/bulk_export_system")
                         .build()
         );
 
 // Customized group-level export
-DataSource data = pc.read().bulk(
+QueryableDataSource data = pc.read().bulk(
         BulkExportClient.groupBuilder("BMCHealthNet")
                 .withFhirEndpointUrl("https://bulk-data.smarthealthit.org/fhir")
-                .withOutputDir("/tmp/bulk_export")
+                .withOutputDir("/tmp/bulk_export_group")
                 .withTypes(List.of("Patient", "Condition", "Observation"))
                 .withElements(List.of("id", "status"))
                 .withSince(Instant.parse("2015-01-01T00:00:00Z"))
@@ -184,13 +203,13 @@ DataSource data = pc.read().bulk(
 );
 
 // Patient-level export with specific patients
-DataSource data = pc.read().bulk(
+QueryableDataSource data = pc.read().bulk(
         BulkExportClient.patientBuilder()
                 .withFhirEndpointUrl("https://bulk-data.smarthealthit.org/fhir")
-                .withOutputDir("/tmp/bulk_export")
+                .withOutputDir("/tmp/bulk_export_patient")
                 .withPatients(List.of(
-                        "Patient/736a19c8-eea5-32c5-67ad-1947661de21a",
-                        "Patient/26d06b50-7868-829d-cf71-9f9a68901a81"
+                        Reference.of("Patient/736a19c8-eea5-32c5-67ad-1947661de21a"),
+                        Reference.of("Patient/26d06b50-7868-829d-cf71-9f9a68901a81")
                 ))
                 .build()
 );
@@ -203,10 +222,10 @@ AuthConfig authConfig = AuthConfig.builder()
         .scope("system/*.read")
         .build();
 
-DataSource data = pc.read().bulk(
+QueryableDataSource data = pc.read().bulk(
         BulkExportClient.systemBuilder()
                 .withFhirEndpointUrl("https://bulk-data.smarthealthit.org/fhir")
-                .withOutputDir("/tmp/bulk_export")
+                .withOutputDir("/tmp/bulk_export_auth")
                 .withAuthConfig(authConfig)
                 .build()
 );
@@ -215,15 +234,72 @@ DataSource data = pc.read().bulk(
 </TabItem>
 </Tabs>
 
-The Bulk Data API source supports all features of
-the [FHIR Bulk Data Access specification](https://hl7.org/fhir/uv/bulkdata/),
-including:
+The Bulk Data API source supports these features of
+the [FHIR Bulk Data Access specification](https://hl7.org/fhir/uv/bulkdata/):
 
 - System, group and patient level exports
-- Filtering by resource types and elements
+- Filtering by resource types, elements and search queries
 - Time-based filtering
 - Associated data inclusion
 - SMART authentication (both symmetric and asymmetric)
+
+It does not support `organizeOutputBy` or `allowPartialManifests`, and it can
+only read NDJSON output. An upper time bound (`_until`) can be set only in Java
+and Scala, with `withUntil`.
+
+#### Export options
+
+| Python and R argument      | Java and Scala builder method | Description                                                                                                           |
+| -------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `output_dir`               | `withOutputDir`               | Where the files are downloaded. Optional in Python, which uses a temporary directory without it.                      |
+| `since`                    | `withSince`                   | Only resources modified after this time. In Python, the `datetime` must have a timezone, or a `ValueError` is raised. |
+| `type_filters`             | `withTypeFilters`             | FHIR search queries that restrict the resources exported.                                                             |
+| `include_associated_data`  | `withIncludeAssociatedData`   | `LatestProvenanceResources`, `RelevantProvenanceResources`, or a server's own value starting with `_`.                |
+| `timeout`                  | `withTimeout`                 | The time allowed for the export, in seconds (a `Duration` in Java and Scala). No limit by default.                    |
+| `max_concurrent_downloads` | `withMaxConcurrentDownloads`  | The number of files downloaded at once. Defaults to 10.                                                               |
+
+Python also has the `overwrite` argument, described above.
+
+The authentication settings are keys of `auth_config` in Python, and methods of
+`AuthConfig.builder()` in Java and Scala:
+
+| Python key                | Java and Scala method  | Description                                                            |
+| ------------------------- | ---------------------- | ---------------------------------------------------------------------- |
+| `enabled`                 | `enabled`              | Whether to authenticate. Defaults to false.                            |
+| `client_id`               | `clientId`             | The client ID.                                                         |
+| `private_key_jwk`         | `privateKeyJWK`        | The private key in JWK format, for asymmetric auth.                    |
+| `client_secret`           | `clientSecret`         | The client secret, for symmetric auth.                                 |
+| `token_endpoint`          | `tokenEndpoint`        | The token endpoint URL.                                                |
+| `use_smart`               | `useSMART`             | Whether to use SMART authentication. Defaults to true.                 |
+| `use_form_for_basic_auth` | `useFormForBasicAuth`  | Whether to send basic credentials in the form body. Defaults to false. |
+| `scope`                   | `scope`                | The scope to request.                                                  |
+| `token_expiry_tolerance`  | `tokenExpiryTolerance` | The token expiry tolerance in seconds. Defaults to 120.                |
+
+#### Where the files are written
+
+Python writes the downloaded files through the Hadoop FileSystem, so
+`output_dir` can be any URL that Spark can write to, including
+[cloud storage](./cloud-storage.md).
+
+In Java and Scala, the client writes to the local disk of the driver unless you
+give it a Hadoop file store. The source then reads `output_dir` through Spark, so
+set this whenever the directory is in cloud storage, or Spark's default file
+system is not the local one:
+
+```java
+import au.csiro.filestore.hdfs.HdfsFileStoreFactory;
+
+BulkExportClient.systemBuilder()
+        .withFhirEndpointUrl("https://bulk-data.smarthealthit.org/fhir")
+        .withOutputDir("s3a://my-bucket/fhir/bulk_export")
+        .withFileStoreFactory(new HdfsFileStoreFactory(
+                spark.sparkContext().hadoopConfiguration()))
+        .build();
+```
+
+R always writes to the local disk of the driver, so `output_dir` must be a local
+path, and bulk export works only where Spark's default file system is the local
+one.
 
 ### NDJSON
 
@@ -241,9 +317,15 @@ A field that the definitions do not describe is dropped, with one warning for
 the resource type naming what was dropped. FHIR names are case-sensitive, so a
 field whose name matches an element's only when case is ignored is dropped too.
 
-The tag can be any string, and is used to accommodate multiple different files
-that contain the same resource type. For example, you might have one file called
-`Observation.chart.ndjson` and another called `Observation.lab.ndjson`.
+The tag can be any string without a period, and is used to accommodate multiple
+different files that contain the same resource type. For example, you might have
+one file called `Observation.chart.ndjson` and another called
+`Observation.lab.ndjson`. A file with a second period before the extension, such
+as `Observation.a.b.ndjson`, is ignored without a warning.
+
+Files with an extension other than `ndjson` can be read by giving it, as the
+`extension` argument in Python and R, or as the second argument in Java and
+Scala.
 
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
@@ -280,9 +362,16 @@ QueryableDataSource data = pc.read().ndjson("/usr/share/staging/ndjson");
 </TabItem>
 </Tabs>
 
-You can also accommodate a custom naming scheme within the NDJSON files by using
-the [file_name_mapper](https://pathling.csiro.au/docs/python/pathling.html#pathling.datasource.DataSources.ndjson)
-argument. Here is an example of how to import the
+You can also accommodate a custom naming scheme within the NDJSON files with a
+file name mapper: the
+[file_name_mapper](https://pathling.csiro.au/docs/python/pathling.html#pathling.datasource.DataSources.ndjson)
+argument in Python, or the third argument of `ndjson` in Java and Scala. R does
+not support this: rename the files to the naming scheme above instead. The
+mapper receives the file name without its extension, and without its tag where
+the name has one period, and returns the resource types that the file holds.
+Java and Scala also accept a mapper as the second argument of `parquet`.
+
+Here is an example of how to import the
 [MIMIC-IV FHIR data set](https://physionet.org/content/mimic-iv-fhir/1.0/):
 
 <!--suppress CheckEmptyScriptTag -->
@@ -290,12 +379,43 @@ argument. Here is an example of how to import the
 <TabItem value="python" label="Python">
 
 ```python
+import re
+
 data = pc.read.ndjson(
     "/usr/share/staging/ndjson",
     file_name_mapper=lambda file_name: re.findall(r"Mimic(\w+?)(?:ED|ICU|"
                                                   r"Chartevents|Datetimeevents|Labevents|MicroOrg|MicroSusc|MicroTest|"
                                                   r"Outputevents|Lab|Mix|VitalSigns|VitalSignsED)?$",
                                                   file_name))
+```
+
+</TabItem>
+<TabItem value="scala" label="Scala">
+
+```scala
+import scala.jdk.CollectionConverters._
+
+val pattern = ("Mimic(\\w+?)(?:ED|ICU|Chartevents|Datetimeevents|Labevents|" +
+    "MicroOrg|MicroSusc|MicroTest|Outputevents|Lab|Mix|VitalSigns|VitalSignsED)?$").r
+
+val data = pc.read().ndjson("/usr/share/staging/ndjson", "ndjson",
+    (fileName: String) =>
+        pattern.findFirstMatchIn(fileName).map(_.group(1)).toSet.asJava)
+```
+
+</TabItem>
+<TabItem value="java" label="Java">
+
+```java
+Pattern pattern = Pattern.compile(
+        "Mimic(\\w+?)(?:ED|ICU|Chartevents|Datetimeevents|Labevents|MicroOrg|" +
+                "MicroSusc|MicroTest|Outputevents|Lab|Mix|VitalSigns|VitalSignsED)?$");
+
+QueryableDataSource data = pc.read().ndjson("/usr/share/staging/ndjson", "ndjson",
+        fileName -> {
+            Matcher matcher = pattern.matcher(fileName);
+            return matcher.find() ? Set.of(matcher.group(1)) : Set.of();
+        });
 ```
 
 </TabItem>
@@ -310,7 +430,16 @@ types will be extracted from the Bundles and made available for query.
 A reference to another entry by its `urn:` `fullUrl` is replaced with a relative
 reference, such as `Patient/123`, so that it can be joined with
 [`getReferenceKey()`](../../fhirpath/sql-on-fhir-functions.md). A `urn:`
-reference that matches no entry in the Bundle is left as it is.
+reference that matches no entry in the Bundle is left as it is. Where the target
+has a `meta.versionId`, the replacement names that version, such as
+`Patient/123/_history/2`: `getReferenceKey()` still joins it, but a SQL join on
+the reference text does not.
+
+JSON Bundles are read from files ending in `.json`, and XML Bundles from files
+ending in `.xml`; other files are skipped. JSON is the default in Python and R.
+For XML, pass the MIME type as the `mime_type` argument in Python
+(`MimeType.FHIR_XML`, imported from `pathling`) and R (`MimeType$FHIR_XML`), or
+as the third argument in Java and Scala (`PathlingContext.FHIR_XML`).
 
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>
@@ -428,7 +557,8 @@ The files are recognised as holding a resource type by their names, which start
 with the resource type: `[resource type].parquet` or
 `[resource type].[qualifier].parquet`, e.g. `Patient.parquet` or
 `Patient.00000-7a60a041-0e7d-4e24-b23d-82405a665677.parquet`. All the files of a
-resource type are read together as one dataset.
+resource type are read together as one dataset. A qualifier cannot contain a
+period: such a file is ignored without a warning.
 
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>
@@ -487,9 +617,8 @@ have been written by Pathling (see [Writing FHIR data](#delta-lake-1)). A Delta
 table records its schema in its transaction log, so its schema is not merged
 from its files.
 
-Note that you will need to use
-the [enable_delta](https://pathling.csiro.au/docs/python/pathling.html#pathling.context.PathlingContext)
-parameter when initialising the Pathling context.
+Delta requires a Spark session that is configured for it, as described under
+[Delta Lake configuration](#delta-lake-configuration).
 
 The tables are assumed to be named according to their resource
 type (`[resource type].parquet`), e.g. `Patient.parquet`, `Condition.parquet`.
@@ -686,8 +815,9 @@ back out to a variety of targets. This is useful for persisting source data in a
 more efficient form for query (e.g. Parquet or Delta), or for exporting data to
 NDJSON for use in other systems.
 
-Data is written in the Parquet on FHIR layout described in
-[Storage layout](./schema.md). Writing takes no schema: the data is written with
+Parquet files, Delta tables and managed tables are written in the Parquet on FHIR
+layout described in [Storage layout](./schema.md), and NDJSON is written as FHIR
+JSON. Writing takes no schema: the data is written with
 the schema it has, which is the one it was read with where the source was given
 a [schema set](#defined-schemas). Writing into Parquet files, a Delta table or a
 managed table that has no
@@ -700,11 +830,15 @@ write that replaces the data, with the `overwrite` save mode, is not refused,
 and is one way to re-import data into the same location, from its source or from
 the [legacy export](./schema.md#migrating-data-in-the-earlier-layout).
 
-A write is also refused, in every save mode, when the data to be written has no
-layout column, as happens when a dataset is projected to a few columns, so that
-Pathling never writes a table that it would then refuse to read. The refusal is
-an `UnsupportedLayoutException`. Writing has no option that turns these checks
-off.
+A write to Parquet files, a Delta table or a managed table is also refused, in
+every save mode, when the data to be written has no layout column, as happens
+when a dataset is projected to a few columns, so that Pathling never writes a
+table that it would then refuse to read. The refusal is an
+`UnsupportedLayoutException`. Writing has no option that turns these checks
+off. NDJSON writes are not checked.
+
+Each write method returns the files that it wrote, with the resource type of
+each: `file_infos` in Python and R, and `fileInfos()` in Java and Scala.
 
 ### Save modes
 
@@ -776,6 +910,13 @@ The save mode applies to the files a resource type already has in the
 directory. With the default save mode, writing a resource type that already has
 files fails with an error before any resource type is written. The `merge` save
 mode is not supported for NDJSON.
+
+The base names of the files can be changed with a function from resource type to
+name, without extension: the `file_name_mapper` argument in Python, or a second
+argument to `ndjson`, `parquet` or `delta` in Java and Scala. R does not support
+this. Reading files with custom names needs a matching
+[reader mapper](#ndjson), and Delta tables with custom names cannot be read by
+the Delta source.
 
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>
@@ -871,9 +1012,18 @@ You can write data to a directory containing [Delta Lake](https://delta.io/)
 tables. Delta tables are a specialisation of Parquet that enable additional
 functionality, such as incremental update and history.
 
-Note that you will need to use
-the [enable_delta](https://pathling.csiro.au/docs/python/pathling.html#pathling.context.PathlingContext)
-parameter when initialising the Pathling context.
+#### Delta Lake configuration
+
+The sessions that Pathling builds in Python and R are configured for Delta. A
+session that you supply, or one that is already active, must be configured for it
+itself. So must the session of a Java or Scala application, including one that
+calls `PathlingContext.create()` without a session. The Delta library must be on
+the classpath, with these settings:
+
+```properties
+spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension
+spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog
+```
 
 The tables are named according to their resource
 type (`[resource type].parquet`), e.g. `Patient.parquet`, `Condition.parquet`.
@@ -992,7 +1142,9 @@ New tables are created in the format that the `spark.sql.sources.default`
 setting of the Spark session names, which is Parquet unless your platform
 configures otherwise. You can choose the format of the tables instead, for
 example `delta` or `parquet`. The format is applied when a write creates a
-table.
+table. An `overwrite` creates the table again, so name the format on every
+overwrite: overwriting a Delta table without it, as the default save mode in
+Python and R does, leaves a table in the session's default format.
 
 We recommend Delta for tables that will be appended to or merged into. Only a
 Delta table can be widened to admit a batch with a different schema, and the
