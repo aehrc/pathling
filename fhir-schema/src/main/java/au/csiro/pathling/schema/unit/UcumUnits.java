@@ -17,6 +17,7 @@
 
 package au.csiro.pathling.schema.unit;
 
+import au.csiro.pathling.ucum.ExactUcumArithmetic;
 import io.github.fhnaumann.funcs.CanonicalizerService;
 import io.github.fhnaumann.funcs.ConverterService;
 import io.github.fhnaumann.funcs.ConverterService.ConversionResult;
@@ -49,9 +50,8 @@ public final class UcumUnits {
   @Nonnull private static final UCUMService SERVICE;
 
   static {
-    // The arithmetic is set before anything is converted here. Ucum in encoders does not set it,
-    // and may have loaded ucumate, or converted units for the legacy layout, before this.
-    // Installing the arithmetic discards the factors that ucumate kept from that.
+    // The arithmetic is set before anything is converted. Ucum in encoders does the same, so no
+    // unit is converted with the default arithmetic, whichever class is used first.
     ExactUcumArithmetic.install();
     SERVICE = new UCUMService();
     // ucumate otherwise resolves the definition of each unit on first use, into a map that is

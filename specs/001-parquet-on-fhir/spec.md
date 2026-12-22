@@ -699,6 +699,9 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
   in a per-row plan.
 - **FR-051**: The legacy `encoders` module MUST remain at its Maven coordinates,
   unmodified in its encoding behaviour, because the legacy export depends on it.
+  The one exception is that it canonicalises quantities with the same exact UCUM
+  arithmetic as `fhir-schema`, because the UCUM library holds one arithmetic for
+  the whole JVM. The legacy export only decodes, so this does not affect it.
 - **FR-052**: The query-time expression toolkit MAY use and extend internal
   Catalyst API; FR-048 and FR-049 do not reach it.
 

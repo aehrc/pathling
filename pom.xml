@@ -170,7 +170,7 @@
         <scope>import</scope>
       </dependency>
       <!-- UCUM, used by encoders for the legacy layout and by fhir-schema for the quantity
-           annotations. -->
+           annotations, with the arithmetic that utilities sets for both. -->
       <dependency>
         <groupId>io.github.fhnaumann</groupId>
         <artifactId>ucumate-core</artifactId>

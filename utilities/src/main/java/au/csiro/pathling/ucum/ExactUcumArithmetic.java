@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-package au.csiro.pathling.schema.unit;
+package au.csiro.pathling.ucum;
 
 import io.github.fhnaumann.PreciseSpecialUnitsFunctionProvider;
 import io.github.fhnaumann.configuration.CacheConfiguration;
@@ -35,8 +35,10 @@ import java.util.Set;
  * significant digits. By default ucumate computes the units that do not convert by a factor alone,
  * such as {@code Cel} and {@code [pH]}, in double arithmetic, and carries a division to 50
  * fractional digits, which leaves fewer than 38 significant digits of a small factor.
+ *
+ * <p>Every class that converts units calls {@link #install()} before it does so.
  */
-final class ExactUcumArithmetic implements SpecialUnitsFunctionProvider {
+public final class ExactUcumArithmetic implements SpecialUnitsFunctionProvider {
 
   /**
    * The number of fractional digits a division is carried to.
@@ -70,6 +72,9 @@ final class ExactUcumArithmetic implements SpecialUnitsFunctionProvider {
   private static final Set<String> LOGARITHMIC =
       Set.of("pH", "hpX", "hpC", "hpM", "hpQ", "ln", "lg", "lgTimes2");
 
+  /** Whether this arithmetic has been installed, guarded by the lock on this class. */
+  private static boolean installed;
+
   @Nonnull private final Map<String, ConversionFunction> functions;
 
   private ExactUcumArithmetic() {
@@ -88,16 +93,21 @@ final class ExactUcumArithmetic implements SpecialUnitsFunctionProvider {
   }
 
   /**
-   * Makes ucumate use this arithmetic. ucumate holds it for the whole JVM, and keeps the factors of
-   * the units it has converted, and of some 800 more that it converts as it is loaded. If something
-   * else in the JVM has used ucumate, those factors were computed with its default arithmetic, so
-   * they are discarded, and each is computed again when it is next needed.
+   * Makes ucumate use this arithmetic, the first time it is called. ucumate holds it for the whole
+   * JVM, and keeps the factors of the units it has converted, and of some 800 more that it converts
+   * as it is loaded. If something else in the JVM has used ucumate, those factors were computed
+   * with its default arithmetic, so they are discarded, and each is computed again when it is next
+   * needed.
    *
-   * <p>A conversion that another thread began with the default arithmetic, and that ends after the
-   * factors are discarded, can still store the factors of its own unit. Nothing in ucumate prevents
-   * this.
+   * <p>A caller that finds the arithmetic being installed by another thread waits for it, so none
+   * converts a unit with the default arithmetic. Code outside Pathling that uses ucumate directly
+   * does not wait, so a conversion it is running at that moment can still store a less precise
+   * factor.
    */
-  static void install() {
+  public static synchronized void install() {
+    if (installed) {
+      return;
+    }
     SpecialUnits.setProvider(new ExactUcumArithmetic());
     PreciseDecimal.setUnlimitedPrecision(DIVISION_SCALE);
     final CacheConfiguration cache =
@@ -112,6 +122,7 @@ final class ExactUcumArithmetic implements SpecialUnitsFunctionProvider {
             false,
             cache.preheatOverride(),
             cache.preheatCodeFilename()));
+    installed = true;
   }
 
   @Override

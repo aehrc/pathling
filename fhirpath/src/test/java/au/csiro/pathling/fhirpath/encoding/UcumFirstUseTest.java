@@ -31,7 +31,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 /**
  * Tests that the canonical form of a quantity does not depend on how UCUM is first used in a JVM.
  * ucumate holds its arithmetic, and the factors of the units it has converted, for the whole JVM.
- * The encoders of the legacy layout load it, and convert with it, without setting the arithmetic.
+ * The encoders of the legacy layout use it too, and an application may use it directly, with its
+ * default arithmetic.
  */
 class UcumFirstUseTest {
 
@@ -41,7 +42,7 @@ class UcumFirstUseTest {
   @TempDir Path temp;
 
   @ParameterizedTest(name = "{0} first")
-  @ValueSource(strings = {"schema", "encoders", "conversion"})
+  @ValueSource(strings = {"schema", "encoders", "conversion", "library", "concurrent"})
   void theCanonicalFormDoesNotDependOnTheFirstUse(@Nonnull final String first)
       throws IOException, InterruptedException {
     final Path output = temp.resolve("output");

@@ -94,10 +94,6 @@
       <groupId>io.github.fhnaumann</groupId>
       <artifactId>ucumate-core</artifactId>
     </dependency>
-    <dependency>
-      <groupId>io.github.fhnaumann</groupId>
-      <artifactId>ucumate-core-exact-special-math</artifactId>
-    </dependency>
 
     <!-- Lombok is provided scope in the parent, so it is not inherited transitively. -->
     <dependency>

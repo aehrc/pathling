@@ -40,9 +40,9 @@ import org.junit.jupiter.api.io.TempDir;
  * one JVM, has exact canonical values.
  *
  * <p>The UCUM library holds its arithmetic, and the factors of the units it has converted, for the
- * whole JVM. The legacy encoders convert units without setting the arithmetic, but only as they
- * write the legacy layout. The legacy table is therefore written by this JVM, and migrated by
- * another.
+ * whole JVM. The legacy encoders convert units as they write the legacy layout, but not as they
+ * decode it. The legacy table is therefore written by this JVM, and migrated by another, which must
+ * set the arithmetic itself.
  */
 class LegacyMigrationTest {
 
