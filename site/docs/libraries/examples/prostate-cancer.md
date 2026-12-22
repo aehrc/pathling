@@ -38,13 +38,15 @@ library(dplyr)
 As a first step, we will initialise the Pathling context.
 
 You can call this with no arguments and it will either create a new Spark
-session with some sensible defaults, or pick up an existing Spark session.
+session with some sensible defaults, or pick up an existing Spark session. The
+joins and window functions at the end of this example produce a large query
+plan that can exhaust the default driver memory, so here we allocate 4 GB.
 
 <Tabs>
 <TabItem value="python" label="Python">
 
 ```python
-pc = PathlingContext.create()
+pc = PathlingContext.create(spark_conf={"spark.driver.memory": "4g"})
 pc.spark.sql("CREATE SCHEMA IF NOT EXISTS paper_lg")
 pc.spark.catalog.setCurrentDatabase("paper_lg")
 ```
@@ -53,9 +55,20 @@ pc.spark.catalog.setCurrentDatabase("paper_lg")
 <TabItem value="r" label="R">
 
 ```r
-pc <- pathling_connect()
-DBI::dbExecute(pc, "CREATE SCHEMA IF NOT EXISTS paper_lg")
-DBI::dbExecute(pc, "USE paper_lg")
+sc <- spark_connect(
+        master = "local[*]",
+        config = list(
+                "sparklyr.shell.driver-memory" = "4g",
+                "sparklyr.shell.conf" = c(
+                        "spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension",
+                        "spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog"
+                )
+        ),
+        version = pathling_spark_info()$spark_version
+)
+pc <- pathling_connect(spark = sc)
+DBI::dbExecute(pathling_spark(pc), "CREATE SCHEMA IF NOT EXISTS paper_lg")
+DBI::dbExecute(pathling_spark(pc), "USE paper_lg")
 ```
 
 </TabItem>
@@ -71,6 +84,9 @@ approximately 10,000 patients.
 The object returned is a "data source", which contains each of the data frames
 that have been encoded, as well as methods to run queries over them.
 
+Tables written by earlier releases of Pathling use a different storage layout and
+cannot be read. Re-import them from the source data.
+
 <Tabs>
 <TabItem value="python" label="Python">
 
@@ -82,7 +98,7 @@ data = pc.read.tables()
 <TabItem value="r" label="R">
 
 ```r
-data <- pc %>% pathling_from_tables()
+data <- pc %>% pathling_read_tables()
 ```
 
 </TabItem>
@@ -101,7 +117,7 @@ data.resource_types()
 <TabItem value="r" label="R">
 
 ```r
-data %>% ds_resource_types()
+names(ds_schemas(data))
 ```
 
 </TabItem>
@@ -283,7 +299,7 @@ patients = data.view(
 patients <- data %>%
         ds_view(
                 "Patient",
-                select = list(
+                select = list(list(
                         column = list(
                                 list(
                                         description = "Patient ID",
@@ -307,7 +323,7 @@ patients <- data %>%
                                         name = "deceased"
                                 )
                         )
-                )
+                ))
         )
 ```
 
@@ -431,7 +447,7 @@ cholesterol = data.view(
 cholesterol <- data %>%
         ds_view(
                 "Observation",
-                select = list(
+                select = list(list(
                         column = list(
                                 list(
                                         description = "Observation ID",
@@ -476,7 +492,7 @@ cholesterol <- data %>%
                                         )
                                 )
                         )
-                ),
+                )),
                 where = list(
                         list(
                                 description = "Total cholesterol > 240 mg/dL",
@@ -537,10 +553,11 @@ This view will provide the following data elements:
 
 The view will be filtered to only BMI observations that exceed 30 kg/m2.
 
-One of the nice things about the Pathling implementation is that the encoding
-process includes canonicalisation of UCUM units. This means that the comparison
-of total cholesterol values in this query will also pick up observations that
-were made with different but comparable units, such as mg/dL.
+The filter below matches the unit code `kg/m2` exactly and compares the raw
+value, so observations recorded in other units are excluded. To include
+comparable units, compare the quantity itself, for example
+`value.ofType(Quantity) > 30 'kg/m2'`. Pathling converts between comparable UCUM
+units when it compares quantities.
 
 <Tabs>
 <TabItem value="python" label="Python">
@@ -615,7 +632,7 @@ bmi = data.view(
 bmi <- data %>%
         ds_view(
                 "Observation",
-                select = list(
+                select = list(list(
                         column = list(
                                 list(
                                         description = "Observation ID",
@@ -660,7 +677,7 @@ bmi <- data %>%
                                         )
                                 )
                         )
-                ),
+                )),
                 where = list(
                         list(
                                 description = "BMI > 30 kg/m2",
@@ -745,7 +762,7 @@ prostate_cancer_diagnoses = data.view(
                 },
                 {
                     "description": "Date of onset",
-                    "path": "onsetDateTime",
+                    "path": "onset.ofType(dateTime)",
                     "name": "onset",
                 },
             ]
@@ -768,7 +785,7 @@ prostate_cancer_diagnoses = data.view(
 prostate_cancer_diagnoses <- data %>%
         ds_view(
                 "Condition",
-                select = list(
+                select = list(list(
                         column = list(
                                 list(
                                         description = "Condition ID",
@@ -787,11 +804,11 @@ prostate_cancer_diagnoses <- data %>%
                                 ),
                                 list(
                                         description = "Date of onset",
-                                        path = "onsetDateTime",
+                                        path = "onset.ofType(dateTime)",
                                         name = "onset"
                                 )
                         )
-                ),
+                )),
                 where = list(
                         list(
                                 description = "Neoplasm of prostate",
@@ -911,7 +928,9 @@ patient_diagnoses.show(10, truncate=False)
 patient_diagnoses <- patients %>%
         inner_join(
                 prostate_cancer_diagnoses,
-                by = c("id" = "patient_id")
+                by = c("id" = "patient_id"),
+                suffix = c("", "_condition"),
+                keep = TRUE
         )
 
 patient_diagnoses %>% head(10) %>% collect()
@@ -961,8 +980,8 @@ cholesterol <- cholesterol %>%
 with_cholesterol <- patient_diagnoses %>%
         left_join(
                 cholesterol,
-                by = c("patient_id" = "patient_id"),
-                sql_on = "patient_diagnoses.latest_onset > cholesterol.timestamp"
+                by = join_by(patient_id, latest_onset > timestamp),
+                suffix = c("", "_cholesterol")
         )
 ```
 
@@ -996,11 +1015,10 @@ with_cholesterol = with_cholesterol.withColumn(
 ```r
 with_cholesterol <- with_cholesterol %>%
         group_by(patient_id) %>%
-        arrange(desc(timestamp)) %>%
         mutate(
-                latest_cholesterol_date = first(timestamp),
-                latest_cholesterol_value = first(value),
-                latest_cholesterol_unit = first(unit)
+                latest_cholesterol_date = first(timestamp, order_by = desc(timestamp)),
+                latest_cholesterol_value = first(value, order_by = desc(timestamp)),
+                latest_cholesterol_unit = first(unit, order_by = desc(timestamp))
         ) %>%
         ungroup()
 ```
@@ -1073,8 +1091,7 @@ bmi <- bmi %>%
 with_bmi <- with_cholesterol %>%
         left_join(
                 bmi,
-                by = c("patient_id" = "patient_id"),
-                sql_on = "with_cholesterol.prostate_cancer_onset > bmi.timestamp"
+                by = join_by(patient_id, prostate_cancer_onset > timestamp)
         )
 ```
 
@@ -1108,11 +1125,10 @@ with_bmi = with_bmi.withColumn(
 ```r
 with_bmi <- with_bmi %>%
         group_by(patient_id) %>%
-        arrange(desc(timestamp)) %>%
         mutate(
-                latest_bmi_date = first(timestamp),
-                latest_bmi_value = first(value),
-                latest_bmi_unit = first(unit)
+                latest_bmi_date = first(timestamp, order_by = desc(timestamp)),
+                latest_bmi_value = first(value, order_by = desc(timestamp)),
+                latest_bmi_unit = first(unit, order_by = desc(timestamp))
         ) %>%
         ungroup()
 ```
@@ -1146,14 +1162,18 @@ result = with_bmi.select(
 
 ```r
 result <- with_bmi %>%
+        mutate(
+                birth_date = as_date(birth_date),
+                latest_bmi_value = round(latest_bmi_value, 2)
+        ) %>%
         select(
                 patient_id,
-                birth_date = as_date(birth_date),
+                birth_date,
                 postal_code,
                 deceased,
                 prostate_cancer_onset,
                 high_bmi_observed = latest_bmi_date,
-                bmi_value = round(latest_bmi_value, 2),
+                bmi_value = latest_bmi_value,
                 bmi_unit = latest_bmi_unit,
                 hyperlipidemia_observed = latest_cholesterol_date,
                 total_cholesterol_value = latest_cholesterol_value,
@@ -1175,7 +1195,7 @@ result.printSchema()
     root
      |-- patient_id: string (nullable = true)
      |-- birth_date: date (nullable = true)
-     |-- postal_code: array (nullable = true)
+     |-- postal_code: array (nullable = false)
      |    |-- element: string (containsNull = true)
      |-- deceased: string (nullable = true)
      |-- prostate_cancer_onset: timestamp (nullable = true)

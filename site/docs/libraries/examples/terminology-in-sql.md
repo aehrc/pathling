@@ -79,6 +79,10 @@ pathling import-fhir-terminology product-to-classification.json tx-store
 </TabItem>
 </Tabs>
 
+Run the import as its own script, separately from the queries below. The next
+step passes `spark_conf` to `PathlingContext.create`, which raises an error if a
+Spark JVM is already running in the Python process.
+
 ## Flattening the resources
 
 Create a context in local terminology mode, pointing at the store. The concept

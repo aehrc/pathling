@@ -30,6 +30,11 @@ Write each micro-batch of the encoded stream through a Pathling sink within
 Spark's own streaming writer, such as `writeStream.format("delta")`, skips the
 checks that a Pathling sink makes on what it writes.
 
+A merge matches rows on `id`. Where a micro-batch holds more than one version of
+a resource, the merge fails if the table already has that `id`, and inserts every
+version if it does not. If the stream can carry several versions, reduce each
+micro-batch to one row per `id` before merging it.
+
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
@@ -115,7 +120,7 @@ from [Kafka](https://kafka.apache.org/), encoding each micro-batch, and
 performing terminology operations using Python:
 
 ```python
-from pathling import PathlingContext, Coding, subsumes
+from pathling import PathlingContext, Coding, subsumes, to_snomed_coding
 
 pc = PathlingContext.create()
 
@@ -130,21 +135,39 @@ df = (
 
 
 def process_batch(batch, batch_id):
-    # Pull out the MedicationAdministration resources and put them into a dataset.
-    med_administrations = pc.encode_bundle(
-        batch, "MedicationAdministration"
-    ).selectExpr("id", "status", "EXPLODE_OUTER(medicationCodeableConcept.coding) as coding")
+    # Pull out the MedicationAdministration resources and put them into a data source.
+    data = pc.read.datasets({
+        "MedicationAdministration": pc.encode_bundle(batch, "MedicationAdministration")
+    })
 
-    # Perform a subsumes operation on the medication coding to determine whether it is a type
+    # Flatten them into one row for each SNOMED CT medication code.
+    med_administrations = data.view(
+        "MedicationAdministration",
+        select=[
+            {
+                "column": [
+                    {"name": "id", "path": "getResourceKey()"},
+                    {"name": "status", "path": "status"},
+                ]
+            },
+            {
+                "forEachOrNull": "medication.ofType(CodeableConcept).coding"
+                                 ".where(system = 'http://snomed.info/sct')",
+                "column": [{"name": "code", "path": "code"}],
+            },
+        ],
+    )
+
+    # Perform a subsumes operation on the medication code to determine whether it is a type
     # of anti-coagulant.
     result = med_administrations.select(
-        med_administrations.id,
-        med_administrations.status,
-        med_administrations.coding,
+        "id",
+        "status",
+        "code",
         subsumes(
             # 372862008 |Anticoagulant|
             left_coding=Coding("http://snomed.info/sct", "372862008"),
-            right_coding_column="coding",
+            right_coding=to_snomed_coding(med_administrations.code),
         ).alias("is_anticoagulant"),
     )
     result.write.mode("append").parquet("/path/to/anticoagulants")
@@ -186,8 +209,8 @@ FHIR
 processing, Kafka connectivity, and database integration:
 
 ```python
-from pathling import PathlingContext
-from pyspark.sql import SparkSession
+from pathling import PathlingContext, DataSource
+from pyspark.sql import DataFrame, SparkSession
 from pathling._version import __java_version__, __scala_version__
 from pyspark import __version__ as __spark_version__
 
@@ -330,7 +353,7 @@ def view_diagnosis(data: DataSource) -> DataFrame:
                 },
                 {
                     "description": "Viral infection",
-                    "path": "code.subsumedBy(http://snomed.info/sct|34014006 combine http://snomed.info/sct|438508001)",
+                    "path": "code.subsumedBy(http://snomed.info/sct|34014006 | http://snomed.info/sct|438508001)",
                     "name": "viral_infection",
                     "type": "boolean",
                 },
@@ -437,7 +460,8 @@ The pipeline implements an upsert pattern to maintain up-to-date views in
 PostgreSQL:
 
 ```python
-def write_postgresql(df: DataFrame, db_name: str, schema: str, view_name: str):
+def write_postgresql(df: DataFrame, db_name: str, schema: str, view_name: str,
+                     host: str, user: str, password: str):
     """Persist DataFrame to PostgreSQL using upsert strategy."""
     import psycopg2
 
@@ -509,7 +533,8 @@ def start_consumer(kafka_topic: str, kafka_bootstrap_servers: str,
             for resource_type in ["Patient", "Encounter", "Condition"]
         })
         for view_f in all_views:
-            write_postgresql(view_f(data), db_name, schema, view_f.__name__)
+            write_postgresql(view_f(data), db_name, schema, view_f.__name__,
+                             host, user, password)
 
     query = update_stream.writeStream.foreachBatch(process_batch).start()
 

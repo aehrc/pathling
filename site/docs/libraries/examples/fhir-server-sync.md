@@ -24,6 +24,12 @@ characteristics:
 - Error handling and retry mechanisms are built into the bulk client
 - Delta Lake provides transactional consistency for data operations
 
+Merging only inserts and updates rows. Resources deleted on the server stay in
+the tables, because the deletions that an export reports are not applied. A full
+export that is merged does not remove them either. Write a full export with
+`SaveMode.OVERWRITE` to replace the table of each resource type that the export
+contains.
+
 ### Authentication
 
 The synchronisation process
@@ -126,8 +132,8 @@ def sync_fhir_to_delta(
     # Load sync state.
     state = SyncState(state_file)
 
-    # Initialise Pathling context with Delta support.
-    pc = PathlingContext.create(enable_delta=True)
+    # Initialise the Pathling context. The session it creates supports Delta.
+    pc = PathlingContext.create()
 
     logger.info(f"Starting sync from {fhir_endpoint}")
     if state.last_sync_time and not full_refresh:
@@ -326,19 +332,19 @@ dag = DAG(
     'fhir_bulk_sync',
     default_args=default_args,
     description='Sync FHIR data to Delta tables',
-    schedule_interval='0 * * * *',  # Hourly.
+    schedule='0 * * * *',  # Hourly.
     catchup=False
 )
 
 
-def sync_task(**context):
+def sync_task(fhir_endpoint, delta_path, state_file):
     """Airflow task to run sync."""
     from pathlib import Path
 
     sync_fhir_to_delta(
-        fhir_endpoint="{{ var.value.fhir_endpoint }}",
-        delta_path="{{ var.value.delta_path }}",
-        state_file=Path("{{ var.value.state_file }}"),
+        fhir_endpoint=fhir_endpoint,
+        delta_path=delta_path,
+        state_file=Path(state_file),
         resource_types=["Patient", "Condition", "Observation"]
     )
 
@@ -346,6 +352,12 @@ def sync_task(**context):
 sync = PythonOperator(
     task_id='sync_fhir_data',
     python_callable=sync_task,
+    # Airflow renders templates in operator arguments, not inside the callable.
+    op_kwargs={
+        "fhir_endpoint": "{{ var.value.fhir_endpoint }}",
+        "delta_path": "{{ var.value.delta_path }}",
+        "state_file": "{{ var.value.state_file }}",
+    },
     dag=dag
 )
 
@@ -461,8 +473,8 @@ functionality. The approach provides several key characteristics:
 
 - **Incremental processing**: The `since` parameter enables efficient
   synchronisation by retrieving only changed data
-- **Data merging**: Pathling's `SaveMode.MERGE` automatically handles conflicts
-  and updates
+- **Data merging**: Pathling's `SaveMode.MERGE` inserts new resources and
+  updates existing ones, matching on `id`. It does not apply deletions
 - **Error handling**: Built-in retry mechanisms address transient network and
   server issues
 - **Code efficiency**: The core synchronisation logic requires minimal custom
