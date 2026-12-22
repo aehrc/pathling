@@ -64,6 +64,7 @@ pc %>% pathling_disconnect()
 <TabItem value="scala" label="Scala">
 
 ```scala
+import org.apache.spark.sql.SparkSession
 import au.csiro.pathling.library.PathlingContext
 
 val spark = SparkSession.builder.getOrCreate()
@@ -86,6 +87,7 @@ patients.select("id", "gender", "birthDate").show()
 ```java
 import org.apache.spark.sql.SparkSession;
 import org.apache.spark.sql.Dataset;
+import org.apache.spark.sql.Row;
 import au.csiro.pathling.library.PathlingContext;
 
 class MyApp {
@@ -121,7 +123,7 @@ resources, perhaps generated as part of the same event.
 <TabItem value="python" label="Python">
 
 ```python
-from pathling import PathlingContext
+from pathling import MimeType, PathlingContext
 
 pc = PathlingContext.create()
 
@@ -133,7 +135,7 @@ bundles = pc.spark.read.text(bundles_dir, wholetext=True)
 patients = pc.encode_bundle(bundles, 'Patient')
 
 # JSON is the default format, XML Bundles can be encoded using input type.
-# patients = pc.encodeBundle(bundles, 'Patient', inputType=MimeType.FHIR_XML)
+# patients = pc.encode_bundle(bundles, 'Patient', input_type=MimeType.FHIR_XML)
 
 # Do some stuff.
 patients.select('id', 'gender', 'birthDate').show()
@@ -174,7 +176,7 @@ val pc = PathlingContext.create(spark)
 val patients = pc.encodeBundle(bundles, "Patient")
 
 // JSON is the default format, XML Bundles can be encoded using input type.
-// val patients = pc.encodeBundle(bundles, "Patient", FhirMimeTypes.FHIR_XML)
+// val patients = pc.encodeBundle(bundles, "Patient", PathlingContext.FHIR_XML)
 
 // Do some stuff.
 patients.select("id", "gender", "birthDate").show()
@@ -186,6 +188,7 @@ patients.select("id", "gender", "birthDate").show()
 ```java
 import org.apache.spark.sql.SparkSession;
 import org.apache.spark.sql.Dataset;
+import org.apache.spark.sql.Row;
 import au.csiro.pathling.library.PathlingContext;
 
 class MyApp {
@@ -206,7 +209,7 @@ class MyApp {
         // JSON is the default format, XML Bundles can be encoded using input
         // type.
         // Dataset<Row> patients = pc.encodeBundle(bundles, "Patient",
-        //     FhirMimeTypes.FHIR_XML);
+        //     PathlingContext.FHIR_XML);
 
         // Do some stuff.
         patients.select("id", "gender", "birthDate").show();
@@ -251,6 +254,9 @@ given up front. Only the whitespace JSON allows counts: spaces, tabs, carriage
 returns and line feeds. A document holding any other character, such as a form
 feed, is not blank, and fails the encode as text that is not JSON.
 
+JSON bundles differ: a null bundle is skipped, and a blank one fails the encode
+with the error "A bundle is not a JSON object".
+
 The error for a null document differs with a schema. Without one, the encode
 fails with Spark's `MALFORMED_RECORD_IN_PARSING` error. With one, it fails with
 Spark's `USER_RAISED_EXCEPTION` error, whose message says that a FHIR JSON
@@ -279,7 +285,9 @@ Some content that FHIR allows is not stored, and is dropped silently:
 - `contained` resources;
 - a resource held inline by an element whose type is `Resource`, such as
   `Parameters.parameter.resource`;
-- the `id` and `extension` of primitive elements;
+- the `id` and `extension` of primitive elements, unless you ask for them to be
+  stored, as described under
+  [Ids and extensions of primitive elements](./schema.md#ids-and-extensions-of-primitive-elements);
 - whitespace within `base64Binary` values.
 
 Encoding does not validate its input, but it checks the schema it reads the
@@ -293,6 +301,12 @@ as described under [Divergences from FHIR](./schema.md#divergences-from-fhir). A
 describe is dropped. Input that is not valid JSON or XML at all fails. What is
 stored for other content that does not conform is described under
 [Conformance](./schema.md#conformance).
+
+### Java and Scala: decoding
+
+`PathlingContext.decode` turns encoded resources back into strings of FHIR JSON
+or XML, as in `pc.decode(patients, "Patient", PathlingContext.FHIR_JSON)`. It is
+not available in Python or R.
 
 ### Java and Scala: typed datasets
 
