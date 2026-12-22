@@ -59,12 +59,11 @@ class TerminologyHelpersTest {
     final List<Row> resultRows = result.collectAsList();
     final Row codingRow = resultRows.get(0).getStruct(0);
 
-    assertNull(codingRow.get(0));
-    assertEquals("http://snomed.info/sct", codingRow.get(1));
-    assertNull(codingRow.get(2));
-    assertEquals("36470004", codingRow.getString(3));
-    assertNull(codingRow.get(4));
-    assertNull(codingRow.get(5));
+    assertEquals(4, codingRow.size());
+    assertEquals("http://snomed.info/sct", codingRow.get(0));
+    assertNull(codingRow.get(1));
+    assertEquals("36470004", codingRow.getString(2));
+    assertNull(codingRow.get(3));
   }
 
   @Test

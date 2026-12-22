@@ -269,7 +269,7 @@ public class QuantityCollection extends Collection implements Comparable, String
     // The Coding is read from each quantity as it is held, so that a stored quantity that has no
     // System form, such as a bound, still gives the Coding of its unit.
     final ColumnRepresentation codings = getColumn().transform(QuantityCollection::toCoding);
-    return Optional.of(TerminologyConcepts.set(codings, CodingCollection.build(codings)));
+    return Optional.of(TerminologyConcepts.set(codings));
   }
 
   /**
@@ -299,14 +299,15 @@ public class QuantityCollection extends Collection implements Comparable, String
    * {@inheritDoc}
    *
    * <p>A stored quantity whose value has no System.Decimal, an invalid one or one the engine's
-   * System.Decimal cannot hold, is invalid (FR-015.3). A quantity with a comparator, which records
-   * a bound rather than a value, is not.
+   * System.Decimal cannot hold, is invalid (FR-015.3), and so is one with only an id or extensions,
+   * which has no System value. A quantity with a comparator, which records a bound rather than a
+   * value, is not.
    */
   @Override
   @Nonnull
   public Column validOrNull(@Nonnull final Column value) {
     return isStored()
-        ? SqlFunctions.let(value, q -> functions.when(QuantityEncoding.hasDecodableValue(q), q))
+        ? SqlFunctions.let(value, q -> functions.when(QuantityEncoding.isValid(q), q))
         : value;
   }
 

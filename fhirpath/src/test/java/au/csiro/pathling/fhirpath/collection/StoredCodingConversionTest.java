@@ -44,7 +44,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests the Spark structure of a stored Coding, and of the System.Coding it is converted to (issue
- * #2804).
+ * #2919).
  */
 @SpringBootUnitTest
 @TestInstance(Lifecycle.PER_CLASS)
@@ -55,6 +55,8 @@ class StoredCodingConversionTest {
   private static final String ENCOUNTER =
       """
       {"resourceType":"Encounter","id":"e1","status":"finished",
+       "extension":[{"url":"http://c","valueCoding":{"id":"c2","system":"http://s","code":"a",
+         "userSelected":true,"extension":[{"url":"http://e","valueString":"z"}]}}],
        "class":{"id":"c0","system":"http://s","code":"a","userSelected":true,
          "extension":[{"url":"http://e","valueString":"x"}]},
        "type":[{"coding":[{"id":"c1","system":"http://s","code":"a","userSelected":true,
@@ -84,7 +86,9 @@ class StoredCodingConversionTest {
         "(http://s|x).combine(type.coding)",
         "class.as(System.Coding)",
         "class as System.Coding",
-        "type.coding.ofType(System.Coding)"
+        "type.coding.ofType(System.Coding)",
+        "extension.value.ofType(System.Coding)",
+        "extension[0].value.as(System.Coding)"
       })
   void systemCodingHasFourFields(@Nonnull final String expression) {
     assertThat(fieldsOf(evaluate(expression)))
@@ -99,7 +103,9 @@ class StoredCodingConversionTest {
         "class | type.coding",
         "class.combine(type.coding)",
         "class.as(Coding)",
-        "type.coding.ofType(FHIR.Coding)"
+        "type.coding.ofType(Coding)",
+        "type.coding.ofType(FHIR.Coding)",
+        "extension.value.ofType(Coding)"
       })
   void storedCodingKeepsItsShape(@Nonnull final String expression) {
     assertThat(fieldsOf(evaluate(expression)))

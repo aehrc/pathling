@@ -53,7 +53,6 @@ class CodingSchemaTest {
     final Coding coding =
         new Coding(SYSTEM, "404684003", "Clinical finding")
             .setVersion("http://snomed.info/sct/32506021000036107");
-    coding.setUserSelected(true);
     final Row row =
         new GenericRowWithSchema(values(CodingSchema.encode(coding)), CodingSchema.DATA_TYPE);
 
@@ -117,8 +116,7 @@ class CodingSchemaTest {
     assertEquals("v1", decoded.getVersion());
     assertEquals("404684003", decoded.getCode());
     assertEquals("Clinical finding", decoded.getDisplay());
-    assertTrue(decoded.hasUserSelected());
-    assertFalse(decoded.getUserSelected());
+    assertFalse(decoded.hasUserSelected());
   }
 
   @Test

@@ -28,6 +28,7 @@ import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.hl7.fhir.r4.model.Coding;
 
 /**
@@ -86,6 +87,12 @@ public abstract class CodingLiteral {
       }
       if (Objects.nonNull(matcher.group(4))) {
         coding.setDisplay(decodeComponent(matcher.group(4)));
+      }
+      if (Stream.of(coding.getSystem(), coding.getCode(), coding.getVersion(), coding.getDisplay())
+          .allMatch(Objects::isNull)) {
+        throw new IllegalArgumentException(
+            "Coding literal must have a component that is not empty. It must be of form: "
+                + LITERAL_FORM);
       }
       return coding;
     } else {

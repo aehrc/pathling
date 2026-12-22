@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import au.csiro.pathling.fhirpath.encoding.ImmutableCoding;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -34,43 +35,37 @@ class CodingLiteralTest {
 
   @Test
   void emptyCodingFromLiteral() {
-    assertEquals(ImmutableCoding.empty(), parseLiteral("|"));
-    assertEquals(ImmutableCoding.empty(), parseLiteral("||"));
-    assertEquals(ImmutableCoding.empty(), parseLiteral("|||"));
-    assertEquals(ImmutableCoding.empty(), parseLiteral("||||"));
-    assertEquals(ImmutableCoding.empty(), parseLiteral("''|''"));
-    assertEquals(ImmutableCoding.empty(), parseLiteral("''|''|''"));
-    assertEquals(ImmutableCoding.empty(), parseLiteral("''|''||''"));
+    Stream.of("|", "||", "|||", "||||", "''|''", "''|''|''", "''|''||''")
+        .forEach(
+            literal ->
+                assertThrows(
+                    IllegalArgumentException.class, () -> CodingLiteral.fromString(literal)));
   }
 
   @Test
   void fromLiteral() {
+    assertEquals(ImmutableCoding.of("system", null, "code", null), parseLiteral("system|code"));
     assertEquals(
-        ImmutableCoding.of("system", null, "code", null, null), parseLiteral("system|code"));
+        ImmutableCoding.of("system", "version", "code", null), parseLiteral("system|code|version"));
     assertEquals(
-        ImmutableCoding.of("system", "version", "code", null, null),
-        parseLiteral("system|code|version"));
-    assertEquals(
-        ImmutableCoding.of("system", "version", "code", "display", null),
+        ImmutableCoding.of("system", "version", "code", "display"),
         parseLiteral("system|code|version|display"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> CodingLiteral.fromString("system|code|version|display|true"));
     assertEquals(
-        ImmutableCoding.of("system", "version", "code", "display", true),
-        parseLiteral("system|code|version|display|true"));
-    assertEquals(
-        ImmutableCoding.of("system", null, "code", "display", null),
+        ImmutableCoding.of("system", null, "code", "display"),
         parseLiteral("system|code||display"));
-    assertEquals(
-        ImmutableCoding.of("system", null, "code", null, false),
-        parseLiteral("system|code|||false"));
+    assertThrows(
+        IllegalArgumentException.class, () -> CodingLiteral.fromString("system|code|||false"));
   }
 
   @Test
   void fromLiteralWithEncoding() {
+    assertEquals(ImmutableCoding.of("system", null, "code", null), parseLiteral("'system'|'code'"));
     assertEquals(
-        ImmutableCoding.of("system", null, "code", null, null), parseLiteral("'system'|'code'"));
-    assertEquals(
-        ImmutableCoding.of("system", null, "some|code", " \\(),'", true),
-        parseLiteral("'system'|'some|code'||' \\\\(),\\''|'true'"));
+        ImmutableCoding.of("system", null, "some|code", " \\(),'"),
+        parseLiteral("'system'|'some|code'||' \\\\(),\\''"));
   }
 
   @Test
@@ -78,26 +73,20 @@ class CodingLiteralTest {
     assertEquals("|", CodingLiteral.toLiteral(ImmutableCoding.empty().toCoding()));
     assertEquals(
         "system|code",
-        CodingLiteral.toLiteral(ImmutableCoding.of("system", null, "code", null, null).toCoding()));
+        CodingLiteral.toLiteral(ImmutableCoding.of("system", null, "code", null).toCoding()));
     assertEquals(
         "system|code|version",
-        CodingLiteral.toLiteral(
-            ImmutableCoding.of("system", "version", "code", null, null).toCoding()));
+        CodingLiteral.toLiteral(ImmutableCoding.of("system", "version", "code", null).toCoding()));
     assertEquals(
         "system|code|version|display",
         CodingLiteral.toLiteral(
-            ImmutableCoding.of("system", "version", "code", "display", null).toCoding()));
-    assertEquals(
-        "system|code|version|display|true",
-        CodingLiteral.toLiteral(
-            ImmutableCoding.of("system", "version", "code", "display", true).toCoding()));
+            ImmutableCoding.of("system", "version", "code", "display").toCoding()));
     assertEquals(
         "system|code||display",
-        CodingLiteral.toLiteral(
-            ImmutableCoding.of("system", null, "code", "display", null).toCoding()));
+        CodingLiteral.toLiteral(ImmutableCoding.of("system", null, "code", "display").toCoding()));
     assertEquals(
-        "system||||false",
-        CodingLiteral.toLiteral(ImmutableCoding.of("system", null, null, null, false).toCoding()));
+        "system|",
+        CodingLiteral.toLiteral(ImmutableCoding.of("system", null, null, null).toCoding()));
   }
 
   @Test
@@ -105,8 +94,7 @@ class CodingLiteralTest {
     assertEquals(
         "system|'special|code'|version|'\\'some display\\''",
         CodingLiteral.toLiteral(
-            ImmutableCoding.of("system", "version", "special|code", "'some display'", null)
-                .toCoding()));
+            ImmutableCoding.of("system", "version", "special|code", "'some display'").toCoding()));
   }
 
   // A quoted component that ends in an escaped backslash is closed by the quote that follows it,
@@ -114,24 +102,22 @@ class CodingLiteralTest {
   @Test
   void fromLiteralWithTrailingEscapedBackslash() {
     assertEquals(
-        ImmutableCoding.of("http://x", "v", "C:\\", null, null),
-        parseLiteral("http://x|'C:\\\\'|v"));
+        ImmutableCoding.of("http://x", "v", "C:\\", null), parseLiteral("http://x|'C:\\\\'|v"));
     assertEquals(
-        ImmutableCoding.of("a\\", null, "b\\\\", null, null), parseLiteral("'a\\\\'|'b\\\\\\\\'"));
+        ImmutableCoding.of("a\\", null, "b\\\\", null), parseLiteral("'a\\\\'|'b\\\\\\\\'"));
   }
 
   // An escaped quote does not close a component, including when it follows an escaped backslash.
   @Test
   void fromLiteralWithEscapedQuoteAfterEscapedBackslash() {
     assertEquals(
-        ImmutableCoding.of("system", null, "a\\'b", null, null),
-        parseLiteral("system|'a\\\\\\'b'"));
+        ImmutableCoding.of("system", null, "a\\'b", null), parseLiteral("system|'a\\\\\\'b'"));
   }
 
   // A component that needs quoting and ends in a backslash survives a round trip.
   @Test
   void roundTripsTrailingBackslash() {
-    final ImmutableCoding coding = ImmutableCoding.of("system", null, "C:\\some dir\\", null, null);
+    final ImmutableCoding coding = ImmutableCoding.of("system", null, "C:\\some dir\\", null);
     final String literal = CodingLiteral.toLiteral(coding.toCoding());
     assertEquals("system|'C:\\\\some dir\\\\'", literal);
     assertEquals(coding, parseLiteral(literal));

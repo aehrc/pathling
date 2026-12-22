@@ -38,12 +38,15 @@ import org.junit.jupiter.api.DynamicTest;
 /**
  * Tests that a System.Coding has a system, version, code and display alone, that a stored Coding is
  * converted to one where it meets one or is selected as one, and that it is otherwise kept as it is
- * stored (issue #2804).
+ * stored (issue #2919).
  */
 public class SystemCodingDslTest extends FhirPathDslTestBase {
 
   private static final String EXTENSION_URL = "http://example.org/e";
   private static final String UCUM = "http://unitsofmeasure.org";
+  private static final String EMPTY_LITERAL =
+      "Coding literal must have a component that is not empty. It must be of form:"
+          + " <system>|<code>[|<version>[|<display>]].";
 
   @Nonnull
   private static Coding storedCoding(
@@ -106,6 +109,14 @@ public class SystemCodingDslTest extends FhirPathDslTestBase {
                 + " userSelected. It must be of form: <system>|<code>[|<version>[|<display>]].",
             "http://s|a|v1|Alpha|true",
             "with a fifth component is an error")
+        .testError(
+            "Coding literal must not have a fifth component, because a System.Coding has no"
+                + " userSelected. It must be of form: <system>|<code>[|<version>[|<display>]].",
+            "http://s|a|v1|Alpha|",
+            "with an empty fifth component is an error")
+        .testError(EMPTY_LITERAL, "''|''", "with two empty components is an error")
+        .testError(EMPTY_LITERAL, "||", "with three empty components is an error")
+        .testError(EMPTY_LITERAL, "|||", "with four empty components is an error")
         .build();
   }
 
@@ -182,13 +193,16 @@ public class SystemCodingDslTest extends FhirPathDslTestBase {
         .testTrue("class = http://s|a", "stored = System ignores userSelected")
         .testTrue("http://s|a = class", "System = stored ignores userSelected")
         .testTrue("type.coding[0] = type.coding[1]", "stored = stored ignores id and userSelected")
+        .testFalse("class = http://t|a", "a different system is not equal")
         .testFalse("class = http://s|b", "a different code is not equal")
         .testFalse("class = http://s|a|v1", "a different version is not equal")
         .testFalse("class = http://s|a||Alpha", "a different display is not equal")
         .testFalse("class != http://s|a", "stored != System ignores userSelected")
         .testTrue("type.coding contains http://s|a", "contains")
         .testTrue("http://s|b in type.coding", "in")
-        .testEquals(2, "type.coding.distinct().count()", "distinct")
+        .testEquals(
+            List.of("c1", "c3"), "type.coding.distinct().id", "distinct keeps the first as stored")
+        .testEquals(2, "type.coding.distinct().extension.count()", "distinct keeps the extensions")
         .testEmpty("serviceType.coding = http://s|a", "an empty operand is empty")
         .build();
   }
@@ -237,6 +251,9 @@ public class SystemCodingDslTest extends FhirPathDslTestBase {
         .testEquals("http://s|a", "class.toString()", "a stored Coding has no fifth component")
         .testEquals(
             "http://s|a|v1|Alpha", "(http://s|a|v1|Alpha).toString()", "a literal round-trips")
+        .testEquals("http://s|", "(http://s|).toString()", "a literal with only a system")
+        .testEquals("|a", "(|a).toString()", "a literal with only a code")
+        .testEquals("|||d", "(|||d).toString()", "a literal with only a display")
         .testEmpty("serviceType.coding.toString()", "an empty collection is empty")
         .build();
   }
@@ -257,6 +274,8 @@ public class SystemCodingDslTest extends FhirPathDslTestBase {
     // A quantity without a value has one.
     final Quantity withoutValue = new Quantity().setUnit("mg").setSystem(UCUM).setCode("mg");
     observation.addComponent(new ObservationComponentComponent().setValue(withoutValue));
+    // A quantity with more digits than a System.Decimal holds is rounded.
+    observation.addComponent(component("0.12345678901234", "mg", null));
     return builder()
         .withResource(observation)
         .group("as and ofType System.Quantity")
@@ -265,7 +284,7 @@ public class SystemCodingDslTest extends FhirPathDslTestBase {
         .testEquals("q5", "value.as(Quantity).id", "as(Quantity) keeps the id")
         .testEquals("q5", "value.as(FHIR.Quantity).id", "as(FHIR.Quantity) keeps the id")
         .testEquals(
-            3,
+            4,
             "component.value.ofType(System.Quantity).count()",
             "ofType() drops the quantities that have no System form")
         .testEquals(
@@ -273,7 +292,19 @@ public class SystemCodingDslTest extends FhirPathDslTestBase {
             "component.value.ofType(System.Quantity).where(code.empty()).value",
             "ofType() keeps a quantity without a system and code")
         .testEquals(
-            5, "component.value.ofType(Quantity).count()", "ofType(Quantity) keeps every quantity")
+            6, "component.value.ofType(Quantity).count()", "ofType(Quantity) keeps every quantity")
+        .testEquals(
+            "0.12345679 'mg'",
+            "component[5].value.ofType(System.Quantity).toString()",
+            "ofType() rounds the value")
+        .testEquals(
+            "0.12345679 'mg'",
+            "component[5].value.as(System.Quantity).toString()",
+            "as() rounds the value")
+        .testEquals(
+            "0.12345678901234 'mg'",
+            "component[5].value.ofType(Quantity).toString()",
+            "ofType(Quantity) keeps the stored value")
         .testEmpty("component[1].value.as(System.Quantity)", "as() of a quantity with a comparator")
         .testEmpty("component[2].value.as(System.Quantity)", "as() of a quantity out of range")
         .testTrue(

@@ -165,7 +165,9 @@ public class CodingCollection extends Collection implements StringCoercible {
    * {@inheritDoc}
    *
    * <p>A stored Coding is taken as a System.Coding: its system, version, code and display. Its id,
-   * userSelected and extensions are dropped. Every stored Coding has a System form.
+   * userSelected and extensions are dropped. One that has nothing else has no System value, so it
+   * is kept as a null item where it repeats, as an invalid decimal is (see {@link
+   * DecimalCollection#toEngineForm()}).
    */
   @Nonnull
   @Override
@@ -183,12 +185,26 @@ public class CodingCollection extends Collection implements StringCoercible {
         stored,
         coding ->
             when(
-                coding.isNotNull(),
+                CodingSchema.hasSystemValue(coding),
                 CodingSchema.toStruct(
                     resolveStringOrNull(coding, CodingSchema.SYSTEM_FIELD),
                     resolveStringOrNull(coding, CodingSchema.VERSION_FIELD),
                     resolveStringOrNull(coding, CodingSchema.CODE_FIELD),
                     resolveStringOrNull(coding, CodingSchema.DISPLAY_FIELD))));
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>A stored Coding with none of the fields of a System.Coding, such as one with only an id, has
+   * no System value.
+   */
+  @Nonnull
+  @Override
+  public Column validOrNull(@Nonnull final Column value) {
+    return isStored()
+        ? let(value, coding -> when(CodingSchema.hasSystemValue(coding), coding))
+        : value;
   }
 
   @Override
@@ -205,13 +221,15 @@ public class CodingCollection extends Collection implements StringCoercible {
   @Override
   @Nonnull
   public Optional<TerminologyConcepts> toConcepts() {
-    return Optional.of(TerminologyConcepts.set(this.getColumn(), this));
+    return Optional.of(TerminologyConcepts.set(getColumn()));
   }
 
   @Nonnull
   @Override
   public StringCollection asStringPath() {
     return asSingular()
-        .map(c -> c.transformWithUdf(CodingToLiteral.FUNCTION_NAME), StringCollection::build);
+        .map(
+            c -> c.transform(this::validOrNull).transformWithUdf(CodingToLiteral.FUNCTION_NAME),
+            StringCollection::build);
   }
 }

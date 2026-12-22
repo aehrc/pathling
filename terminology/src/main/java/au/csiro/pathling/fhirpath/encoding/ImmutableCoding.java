@@ -25,11 +25,10 @@ import java.util.Objects;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.ToString;
-import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.Coding;
 
 /**
- * An immutable and serializable version of a FHIR Coding.
+ * An immutable and serializable version of a Coding, with the fields of a System.Coding.
  *
  * @author Piotr Szul
  */
@@ -52,9 +51,6 @@ public class ImmutableCoding implements Serializable {
   /** The display text for the code. */
   @Nullable private final String display;
 
-  /** Whether the code was user selected. */
-  @Nullable protected final Boolean userSelected;
-
   /**
    * Conversion to fhir Coding.
    *
@@ -62,9 +58,7 @@ public class ImmutableCoding implements Serializable {
    */
   @Nonnull
   public Coding toCoding() {
-    return new Coding(system, code, display)
-        .setVersion(version)
-        .setUserSelectedElement(userSelected != null ? new BooleanType(userSelected) : null);
+    return new Coding(system, code, display).setVersion(version);
   }
 
   /**
@@ -76,11 +70,7 @@ public class ImmutableCoding implements Serializable {
   @Nonnull
   public static ImmutableCoding of(@Nonnull final Coding coding) {
     return new ImmutableCoding(
-        coding.getSystem(),
-        coding.getVersion(),
-        coding.getCode(),
-        coding.getDisplay(),
-        coding.hasUserSelected() ? coding.getUserSelected() : null);
+        coding.getSystem(), coding.getVersion(), coding.getCode(), coding.getDisplay());
   }
 
   /**
@@ -94,7 +84,7 @@ public class ImmutableCoding implements Serializable {
   @Nonnull
   public static ImmutableCoding of(
       @Nonnull final String system, @Nonnull final String code, @Nonnull final String display) {
-    return new ImmutableCoding(system, null, code, display, null);
+    return new ImmutableCoding(system, null, code, display);
   }
 
   /**
@@ -104,7 +94,7 @@ public class ImmutableCoding implements Serializable {
    */
   @Nonnull
   public static ImmutableCoding empty() {
-    return new ImmutableCoding(null, null, null, null, null);
+    return new ImmutableCoding(null, null, null, null);
   }
 
   @Override

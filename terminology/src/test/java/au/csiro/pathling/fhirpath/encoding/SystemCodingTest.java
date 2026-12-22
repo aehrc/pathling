@@ -39,7 +39,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests that a System.Coding has a system, version, code and display alone, in its structure and in
- * its literal, whatever else the Coding it is made from has (issue #2804).
+ * its literal, whatever else the Coding it is made from has (issue #2919).
  */
 class SystemCodingTest {
 
@@ -89,6 +89,20 @@ class SystemCodingTest {
     final IllegalArgumentException error =
         assertThrows(IllegalArgumentException.class, () -> CodingLiteral.fromString(literal));
     assertTrue(error.getMessage().contains("must not have a fifth component"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"|", "||", "|||", "''|''", "''|''|''", "''|''||''"})
+  void literalWithEveryComponentEmptyIsAnError(@Nonnull final String literal) {
+    final IllegalArgumentException error =
+        assertThrows(IllegalArgumentException.class, () -> CodingLiteral.fromString(literal));
+    assertTrue(error.getMessage().contains("must have a component that is not empty"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"http://s|", "|a", "||v", "|||d"})
+  void literalWithOneComponentRoundTrips(@Nonnull final String literal) {
+    assertEquals(literal, CodingLiteral.toLiteral(CodingLiteral.fromString(literal)));
   }
 
   @Test

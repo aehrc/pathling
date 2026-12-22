@@ -58,10 +58,9 @@ public class SystemDslTest extends FhirPathDslTestBase {
         .testEquals("code", "(http://example.org|code).code", "Coding literal code")
         .testEquals(
             "display", "(http://example.org|code||display).display", "Coding literal display")
-        .testEquals(
-            true,
-            "(http://example.org|code|v1|display|true).userSelected",
-            "Coding literal userSelected")
+        .testEmpty(
+            "(http://example.org|code|v1|display).userSelected",
+            "Coding literal has no userSelected")
         .group("String literal escape sequences")
         .testEquals("line1\nline2", "'line1\\nline2'", "String literal with newline")
         .testEquals("tab\tcharacter", "'tab\\tcharacter'", "String literal with tab")
@@ -269,10 +268,9 @@ public class SystemDslTest extends FhirPathDslTestBase {
             "display3",
             "(urn:system2|code2||display3).display",
             "correct traversal to a Coding literal display")
-        .testEquals(
-            true,
-            "(urn:system2|code2|v1|display|true).userSelected",
-            "correct traversal to a Coding literal userSelected")
+        .testEmpty(
+            "(urn:system2|code2|v1|display).userSelected",
+            "traversal to userSelected of a Coding literal is empty")
         .build();
   }
 

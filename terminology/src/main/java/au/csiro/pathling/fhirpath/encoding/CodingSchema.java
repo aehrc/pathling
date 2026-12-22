@@ -20,8 +20,10 @@ package au.csiro.pathling.fhirpath.encoding;
 import static java.util.Objects.nonNull;
 import static org.apache.spark.sql.functions.lit;
 
+import au.csiro.pathling.encoders.ColumnFunctions;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
+import java.util.Arrays;
 import java.util.List;
 import org.apache.spark.sql.Column;
 import org.apache.spark.sql.Row;
@@ -155,6 +157,22 @@ public interface CodingSchema {
         version.as(VERSION_FIELD),
         code.as(CODE_FIELD),
         display.as(DISPLAY_FIELD));
+  }
+
+  /**
+   * Returns whether a Coding, stored or System, has a System value, which is to have at least one
+   * of the fields of a System.Coding. A field that the structure does not carry is taken as null.
+   *
+   * @param coding a column containing a single Coding
+   * @return a column that is true where the Coding has a System value, and false where it is null
+   *     or has none of the fields
+   */
+  @Nonnull
+  static Column hasSystemValue(@Nonnull final Column coding) {
+    return Arrays.stream(DATA_TYPE.fieldNames())
+        .map(name -> ColumnFunctions.resolveStringOrNull(coding, name).isNotNull())
+        .reduce(Column::or)
+        .orElseThrow();
   }
 
   /**
