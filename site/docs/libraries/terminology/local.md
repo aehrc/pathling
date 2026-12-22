@@ -28,7 +28,8 @@ imported from a JSON file, a directory of JSON files, or a FHIR NPM package
 (`.tgz`). The store is written as Delta tables under a location on any
 filesystem accessible through the Hadoop FileSystem API, and can be reused
 across sessions and from cluster deployments. Re-importing a version replaces it
-atomically.
+atomically. A session that has already queried a store keeps the content it has
+loaded, so restart the application to see newly imported content.
 
 <Tabs>
 <TabItem value="python" label="Python">
@@ -54,6 +55,33 @@ pathling_import_fhir_terminology(pc, "/data/hl7.terminology.tgz", "/data/tx-stor
 ```
 
 </TabItem>
+<TabItem value="scala" label="Scala">
+
+```scala
+import au.csiro.pathling.library.PathlingContext
+
+val pc = PathlingContext.create()
+pc.importSnomed("/data/rf2.zip", "/data/tx-store")
+pc.importFhirTerminology("/data/hl7.terminology.tgz", "/data/tx-store")
+```
+
+</TabItem>
+<TabItem value="java" label="Java">
+
+```java
+import au.csiro.pathling.library.PathlingContext;
+
+class MyApp {
+
+    public static void main(String[] args) {
+        PathlingContext pc = PathlingContext.create();
+        pc.importSnomed("/data/rf2.zip", "/data/tx-store");
+        pc.importFhirTerminology("/data/hl7.terminology.tgz", "/data/tx-store");
+    }
+}
+```
+
+</TabItem>
 <TabItem value="cli" label="CLI">
 
 ```bash
@@ -63,6 +91,10 @@ pathling import-fhir-terminology /data/hl7.terminology.tgz /data/tx-store
 
 </TabItem>
 </Tabs>
+
+The SNOMED CT edition and version URI is detected from the release. Where that
+is ambiguous, set it with `edition_uri` (Python and R), `--edition-uri` (CLI) or
+`TerminologyImportOptions.builder().editionUri(...)` (Java and Scala).
 
 ### RF2 sources must be self-contained
 
@@ -88,9 +120,9 @@ import log. Every file resolved against the concept dictionary reports one line:
 .../sct2_Description_Snapshot-en_NL_20200930.txt: 7 of 1287 active rows resolved against the concept dictionary.
 ```
 
-A line is reported for every such file, including the files that resolve
-completely, so a file whose two figures are equal is never confused with one that
-was absent. Both figures count active rows only, because rows excluded for being
+A line is reported for every such file that has active rows, including the files
+that resolve completely. A file with no active rows reports nothing. Both figures
+count active rows only, because rows excluded for being
 inactive are excluded by design rather than for want of a concept. The concept
 file itself, the language reference sets and the Module Dependency reference set
 produce no line, since none of them is resolved against the concept dictionary.
@@ -125,7 +157,7 @@ EXT=/data/SnomedCT_ExtensionRF2_PRODUCTION_20250930T120000Z/Snapshot
 OUT=/data/merged/Snapshot
 
 mkdir -p "$OUT/Terminology" "$OUT/Refset/Language" "$OUT/Refset/Content" \
-         "$OUT/Refset/Metadata"
+         "$OUT/Refset/Map" "$OUT/Refset/Metadata"
 
 # Single-valued roles: concatenate, keeping only the first file's header row.
 concat() {
@@ -149,6 +181,7 @@ cp "$INT"/Terminology/sct2_Description_*.txt \
    "$EXT"/Terminology/sct2_Description_*.txt "$OUT/Terminology/"
 cp "$INT"/Refset/Language/*.txt "$EXT"/Refset/Language/*.txt "$OUT/Refset/Language/"
 cp "$INT"/Refset/Content/*.txt "$EXT"/Refset/Content/*.txt "$OUT/Refset/Content/"
+cp "$INT"/Refset/Map/*.txt "$EXT"/Refset/Map/*.txt "$OUT/Refset/Map/"
 
 pathling import-snomed /data/merged /data/tx-store
 ```
@@ -592,6 +625,48 @@ pc <- pathling_connect(
 ```
 
 </TabItem>
+<TabItem value="scala" label="Scala">
+
+```scala
+import au.csiro.pathling.config.{LocalTerminologyConfiguration, TerminologyConfiguration, TerminologyMode}
+import au.csiro.pathling.library.PathlingContext
+
+val pc = PathlingContext.builder()
+    .terminologyConfiguration(TerminologyConfiguration.builder()
+        .mode(TerminologyMode.LOCAL)
+        .local(LocalTerminologyConfiguration.builder()
+            .storagePath("/data/tx-store")
+            .build())
+        .build())
+    .build()
+```
+
+</TabItem>
+<TabItem value="java" label="Java">
+
+```java
+import au.csiro.pathling.config.LocalTerminologyConfiguration;
+import au.csiro.pathling.config.TerminologyConfiguration;
+import au.csiro.pathling.config.TerminologyMode;
+import au.csiro.pathling.library.PathlingContext;
+
+class MyApp {
+
+    public static void main(String[] args) {
+        PathlingContext pc = PathlingContext.builder()
+                .terminologyConfiguration(TerminologyConfiguration.builder()
+                        .mode(TerminologyMode.LOCAL)
+                        .local(LocalTerminologyConfiguration.builder()
+                                .storagePath("/data/tx-store")
+                                .build())
+                        .build())
+                .build();
+        // ...
+    }
+}
+```
+
+</TabItem>
 <TabItem value="cli" label="CLI">
 
 ```bash
@@ -606,19 +681,26 @@ The store can also be recorded once in the `[tx-store]` config table. See the
 </TabItem>
 </Tabs>
 
-The following configuration parameters control local mode:
+The following configuration parameters control local mode. The Python and R
+names are given first, with the corresponding Java configuration in brackets.
 
-- `terminology_mode` (`terminology.mode`): `server` (the default) or `local`.
-- `terminology_storage_path` (`terminology.local.storagePath`): the store
-  location, required in local mode.
-- `default_snomed_edition` (`terminology.local.defaultSnomedEdition`): the
-  SNOMED CT module identifier used to disambiguate an unversioned SNOMED
-  reference when the store holds multiple editions.
-- `expansion_cache_size` (`terminology.local.expansionCacheSize`): the maximum
-  number of value set expansions cached per executor.
-- `dialect_aliases` (`terminology.local.dialectAliases`): additional dialect
-  tags recognised when a display is requested in a particular language. See
-  [dialects](#dialects).
+- `terminology_mode` (`TerminologyConfiguration.mode`): `server` (the default)
+  or `local`.
+- `terminology_storage_path` (`LocalTerminologyConfiguration.storagePath`): the
+  store location, required in local mode.
+- `default_snomed_edition`
+  (`LocalTerminologyConfiguration.defaultSnomedEdition`): the SNOMED CT module
+  identifier used to disambiguate an unversioned SNOMED reference when the store
+  holds multiple editions. Without it, such a reference raises an error.
+- `expansion_cache_size` (`LocalTerminologyConfiguration.expansionCacheSize`):
+  the maximum number of value set expansions cached per executor. Defaults to
+  100.
+- `dialect_aliases` (`LocalTerminologyConfiguration.dialectAliases`): additional
+  dialect tags recognised when a display is requested in a particular language.
+  See [dialects](#dialects).
+
+An unversioned reference to any other resource with several stored versions
+takes the latest, and raises an error if the versions cannot be ordered.
 
 ## Dialects
 
@@ -818,6 +900,14 @@ A value set is evaluated over a single code system version, so a code without a
 system, such as a string passed to `member_of` or to the FHIRPath `memberOf`
 function, takes the system of that code system.
 
+This limits which imported ValueSets give correct answers. A `compose` that
+spans several code systems is evaluated over the system of its first include:
+Codings from the other systems test `false`, and codes listed by later includes
+are looked up in the first system, without an error. Split such a value set into
+one for each system. An include that references other value sets takes its
+members only from those references, as their union, ignoring its own `system`,
+`concept` and `filter`, and skipping a reference that cannot be resolved.
+
 | Reference                        | Form                                               |
 | -------------------------------- | -------------------------------------------------- |
 | An imported FHIR ValueSet        | its canonical URL, optionally with `\|version`     |
@@ -828,6 +918,9 @@ function, takes the system of that code system.
 | A VCL expression                 | `http://fhir.org/VCL?v1=[expression]`              |
 | An imported FHIR ConceptMap      | its canonical URL                                  |
 | A SNOMED CT implicit concept map | `http://snomed.info/sct?fhir_cm=[refsetId]`        |
+
+`translate` does not accept a `|version` suffix on a ConceptMap URL, and returns
+no translations if one is given. `concept_map` does accept it.
 
 The `isa/` form is the subtype hierarchy including the named concept itself, so
 it is equivalent to `ecl/<<[conceptId]`. Any other `fhir_vs` value is treated as
@@ -842,8 +935,11 @@ default:
 | `http://snomed.info/sct/32506021000036107/version/20250630` | that version                              |
 | `http://snomed.info/sct/32506021000036107`                  | the latest stored version of that edition |
 
-The same applies to a SNOMED CT version given in `Coding.version` or in a VCL
-system, such as `(http://snomed.info/sct|http://snomed.info/sct/32506021000036107)`.
+The same applies to a SNOMED CT version given in a VCL system, such as
+`(http://snomed.info/sct|http://snomed.info/sct/32506021000036107)`, or in
+`Coding.version`. `Coding.version` selects the version for `display`,
+`property_of`, `designation` and subsumption (from the left Coding), but not for
+`member_of` or `translate`, where the value set or concept map URL decides.
 An edition URI in the `http://snomed.info/xsct` namespace, which the
 [SNOMED CT URI Standard](https://docs.snomed.org/snomed-ct-specifications/snomed-ct-uri-standard/2-snomed-ct-uri-space#uris-for-unpublished-content)
 reserves for unpublished content, selects only from versions imported under that
@@ -883,6 +979,14 @@ coding being translated must be in the map's target system where the table names
 one, and is matched on its code alone where it does not. The extended and
 complex maps, such as the ICD-10 map, are not simple maps and are not translated.
 
+`translate` returns only `equivalent` mappings unless told otherwise, so with
+the default only REPLACED BY and CTV3 produce results. Name the other
+equivalences in the `equivalences` argument, for example
+`equivalences=["equal"]` for SAME AS or `equivalences=["inexact"]` for ICD-O.
+The same applies to imported ConceptMaps, including targets without an
+equivalence, which are `relatedto`. See
+[concept translation](./index.md#concept-translation).
+
 A concept with more than one target, such as an ambiguous concept that is
 possibly equivalent to several others, translates to all of them. Any other
 `fhir_cm` reference set, including other association reference sets such as WAS
@@ -921,10 +1025,13 @@ set, while `concept in 73211009,46635009` selects those two concepts.
 
 ### SNOMED CT Expression Constraint Language
 
-The grammar recognises the whole of ECL v2, and the translator maps the subset
-below. A construct outside the subset is rejected with an error naming it, so a
-query is never quietly answered with the wrong members. A malformed expression
-raises `Invalid ECL expression at position [n]: [reason]`.
+The translator supports the subset of ECL v2 below. Anything outside it is
+rejected with an error, so a query is never quietly answered with the wrong
+members. Most unsupported constructs are named in the error. A few, such as
+comments, decimal concrete values and comparisons other than `=` and `!=`, are
+not recognised at all and raise
+`Invalid ECL expression at position [n]: [reason]`, as a malformed expression
+does.
 
 | Construct                                 | Example                                                      |
 | ----------------------------------------- | ------------------------------------------------------------ |
@@ -997,8 +1104,8 @@ all is treated as unknown content.
 | Descendant, child      | `concept < X`, `concept <! X`             | strict descendants, direct children                        |
 | Generalises            | `concept >> X`                            | ancestors of the concept, and itself                       |
 | Descendant leaves      | `concept !!< X`                           | descendants that have no children                          |
-| Regular expression     | `code / "A.*"`                            | a property value fully matching the pattern                |
-| In, not in a code list | `concept ^ {A,B}`, `concept ~^ {A,B}`     | membership in an enumerated list (SNOMED CT: see below)    |
+| Regular expression     | `status / "act.*"`                        | a CodeSystem property value fully matching the pattern     |
+| In, not in a code list | `concept ^ {A,B}`, `concept ~^ {A,B}`     | membership in an enumerated list of two or more codes      |
 | In a filter list       | `363698007 ^ {concept << X}`              | membership in a nested constraint                          |
 | Exists                 | `ingredient ? true`                       | whether the property is present                            |
 | Navigation             | `X.parent`, `{A,B}.parent`, `*.116676008` | the values a property takes                                |
@@ -1009,9 +1116,10 @@ The properties a filter may name are:
   a code system that is not SNOMED CT that graph comes from the CodeSystem's
   nesting and its `parent` and `child` properties, as described under
   [hierarchies from parent and child properties](#hierarchies-from-parent-and-child-properties).
-  Over SNOMED CT, `concept ^ {A,B}` names reference sets: it selects the members
-  of reference set A or B, as `^ A OR ^ B` does in ECL, and `~^` selects every
-  active concept outside them.
+  `concept ^ {A,B}` selects the concepts A and B themselves, over SNOMED CT as
+  elsewhere, and `~^` selects every other active concept. A VCL list needs at
+  least two codes, so reference set members cannot be selected this way. Use an
+  ECL URL, such as `^ A OR ^ B`, instead.
 - `parent` and `child`, which take one edge rather than the closure, so
   `parent = X` selects the children of X and `child = X` selects its parents.
 - `inactive`, `moduleId`, `sufficientlyDefined` and `effectiveTime`, which are
@@ -1023,8 +1131,13 @@ The properties a filter may name are:
   `363698007 = 39057004` selects the concepts having that attribute with that
   value.
 
-Three limitations are worth knowing:
+The following limitations are worth knowing:
 
+- `parent`, `child`, `inactive`, `moduleId`, `sufficientlyDefined` and
+  `effectiveTime` ignore the operator and test for equality with a single value.
+- A regular expression applies only to a property declared by a CodeSystem. It
+  cannot match codes, and matches nothing on SNOMED CT.
+- `?` on a SNOMED CT attribute matches nothing.
 - A value set inclusion, whether `^http://example.org/ValueSet/x` at the top
   level or `property ^ http://example.org/ValueSet/x` as a filter value, parses
   but contributes no members. Enumerate the codes or nest a filter list instead.

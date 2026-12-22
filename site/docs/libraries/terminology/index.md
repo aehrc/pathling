@@ -40,7 +40,7 @@ process", and a causative agent of "Virus".
 from pathling import PathlingContext, to_snomed_coding, to_ecl_value_set, member_of
 
 pc = PathlingContext.create()
-csv = pc.spark.read.csv("conditions.csv")
+csv = pc.spark.read.csv("conditions.csv", header=True)
 
 VIRAL_INFECTION_ECL = """
     << 64572001|Disease| : (
@@ -96,7 +96,7 @@ import au.csiro.pathling.sql.Terminology._
 import au.csiro.pathling.library.TerminologyHelpers._
 
 val pc = PathlingContext.create()
-val csv = pc.getSpark.read.csv("conditions.csv")
+val csv = pc.getSpark.read.option("header", true).csv("conditions.csv")
 
 val VIRAL_INFECTION_ECL =
     """
@@ -109,7 +109,7 @@ val VIRAL_INFECTION_ECL =
 csv.select(
     csv.col("CODE"),
     csv.col("DESCRIPTION"),
-    member_of(toCoding(csv.col("CODE"), "http://snomed.info/sct"),
+    member_of(toCoding(csv.col("CODE"), SNOMED_URI, null),
         toEclValueSet(VIRAL_INFECTION_ECL)).alias("VIRAL_INFECTION")
 ).show()
 ```
@@ -129,7 +129,7 @@ class MyApp {
 
     public static void main(String[] args) {
         PathlingContext pc = PathlingContext.create();
-        Dataset<Row> csv = pc.getSpark().read().csv("conditions.csv");
+        Dataset<Row> csv = pc.getSpark().read().option("header", true).csv("conditions.csv");
 
         String VIRAL_INFECTION_ECL = """
                     << 64572001|Disease| : (
@@ -141,7 +141,7 @@ class MyApp {
         csv.select(
                 csv.col("CODE"),
                 csv.col("DESCRIPTION"),
-                member_of(toSnomedCoding(csv.col("CODE")),
+                member_of(toCoding(csv.col("CODE"), SNOMED_URI, null),
                         toEclValueSet(VIRAL_INFECTION_ECL)).alias(
                         "VIRAL_INFECTION")
         ).show();
@@ -185,6 +185,17 @@ Please note that the
 type of the output column is the array of coding structs, as the translation may
 produce multiple results for each input coding.
 
+By default, only mappings with an equivalence of `equivalent` are returned. A
+map that records its mappings as `equal`, `inexact`, `wider` or anything else
+yields an empty array unless those values are named in the `equivalences`
+argument, for example
+`equivalences=[Equivalence.EQUIVALENT, Equivalence.EQUAL]` in Python
+(`from pathling import Equivalence`), `equivalences = c("equivalent", "equal")`
+in R, or a collection of `ConceptMapEquivalence` values as the fourth argument in
+Java and Scala. The `reverse` argument translates from the map's targets to its
+sources, and `target` takes a value set URI and keeps only the translations that
+are members of it.
+
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>
 <TabItem value="python" label="Python">
@@ -194,7 +205,7 @@ from pathling import PathlingContext, to_snomed_coding, translate
 from pyspark.sql.functions import explode_outer
 
 pc = PathlingContext.create()
-csv = pc.spark.read.csv("conditions.csv")
+csv = pc.spark.read.csv("conditions.csv", header=True)
 
 translate_result = csv.withColumn(
         "READ_CODES",
@@ -244,12 +255,12 @@ import au.csiro.pathling.library.TerminologyHelpers._
 import org.apache.spark.sql.functions.explode_outer
 
 val pc = PathlingContext.create()
-val csv = spark.read.csv("conditions.csv")
+val csv = pc.getSpark.read.option("header", true).csv("conditions.csv")
 
 val translate_result = csv.withColumn(
     "READ_CODES",
     translate(
-        toCoding(csv.col("CODE"), "https://snomed.info/sct"),
+        toCoding(csv.col("CODE"), SNOMED_URI, null),
         "http://snomed.info/sct/900000000000207008?fhir_cm=900000000000497000",
         false, null
     ).getField("code")
@@ -275,19 +286,19 @@ class MyApp {
 
     public static void main(String[] args) {
         PathlingContext pc = PathlingContext.create();
-        Dataset<Row> csv = pc.getSpark().read().csv("conditions.csv");
+        Dataset<Row> csv = pc.getSpark().read().option("header", true).csv("conditions.csv");
 
         Dataset<Row> translateResult = csv.withColumn(
                 "READ_CODES",
                 translate(
-                        toCoding(csv.col("CODE"), "https://snomed.info/sct"),
+                        toCoding(csv.col("CODE"), SNOMED_URI, null),
                         "http://snomed.info/sct/900000000000207008?fhir_cm=900000000000497000",
                         false, null
                 ).getField("code")
         );
         translateResult.select(
                 csv.col("CODE"), csv.col("DESCRIPTION"),
-                explode_outer(translate_result.col("READ_CODES")).alias(
+                explode_outer(translateResult.col("READ_CODES")).alias(
                         "READ_CODE")
         ).show();
     }
@@ -319,8 +330,8 @@ subsumption can help us find other codes representing different subtypes of
 fracture.
 
 The `subsumes` function allows us to perform subsumption testing on codes within
-our data. The order of the left and right operands can be reversed to query
-whether a code is "subsumed by" another code.
+our data. The `subsumed_by` function (`tx_subsumed_by` in R) asks the converse:
+whether the left code is subsumed by the right one.
 
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>
@@ -330,7 +341,7 @@ whether a code is "subsumed by" another code.
 from pathling import PathlingContext, Coding, to_snomed_coding, subsumes
 
 pc = PathlingContext.create()
-csv = pc.spark.read.csv("conditions.csv")
+csv = pc.spark.read.csv("conditions.csv", header=True)
 
 # 232208008 |Ear, nose and throat disorder|
 left_coding = Coding('http://snomed.info/sct', '232208008')
@@ -338,7 +349,7 @@ right_coding_column = to_snomed_coding(csv.CODE)
 
 csv.select(
         'CODE', 'DESCRIPTION',
-        subsumes(left_coding, right_coding_column).alias('SUBSUMES')
+        subsumes(left_coding, right_coding_column).alias('IS_ENT')
 ).show()
 ```
 
@@ -351,14 +362,14 @@ library(pathling)
 
 pc <- pathling_connect()
 csv <- pathling_spark(pc) %>%
-        spark_read_csv(path = '/Users/gri306/Library/CloudStorage/OneDrive-CSIRO/Data/synthea/10k_csv_20210818/csv/conditions.csv', header = TRUE)
+        spark_read_csv(path = 'conditions.csv', header = TRUE)
 
 csv %>%
         mutate(
                 CODE,
                 DESCRIPTION,
                 # 232208008 |Ear, nose and throat disorder|
-                SUBSUMES = !!tx_subsumes(!!tx_to_snomed_coding("232208008"), !!tx_to_snomed_coding(CODE)),
+                IS_ENT = !!tx_subsumes(!!tx_to_snomed_coding("232208008"), !!tx_to_snomed_coding(CODE)),
                 .keep = "none"
         ) %>%
         show()
@@ -373,24 +384,18 @@ pc %>% pathling_disconnect()
 import au.csiro.pathling.library.PathlingContext
 import au.csiro.pathling.sql.Terminology._
 import au.csiro.pathling.library.TerminologyHelpers._
-import au.csiro.pathling.fhirpath.encoding.CodingSchema
+import org.apache.spark.sql.functions.lit
 
 val pc = PathlingContext.create()
-val csv = spark.read.csv("conditions.csv")
+val csv = pc.getSpark.read.option("header", true).csv("conditions.csv")
 
 csv.select(
     csv.col("CODE"),
+    csv.col("DESCRIPTION"),
     // 232208008 |Ear, nose and throat disorder|
     subsumes(
-        CodingSchema.toStruct(
-            lit(null),
-            lit(SNOMED_URI),
-            lit(null),
-            lit("232208008"),
-            lit(null),
-            lit(null)
-        ),
-        toSnomedCoding(csv.col("CODE"))
+        toCoding(lit("232208008"), SNOMED_URI, null),
+        toCoding(csv.col("CODE"), SNOMED_URI, null)
     ).alias("IS_ENT")
 ).show()
 ```
@@ -401,6 +406,7 @@ csv.select(
 ```java
 import static au.csiro.pathling.sql.Terminology.*;
 import static au.csiro.pathling.library.TerminologyHelpers.*;
+import static org.apache.spark.sql.functions.lit;
 
 import au.csiro.pathling.library.PathlingContext;
 import org.apache.spark.sql.Dataset;
@@ -410,21 +416,15 @@ class MyApp {
 
     public static void main(String[] args) {
         PathlingContext pc = PathlingContext.create();
-        Dataset<Row> csv = pc.getSpark().read().csv("conditions.csv");
+        Dataset<Row> csv = pc.getSpark().read().option("header", true).csv("conditions.csv");
 
         csv.select(
                 csv.col("CODE"),
+                csv.col("DESCRIPTION"),
                 // 232208008 |Ear, nose and throat disorder|
                 subsumes(
-                        CodingEncoding.toStruct(
-                                lit(null),
-                                lit(SNOMED_URI),
-                                lit(null),
-                                lit("232208008"),
-                                lit(null),
-                                lit(null)
-                        ),
-                        toSnomedCoding(csv.col("CODE"))
+                        toCoding(lit("232208008"), SNOMED_URI, null),
+                        toCoding(csv.col("CODE"), SNOMED_URI, null)
                 ).alias("IS_ENT")
         ).show();
     }
@@ -451,6 +451,12 @@ You can query these properties using the `property_of` function.
 There is also a `display` function that can be used to retrieve the preferred
 display term for each code.
 
+`property_of` returns an array of values of the type you request: `string` (the
+default), `integer`, `boolean`, `decimal`, `dateTime`, `code` or `Coding`. The
+type must match that of the property. A mismatch produces an empty array rather
+than an error, so `parent`, which is a `code`, returns nothing if the type is
+left at its default.
+
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>
 <TabItem value="python" label="Python">
@@ -459,7 +465,7 @@ display term for each code.
 from pathling import PathlingContext, to_snomed_coding, property_of, display, PropertyType
 
 pc = PathlingContext.create()
-csv = pc.spark.read.csv("conditions.csv")
+csv = pc.spark.read.csv("conditions.csv", header=True)
 
 # Get the parent codes for each code in the dataset.
 parents = csv.withColumn(
@@ -511,15 +517,14 @@ import au.csiro.pathling.library.PathlingContext
 import au.csiro.pathling.sql.Terminology
 import au.csiro.pathling.sql.Terminology._
 import au.csiro.pathling.library.TerminologyHelpers._
-import au.csiro.pathling.fhirpath.encoding.CodingSchema
 
 val pc = PathlingContext.create()
-val csv = spark.read.csv("conditions.csv")
+val csv = pc.getSpark.read.option("header", true).csv("conditions.csv")
 
 // Get the parent codes for each code in the dataset.
 val parents = csv.withColumn(
     "PARENTS",
-    property_of(toSnomedCoding(csv.col("CODE")), "parent", "code")
+    property_of(toCoding(csv.col("CODE"), SNOMED_URI, null), "parent", "code")
 )
 // Split each parent code into a separate row.
 val exploded_parents = parents.selectExpr(
@@ -527,7 +532,7 @@ val exploded_parents = parents.selectExpr(
 )
 // Retrieve the preferred term for each parent code.
 val with_displays = exploded_parents.withColumn(
-    "PARENT_DISPLAY", Terminology.display(toSnomedCoding(exploded_parents.col("PARENT")))
+    "PARENT_DISPLAY", Terminology.display(toCoding(exploded_parents.col("PARENT"), SNOMED_URI, null))
 )
 with_displays.show()
 ```
@@ -540,6 +545,7 @@ import static au.csiro.pathling.sql.Terminology.*;
 import static au.csiro.pathling.library.TerminologyHelpers.*;
 
 import au.csiro.pathling.library.PathlingContext;
+import au.csiro.pathling.sql.Terminology;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 
@@ -547,12 +553,12 @@ class MyApp {
 
     public static void main(String[] args) {
         PathlingContext pc = PathlingContext.create();
-        Dataset<Row> csv = pc.getSpark().read().csv("conditions.csv");
+        Dataset<Row> csv = pc.getSpark().read().option("header", true).csv("conditions.csv");
 
         // Get the parent codes for each code in the dataset.
         Dataset<Row> parents = csv.withColumn(
                 "PARENTS",
-                property_of(toSnomedCoding(csv.col("CODE")), "parent", "code")
+                property_of(toCoding(csv.col("CODE"), SNOMED_URI, null), "parent", "code")
         );
         // Split each parent code into a separate row.
         Dataset<Row> exploded_parents = parents.selectExpr(
@@ -561,7 +567,7 @@ class MyApp {
         // Retrieve the preferred term for each parent code.
         Dataset<Row> with_displays = exploded_parents.withColumn(
                 "PARENT_DISPLAY", Terminology.display(
-                        toSnomedCoding(exploded_parents.col("PARENT")))
+                        toCoding(exploded_parents.col("PARENT"), SNOMED_URI, null))
         );
         with_displays.show();
     }
@@ -601,7 +607,7 @@ the `designation` function.
 from pathling import PathlingContext, to_snomed_coding, Coding, designation
 
 pc = PathlingContext.create()
-csv = pc.spark.read.csv("conditions.csv")
+csv = pc.spark.read.csv("conditions.csv", header=True)
 
 # Get the synonyms for each code in the dataset.
 synonyms = csv.withColumn(
@@ -651,12 +657,12 @@ import au.csiro.pathling.library.TerminologyHelpers._
 import org.hl7.fhir.r4.model.Coding
 
 val pc = PathlingContext.create()
-val csv = spark.read.csv("conditions.csv")
+val csv = pc.getSpark.read.option("header", true).csv("conditions.csv")
 
 // Get the synonyms for each code in the dataset.
 val synonyms = csv.withColumn(
     "SYNONYMS",
-    designation(toSnomedCoding(csv.col("CODE")),
+    designation(toCoding(csv.col("CODE"), SNOMED_URI, null),
         new Coding("http://snomed.info/sct", "900000000000013009", null))
 )
 // Split each synonym into a separate row.
@@ -676,17 +682,18 @@ import static au.csiro.pathling.library.TerminologyHelpers.*;
 import au.csiro.pathling.library.PathlingContext;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
+import org.hl7.fhir.r4.model.Coding;
 
 class MyApp {
 
     public static void main(String[] args) {
         PathlingContext pc = PathlingContext.create();
-        Dataset<Row> csv = pc.getSpark().read().csv("conditions.csv");
+        Dataset<Row> csv = pc.getSpark().read().option("header", true).csv("conditions.csv");
 
         // Get the synonyms for each code in the dataset.
         Dataset<Row> synonyms = csv.withColumn(
                 "SYNONYMS",
-                designation(toSnomedCoding(csv.col("CODE")),
+                designation(toCoding(csv.col("CODE"), SNOMED_URI, null),
                         new Coding("http://snomed.info/sct",
                                 "900000000000013009", null))
         );
@@ -727,10 +734,9 @@ overridden per call with the parameter of the same name on `display()` and
 `Accept-Language` list, so it may name several languages with weighted
 preferences, for example `fr;q=0.9,en;q=0.5`.
 
-The setting affects the `display` property only, whether requested through
-`display()` or through `property_of(coding, "display")`. It has no effect on
-`designation()`, `member_of()`, `subsumes()`, `translate()` or
-`validate_code()`.
+The setting is intended for the `display` property, whether requested through
+`display()` or through `property_of(coding, "display")`. The per-call parameter
+exists only on those two functions.
 
 #### Server mode
 
@@ -738,7 +744,8 @@ The value is sent to the terminology server as the `Accept-Language` HTTP
 header, as described in
 [Multi-language support in FHIR](https://hl7.org/fhir/R4/languages.html#http).
 Whether and how the server honours it depends on the server implementation and
-the code systems it holds.
+the code systems it holds. The session value accompanies every request, so any
+effect it has on other results is also up to the server.
 
 #### Local mode
 
@@ -773,7 +780,7 @@ pc = PathlingContext.create(
     terminology_storage_path="/data/tx-store",
     accept_language="en-GB",
 )
-csv = pc.spark.read.csv("conditions.csv")
+csv = pc.spark.read.csv("conditions.csv", header=True)
 
 # "Oesophageal structure" for 32849002, the term GB English prefers.
 british = csv.withColumn("DISPLAY", display(to_snomed_coding(csv.CODE)))
@@ -801,8 +808,9 @@ preferred.show()
 
 #### Example
 
-The following example queries LOINC in server mode. It cannot be run in local
-mode, which holds no LOINC content.
+The following example queries LOINC in server mode. In local mode it needs a
+LOINC CodeSystem, with designations in these languages, to have been imported
+into the store.
 
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>
@@ -813,7 +821,7 @@ from pathling import PathlingContext, to_loinc_coding, property_of, display
 
 # Configure the default language preferences to prioritise French.
 pc = PathlingContext.create(accept_language="fr;q=0.9,en;q=0.5")
-csv = pc.spark.read.csv("observations.csv")
+csv = pc.spark.read.csv("observations.csv", header=True)
 
 # Get the display names with default language preferences (in French).
 def_display = csv.withColumn(
@@ -867,20 +875,20 @@ import au.csiro.pathling.sql.Terminology._
 import au.csiro.pathling.library.TerminologyHelpers._
 
 // Configure the default language preferences to prioritise French.
-val pc = PathlingContext.create(
-    TerminologyConfiguration.builder()
-            .acceptLanguage("fr;q=0.9,en;q=0.5").build()
-);
-val csv = spark.read.csv("observations.csv")
+val pc = PathlingContext.builder()
+    .terminologyConfiguration(TerminologyConfiguration.builder()
+            .acceptLanguage("fr;q=0.9,en;q=0.5").build())
+    .build()
+val csv = pc.getSpark.read.option("header", true).csv("observations.csv")
 
 // Get the display names with default language preferences (in French).
 val defDisplay = csv.withColumn(
     "DISPLAY",
-    display(toLoincCoding(csv.col("CODE")))
+    display(toCoding(csv.col("CODE"), LOINC_URI, null))
 )
 // Get the `display` property values with German as the preferred language.
 val defAndGermanDisplay = defDisplay.withColumn(
-    "DISPLAY_DE", property_of(toLoincCoding(csv.col("CODE")), "display", "string", "de-DE")
+    "DISPLAY_DE", property_of(toCoding(csv.col("CODE"), LOINC_URI, null), "display", "string", "de-DE")
 )
 defAndGermanDisplay.show()
 ```
@@ -901,22 +909,22 @@ class MyApp {
 
     public static void main(String[] args) {
         // Configure the default language preferences to prioritise French.
-        PathlingContext pc = PathlingContext.create(
-                TerminologyConfiguration.builder()
-                        .acceptLanguage("fr;q=0.9,en;q=0.5").build()
-        );
-        Dataset<Row> csv = pc.getSpark().read().csv("observations.csv");
+        PathlingContext pc = PathlingContext.builder()
+                .terminologyConfiguration(TerminologyConfiguration.builder()
+                        .acceptLanguage("fr;q=0.9,en;q=0.5").build())
+                .build();
+        Dataset<Row> csv = pc.getSpark().read().option("header", true).csv("observations.csv");
 
         // Get the display names with default language preferences (in French).
         Dataset<Row> defDisplay = csv.withColumn(
                 "DISPLAY",
-                display(toLoincCoding(csv.col("CODE")))
+                display(toCoding(csv.col("CODE"), LOINC_URI, null))
         );
 
         // Get the `display` property values with German as the preferred language.
         Dataset<Row> defAndGermanDisplay = defDisplay.withColumn(
                 "DISPLAY_DE",
-                property_of(toLoincCoding(csv.col("CODE")), "display", "string",
+                property_of(toCoding(csv.col("CODE"), LOINC_URI, null), "display", "string",
                         "de-DE")
         );
         defAndGermanDisplay.show();
