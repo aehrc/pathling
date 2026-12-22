@@ -15,9 +15,9 @@
 # limitations under the License.
 #
 
-"""Tests the sources of the Python API read with a schema set (T021, FR-001, FR-004).
+"""Tests the sources of the Python API read with a schema set.
 
-Also tests the schemas a source reports and their canonicalisation (T038, T066, FR-019, FR-027).
+Also tests the schemas a source reports and their canonicalisation.
 """
 
 import os
@@ -188,7 +188,7 @@ SOURCES = ["ndjson", "bundles", "datasets", "parquet", "delta", "tables"]
 def test_source_reads_with_the_given_schemas(
     kind, pathling_ctx, inferred, defined, test_data_dir, request
 ):
-    """Every source reads each type with the schema the set gives it (FR-001, FR-004).
+    """Every source reads each type with the schema the set gives it.
 
     The schemas are narrower than the data and in another field order, so the output has the
     given schemas only if the source projects to them. The projection keeps every row and its
@@ -216,7 +216,7 @@ def test_source_reads_with_the_given_schemas(
 def test_bulk_reads_with_the_given_schemas(
     pathling_ctx, defined, bulk_server, ndjson_dir
 ):
-    """The bulk source reads each type with the schema the set gives it (FR-001, FR-004)."""
+    """The bulk source reads each type with the schema the set gives it."""
     with bulk_server.run():
         data_source = pathling_ctx.read.bulk(
             fhir_endpoint_url=bulk_server.url("/fhir"), schemas=defined
@@ -230,7 +230,7 @@ def test_bulk_reads_with_the_given_schemas(
 def test_bulk_refuses_a_schema_set_before_it_exports(
     pathling_ctx, defined, mock_server
 ):
-    """The bulk source refuses a schema set before it starts the export (FR-004)."""
+    """The bulk source refuses a schema set before it starts the export."""
     exports = []
 
     @mock_server.route("/fhir/$export", methods=["GET"])
@@ -253,7 +253,7 @@ def test_bulk_refuses_a_schema_set_before_it_exports(
 
 
 def test_more_than_ten_types_are_accepted(pathling_ctx, bundles_dir):
-    """A set of more than ten types is accepted, with no limit on its size (FR-004)."""
+    """A set of more than ten types is accepted, with no limit on its size."""
     bundles = pathling_ctx.read.bundles(bundles_dir, ELEVEN_TYPES)
     schemas = {
         type_: narrow(schema)
@@ -280,7 +280,7 @@ def test_more_than_ten_types_are_accepted(pathling_ctx, bundles_dir):
 def test_value_that_is_not_a_struct_type_is_refused(
     kind, value, pathling_ctx, inferred, defined, test_data_dir
 ):
-    """A schema that is not a StructType is refused with an error naming its key (FR-004)."""
+    """A schema that is not a StructType is refused with an error naming its key."""
     schemas = {"Patient": defined["Patient"], "Condition": value}
 
     with raises((TypeError, ValueError), match="Condition"):
@@ -314,7 +314,7 @@ def reversed_at_every_depth(type_):
 
 
 def test_canonical_schemas_gives_the_order_of_an_inferred_load(pathling_ctx, inferred):
-    """A set out of order canonicalises to the order an inferred load gives (FR-027, SC-009)."""
+    """A set out of order canonicalises to the order an inferred load gives."""
     # The canonical order leaves out the layout column, which the FHIR definitions do not describe.
     canonical = {
         type_: StructType(
@@ -339,7 +339,7 @@ def test_schemas_round_trip_through_a_file_into_every_source(
 ):
     """The schemas of every source, saved to a file and read back, are accepted by every source.
 
-    Each source then reports the same set by schema equality (FR-019, SC-007).
+    Each source then reports the same set by schema equality.
     """
 
     def open_any(source_kind, schemas):

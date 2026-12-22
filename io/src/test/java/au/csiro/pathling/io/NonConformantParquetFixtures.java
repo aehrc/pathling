@@ -59,7 +59,7 @@ public final class NonConformantParquetFixtures {
 
   private NonConformantParquetFixtures() {}
 
-  /** Returns Patients with {@code multipleBirthInteger} stored as {@code bigint} (US1 10). */
+  /** Returns Patients with {@code multipleBirthInteger} stored as {@code bigint}. */
   @Nonnull
   public static Dataset<Row> multipleBirthIntegerAsLong(@Nonnull final SparkSession spark) {
     return table(
@@ -68,9 +68,7 @@ public final class NonConformantParquetFixtures {
         "{\"resourceType\": \"Patient\", \"id\": \"p1\", \"multipleBirthInteger\": 2}");
   }
 
-  /**
-   * Returns Patients with an extension's {@code valueDecimal} stored as a Parquet decimal (US1 10).
-   */
+  /** Returns Patients with an extension's {@code valueDecimal} stored as a Parquet decimal. */
   @Nonnull
   public static Dataset<Row> decimalAsParquetDecimal(@Nonnull final SparkSession spark) {
     return table(
@@ -81,7 +79,7 @@ public final class NonConformantParquetFixtures {
             + " \"http://example.org/weight\", \"valueDecimal\": 1.50}]}");
   }
 
-  /** Returns Patients with a top-level {@code _rescued_data} column (US1 10). */
+  /** Returns Patients with a top-level {@code _rescued_data} column. */
   @Nonnull
   public static Dataset<Row> rescuedDataColumn(@Nonnull final SparkSession spark) {
     return table(
@@ -91,7 +89,7 @@ public final class NonConformantParquetFixtures {
             + " \"{\\\"extra\\\": 1}\"}");
   }
 
-  /** Returns Patients holding only some of the fields of the layout (US1 11). */
+  /** Returns Patients holding only some of the fields of the layout. */
   @Nonnull
   public static Dataset<Row> layoutSubset(@Nonnull final SparkSession spark) {
     return table(
@@ -100,7 +98,7 @@ public final class NonConformantParquetFixtures {
         "{\"resourceType\": \"Patient\", \"id\": \"p1\", \"gender\": \"female\"}");
   }
 
-  /** Returns Observations with a {@code __numeric} annotation stored as a string (US1 12). */
+  /** Returns Observations with a {@code __numeric} annotation stored as a string. */
   @Nonnull
   public static Dataset<Row> numericAnnotationAsString(@Nonnull final SparkSession spark) {
     return table(
@@ -125,7 +123,7 @@ public final class NonConformantParquetFixtures {
   /**
    * Returns Patients with the invalid {@code birthDate} {@code 2020-02-30} ({@code p1}) and the
    * valid {@code 2000-01-01} ({@code p2}). Annotated, each carries the range annotations Pathling
-   * computes, written as null literals for the invalid date (US5).
+   * computes, written as null literals for the invalid date.
    */
   @Nonnull
   public static Dataset<Row> invalidPatients(
@@ -142,11 +140,11 @@ public final class NonConformantParquetFixtures {
   }
 
   /**
-   * Returns Observations with invalid values and decimals (US5): an invalid timed dateTime, instant
-   * and time ({@code o1}); the decimal {@code abc} ({@code o2}); the valid decimal {@code 1.50}
-   * ({@code o3}); a valid decimal beyond {@code DECIMAL(38,8)} ({@code o4}); and the decimals
-   * {@code 1.5} and {@code abc} in two components ({@code o5}). Annotated, each carries the
-   * annotations Pathling computes, null where a value is invalid or out of range.
+   * Returns Observations with invalid values and decimals: an invalid timed dateTime, instant and
+   * time ({@code o1}); the decimal {@code abc} ({@code o2}); the valid decimal {@code 1.50} ({@code
+   * o3}); a valid decimal beyond {@code DECIMAL(38,8)} ({@code o4}); and the decimals {@code 1.5}
+   * and {@code abc} in two components ({@code o5}). Annotated, each carries the annotations
+   * Pathling computes, null where a value is invalid or out of range.
    */
   @Nonnull
   public static Dataset<Row> invalidObservations(
@@ -181,7 +179,7 @@ public final class NonConformantParquetFixtures {
 
   /**
    * Returns Patients whose valid {@code birthDate} {@code 2000-01-01} has range annotations that
-   * are null ({@code n1}) or that disagree with it, giving 1990-01-01 ({@code n2}) (FR-016).
+   * are null ({@code n1}) or that disagree with it, giving 1990-01-01 ({@code n2}).
    */
   @Nonnull
   public static Dataset<Row> annotationsAtOdds(@Nonnull final SparkSession spark) {
@@ -196,7 +194,7 @@ public final class NonConformantParquetFixtures {
   }
 
   /**
-   * Returns Patients with null positions (US4), with or without the {@code _given} metadata groups:
+   * Returns Patients with null positions, with or without the {@code _given} metadata groups:
    * {@code given} of {@code ["Ann", null, "Peter"]} ({@code a1}); {@code [null, "Bob"]} with one
    * extension at the null ({@code a2}), with an id and an extension at the null and an id at {@code
    * "Bob"} ({@code a3}), and with an empty extension array at the null ({@code a4}); null items in

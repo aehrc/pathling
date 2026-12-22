@@ -29,22 +29,21 @@ import org.apache.spark.sql.catalyst.trees.BinaryLike
 /**
  * The accessor of an annotation of an engine element: the annotation field where the element's
  * resolved type carries it, and the fallback, which computes the annotation from the element's
- * value, where it does not (design §4.3). This is [[ResolveOrElse]], with one addition.
+ * value, where it does not. This is [[ResolveOrElse]], with one addition.
  *
  * A singular element is built as `CASE WHEN isnotnull(value) THEN struct(value, ...) END`, so
  * that an absent value is an absent element. Spark reads a field through that `CASE` as a `CASE`
- * of the field, which hides the stored field from Parquet's filter pushdown
- * (`evidence/annotations-design-pushdown.md`, arm 4). An annotation is null wherever its value is,
- * because the annotation step computes it from the value and the engine takes a stored annotation
- * as given (ticket 31), so the guard adds nothing to it. Where the element is such a guarded
- * structure and carries the field, the accessor is therefore the field's own expression, a plain
- * read of the stored annotation that Parquet can push down. Only guards that test the element's
- * own `value`, or a constant that is present, are seen through, as traversal builds them at each
- * level it descends through. A primitive read with its id and extensions is an element where any
- * of them is present (decision 154), so its guard is a disjunction of such tests; it is seen
- * through where one of its tests is of the value, because the guard is then false only where the
- * value is absent too. Any other guard, such as the criteria of a `where()`, can be false where
- * the value is present, so an element under one is read through it as [[ResolveOrElse]] reads it.
+ * of the field, which hides the stored field from Parquet's filter pushdown. An annotation is null
+ * wherever its value is, because the annotation step computes it from the value and the engine
+ * takes a stored annotation as given, so the guard adds nothing to it. Where the element is such a
+ * guarded structure and carries the field, the accessor is therefore the field's own expression, a
+ * plain read of the stored annotation that Parquet can push down. Only guards that test the
+ * element's own `value`, or a constant that is present, are seen through, as traversal builds them
+ * at each level it descends through. A primitive read with its id and extensions is an element
+ * where any of them is present, so its guard is a disjunction of such tests; it is seen through
+ * where one of its tests is of the value, because the guard is then false only where the value is
+ * absent too. Any other guard, such as the criteria of a `where()`, can be false where the value is
+ * present, so an element under one is read through it as [[ResolveOrElse]] reads it.
  *
  * @param child     the element
  * @param fieldName the name of the annotation field
@@ -116,6 +115,6 @@ case class AnnotationOrElse(child: Expression, fieldName: String, fallback: Expr
 
 object AnnotationOrElse {
 
-  /** The name of an engine element's value (decision 152). */
+  /** The name of an engine element's value. */
   private val ValueField = "value"
 }

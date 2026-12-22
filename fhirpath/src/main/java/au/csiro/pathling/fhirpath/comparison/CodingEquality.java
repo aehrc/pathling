@@ -74,7 +74,7 @@ public class CodingEquality implements ElementWiseEquality {
   /**
    * Reads a field of a Coding by name through the tolerant traversal, so that a Coding whose
    * structure does not carry the field, such as one pruned to the fields its data populates, reads
-   * it as null, which is what an unpopulated field holds (FR-031).
+   * it as null, which is what an unpopulated field holds.
    */
   @Nonnull
   private static Column field(@Nonnull final Column coding, @Nonnull final String name) {

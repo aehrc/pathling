@@ -52,9 +52,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests that dates are deduplicated by a key computed once for each date, with the results of
- * comparing them pairwise (decision 151): every date by its range, so that deduplication agrees
- * with equality, over data written with and without the range annotations, and with another
- * producer's annotation beside the stored ones; and that a date leaves the engine as its text.
+ * comparing them pairwise: every date by its range, so that deduplication agrees with equality,
+ * over data written with and without the range annotations, and with another producer's annotation
+ * beside the stored ones; and that a date leaves the engine as its text.
  */
 @SpringBootUnitTest
 @TestInstance(Lifecycle.PER_CLASS)
@@ -139,7 +139,7 @@ class DateDeduplicationTest {
   /**
    * Untimed dates whose texts differ but whose ranges are equal, which the engine's date grammar
    * allows, are duplicates, as {@code =} says they are equal: deduplication agrees with equality,
-   * over an array and over two singular values (FR-015.3).
+   * over an array and over two singular values.
    */
   @Test
   void untimedDatesWithEqualRangesAreDuplicates() {
@@ -174,7 +174,7 @@ class DateDeduplicationTest {
 
   /**
    * A date leaves the engine as its value only, its text: its stored annotation fields are never
-   * output (decision 142, D10).
+   * output.
    */
   @Test
   void aDateLeavesTheEngineAsItsTextOnly() {

@@ -31,12 +31,12 @@ import org.apache.spark.sql.types.{ArrayType, DataType, NullType, StructType}
 /**
  * The decisions that extension traversal makes once its input has resolved.
  *
- * Extension traversal is one expression over the parent, with no second input (decision 75). The
- * extensions are read from the resolved parent:
+ * Extension traversal is one expression over the parent, with no second input. The extensions are
+ * read from the resolved parent:
  *
  *  - where the parent carries an `extension` field, the result is that field;
- *  - where it carries none, the result is a null of the bottom type for a repeating complex element
- *    (FR-055). This is a structure with no extensions on a pruned table.
+ *  - where it carries none, the result is a null of the bottom type for a repeating complex
+ *    element. This is a structure with no extensions on a pruned table.
  *
  * A System value the engine builds itself has no `extension` field, so it takes the second branch:
  * a System type has no extensions.

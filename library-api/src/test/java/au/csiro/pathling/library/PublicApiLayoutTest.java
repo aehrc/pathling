@@ -59,7 +59,7 @@ import org.junit.jupiter.api.Test;
  * Tests that the public entry points of {@link PathlingContext} that take or return resources as
  * text — {@code encode}, {@code encodeBundle} and {@code decode} — store and read the Parquet on
  * FHIR layout, through the {@code io} module, while keeping the behaviour they had over the
- * previous layout (T070, T081, FR-043).
+ * previous layout.
  *
  * @author Piotr Szul
  */
@@ -166,7 +166,7 @@ class PublicApiLayoutTest {
   void encodeRefusesBundleAsAType() {
     final Dataset<Row> documents = documents(json(), emptyBundle());
 
-    // The error is the one the previous encoder raised, so that callers see no change (FR-007).
+    // The error is the one the previous encoder raised, so that callers see no change.
     assertThrows(UnsupportedResourceError.class, () -> pathling.encode(documents, "Bundle"));
     assertThrows(
         UnsupportedResourceError.class,
@@ -198,8 +198,7 @@ class PublicApiLayoutTest {
 
   /**
    * A URN reference to a bundle entry whose resource carries a version resolves to the versioned
-   * identifier, as the previous encoder resolved it (decision 83's open question, settled by
-   * FR-043).
+   * identifier, as the previous encoder resolved it.
    */
   @Test
   void encodeBundleResolvesAUrnToAVersionedEntryWithItsVersion() {
@@ -268,7 +267,7 @@ class PublicApiLayoutTest {
 
   /**
    * A custom resource type is read and written as XML, alone and in a bundle, through the
-   * definitions alone: no FHIR parser is involved (ticket 32).
+   * definitions alone: no FHIR parser is involved.
    */
   @Test
   void encodesAndDecodesACustomResourceTypeAsXml() {

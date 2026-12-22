@@ -37,7 +37,9 @@ into the final output so the caller can report it rather than silently deciding 
 
 ### Phase 1: Spec research
 
-Use the `fhirpath-spec` skill for all specification lookups. Gather:
+Look up the published [FHIRPath specification](https://hl7.org/fhirpath/) and its
+[FHIR R4 binding](https://hl7.org/fhir/R4/fhirpath.html). The `fhirpath` skill is a quick reference
+for syntax, not a source of expected results. Gather:
 
 - Signature and description
 - Input/output types and collection behaviour

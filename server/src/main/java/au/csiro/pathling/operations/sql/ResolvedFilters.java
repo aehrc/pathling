@@ -29,9 +29,9 @@ import org.hl7.fhir.r4.model.OperationOutcome.OperationOutcomeIssueComponent;
  * {@code $sql-export} request, together with any issues raised while resolving them.
  *
  * <p>Issues are carried rather than thrown so the caller can combine them with a subject failure
- * into one {@code OperationOutcome}, as the contract requires: a request naming both an
- * unresolvable subject and an unresolvable filter reports both problems at once, and at export
- * kick-off every problem in the request is reported together.
+ * into one {@code OperationOutcome}: a request naming both an unresolvable subject and an
+ * unresolvable filter reports both problems at once, and at export kick-off every problem in the
+ * request is reported together.
  *
  * @param patientIds the patient logical ids the request restricts to, from both {@code patient} and
  *     the members of each {@code group}; empty when no compartment filter applies

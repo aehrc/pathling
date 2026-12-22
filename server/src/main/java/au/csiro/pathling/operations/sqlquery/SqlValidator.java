@@ -166,9 +166,9 @@ public class SqlValidator {
           "org.apache.spark.sql.catalyst.analysis.UnresolvedSubqueryColumnAliases");
 
   // Fully-qualified names of the Catalyst command classes carved out of the blanket Command
-  // rejection to support schema introspection (spec 029). These are matched via instanceof against
-  // the imported types; the names are held here only so the build-time integrity test can confirm
-  // they still resolve on the classpath and catch a Spark rename.
+  // rejection to support schema introspection. These are matched via instanceof against the
+  // imported types; the names are held here only so the build-time integrity test can confirm they
+  // still resolve on the classpath and catch a Spark rename.
   private static final Set<String> DESCRIBE_COMMAND_NAMES =
       Set.of(
           "org.apache.spark.sql.catalyst.plans.logical.DescribeRelation",

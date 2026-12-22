@@ -26,28 +26,27 @@ import lombok.Data;
  * annotations its input already carries.
  *
  * <p>It sits beside {@code EncodingConfiguration} rather than on it. That class lives in the module
- * carrying the previous encoding implementation, which must be left in place and unmodified
- * (FR-051), so the options this work adds cannot go there.
+ * carrying the previous encoding implementation, which must be left in place and unmodified, so the
+ * options this work adds cannot go there.
  *
  * <p>The annotation switches govern what the annotation step stores, never what the engine can
  * compute: the engine computes an annotation the schema does not carry, so turning one off trades
- * the width of the stored data against the speed of a query, never its answer (FR-022).
+ * the width of the stored data against the speed of a query, never its answer.
  */
 @Data
 @Builder
 public class SchemaConfiguration {
 
   /**
-   * Whether ingest stores the id and extensions of a primitive, in the metadata group beside it
-   * (FR-003, ticket 17).
+   * Whether ingest stores the id and extensions of a primitive, in the metadata group beside it.
    *
    * <p>Off is the default. A primitive's id and extensions are then left out, silently, and the
    * stored schema carries no metadata group but the one the annotation step adds for a primitive's
-   * annotations (FR-016's exception 3). On, they are stored and written back out, so that a round
-   * trip keeps them. The group widens the stored schema wherever the source carries one, which is
-   * why it is paid for only where it is asked for. Egress writes a stored group whatever this
-   * option is set to when it writes. FHIRPath always reads what is stored: a primitive's id and
-   * extensions are navigable wherever they were stored, and empty where they were not.
+   * annotations. On, they are stored and written back out, so that a round trip keeps them. The
+   * group widens the stored schema wherever the source carries one, which is why it is paid for
+   * only where it is asked for. Egress writes a stored group whatever this option is set to when it
+   * writes. FHIRPath always reads what is stored: a primitive's id and extensions are navigable
+   * wherever they were stored, and empty where they were not.
    */
   @Builder.Default private boolean storePrimitiveMetadata = false;
 
@@ -85,8 +84,8 @@ public class SchemaConfiguration {
    *
    * <p>A table merged from annotated and unannotated data holds null annotations in the rows that
    * came without them, and fill keeps those nulls. A query reads an annotation wherever the schema
-   * carries it, never computing it for a row whose annotation is null (FR-023), so such a table
-   * needs recomputing (#2923).
+   * carries it, never computing it for a row whose annotation is null, so such a table needs
+   * recomputing (#2923).
    *
    * <p>Where the input carries a primitive's metadata group but not the primitive, the primitive is
    * taken to be null in every row. An annotation the group carries is then kept by fill and

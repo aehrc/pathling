@@ -25,7 +25,7 @@
  * FHIR primitive types supported as runtime parameter values in the UI.
  *
  * The server's request parser handles a wider range of types, but the UI
- * limits authoring to these primitives (see the design doc for rationale).
+ * limits authoring to these primitives.
  */
 export type SqlQueryParameterType =
   | "string"

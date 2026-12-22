@@ -61,7 +61,7 @@ public class QuantityCollection extends Collection implements Comparable, String
 
   /**
    * Quantity and the types profiled on it. A stored element of any of them is held in the shape it
-   * is stored in (decision 80), and taken as a System quantity only where it is computed with.
+   * is stored in, and taken as a System quantity only where it is computed with.
    */
   public static final Set<FHIRDefinedType> QUANTITY_TYPES =
       Set.of(
@@ -210,7 +210,7 @@ public class QuantityCollection extends Collection implements Comparable, String
   /**
    * Traverses to an element of each quantity. The elements of a stored quantity are stored values,
    * such as a stored decimal; those of a System quantity are System values, so its value is a
-   * computed decimal (decision 147).
+   * computed decimal.
    *
    * @param childDef the child element definition
    * @return a new {@link Collection} representing the child element
@@ -301,8 +301,8 @@ public class QuantityCollection extends Collection implements Comparable, String
    * {@inheritDoc}
    *
    * <p>A stored quantity whose value has no System.Decimal, an invalid one or one the engine's
-   * System.Decimal cannot hold, is invalid (FR-015.3). A quantity with a comparator, which records
-   * a bound rather than a value, is not.
+   * System.Decimal cannot hold, is invalid. A quantity with a comparator, which records a bound
+   * rather than a value, is not.
    */
   @Override
   @Nonnull
@@ -316,8 +316,8 @@ public class QuantityCollection extends Collection implements Comparable, String
    * {@inheritDoc}
    *
    * <p>A System quantity is given to a caller as its content only, {@code {value, unit, code,
-   * system}}, without its canonical annotations (decision 150). A stored quantity is given in the
-   * fitted shape it is stored in.
+   * system}}, without its canonical annotations. A stored quantity is given in the fitted shape it
+   * is stored in.
    */
   @Nonnull
   @Override
@@ -351,7 +351,7 @@ public class QuantityCollection extends Collection implements Comparable, String
   @Nonnull
   public ColumnComparator getComparator() {
     // The comparator reads a quantity's canonical form, stored or System, from its annotation or
-    // else computes it from its System.Decimal value (decision 153).
+    // else computes it from its System.Decimal value.
     return QuantityComparator.getInstance();
   }
 
@@ -366,9 +366,9 @@ public class QuantityCollection extends Collection implements Comparable, String
   public Collection toUnit(@Nonnull final Collection targetUnit) {
     final Column unitColumn =
         targetUnit.withoutPrimitiveMetadata().getColumn().singular().getValue();
-    // The quantity is converted from its System.Decimal value (decision 153): a stored one reaches
-    // here already converted to a System quantity (toEngineForm), and the conversion reads the
-    // text of its decimal (QuantityEncoding.asSystemText). The result is a System quantity.
+    // The quantity is converted from its System.Decimal value: a stored one reaches here already
+    // converted to a System quantity (toEngineForm), and the conversion reads the text of its
+    // decimal (QuantityEncoding.asSystemText). The result is a System quantity.
     return build(getColumn().transform(q -> QuantityValue.of(q).toUnit(unitColumn)));
   }
 

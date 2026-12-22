@@ -60,11 +60,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Tests that the YAML suites load their FHIR resources with the schemas of the suite (path 1 of
- * R11, FR-021b): every case of a suite whose subject or input file is a FHIR resource is loaded
- * with one set of suite schemas, which is inferred from every file of the suite's resource
- * directory but its non-conformant fixtures, and every inline subject of the suite that is a FHIR
- * resource.
+ * Tests that the YAML suites load their FHIR resources with the schemas of the suite: every case of
+ * a suite whose subject or input file is a FHIR resource is loaded with one set of suite schemas,
+ * which is inferred from every file of the suite's resource directory but its non-conformant
+ * fixtures, and every inline subject of the suite that is a FHIR resource.
  *
  * @author Piotr Szul
  */
@@ -153,7 +152,7 @@ class YamlTestArgumentProviderTest {
 
   /**
    * The contents of every file in the suite's resource directory but quantity-example.json, whose
-   * inferred schema fails the schema check, and which is therefore not a suite input (FR-019).
+   * inferred schema fails the schema check, and which is therefore not a suite input.
    */
   @Nonnull
   private static List<String> resourceFiles(@Nonnull final Class<?> suiteClass) {

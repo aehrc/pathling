@@ -47,7 +47,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests that a quantity search with a UCUM system matches against the canonical form of the stored
- * value rounded to eight fractional digits, and takes the search value the same way (FR-008).
+ * value rounded to eight fractional digits, and takes the search value the same way.
  *
  * <p>So a stored {@code 0.0000002 kg} is 0.0002 g: it is found by a search for {@code 0.0000002
  * kg}, by one for 0.2 mg or 200 ug, and by one for more than 0.1 mg or less than 0.3 mg.

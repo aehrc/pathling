@@ -172,7 +172,7 @@ class DynamicDeltaSourceTest {
   }
 
   // Verifies that reading a type recorded as drifted and unmigrated throws SchemaDriftError
-  // naming the type, and that other types are unaffected (FR-005, FR-006).
+  // naming the type, and that other types are unaffected.
   @Test
   void readOfDriftedTypeThrowsSchemaDriftError(@TempDir final Path tempDir) {
     final String databasePath = tempDir.toAbsolutePath().toString();
@@ -277,7 +277,7 @@ class DynamicDeltaSourceTest {
 
   // Verifies that a table written into the warehouse after the source was built is enumerated even
   // though nothing has read it. Writing the table directly rather than through the source also
-  // stands in for a table created by another process sharing the warehouse (FR-006).
+  // stands in for a table created by another process sharing the warehouse.
   @Test
   void enumeratesNeverReadTableCreatedAfterConstruction(@TempDir final Path tempDir) {
     final String databasePath = tempDir.toAbsolutePath().toString();
@@ -305,7 +305,7 @@ class DynamicDeltaSourceTest {
   }
 
   // Verifies that a failure to list the database directory falls back to the types already known,
-  // logs a warning and does not fail the caller (FR-008).
+  // logs a warning and does not fail the caller.
   @Test
   void enumerationFallsBackWhenListingFails() {
     // A scheme with no registered filesystem makes the listing throw an IOException.

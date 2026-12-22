@@ -42,11 +42,11 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Tests the storage of a primitive's id and extensions in the metadata group beside it, which an
- * ingest option asks for, and their egress (FR-003, ticket 17, T051).
+ * ingest option asks for, and their egress.
  *
  * <p>With the option on, the group is stored and written back out in JSON and XML, for singular and
  * repeating primitives, the values and the groups of a repeating primitive aligned by position.
- * With it off, the stored schema carries no group at all (FR-016's exception 3).
+ * With it off, the stored schema carries no group at all.
  */
 class PrimitiveMetadataTransformTest {
 
@@ -115,9 +115,9 @@ class PrimitiveMetadataTransformTest {
   @Test
   void storesARepeatingPrimitiveCarriedOnlyAsItsGroupsAsAValueArrayOfNulls(
       @TempDir @Nonnull final Path directory) {
-    // The value array is of positional nulls, one for each group, not a null array (decision 72).
-    // The second resource carries the value array, so the column is observed, and the first still
-    // takes the nulls row by row.
+    // The value array is of positional nulls, one for each group, not a null array. The second
+    // resource carries the value array, so the column is observed, and the first still takes the
+    // nulls row by row.
     final String metadataOnly =
         "{\"resourceType\":\"Patient\",\"id\":\"1\",\"name\":[{\"_given\":["
             + DATA_ABSENT
@@ -172,7 +172,7 @@ class PrimitiveMetadataTransformTest {
         withMetadata.schema(),
         "the option off stores the schema the source without its metadata stores");
     assertTrue(groups(withMetadata.schema()).isEmpty());
-    // The null position has no metadata left beside it, so it is not written (FR-010b).
+    // The null position has no metadata left beside it, so it is not written.
     assertJsonEquals(
         "{\"resourceType\":\"Patient\",\"id\":\"1\",\"birthDate\":\"2000-01-01\","
             + "\"name\":[{\"given\":[\"Ann\"]}]}",
@@ -180,9 +180,9 @@ class PrimitiveMetadataTransformTest {
   }
 
   /**
-   * A group's content is checked against its own shape, without a finding (FR-018): what is not an
-   * id or an extension is not stored. An id the source typed as a number fails the schema check
-   * before anything is stored (FR-004).
+   * A group's content is checked against its own shape, without a finding: what is not an id or an
+   * extension is not stored. An id the source typed as a number fails the schema check before
+   * anything is stored.
    */
   @Test
   void storesOnlyTheIdAndExtensionsOfAGroup(@TempDir @Nonnull final Path directory) {
@@ -212,7 +212,7 @@ class PrimitiveMetadataTransformTest {
 
   /**
    * Groups of a repeating primitive holding neither an id nor extensions are not stored, and the
-   * primitive takes no positional nulls for them, so nothing of it is written (FR-019).
+   * primitive takes no positional nulls for them, so nothing of it is written.
    */
   @Test
   void storesNoPositionalNullsForGroupsHoldingNeither(@TempDir @Nonnull final Path directory) {
@@ -232,8 +232,8 @@ class PrimitiveMetadataTransformTest {
 
   /**
    * A stored group whose id is null and whose extension array is empty, or holds only nulls, has no
-   * content, and is written in neither JSON nor XML (FR-019). A repeating primitive's position that
-   * holds no value beside such a group is not written in JSON (FR-010b) or XML either.
+   * content, and is written in neither JSON nor XML. A repeating primitive's position that holds no
+   * value beside such a group is not written in JSON or XML either.
    */
   @Test
   void writesNoGroupWhoseExtensionsAreEmptyOrOnlyNulls(@TempDir @Nonnull final Path directory) {
@@ -276,7 +276,7 @@ class PrimitiveMetadataTransformTest {
 
   /**
    * The extensions of a group on a resource that has no {@code extension} of its own take the
-   * Extension type's shape (T061a).
+   * Extension type's shape.
    */
   @Test
   void storesTheGroupOfAPrimitiveOfAResourceWithoutExtensions(
@@ -358,7 +358,7 @@ class PrimitiveMetadataTransformTest {
 
   /**
    * A singular primitive carried only as its group is stored as a typed null beside the group, and
-   * round-trips as the group alone, from JSON and from XML (decision 72).
+   * round-trips as the group alone, from JSON and from XML.
    */
   @Test
   void roundTripsASingularPrimitiveCarriedOnlyAsItsGroup(@TempDir @Nonnull final Path directory) {
@@ -425,8 +425,8 @@ class PrimitiveMetadataTransformTest {
 
   /**
    * A {@code urn:} reference inside a primitive's extension resolves to the entry it names, found
-   * by its type rather than by its key (decision 83), in a JSON bundle and in an XML one. The
-   * {@code reference} of an {@code Expression} beside it is a {@code uri}, and keeps the same text.
+   * by its type rather than by its key, in a JSON bundle and in an XML one. The {@code reference}
+   * of an {@code Expression} beside it is a {@code uri}, and keeps the same text.
    */
   @Test
   void resolvesAReferenceInsideAPrimitivesExtensionInAJsonBundle() {

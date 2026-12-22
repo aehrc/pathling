@@ -38,9 +38,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests that the canonical form of a stored quantity is computed from its text rounded to eight
- * fractional digits, as its numeric annotation holds it (FR-008): that the decoding of a known
- * number agrees with the decoding of the text in the plan, and that the canonical form computed
- * from a text is the one computed from that annotation value.
+ * fractional digits, as its numeric annotation holds it: that the decoding of a known number agrees
+ * with the decoding of the text in the plan, and that the canonical form computed from a text is
+ * the one computed from that annotation value.
  *
  * @author Piotr Szul
  */

@@ -208,7 +208,7 @@ class ConversionLogic {
     // Use Nothing when the type is not known to enforce default value for a non-convertible type
     final FhirPathType sourceType = input.getType().orElse(FhirPathType.NOTHING);
     final boolean isIdentity = sourceType == targetType && sourceType != FhirPathType.QUANTITY;
-    // An invalid value has no System value, so it converts to nothing (FR-015).
+    // An invalid value has no System value, so it converts to nothing.
     final Column converted =
         let(
             singularValue,
@@ -303,7 +303,7 @@ class ConversionLogic {
    * <ul>
    *   <li>BOOLEAN/INTEGER: Direct cast to Decimal
    *   <li>STRING: Decoded through the numeric annotation, as the text of a stored decimal is, so
-   *       that it is rounded once, to eight fractional digits (FR-004)
+   *       that it is rounded once, to eight fractional digits
    * </ul>
    *
    * @param sourceType The source FHIRPath type

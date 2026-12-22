@@ -33,7 +33,7 @@ import javax.xml.stream.XMLStreamReader;
 /**
  * One streaming pass over a FHIR resource in XML, from its start tag to its end tag, which notes
  * what the XML routes need to know of it, and optionally writes it out in the form Spark's XML
- * reader reads correctly (ticket 32).
+ * reader reads correctly.
  *
  * <p>Every narrative, an XHTML {@code div} of a {@code text}, is taken out as markup that declares
  * every namespace it uses, and written back as the {@code value} attribute of an empty {@code div}.
@@ -42,9 +42,9 @@ import javax.xml.stream.XMLStreamReader;
  * namespace declared once on the root. An element in another namespace must never be read as FHIR
  * because its name matches, so it is written empty, under its prefix, or under {@value
  * #FOREIGN_PREFIX} where it has none: Spark's XML reader then names it with the prefix, which no
- * FHIR name carries, and the schema check drops it, naming it in its warning (R40). What else FHIR
- * does not read is left out without a finding (FR-018): a {@code div} that is not XHTML, text,
- * comments, processing instructions and attributes in a namespace.
+ * FHIR name carries, and the schema check drops it, naming it in its warning. What else FHIR does
+ * not read is left out without a finding: a {@code div} that is not XHTML, text, comments,
+ * processing instructions and attributes in a namespace.
  *
  * <p>A scan is used once, on one thread.
  */

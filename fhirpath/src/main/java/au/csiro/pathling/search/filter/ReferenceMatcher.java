@@ -47,7 +47,7 @@ public class ReferenceMatcher implements ElementMatcher {
   public Column match(@Nonnull final Column element, @Nonnull final String searchValue) {
     // Read through the tolerant traversal, so that a Reference whose structure does not carry the
     // reference string, such as one pruned to the fields its data populates, reads it as null and
-    // matches nothing (FR-054).
+    // matches nothing.
     final Column refCol = ColumnFunctions.resolveStringOrNull(element, FhirFieldNames.REFERENCE);
 
     // Absolute URI: exact string equality.

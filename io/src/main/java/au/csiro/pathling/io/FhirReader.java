@@ -29,7 +29,7 @@ import org.apache.spark.sql.types.StructType;
 
 /**
  * Reads FHIR resources into this layout, as JSON or XML, as resources or as the bundles that carry
- * them (decision 84).
+ * them.
  *
  * <p>This is where every read begins. A reader for one format is obtained by name, {@link #json()}
  * or {@link #xml()}, or by media type, {@link #format(String)}:
@@ -42,10 +42,9 @@ import org.apache.spark.sql.types.StructType;
  * }</pre>
  *
  * <p>Every read gives its resources the layout column, {@code __pof_v1}, as the last field at their
- * root: a nullable boolean whose every value is null, which identifies the layout (ADR-0006,
- * FR-065). It is added whatever the schema is inferred from or defined as, and whatever the
- * annotation switches say, and a key of the same name in a document is content the definitions do
- * not describe.
+ * root: a nullable boolean whose every value is null, which identifies the layout (#2922). It is
+ * added whatever the schema is inferred from or defined as, and whatever the annotation switches
+ * say, and a key of the same name in a document is content the definitions do not describe.
  *
  * <p>How each format is parsed is not part of this API, and is free to change.
  */
@@ -82,8 +81,8 @@ public final class FhirReader {
 
   /**
    * Returns a reader that stores what it reads as the definitions describe, and stores the ids and
-   * extensions of primitives where a configuration asks for them (FR-003). Only that one option of
-   * the configuration concerns reading; its annotation options are the annotation step's.
+   * extensions of primitives where a configuration asks for them. Only that one option of the
+   * configuration concerns reading; its annotation options are the annotation step's.
    *
    * @param spark the Spark session to read files with
    * @param definitions the definitions that types, cardinality and field order are taken from
@@ -157,8 +156,8 @@ public final class FhirReader {
   /**
    * Adds the layout column to resources read without a schema, as the last step of the read, after
    * the inferred schema has left out every field the documents do not populate, so that the column
-   * is kept although it holds no value (FR-065). A read with a schema has the column from its
-   * layout schema instead.
+   * is kept although it holds no value. A read with a schema has the column from its layout schema
+   * instead.
    *
    * @param resources the resources, in this layout
    * @return the resources, with the layout column last

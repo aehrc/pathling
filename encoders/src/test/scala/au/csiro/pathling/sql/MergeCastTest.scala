@@ -49,8 +49,8 @@ case class TestCanonicalStructure(order: Seq[String],
 }
 
 /**
- * Tests for the reconciliation expression (T038j and T038k): collections of the same FHIR type
- * whose SQL shapes differ are projected by name into their merged type.
+ * Tests for the reconciliation expression: collections of the same FHIR type whose SQL shapes
+ * differ are projected by name into their merged type.
  */
 class MergeCastTest extends SparkSessionSupport {
 
@@ -79,7 +79,7 @@ class MergeCastTest extends SparkSessionSupport {
   private def typeOf(df: DataFrame, name: String): DataType = df.schema(name).dataType
 
   // -----------------------------------------------------------------------------------------------
-  // T038j: by-name projection into the merged type.
+  // By-name projection into the merged type.
   // -----------------------------------------------------------------------------------------------
 
   @Test
@@ -146,8 +146,8 @@ class MergeCastTest extends SparkSessionSupport {
 
   @Test
   def absentRepeatingOperandCombinesWithSingularStructures(): Unit = {
-    // Whether the operands repeat is decided by the present operands alone (T100m). An absent
-    // repeating operand takes part in no merge, and projects to a null of the singular merged type.
+    // Whether the operands repeat is decided by the present operands alone. An absent repeating
+    // operand takes part in no merge, and projects to a null of the singular merged type.
     val absent = F.lit(null).cast(ArrayType(NullType))
     val Seq(n, sa, sb) = all(absent, F.col("sa"), F.col("sb"))
     val result = data.select(n.alias("n"), sa.alias("sa"), sb.alias("sb"))
@@ -160,7 +160,7 @@ class MergeCastTest extends SparkSessionSupport {
   @Test
   def absentOperandsOfBothCardinalitiesAgreeOnOneBottomType(): Unit = {
     // With no operand present, a singular and a repeating absent operand agree on an array of the
-    // bottom type, into which the singular null projects without loss (T100m, FR-055).
+    // bottom type, into which the singular null projects without loss.
     val singular = F.lit(null).cast(NullType)
     val repeating = F.lit(null).cast(ArrayType(NullType))
     for (operands <- Seq(Seq(singular, repeating), Seq(repeating, singular))) {
@@ -221,7 +221,7 @@ class MergeCastTest extends SparkSessionSupport {
   }
 
   // -----------------------------------------------------------------------------------------------
-  // T038k: folding the binary form agrees with one variadic call (finding 16).
+  // Folding the binary form agrees with one variadic call.
   // -----------------------------------------------------------------------------------------------
 
   @Test
@@ -250,7 +250,7 @@ class MergeCastTest extends SparkSessionSupport {
   }
 
   // -----------------------------------------------------------------------------------------------
-  // The combination of projected operands holds each operand once (finding 8).
+  // The combination of projected operands holds each operand once.
   // -----------------------------------------------------------------------------------------------
 
   private def combination(operands: Column*): Column =
@@ -296,7 +296,7 @@ class MergeCastTest extends SparkSessionSupport {
   }
 
   // -----------------------------------------------------------------------------------------------
-  // Decision 142, D9: annotation fields are intersected, not unioned.
+  // Annotation fields are intersected, not unioned.
   // -----------------------------------------------------------------------------------------------
 
   // The canonical structure of an element with an annotated child, as a Quantity is.

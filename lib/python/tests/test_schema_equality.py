@@ -15,7 +15,7 @@
 # limitations under the License.
 #
 
-"""Tests the schema equality of spec SC-002 (T011)."""
+"""Tests the schema equality helpers."""
 
 from typing import List, Optional
 

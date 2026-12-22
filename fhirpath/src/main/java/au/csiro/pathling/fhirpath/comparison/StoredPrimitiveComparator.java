@@ -28,8 +28,7 @@ import org.apache.spark.sql.Column;
 /**
  * The comparator of primitives held with their id and extensions (see {@link StoredPrimitive}).
  * They are compared and deduplicated by their values, as the comparator of their System type
- * compares them, so that a primitive's {@code id} and {@code extension} take no part (decision
- * 151).
+ * compares them, so that a primitive's {@code id} and {@code extension} take no part.
  */
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public final class StoredPrimitiveComparator implements ColumnComparator, ElementWiseEquality {
@@ -53,7 +52,7 @@ public final class StoredPrimitiveComparator implements ColumnComparator, Elemen
   @Nonnull
   public Column equalsTo(@Nonnull final Column left, @Nonnull final Column right) {
     // An element without a value compares as empty, so a deduplication never takes it as a
-    // duplicate (R26).
+    // duplicate.
     return system.equalsTo(StoredPrimitive.valueOf(left), StoredPrimitive.valueOf(right));
   }
 
@@ -86,7 +85,7 @@ public final class StoredPrimitiveComparator implements ColumnComparator, Elemen
   public Optional<UnaryOperator<Column>> deduplicationKey() {
     // The key is the System comparator's key of the value, or the value itself where the System
     // comparator uses SQL equality. An element without a value has no key, so it is never a
-    // duplicate (R26). Otherwise there is no key, and the values are compared.
+    // duplicate. Otherwise there is no key, and the values are compared.
     if (system.usesDefaultSqlEquality()) {
       return Optional.of(StoredPrimitive::valueOf);
     }

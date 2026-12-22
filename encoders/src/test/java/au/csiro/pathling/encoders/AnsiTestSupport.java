@@ -28,7 +28,7 @@ import org.apache.spark.sql.SparkSession;
 /**
  * Test support for running the {@code encoders} suite under either {@code spark.sql.ansi.enabled}
  * setting. Mirrors the toggle in the {@code fhirpath} test harness so the full suite can be run
- * once under ANSI-off to confirm encoding is independent of the setting (FR-011).
+ * once under ANSI-off to confirm encoding is independent of the setting.
  *
  * @author John Grimes
  */
@@ -40,10 +40,10 @@ public final class AnsiTestSupport {
    * Reconciles the supported ANSI default with the optional ANSI-off verification run.
    *
    * <p>When the {@code pathling.test.ansiEnabled} system property is set to {@code false}, ANSI
-   * mode is disabled on the session so the suite can be run once under the lenient setting
-   * (FR-011). Otherwise the property is treated as unset: the flag is left at the Spark 4 default
-   * and the resolved value is asserted to be {@code true}, failing loudly so the supported default
-   * cannot regress unnoticed (FR-009).
+   * mode is disabled on the session so the suite can be run once under the lenient setting.
+   * Otherwise the property is treated as unset: the flag is left at the Spark 4 default and the
+   * resolved value is asserted to be {@code true}, failing loudly so the supported default cannot
+   * regress unnoticed.
    *
    * @param spark the session to configure
    * @return the same session, for fluent use directly on a {@code getOrCreate()} call

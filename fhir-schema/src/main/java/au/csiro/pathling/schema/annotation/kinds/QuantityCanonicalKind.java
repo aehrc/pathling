@@ -44,30 +44,29 @@ import org.apache.spark.sql.types.DataTypes;
 import org.apache.spark.sql.types.StructType;
 
 /**
- * The canonical annotations of a quantity (FR-005, decision 149): its unit and value canonicalised
- * to the base units of UCUM, carried flat in the last two fields of the quantity's own structure.
- * {@code __canonical_code} is the code of the canonical units, and {@code __canonical_value_exact}
- * the value in them, a flexible decimal, which keeps every digit up to 38 of them: a structure of
- * the unscaled value and its scale, which is never negative. The code is carried with the value,
+ * The canonical annotations of a quantity: its unit and value canonicalised to the base units of
+ * UCUM, carried flat in the last two fields of the quantity's own structure. {@code
+ * __canonical_code} is the code of the canonical units, and {@code __canonical_value_exact} the
+ * value in them, a flexible decimal, which keeps every digit up to 38 of them: a structure of the
+ * unscaled value and its scale, which is never negative. The code is carried with the value,
  * because without it one metre and one second would compare equal.
  *
  * <p>The Parquet on FHIR specification's own {@code __canonical}, whose fixed scale makes
  * quantities that differ by orders of magnitude equal, is not offered: annotations are optional,
- * and nothing reads it (decision 137).
+ * and nothing reads it.
  *
  * <p>Each annotation is its own function of the quantity's value, system and code, {@code
  * quantity_canonical_code} and {@code quantity_canonical_value_exact}, so that either can be read
  * without the other. Both come from one canonicalisation of the quantity, memoised in a cache held
- * per thread, so that computing both canonicalises it once (decision 145). It is the computation
- * ingest stores and the engine falls back on (decision 135). A quantity whose code UCUM cannot
- * canonicalise has neither.
+ * per thread, so that computing both canonicalises it once. It is the computation ingest stores and
+ * the engine falls back on. A quantity whose code UCUM cannot canonicalise has neither.
  *
  * <p>The canonical form is a function of the quantity's value rounded half up to eight fractional
  * digits, as its numeric annotation holds it, and of its unit, not of every digit of its text: a
  * stored {@code 1.234567891 mg} canonicalises to {@code 0.00123456789 g}, and a value that the
- * numeric annotation cannot hold, such as {@code 1.0E33}, has no canonical form (FR-008). The exact
- * value keeps the canonicalisation itself from losing digits, so that {@code 1 ns} is {@code
- * 0.000000001 s} rather than {@code 0 s}.
+ * numeric annotation cannot hold, such as {@code 1.0E33}, has no canonical form. The exact value
+ * keeps the canonicalisation itself from losing digits, so that {@code 1 ns} is {@code 0.000000001
+ * s} rather than {@code 0 s}.
  *
  * @author Piotr Szul
  */
@@ -171,9 +170,9 @@ public final class QuantityCanonicalKind extends AnnotationKind {
   /**
    * Computes one canonical annotation of a quantity from its {@code value}, {@code system} and
    * {@code code}, each passed to the computation as a column of its own, as text, so that the
-   * quantity's structure is not converted for it (owner, 2026-11-10). A field the quantity does not
-   * carry is read as null by the function the caller gives, so the quantity may be pruned to the
-   * fields it populates.
+   * quantity's structure is not converted for it. A field the quantity does not carry is read as
+   * null by the function the caller gives, so the quantity may be pruned to the fields it
+   * populates.
    *
    * @param field the annotation, {@code __canonical_code} or {@code __canonical_value_exact}
    * @param value the quantity
@@ -207,9 +206,9 @@ public final class QuantityCanonicalKind extends AnnotationKind {
    * Computes the canonical form of a quantity.
    *
    * <p>Only a UCUM quantity is canonicalised, as FHIR maps only a quantity with a UCUM code to a
-   * FHIRPath quantity, and as quantity search canonicalises only a UCUM quantity (decision 77,
-   * T096b). A definite calendar duration is canonicalised from its UCUM equivalent. Every other
-   * quantity has no canonical form.
+   * FHIRPath quantity, and as quantity search canonicalises only a UCUM quantity. A definite
+   * calendar duration is canonicalised from its UCUM equivalent. Every other quantity has no
+   * canonical form.
    *
    * @param value the value
    * @param system the system of the unit
@@ -331,7 +330,7 @@ public final class QuantityCanonicalKind extends AnnotationKind {
   /**
    * Canonicalises a quantity from the key it is cached by, its value, system and code. The value is
    * the text rounded to eight fractional digits, as {@link DecimalNumericKind} annotates it, so
-   * that a stored quantity's canonical form agrees with its numeric annotation (FR-008).
+   * that a stored quantity's canonical form agrees with its numeric annotation.
    */
   @Nonnull
   private static Optional<CanonicalQuantity> canonicalise(@Nonnull final List<String> key) {

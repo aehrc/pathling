@@ -27,9 +27,9 @@ import org.apache.spark.sql.types.{ArrayType, DataType, StructType}
 
 /**
  * The comparison key of a value whose annotation fields the engine does not recognise are left
- * out, at every depth (decision 151). Such a field is another producer's, and takes no part in a
- * comparison key: two values that differ only in it compare equal. The annotations the engine
- * recognises stay, because the value determines them. The key is planned from the resolved type.
+ * out, at every depth. Such a field is another producer's, and takes no part in a comparison key:
+ * two values that differ only in it compare equal. The annotations the engine recognises stay,
+ * because the value determines them. The key is planned from the resolved type.
  */
 object StripAnnotations {
 

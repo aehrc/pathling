@@ -190,7 +190,7 @@ def _validate_columns(
     # dataset schema, which is only available after the Spark session has read
     # the source. Cheaper inputs (the dataset path and the system options) are
     # already validated before the Spark cold start; the column check is as early
-    # as it can be without a bespoke per-format schema pre-read (FR-019).
+    # as it can be without a bespoke per-format schema pre-read.
     missing = [name for name in required if name and name not in df.columns]
     if missing:
         available = ", ".join(df.columns)
@@ -214,7 +214,7 @@ def _coding_column(
 
     The struct's field names and order are derived from the library's own Coding
     builder rather than hand-listed, so the CLI cannot drift from the library
-    Coding schema (FR-018). Fields other than the code, system, and version are
+    Coding schema. Fields other than the code, system, and version are
     set to null, exactly as the library does for codings built from columns.
 
     :param pc: the Pathling context, used to resolve the library Coding schema.
@@ -344,8 +344,8 @@ def _execute(
 
     # Validate cheap inputs before paying the Spark cold start. Resolving the
     # input format here means an unknown or undeterminable format fails fast,
-    # before the multi-second Spark cold start (FR-005). An explicit --from
-    # wins; otherwise the format is detected from the path (FR-002/FR-003).
+    # before the multi-second Spark cold start. An explicit --from wins; otherwise the
+    # format is detected from the path.
     _validate_coding_source(dataset, system, system_column)
     if from_format is not None:
         resolved_format = from_format
@@ -383,7 +383,7 @@ def _execute(
     except Exception as exc:  # noqa: BLE001 - enrich connection failures.
         # In local mode no server is contacted, so the server-URL enrichment is
         # skipped and the failure is left to the central handler, which names
-        # the store path instead (FR-011).
+        # the store path instead.
         if config.tx_store is None and is_connection_error(exc):
             raise CliError(
                 f"Could not reach the terminology server at {config.tx_server}: "

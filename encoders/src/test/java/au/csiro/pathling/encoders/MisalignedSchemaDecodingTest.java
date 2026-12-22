@@ -120,7 +120,7 @@ class MisalignedSchemaDecodingTest {
   /**
    * A dataset whose extension struct carries the encoder's fields with two of them appended after
    * the trailing internal field, rather than in the encoder's order, decodes to the values that
-   * were written (US1.1, US1.2, SC-001).
+   * were written.
    *
    * <p>Before the fix this raised {@code AssertionError: sizeInBytes (17) should be a multiple of
    * 8} from {@code UnsafeRow.pointTo}, surfaced as an {@code INTERNAL_ERROR} SparkException. The
@@ -147,8 +147,7 @@ class MisalignedSchemaDecodingTest {
 
   /**
    * A struct nested in an array within a map value - which is the shape of the extension container
-   * - decodes correctly when its fields are purely reordered, with none added and none removed
-   * (FR-004, FR-005, and the reordering and nesting edge cases).
+   * - decodes correctly when its fields are purely reordered, with none added and none removed.
    */
   @Test
   void reorderedExtensionStructDecodesCorrectly() {
@@ -175,7 +174,7 @@ class MisalignedSchemaDecodingTest {
 
   /**
    * A struct nested in an array - an ordinary repeating element - decodes correctly when its fields
-   * are purely reordered (FR-004, FR-005).
+   * are purely reordered.
    */
   @Test
   void reorderedRepeatingElementStructDecodesCorrectly() {
@@ -196,8 +195,7 @@ class MisalignedSchemaDecodingTest {
 
   /**
    * Reversing the field order of every struct at every level of nesting - inside arrays, inside map
-   * values, and inside arrays within map values, all at once - does not affect any decoded value
-   * (FR-004, FR-005).
+   * values, and inside arrays within map values, all at once - does not affect any decoded value.
    */
   @Test
   void reorderingEveryStructAtEveryDepthDecodesCorrectly() {
@@ -264,7 +262,7 @@ class MisalignedSchemaDecodingTest {
 
   /**
    * A dataset whose field order matches the encoder exactly decodes to the same result as it does
-   * today (US1.3, FR-007).
+   * today.
    */
   @Test
   void alignedSchemaDecodesUnchanged() {
@@ -309,7 +307,7 @@ class MisalignedSchemaDecodingTest {
 
   /**
    * An aligned schema resolves to a decode plan of the same shape as a misaligned one, so decoding
-   * an aligned dataset adds no per-row work (SC-005, FR-007).
+   * an aligned dataset adds no per-row work.
    *
    * <p>The resolution that replaced the encoder-derived element type happens once per query plan,
    * during {@code resolveAndBind}. This is the check that it leaves nothing behind to be done per

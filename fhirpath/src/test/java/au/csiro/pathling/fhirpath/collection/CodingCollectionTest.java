@@ -52,7 +52,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests that Coding equality and the terminology functions read a Coding by field name, so that
- * they work over a Coding narrower than the canonical structure (T083–T085, FR-031, FR-032).
+ * they work over a Coding narrower than the canonical structure.
  *
  * <p>Each fixture is given as FHIR JSON and read in the Parquet on FHIR layout, whose schema is
  * pruned to the elements the fixtures populate. The expected answers are the ones the previous

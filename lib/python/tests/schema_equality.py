@@ -15,7 +15,7 @@
 # limitations under the License.
 #
 
-"""The schema equality of spec SC-002, used by the tests of a schema that is the same.
+"""Schema equality, used by the tests of a schema that is the same.
 
 Two schemas are the same when their base schemas are equal field for field, in order at every
 depth, ignoring nullability (of fields, array elements and map values) and field metadata.

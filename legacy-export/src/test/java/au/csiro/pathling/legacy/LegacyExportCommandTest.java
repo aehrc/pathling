@@ -33,7 +33,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Tests the command-line contract of the export: a source, a format and an output, and a non-zero
- * exit with a clear message where the source is not legacy or cannot be read (FR-064).
+ * exit with a clear message where the source is not legacy or cannot be read.
  */
 class LegacyExportCommandTest {
 

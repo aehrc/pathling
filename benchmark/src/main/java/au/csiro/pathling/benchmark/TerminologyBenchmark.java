@@ -33,8 +33,8 @@ import org.openjdk.jmh.annotations.Warmup;
  * ECL-defined value set over a large synthetic dataset of SNOMED CT codings, in each of two
  * terminology backends selected by the {@code mode} parameter of {@link TerminologyBenchmarkState}:
  * the executor-side local index service and a remote FHIR terminology server with a warm
- * client-side cache. It exists to characterise success criterion SC-003 - that local mode is at
- * least as fast as remote mode with a warm cache.
+ * client-side cache. It exists to measure the goal that local mode is at least as fast as remote
+ * mode with a warm cache.
  *
  * <p>The benchmark requires a pre-loaded local terminology store and a reference terminology server
  * loaded with the same edition; both are supplied through system properties documented on {@link

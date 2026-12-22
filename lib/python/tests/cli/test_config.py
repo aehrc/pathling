@@ -64,7 +64,7 @@ def _isolated_defaults(monkeypatch, tmp_path: Path) -> dict:
     project search at an empty directory, so configuration resolves to the
     built-in defaults without an explicit ``--config`` path. This replaces the
     former idiom of passing a non-existent ``--config`` path, which is now a
-    usage error (FR-002).
+    usage error.
     """
     _user_config(monkeypatch, tmp_path)
     empty = tmp_path / "empty-cwd"
@@ -102,14 +102,14 @@ def test_defaults_when_no_flags_or_file(tmp_path, monkeypatch):
     assert config.bulk_auth_table is None
 
 
-# ========== Explicit config existence, bulk-auth table, partial tx auth (US1) ==========
+# ========== Explicit config existence, bulk-auth table, partial tx auth ==========
 
 
 def test_explicit_missing_config_is_usage_error(tmp_path):
     """An explicit --config path that does not exist is a usage error naming it.
 
     The command must not silently fall back to another config file's
-    credentials (FR-002).
+    credentials.
     """
     missing = tmp_path / "does-not-exist.toml"
 
@@ -124,7 +124,7 @@ def test_cliconfig_carries_bulk_auth_table_and_loaded_path(tmp_path):
     """CliConfig carries the parsed [bulk-auth] table and the file loaded.
 
     This lets ``export`` resolve credentials from the already-resolved config
-    rather than re-reading a config file path (FR-003).
+    rather than re-reading a config file path.
     """
     path = _write_config(
         tmp_path,
@@ -162,7 +162,7 @@ def test_resolve_bulk_auth_no_input_returns_none():
 def test_resolve_bulk_auth_input_without_client_id_errors():
     """Auth input present but no client ID is a usage error, not a silent skip.
 
-    Covers both the flag path and the [bulk-auth] table path (FR-004).
+    Covers both the flag path and the [bulk-auth] table path.
     """
     with pytest.raises(CliError) as flag_error:
         resolve_bulk_auth(
@@ -181,8 +181,7 @@ def test_partial_terminology_auth_warns(tmp_path):
     """Partial terminology auth (insufficient to authenticate) warns the user.
 
     Supplying only a client ID is not enough to authenticate (a token endpoint
-    is also required); the user is told rather than having it silently disabled
-    (FR-005).
+    is also required); the user is told rather than having it silently disabled.
     """
     path = _write_config(tmp_path, 'tx-server = "https://a/fhir"\n')
     warnings = []
@@ -369,7 +368,7 @@ def test_resolve_secret_none_without_env():
     assert resolve_secret(None, "MISSING", env={}) is None
 
 
-# ========== Project-local config: override (US1) ==========
+# ========== Project-local config: override ==========
 
 
 def test_project_config_overrides_user_config(tmp_path, monkeypatch):
@@ -487,12 +486,12 @@ def test_project_config_unknown_key_warns_naming_file(tmp_path, monkeypatch):
     assert any("unknown-key" in message and str(bad) in message for message in warnings)
 
 
-# ========== Project-local config: no merge (US2) ==========
+# ========== Project-local config: no merge ==========
 
 
 def test_omitted_project_key_falls_back_to_default_not_user(tmp_path, monkeypatch):
     """A key omitted from the project file resolves to the built-in default,
-    never to the user-level value (FR-003, no silent merge).
+    never to the user-level value (no silent merge).
 
     The terminology server is used as the distinguishing key because its
     built-in default differs from a value the user can set. The FHIR version
@@ -538,7 +537,7 @@ def test_user_auth_table_does_not_leak_into_project(tmp_path, monkeypatch):
     assert config.tx_auth is None
 
 
-# ========== Project-local config: notice (US3) ==========
+# ========== Project-local config: notice ==========
 
 
 def test_notice_for_project_file_with_user_file(tmp_path, monkeypatch):
@@ -670,7 +669,7 @@ def test_spark_table_is_a_valid_top_level_key(tmp_path):
     )
 
 
-# ========== Spark configuration: [spark] table resolution (US1) ==========
+# ========== Spark configuration: [spark] table resolution ==========
 
 
 def test_spark_table_resolved_into_spark_conf(tmp_path):
@@ -714,7 +713,7 @@ def test_spark_table_invalid_key_is_usage_error(tmp_path):
     assert "executor.memory" in exc_info.value.message
 
 
-# ========== Spark configuration: --spark-conf flag precedence (US2) ==========
+# ========== Spark configuration: --spark-conf flag precedence ==========
 
 
 def test_spark_flag_overrides_file_value(tmp_path):
@@ -753,7 +752,7 @@ def test_spark_flag_non_spark_key_is_error(tmp_path, monkeypatch):
     assert "executor.memory" in exc_info.value.message
 
 
-# ========== Local terminology store: resolution (Foundational, T001) ==========
+# ========== Local terminology store: resolution (Foundational) ==========
 
 
 def test_tx_store_table_parsed_into_txstore(tmp_path):
@@ -1066,7 +1065,7 @@ def test_no_tx_store_input_yields_none_and_no_warnings(tmp_path, monkeypatch):
     assert warnings == []
 
 
-# ========== Local terminology store: conflict warnings (US2, T010) ==========
+# ========== Local terminology store: conflict warnings ==========
 
 
 def test_store_with_explicit_flag_server_warns(tmp_path, monkeypatch):

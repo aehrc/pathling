@@ -39,15 +39,14 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Tests that a narrative read from FHIR XML is written back at L2: the written document and the
- * source parse, with HAPI, to resources that are equal under {@code equalsDeep}, contained
- * resources aside (xml-native.md, option 3b; ticket 32).
+ * Tests that a narrative read from FHIR XML is written back as equal XHTML: the written document
+ * and the source parse, with HAPI, to resources that are equal under {@code equalsDeep}, contained
+ * resources aside.
  *
- * <p>The documents are the 14 hand-written ones the StAX pass was prototyped against, in {@code
- * NarrativeCheck.java} beside xml-native.md. Four of them defeat the regular expression the {@code
- * from_xml} prototype took the narrative with: a comment before {@code </text>}, a narrative only
- * in a contained resource, a prefixed XHTML {@code div}, and {@code </div></text>} inside a CDATA
- * section.
+ * <p>The documents are the 14 hand-written ones the StAX pass was prototyped against. Four of them
+ * defeat a regular expression that takes the narrative from the text: a comment before {@code
+ * </text>}, a narrative only in a contained resource, a prefixed XHTML {@code div}, and {@code
+ * </div></text>} inside a CDATA section.
  */
 class XmlNarrativeTest {
 
@@ -205,7 +204,7 @@ class XmlNarrativeTest {
     final Resource actual = (Resource) PARSER.parseResource(written);
     assertTrue(
         expected.equalsDeep(actual),
-        "not L2 equal:\n" + PARSER.encodeResourceToString(expected) + "\n" + written);
+        "not equal as XHTML:\n" + PARSER.encodeResourceToString(expected) + "\n" + written);
   }
 
   @Nonnull

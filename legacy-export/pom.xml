@@ -40,7 +40,7 @@
   <dependencies>
     <!--
          The legacy encoder is what decodes the legacy layout, and it is the only module of the core
-         chain this module depends on (FR-064). Nothing in the core chain depends on this module, so
+         chain this module depends on. Nothing in the core chain depends on this module, so
          it is not part of library-runtime or of the language bindings.
      -->
     <dependency>
@@ -105,7 +105,7 @@
 
     <!-- Testing -->
     <!--
-         The round trip that SC-012 asks for re-imports the exported NDJSON through the Parquet on
+         The round trip test re-imports the exported NDJSON through the Parquet on
          FHIR reader, so the tests need io. It is test scope only: the published artifact, and
          anything that depends on it, does not see io, which is newer than encoders in the core
          chain.

@@ -49,7 +49,7 @@ class DialectResolverTest {
 
   @ParameterizedTest
   @CsvSource({
-    // The eight built-in dialects, each verified against a terminology server in research.md.
+    // The eight built-in dialects, each verified against a terminology server.
     "en-GB,900000000000508004",
     "en-US,900000000000509007",
     "en-AU,32570271000036106",

@@ -36,7 +36,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * A search over a stored invalid date does not match it, and succeeds, with Pathling's annotations
- * stored and without them (US5 scenario 7).
+ * stored and without them.
  */
 @SpringBootUnitTest
 class NonConformantSearchTest {

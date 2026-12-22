@@ -52,16 +52,16 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Pins the shape of a {@code System.Quantity} that the engine builds itself (FR-059, decision 150).
+ * Pins the shape of a {@code System.Quantity} that the engine builds itself.
  *
  * <p>Whatever produces it, such a quantity has the fields its literal can set, its content: {@code
  * value}, the engine's System.Decimal, then {@code unit}, {@code code} and {@code system}. Beside
  * them, flat, it carries its canonical annotations, {@code __canonical_code} and {@code
- * __canonical_value_exact}, only where they are available without computing (decision 152): a
- * literal has them as constants, a quantity parsed from text has them as a literal of the same text
- * does (FR-008 of #2893, owner, 2026-12-02), and any other function result, or a merge with an
- * operand that lacks them, has none. It has no {@code id}, {@code comparator} or {@code _value},
- * and none of the previous layout's companions. Returned to a caller, it has its content only.
+ * __canonical_value_exact}, only where they are available without computing: a literal has them as
+ * constants, a quantity parsed from text has them as a literal of the same text does (#2893), and
+ * any other function result, or a merge with an operand that lacks them, has none. It has no {@code
+ * id}, {@code comparator} or {@code _value}, and none of the previous layout's companions. Returned
+ * to a caller, it has its content only.
  *
  * @author Piotr Szul
  */
@@ -123,9 +123,8 @@ class SystemQuantityShapeTest {
    * Each producer, and whether its quantity carries the canonical annotations: a literal with a
    * canonical form carries them as constants; a calendar duration longer than a second has no
    * canonical form; a quantity parsed from text by {@code toQuantity()} carries them as a literal
-   * of the same text does (owner, 2026-12-02); any other function result carries none (rule A); and
-   * a merge keeps them only where every operand has them, which the unannotated stored quantity
-   * here does not (decision 142, D9).
+   * of the same text does; any other function result carries none; and a merge keeps them only
+   * where every operand has them, which the unannotated stored quantity here does not.
    */
   @Nonnull
   Stream<Arguments> producers() {

@@ -349,7 +349,7 @@ public class Collection implements Equatable {
   @Nonnull
   protected Collection traverseExtension(@Nonnull final ElementDefinition extensionDefinition) {
     // Extension traversal reads the inline extension field of the resolved parent, and finds no
-    // extensions where the parent has none (decision 75).
+    // extensions where the parent has none.
     return Collection.build(getColumn().traverseExtension(), extensionDefinition);
   }
 
@@ -742,7 +742,7 @@ public class Collection implements Equatable {
    */
   @Nonnull
   public ColumnRepresentation getOutputColumn() {
-    // A primitive held with its id and extensions is given as its value alone (decision 142, D10).
+    // A primitive held with its id and extensions is given as its value alone.
     return holdsPrimitiveMetadata() ? toEngineForm().getOutputColumn() : getColumn();
   }
 
@@ -967,7 +967,7 @@ public class Collection implements Equatable {
   /**
    * Returns whether the values of this collection are FHIR structures in the shape the stored data
    * gives them. The unification entry point reconciles such structures by name, because one FHIR
-   * type can be stored in a different shape at every path (FR-056).
+   * type can be stored in a different shape at every path.
    *
    * <p>By default that is every collection of a complex FHIR type. A collection whose values are a
    * structure the engine builds, rather than the stored one, says otherwise.
@@ -982,8 +982,8 @@ public class Collection implements Equatable {
   /**
    * Returns whether the values of this collection are FHIR primitives held with their id and
    * extensions, as a structure of their value, their {@code id} and {@code extension}, and their
-   * annotations (decisions 141 and 152). They are where the engine reads a primitive's id and
-   * extensions, and the collection was reached by traversal.
+   * annotations. They are where the engine reads a primitive's id and extensions, and the
+   * collection was reached by traversal.
    *
    * @return true where the values are primitives held with their id and extensions
    */
@@ -993,8 +993,8 @@ public class Collection implements Equatable {
 
   /**
    * Returns the comparator of this collection's values from the comparator of their System values:
-   * a primitive held with its id and extensions is compared by its value alone (decision 151), and
-   * any other value as the System comparator compares it.
+   * a primitive held with its id and extensions is compared by its value alone, and any other value
+   * as the System comparator compares it.
    *
    * @param system the comparator of the System values
    * @return the comparator of the values as this collection holds them
@@ -1017,8 +1017,8 @@ public class Collection implements Equatable {
 
   /**
    * Returns one value of this collection where it has a System value, and null where it is an
-   * invalid value, a value of a parsed-text type whose text does not parse (FR-012, FR-015). By
-   * default every value has one.
+   * invalid value, a value of a parsed-text type whose text does not parse. By default every value
+   * has one.
    *
    * @param value one value of this collection, as it is held
    * @return the value, null where it is invalid
@@ -1043,12 +1043,12 @@ public class Collection implements Equatable {
 
   /**
    * Gets this collection in the form the engine computes with: its values as the System values they
-   * convert to (decision 142, D8). This is the one step by which every operation that accepts
-   * System types converts a FHIR operand.
+   * convert to. This is the one step by which every operation that accepts System types converts a
+   * FHIR operand.
    *
    * <p>A quantity reached by traversal, of any of the quantity types, is held in the stored shape,
    * so as to keep the extensions that a System quantity cannot carry, and is taken here as a System
-   * quantity (FR-059, decision 150). A stored decimal converts in the same way (see {@link
+   * quantity. A stored decimal converts in the same way (see {@link
    * DecimalCollection#toEngineForm()}), and so does a primitive held with its id and extensions
    * (see {@link #holdsPrimitiveMetadata()}). Every other collection is returned as it is.
    *
@@ -1063,9 +1063,8 @@ public class Collection implements Equatable {
       return QuantityCollection.build(getColumn().transform(QuantityEncoding::fromStored));
     } else if (holdsPrimitiveMetadata()) {
       // A primitive held with its id and extensions converts to its System value, which has
-      // neither, and keeps the annotations it has (decision 142, D8). An element without a value
-      // has no System value, so it is left out. The result is no longer a FHIR value, so it has no
-      // definition.
+      // neither, and keeps the annotations it has. An element without a value has no System value,
+      // so it is left out. The result is no longer a FHIR value, so it has no definition.
       return Collection.build(
           getColumn().transform(this::systemValueOf).removeNulls(), getFhirType().orElseThrow());
     }

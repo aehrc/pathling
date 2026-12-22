@@ -48,7 +48,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Tests that writing a batch whose schema differs from a Delta table's succeeds and widens the
- * table, both on append (US5, FR-042, SC-005) and on upsert (decision 41).
+ * table, both on append and on upsert.
  *
  * <p>Under a schema fitted to the data, a batch carrying elements the table has not seen before is
  * the steady state rather than an error, so neither write path may refuse it, and the two must not
@@ -123,7 +123,7 @@ class DeltaSchemaMergingTest {
 
   /**
    * An upsert whose batch both lacks elements the table carries and carries elements it lacks
-   * succeeds, and the table gains them, as an append does (decision 41).
+   * succeeds, and the table gains them, as an append does.
    */
   @Test
   void upsertingADivergentBatchWidensTheTable() {

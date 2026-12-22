@@ -46,7 +46,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the layout detector on schemas alone (US7, FR-037 to FR-039, FR-066).
+ * Tests the layout detector on schemas alone.
  *
  * <p>The full schemas come from the two real writers, the previous encoder and the Parquet on FHIR
  * transform, so that a marker the detector relies on cannot drift away from what is actually
@@ -140,7 +140,7 @@ class LayoutDetectorTest {
 
   /**
    * A schema without a layout column is refused, even where it carries fields only the Parquet on
-   * FHIR layout writes, because those no longer classify anything (FR-066).
+   * FHIR layout writes, because those no longer classify anything.
    */
   @Test
   void schemaWithoutALayoutColumnIsRefused() {
@@ -224,7 +224,7 @@ class LayoutDetectorTest {
 
   /**
    * A marked schema carrying a nested {@code _fid}, without the root versioned id, is the Parquet
-   * on FHIR layout, with the field still cited as evidence (decision 100).
+   * on FHIR layout, with the field still cited as evidence.
    */
   @Test
   void markedSchemaWithANestedPreviousLayoutFieldIsAccepted() {
@@ -288,8 +288,7 @@ class LayoutDetectorTest {
 
   /**
    * Previous-layout evidence without the root versioned id does not classify a schema as the
-   * previous layout (decision 100): it is cited, and the schema, which has no layout column, is
-   * refused for that.
+   * previous layout: it is cited, and the schema, which has no layout column, is refused for that.
    */
   @Test
   void previousLayoutEvidenceWithoutTheVersionedIdIsNotDecisive() {
@@ -357,7 +356,7 @@ class LayoutDetectorTest {
     assertEquals(List.of(), previousMarkers(schema));
   }
 
-  // T040: the nested walk.
+  // The nested walk.
 
   /** Detection reaches markers in structures, arrays of structures and deeper nestings. */
   @Test

@@ -32,10 +32,10 @@ import org.apache.spark.sql.types.StructField;
 import org.apache.spark.sql.types.StructType;
 
 /**
- * The schema equality of spec SC-002, which the tests of a schema that is "the same" or "equal"
- * use: base schemas equal field for field, in order at every depth, ignoring nullability and field
- * metadata. Annotation fields are left out, since they are compared against the configuration, and
- * so is a group left with only annotation fields, at any depth.
+ * Schema equality, which the tests of a schema that is "the same" or "equal" use: base schemas
+ * equal field for field, in order at every depth, ignoring nullability and field metadata.
+ * Annotation fields are left out, since they are compared against the configuration, and so is a
+ * group left with only annotation fields, at any depth.
  */
 public final class SchemaEquality {
 

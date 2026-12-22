@@ -307,6 +307,11 @@ You can load data from a directory containing either JSON or
 XML [FHIR Bundles](https://hl7.org/fhir/R4/bundle.html). The specified resource
 types will be extracted from the Bundles and made available for query.
 
+A reference to another entry by its `urn:` `fullUrl` is replaced with a relative
+reference, such as `Patient/123`, so that it can be joined with
+[`getReferenceKey()`](../../fhirpath/sql-on-fhir-functions.md). A `urn:`
+reference that matches no entry in the Bundle is left as it is.
+
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>
 <TabItem value="python" label="Python">

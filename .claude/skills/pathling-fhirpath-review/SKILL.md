@@ -27,13 +27,15 @@ git diff --stat $BASE_SHA..HEAD
 git diff $BASE_SHA..HEAD
 ```
 
-Read the linked issue and the governing spec section before judging behaviour. Use the
-`fhirpath-spec` skill for spec lookups — the spec decides, not intuition.
+Read the linked issue and the governing spec section before judging behaviour. Look it up in the
+published [FHIRPath specification](https://hl7.org/fhirpath/) and its
+[FHIR R4 binding](https://hl7.org/fhir/R4/fhirpath.html) — the spec decides, not intuition.
 
-When this rubric is being applied inside a dispatched subagent — the usual case, and what the
-paragraph above recommends — there is no user to answer a question, so pass `--unattended` to
-`fhirpath-spec`. Without it, a missing reference-implementation pin leaves that skill waiting on an
-answer that cannot arrive.
+Where the spec is ambiguous, compare with the fhirpath.js reference implementation, using the
+`cache-github-repo` skill (`ensure HL7/fhirpath.js`). Its behaviour is evidence, not a resolution of
+the ambiguity. When this rubric is being applied inside a dispatched subagent, there is no user to
+answer a question, so pass `--unattended` to `cache-github-repo`. Without it, a missing pin leaves
+that skill waiting on an answer that cannot arrive.
 
 ## Rubric
 

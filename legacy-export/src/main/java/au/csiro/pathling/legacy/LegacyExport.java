@@ -26,8 +26,7 @@ import org.apache.spark.sql.SparkSession;
 
 /**
  * Converts a table in the legacy layout, written by the Pathling FHIR encoders before the Parquet
- * on FHIR layout, to FHIR NDJSON, from which it can be re-imported into the Parquet on FHIR layout
- * (FR-064).
+ * on FHIR layout, to FHIR NDJSON, from which it can be re-imported into the Parquet on FHIR layout.
  *
  * <pre>{@code
  * LegacyExport export = LegacyExport.of(spark);

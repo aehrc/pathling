@@ -39,7 +39,7 @@ import org.apache.spark.sql.types.StructType;
 /**
  * Takes out of a document, prepared for Spark, every element and attribute whose name matches a
  * name the parse schema gives at its level only when case is ignored, so that Spark's parse reads
- * each field from its own name alone (R40).
+ * each field from its own name alone.
  *
  * <p>FHIR names are case-sensitive, so {@code Gender} is not {@code gender}, but Spark's XML parser
  * matches names case-insensitively unless {@code spark.sql.caseSensitive} is true (SPARK-45844),

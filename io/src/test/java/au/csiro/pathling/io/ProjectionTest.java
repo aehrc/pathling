@@ -268,8 +268,7 @@ class ProjectionTest {
 
   /**
    * Pins that a top-level field whose stored name differs from the target's only in case is
-   * refused, naming both names, rather than read as an absent field and nulled (spec edge case "A
-   * stored field whose name differs from the defined schema's only in case").
+   * refused, naming both names, rather than read as an absent field and nulled (#2881).
    */
   @Test
   void refusesCaseOnlyNameDifferenceAtTopLevel() {
@@ -284,8 +283,7 @@ class ProjectionTest {
   /**
    * Pins that a case-only difference inside a struct is refused even where the subtrees are
    * otherwise equal, a case that Spark's case-insensitive type comparison would pass through under
-   * the stored name (spec edge case "A stored field whose name differs from the defined schema's
-   * only in case").
+   * the stored name (#2881).
    */
   @Test
   void refusesCaseOnlyNameDifferenceInsideOtherwiseEqualStruct() {
@@ -297,8 +295,7 @@ class ProjectionTest {
 
   /**
    * Pins that a case-only difference inside a struct that is rebuilt is refused, rather than the
-   * stored field being dropped and the target field nulled (spec edge case "A stored field whose
-   * name differs from the defined schema's only in case").
+   * stored field being dropped and the target field nulled (#2881).
    */
   @Test
   void refusesCaseOnlyNameDifferenceInsideRebuiltStruct() {
@@ -314,8 +311,7 @@ class ProjectionTest {
 
   /**
    * Pins that a case-only difference inside an array of structs is refused, with the array
-   * transparent in the paths (spec edge case "A stored field whose name differs from the defined
-   * schema's only in case").
+   * transparent in the paths (#2881).
    */
   @Test
   void refusesCaseOnlyNameDifferenceInsideArray() {
@@ -337,8 +333,7 @@ class ProjectionTest {
 
   /**
    * Pins that a stored struct holding two top-level fields whose names differ only in case is
-   * refused, naming both, rather than failing on an ambiguous reference (spec edge case "A stored
-   * field whose name differs from the defined schema's only in case").
+   * refused, naming both, rather than failing on an ambiguous reference (#2881).
    */
   @Test
   void refusesFieldsDifferingOnlyInCaseAtTopLevel() {
@@ -351,8 +346,7 @@ class ProjectionTest {
 
   /**
    * Pins that a stored nested struct holding two fields whose names differ only in case is refused,
-   * naming both paths, rather than failing on an ambiguous reference (spec edge case "A stored
-   * field whose name differs from the defined schema's only in case").
+   * naming both paths, rather than failing on an ambiguous reference (#2881).
    */
   @Test
   void refusesFieldsDifferingOnlyInCaseInsideStruct() {
@@ -401,7 +395,7 @@ class ProjectionTest {
   }
 
   /**
-   * Pins the pass-through that R14 relies on: a subtree whose type equals the target's apart from
+   * Pins the pass-through of matching types: a subtree whose type equals the target's apart from
    * nullability is not rebuilt, so the projection of a canonical schema is a no-op. The stored
    * nullability surviving, and the plan holding no rebuilt struct, both show it.
    */
@@ -475,7 +469,7 @@ class ProjectionTest {
 
   /**
    * Pins that structs inside an array that differ from the target only in field order are reordered
-   * to the target's order with their values kept (R14).
+   * to the target's order with their values kept.
    */
   @Test
   void followsTargetFieldOrderInsideArray() {
@@ -510,7 +504,7 @@ class ProjectionTest {
 
   /**
    * Pins that structs held as map values that differ from the target only in field order are
-   * reordered to the target's order with their values kept (R14).
+   * reordered to the target's order with their values kept.
    */
   @Test
   void followsTargetFieldOrderInsideMap() {

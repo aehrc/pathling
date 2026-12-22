@@ -35,9 +35,9 @@ import java.util.function.UnaryOperator
 
 /**
  * Tests that the recursive tree traversal stops where a tolerant traversal step resolves to the
- * fallback of an absent element (T110a). That is its only termination signal.
+ * fallback of an absent element. That is its only termination signal.
  *
- * The traversals are built as the engine builds them after T110: every step is the tolerant
+ * The traversals are built as the engine builds them: every step is the tolerant
  * traversal expression, and the root is the tolerant table-column reference.
  */
 class TransformTreeTerminationTest extends SparkSessionSupport {
@@ -88,9 +88,9 @@ class TransformTreeTerminationTest extends SparkSessionSupport {
 
   @Test
   def stopsWhereTheStepFallsBackEvenWhenDepthExhaustionIsAnError(): Unit = {
-    // Before T110a, reaching past the schema was signalled by the catch. Without a signal, the
-    // recursion over a fallback would run until the depth counter stopped it, and with
-    // errorOnDepthExhaustion that would be an error rather than an empty result.
+    // Without a signal that the traversal has reached past the schema, the recursion over a
+    // fallback would run until the depth counter stopped it, and with errorOnDepthExhaustion that
+    // would be an error rather than an empty result.
     val result = nested.select(
       transformTree(tolerantItems, tolerantLinkId, java.util.List.of(tolerantItem), 1, true)
         .alias("linkIds"))

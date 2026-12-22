@@ -135,9 +135,9 @@ public class YamlSupport {
         throws IOException {
       final FhirPathQuantity quantity = FhirPathQuantity.parse(quantityLiteral.toString());
 
-      // The quantity is written as the content of a System quantity (decision 150): its value is
-      // the literal's value, which reading it at System.Decimal's type rounds as the engine does,
-      // and no canonical form is written, because the engine computes it from the value and code.
+      // The quantity is written as the content of a System quantity: its value is the literal's
+      // value, which reading it at System.Decimal's type rounds as the engine does, and no
+      // canonical form is written, because the engine computes it from the value and code.
       gen.writeStartObject();
       gen.writeNumberField("value", quantity.getValue());
       gen.writeStringField("unit", quantity.getUnitName());
@@ -487,11 +487,11 @@ public class YamlSupport {
 
   /**
    * Returns the schema a subject is read with, in the layout's types, so that it passes the layout
-   * rule of the schema check (FR-007): each primitive at the type the layout stores it at, a
-   * decimal among them as text, and each complex element, a Coding or a Quantity included, as a
-   * structure of its own elements. An element whose only value is null has the null type, which the
-   * layout does not store, so it is left out of the schema and is absent; so is a complex element
-   * whose elements are all left out.
+   * rule of the schema check: each primitive at the type the layout stores it at, a decimal among
+   * them as text, and each complex element, a Coding or a Quantity included, as a structure of its
+   * own elements. An element whose only value is null has the null type, which the layout does not
+   * store, so it is left out of the schema and is absent; so is a complex element whose elements
+   * are all left out.
    *
    * @param resourceDefinition the definition derived from the subject
    * @return the schema of the subject

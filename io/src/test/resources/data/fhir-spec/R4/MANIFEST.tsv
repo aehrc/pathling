@@ -12,9 +12,9 @@ basic-example2.json	Basic	classModel	1660	False	array.complex;choice.integer;cho
 binary-f006.json	Binary	f006	35778	False	array.complex;base64;meta;nesting.shallow	type coverage: smallest example of Binary
 biologicallyderivedproduct-example.json	BiologicallyDerivedProduct	example	393	False	array.complex;base64;meta;nesting.shallow;xhtml	type coverage: smallest example of BiologicallyDerivedProduct
 bodystructure-example-fetus.json	BodyStructure	fetus	1427	False	array.complex;meta;nesting.shallow;xhtml	type coverage: smallest example of BodyStructure
-bundle-example.json	Bundle	bundle-example	2300	False	array.complex;choice.reference;choice.url;date.year;datetime.full;meta;nesting.mid;xhtml	exclusion witness: a Bundle the round trip must refuse (FR-007)
-bundle-request-medsallergies.json	Bundle	bundle-request-medsallergies	966	False	array.complex;meta;nesting.shallow	exclusion witness: a Bundle the round trip must refuse (FR-007)
-bundle-transaction.json	Bundle	bundle-transaction	4911	False	array.complex;array.primitive;choice.coding;choice.date;choice.url;date.day;datetime.full;meta;nesting.mid;xhtml	exclusion witness: a Bundle the round trip must refuse (FR-007)
+bundle-example.json	Bundle	bundle-example	2300	False	array.complex;choice.reference;choice.url;date.year;datetime.full;meta;nesting.mid;xhtml	exclusion witness: a Bundle the round trip must refuse
+bundle-request-medsallergies.json	Bundle	bundle-request-medsallergies	966	False	array.complex;meta;nesting.shallow	exclusion witness: a Bundle the round trip must refuse
+bundle-transaction.json	Bundle	bundle-transaction	4911	False	array.complex;array.primitive;choice.coding;choice.date;choice.url;date.day;datetime.full;meta;nesting.mid;xhtml	exclusion witness: a Bundle the round trip must refuse
 capabilitystatement-messagedefinition.json	CapabilityStatement	messagedefinition	1642	False	array.complex;array.primitive;base64;date.day;meta;nesting.mid;xhtml	type coverage: smallest example of CapabilityStatement
 careplan-example-obesity-narrative.json	CarePlan	obesity-narrative	650	False	array.complex;meta;nesting.shallow;xhtml	type coverage: smallest example of CarePlan
 careteam-example.json	CareTeam	example	1674	False	array.complex;array.primitive;contained;date.day;meta;nesting.mid;xhtml	type coverage: smallest example of CareTeam

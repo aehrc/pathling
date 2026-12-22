@@ -54,16 +54,16 @@ import org.junit.jupiter.params.provider.MethodSource;
 /**
  * Tests that FHIR XML is stored as the same resources in JSON are stored, schema and rows, for
  * every resource type of the specification's examples and of the Synthea data the benchmark is made
- * from (FR-060, ticket 32).
+ * from.
  *
  * <p>The two sides are made to carry the same content. The XML is written by HAPI from the JSON,
  * and the JSON the XML route is compared with is written by HAPI from that XML, so that whatever
  * HAPI's writers change, such as a narrative's whitespace, is on both sides. The comparison is then
  * exact for every column but two. A decimal is compared by value, because XML stores its text and
- * JSON the text of a double (owner, 2026-10-22). A narrative is stored by each route as the
- * serialisation of the same XHTML that its source held: the XML route serialises what it parsed, so
- * it is compared as XHTML, at L2. On this corpus, which HAPI wrote, every narrative is also equal
- * as text, and that is asserted too, so that a change in it is seen.
+ * JSON the text of a double. A narrative is stored by each route as the serialisation of the same
+ * XHTML that its source held: the XML route serialises what it parsed, so it is compared as XHTML.
+ * On this corpus, which HAPI wrote, every narrative is also equal as text, and that is asserted
+ * too, so that a change in it is seen.
  */
 class XmlJsonParityTest {
 
@@ -130,7 +130,7 @@ class XmlJsonParityTest {
     }
     assertFalse(actual.isEmpty(), "the corpus carries no " + resourceType);
     // The corpus is written by HAPI, whose serialisation of XHTML the XML route reproduces, so
-    // every narrative here is equal as text too. Another writer's XML is held to L2 alone.
+    // every narrative here is equal as text too. Another writer's XML is held to equal XHTML alone.
     assertEquals(List.of(), textual, "narratives equal as XHTML but not as text");
   }
 
@@ -154,7 +154,7 @@ class XmlJsonParityTest {
   /**
    * Replaces every decimal in a stored row with the plain text of its value as a double. XML stores
    * a decimal's text and JSON the text of a double, so the two are compared by value, at the
-   * precision JSON keeps (owner, 2026-10-22).
+   * precision JSON keeps.
    */
   private static void byValue(
       @Nonnull final JsonNode node, @Nonnull final DefinitionCanonicalStructure structure) {

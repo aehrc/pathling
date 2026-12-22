@@ -14,8 +14,8 @@
 #  limitations under the License.
 
 # Tests the sources of the R API read with a schema set, given as a named list of strings, each a
-# struct type's JSON form (T022, FR-001, FR-004), and the schemas a source reports and their
-# canonicalisation (T038, T066, FR-019, FR-027).
+# struct type's JSON form, and the schemas a source reports and their
+# canonicalisation.
 
 # Eleven resource types of the bundles test data, one more than the ten that an earlier binding
 # could pass.

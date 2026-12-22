@@ -91,7 +91,7 @@ public class UnitTestDependencies {
                 "org.apache.spark.sql.delta.catalog.DeltaCatalog")
             .config("spark.sql.mapKeyDedupPolicy", "LAST_WIN")
             // Range annotations are stored as INT64 microseconds, as the sessions Pathling builds
-            // write them (decision 138), so that the fixtures match the production layout.
+            // write them, so that the fixtures match the production layout.
             .config(OUTPUT_TIMESTAMP_TYPE, TIMESTAMP_MICROS)
             .getOrCreate();
     configureAnsiMode(spark);
@@ -104,10 +104,10 @@ public class UnitTestDependencies {
    * Reconciles the supported ANSI default with the optional ANSI-off verification run.
    *
    * <p>When the {@code pathling.test.ansiEnabled} system property is set to {@code false}, ANSI
-   * mode is disabled on the session so the suite can be run once under the lenient setting
-   * (FR-011). Otherwise the property is treated as unset: the flag is left at the Spark 4 default
-   * and the resolved value is asserted to be {@code true}, failing loudly so the supported default
-   * cannot regress unnoticed (FR-009).
+   * mode is disabled on the session so the suite can be run once under the lenient setting.
+   * Otherwise the property is treated as unset: the flag is left at the Spark 4 default and the
+   * resolved value is asserted to be {@code true}, failing loudly so the supported default cannot
+   * regress unnoticed.
    *
    * @param spark the session to configure
    * @throws IllegalStateException if ANSI mode is expected to be enabled but is not

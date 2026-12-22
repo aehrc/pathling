@@ -170,12 +170,10 @@ class SqlValidatorTest {
   }
 
   // -------------------------------------------------------------------------
-  // Explicit window frames (US1, #2650). An inline frame with the CURRENT ROW,
-  // UNBOUNDED PRECEDING, and UNBOUNDED FOLLOWING boundary markers must be
-  // accepted. Before the fix, the CURRENT ROW boundary was rejected as
-  // "CurrentRow$" (the Scala case-object runtime name). Value-based bounds
-  // (N PRECEDING / N FOLLOWING) were already permitted and are covered here as
-  // a non-regression guard.
+  // Explicit window frames (#2650). An inline frame with the CURRENT ROW, UNBOUNDED PRECEDING, and
+  // UNBOUNDED FOLLOWING boundary markers must be accepted. Before the fix, the CURRENT ROW boundary
+  // was rejected as "CurrentRow$" (the Scala case-object runtime name). Value-based bounds (N
+  // PRECEDING / N FOLLOWING) were already permitted and are covered here as a non-regression guard.
   // -------------------------------------------------------------------------
 
   @Test
@@ -231,17 +229,16 @@ class SqlValidatorTest {
   }
 
   // -------------------------------------------------------------------------
-  // Named window definitions (US2, #2649). A SELECT that references a named
-  // window via OVER w with a matching WINDOW w AS (...) clause must be
-  // accepted. Before the fix, the named-window reference was rejected as
-  // "UnresolvedWindowExpression". The frameless form isolates that gate; the
-  // frame-bearing form additionally relies on US1's boundary additions.
+  // Named window definitions (#2649). A SELECT that references a named window via OVER w with a
+  // matching WINDOW w AS (...) clause must be accepted. Before the fix, the named-window reference
+  // was rejected as "UnresolvedWindowExpression". The frameless form isolates that gate; the
+  // frame-bearing form additionally relies on the frame boundaries being permitted.
   // -------------------------------------------------------------------------
 
   @Test
   void acceptsFramelessNamedWindow() {
-    // No explicit frame, so this fails only on UnresolvedWindowExpression and
-    // remains red until US2, isolating that gate from US1's frame boundaries.
+    // No explicit frame, so this exercises only UnresolvedWindowExpression, in isolation from the
+    // frame boundaries.
     assertThatCode(
             () ->
                 validate(
@@ -320,14 +317,12 @@ class SqlValidatorTest {
   }
 
   // -------------------------------------------------------------------------
-  // Analysed-plan defence in depth for named windows (US2, #2649). Ordinary SQL
-  // substitutes named windows into Window nodes before analysis, so a
-  // WithWindowDefinition normally never reaches the analysed-plan walk, and its
-  // windowDefinitions map is not reachable through plan.expressions(). The walk
-  // nonetheless descends into any WithWindowDefinition that survives, so that a
-  // definition body cannot become a blind spot. These tests force that branch
-  // by wrapping a real named-window definition map around an already-validated
-  // child.
+  // Analysed-plan defence in depth for named windows (#2649). Ordinary SQL substitutes named
+  // windows into Window nodes before analysis, so a WithWindowDefinition normally never reaches the
+  // analysed-plan walk, and its windowDefinitions map is not reachable through plan.expressions().
+  // The walk nonetheless descends into any WithWindowDefinition that survives, so that a definition
+  // body cannot become a blind spot. These tests force that branch by wrapping a real named-window
+  // definition map around an already-validated child.
   // -------------------------------------------------------------------------
 
   @Test
@@ -489,7 +484,7 @@ class SqlValidatorTest {
   }
 
   // The input file functions expose the storage path of a scanned file, which for an external
-  // table is the operator's configured path that responses must never disclose (spec 060 FR-012).
+  // table is the operator's configured path that responses must never disclose.
   @ParameterizedTest
   @ValueSource(
       strings = {"input_file_name()", "input_file_block_start()", "input_file_block_length()"})
@@ -872,7 +867,7 @@ class SqlValidatorTest {
   // -------------------------------------------------------------------------
   // DESCRIBE [TABLE] <label> — the plain named-view introspection form is
   // allowed for declared labels; every unsafe variant is rejected at parse
-  // time (issue #2651, spec 029 US1/US3).
+  // time (issue #2651).
   // -------------------------------------------------------------------------
 
   @Test
@@ -959,8 +954,8 @@ class SqlValidatorTest {
 
   // -------------------------------------------------------------------------
   // DESCRIBE [QUERY] <query> — the query-introspection form is allowed and its
-  // inner query is validated exactly like a directly submitted query (spec 029
-  // US2). The QUERY keyword is optional in the Spark grammar.
+  // inner query is validated exactly like a directly submitted query. The QUERY keyword is optional
+  // in the Spark grammar.
   // -------------------------------------------------------------------------
 
   @Test

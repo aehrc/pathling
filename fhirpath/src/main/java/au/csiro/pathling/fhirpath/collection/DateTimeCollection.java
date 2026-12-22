@@ -103,7 +103,7 @@ public class DateTimeCollection extends Collection
 
   /**
    * Returns a new instance based upon a {@link InstantType}. The instant is held as its text, as a
-   * traversed instant is (decision 81), with its range.
+   * traversed instant is, with its range.
    *
    * @param value The value to use
    * @return A new instance of {@link DateTimeCollection}
@@ -154,7 +154,7 @@ public class DateTimeCollection extends Collection
 
   /**
    * Returns the value as a string, its text. An instant needs no formatting, because it is held as
-   * its text (decision 81), like every other date and time.
+   * its text, like every other date and time.
    *
    * @return the value as a string
    */
@@ -173,7 +173,7 @@ public class DateTimeCollection extends Collection
   @Override
   public ColumnRepresentation getOutputColumn() {
     // A date held with its id and extensions is given as its System value, without the elements
-    // that have no value. An invalid date has no System value, so it gives nothing (FR-017a).
+    // that have no value. An invalid date has no System value, so it gives nothing.
     return withoutPrimitiveMetadata()
         .getColumn()
         .transform(date -> SystemDateTime.text(validOrNull(date)))

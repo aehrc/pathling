@@ -33,13 +33,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Round-trips the lexical forms a decimal can take (FR-002, FR-016).
+ * Round-trips the lexical forms a decimal can take.
  *
  * <p>A decimal is read and written through a double, so none of these forms survives textually: a
  * trailing zero is dropped, an exponent is rendered as a double renders it, and a long digit count
- * is cut to the precision of a double. Each must still survive numerically (decision 68). The
- * comparison distinguishes a number from its text, so a decimal returned quoted fails here rather
- * than passing as a string that happens to match.
+ * is cut to the precision of a double. Each must still survive numerically. The comparison
+ * distinguishes a number from its text, so a decimal returned quoted fails here rather than passing
+ * as a string that happens to match.
  */
 class DecimalRoundTripTest {
 

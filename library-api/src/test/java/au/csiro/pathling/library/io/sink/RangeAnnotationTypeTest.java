@@ -67,10 +67,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 
 /**
- * Tests how the range annotations of a date are stored (decision 138): as Parquet {@code INT64}
- * with {@code TIMESTAMP(isAdjustedToUTC=true, MICROS)} to Parquet, to Delta and to catalog tables
- * in both formats, including a merge, whatever the session writes timestamps as, leaving the
- * session's own settings as they were and without a warning when the context is created.
+ * Tests how the range annotations of a date are stored: as Parquet {@code INT64} with {@code
+ * TIMESTAMP(isAdjustedToUTC=true, MICROS)} to Parquet, to Delta and to catalog tables in both
+ * formats, including a merge, whatever the session writes timestamps as, leaving the session's own
+ * settings as they were and without a warning when the context is created.
  */
 class RangeAnnotationTypeTest {
 

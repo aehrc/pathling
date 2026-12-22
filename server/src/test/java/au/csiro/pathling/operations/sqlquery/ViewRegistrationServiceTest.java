@@ -185,7 +185,7 @@ class ViewRegistrationServiceTest {
   }
 
   // ---------------------------------------------------------------------------
-  // External table materialisation (spec 060 US1).
+  // External table materialisation.
   // ---------------------------------------------------------------------------
 
   @Test
@@ -209,7 +209,7 @@ class ViewRegistrationServiceTest {
   }
 
   // ---------------------------------------------------------------------------
-  // External table read failures (spec 060 US3).
+  // External table read failures.
   // ---------------------------------------------------------------------------
 
   @Test
@@ -280,7 +280,7 @@ class ViewRegistrationServiceTest {
   }
 
   // ---------------------------------------------------------------------------
-  // Value set materialisation (spec 061 US1).
+  // Value set materialisation.
   // ---------------------------------------------------------------------------
 
   @Test
@@ -354,7 +354,7 @@ class ViewRegistrationServiceTest {
   }
 
   // ---------------------------------------------------------------------------
-  // Concept map materialisation (spec 062 US1).
+  // Concept map materialisation.
   // ---------------------------------------------------------------------------
 
   @Test

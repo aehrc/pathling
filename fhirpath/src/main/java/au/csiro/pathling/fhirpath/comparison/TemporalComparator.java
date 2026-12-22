@@ -40,17 +40,17 @@ import org.apache.spark.sql.functions;
  *
  * <p>A date's bounds are read through its accessors, {@link SystemDateTime#lowerBound} and {@link
  * SystemDateTime#upperBound}: the stored annotation where the date carries it, and otherwise the
- * bound computed over a memoised parse, so a bound read more than once is parsed once (decision
- * 145). A time's bounds are each computed from it by a function of their own, wherever the
- * comparison reads them. Each operand, date or time, is bound with {@link SqlFunctions#let}, so
- * that a traced operand is evaluated once however many of its bounds are read (#2594).
+ * bound computed over a memoised parse, so a bound read more than once is parsed once. A time's
+ * bounds are each computed from it by a function of their own, wherever the comparison reads them.
+ * Each operand, date or time, is bound with {@link SqlFunctions#let}, so that a traced operand is
+ * evaluated once however many of its bounds are read (#2594).
  *
  * <p>A comparison is empty where the ranges overlap without being equal, so it is a {@code CASE}
  * that Parquet cannot push down. Beside it each comparison emits a plain conjunct on the bounds
  * that every true result implies, and that holds wherever the comparison is empty, because the
- * ranges then overlap (decision 144). The conjunction therefore has the comparison's value in every
- * row, under {@code not()} as elsewhere, and where a stored bound is compared with a literal Spark
- * pushes the plain conjunct to the scan and keeps the {@code CASE} as a residual filter.
+ * ranges then overlap. The conjunction therefore has the comparison's value in every row, under
+ * {@code not()} as elsewhere, and where a stored bound is compared with a literal Spark pushes the
+ * plain conjunct to the scan and keeps the {@code CASE} as a residual filter.
  */
 @AllArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 public class TemporalComparator implements ColumnComparator, ElementWiseEquality {
@@ -106,8 +106,7 @@ public class TemporalComparator implements ColumnComparator, ElementWiseEquality
   }
 
   /**
-   * The deduplication key of a date: two dates are equal exactly where their keys are (decision
-   * 151, FR-015.3).
+   * The deduplication key of a date: two dates are equal exactly where their keys are.
    *
    * <p>Dates are equal exactly where their ranges are, because dates whose ranges differ either do
    * not overlap, and are unequal, or overlap, and cannot be compared, which is not equality. So a
@@ -118,7 +117,7 @@ public class TemporalComparator implements ColumnComparator, ElementWiseEquality
    * one value.
    *
    * <p>A date whose range is null, an invalid value or one without a value, compares as empty, so
-   * it has no key and is never a duplicate (R26).
+   * it has no key and is never a duplicate.
    */
   @Nonnull
   private static Column dateKey(@Nonnull final Column date) {
@@ -137,7 +136,7 @@ public class TemporalComparator implements ColumnComparator, ElementWiseEquality
   /**
    * The deduplication key of a time: two times are equal exactly where their ranges are, so a valid
    * time's key is its range, as for a date. A time whose range is null, an invalid value or one
-   * without a value, compares as empty, so it has no key and is never a duplicate (R26).
+   * without a value, compares as empty, so it has no key and is never a duplicate.
    */
   @Nonnull
   private static Column timeKey(@Nonnull final Column time) {

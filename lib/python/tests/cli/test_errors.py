@@ -195,7 +195,7 @@ def test_verbose_includes_stack_trace():
     assert "Traceback" not in quiet
 
 
-# ========== Authentication error classification (US1) ==========
+# ========== Authentication error classification ==========
 
 
 def test_is_auth_error_true_for_auth_messages():
@@ -223,12 +223,12 @@ def test_is_auth_error_false_for_non_auth_messages():
         assert not is_auth_error(RuntimeError(message)), message
 
 
-# ========== Connection message and FHIRPath categorisation (US4) ==========
+# ========== Connection message and FHIRPath categorisation ==========
 
 
 def test_connection_error_with_server_url_uses_reach_phrasing():
     """A connection error with a server URL produces the 'could not reach'
-    message naming the configured server (FR-011)."""
+    message naming the configured server."""
     exc = RuntimeError("Connection refused")
 
     message = friendly_message(exc, server_url="https://tx.example/fhir")
@@ -238,7 +238,7 @@ def test_connection_error_with_server_url_uses_reach_phrasing():
 
 def test_bare_parse_error_not_categorised_as_fhirpath():
     """A generic 'parse error' that is not a FHIRPath failure is not labelled as
-    a FHIRPath error (FR-012)."""
+    a FHIRPath error."""
     assert _categorise("JSON parse error at line 2") != "fhirpath"
 
 
@@ -247,12 +247,12 @@ def test_genuine_fhirpath_error_still_categorised():
     assert _categorise("FHIRPath parse error at position 3") == "fhirpath"
 
 
-# ========== Local-mode friendly messages (US1, T005) ==========
+# ========== Local-mode friendly messages ==========
 
 
 def test_local_mode_message_names_store_and_suggests_import():
     """A local-mode failure names the store path and suggests the import
-    commands (FR-011)."""
+    commands."""
     exc = RuntimeError("no such table")
 
     message = friendly_message(exc, store_path="/data/tx-store")
@@ -264,7 +264,7 @@ def test_local_mode_message_names_store_and_suggests_import():
 
 def test_local_mode_message_never_names_a_server():
     """A connection-style failure in local mode never names a terminology server
-    URL, even when one is also supplied (FR-011)."""
+    URL, even when one is also supplied."""
     exc = RuntimeError("Connection refused")
 
     message = friendly_message(

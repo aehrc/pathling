@@ -28,12 +28,12 @@ import org.apache.spark.sql.types.{ArrayType, StructType}
 
 /**
  * A flat structure of some content and those of the named fields of a source that the source's
- * resolved type carries (decisions 142 and 152, design §4.3).
+ * resolved type carries.
  *
  * The named fields are annotations. A field the source's type lacks is left out of the result
  * entirely, never filled with null, because a null stored annotation is read as an absent value;
  * an accessor then computes it where an operation reads it. Which fields are present is decided
- * from the resolved source, once for the schema, never per row (FR-023). Nothing is computed.
+ * from the resolved source, once for the schema, never per row. Nothing is computed.
  *
  * In its singular form the source is a structure, and the result is
  * `struct(<content>, <the present fields of source>)`. In its repeating form the source is an array

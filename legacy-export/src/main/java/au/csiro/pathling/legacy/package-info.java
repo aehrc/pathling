@@ -16,7 +16,7 @@
  */
 /**
  * The legacy export: converts tables in the legacy layout to FHIR NDJSON, from which they are
- * re-imported into the Parquet on FHIR layout (FR-064).
+ * re-imported into the Parquet on FHIR layout.
  *
  * <p>The legacy layout is the one the Pathling FHIR encoders wrote before the Parquet on FHIR
  * layout. Releases that read only the Parquet on FHIR layout refuse it, and this export is the way

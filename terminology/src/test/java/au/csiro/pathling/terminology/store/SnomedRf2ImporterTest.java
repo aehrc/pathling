@@ -128,7 +128,7 @@ class SnomedRf2ImporterTest {
    */
   private static final int BASELINE_SPARK_JOBS = 88;
 
-  /** The per-file resolution line specified in {@code contracts/import-diagnostics.md}. */
+  /** The per-file resolution line that the importer logs. */
   private static final Pattern RESOLUTION_LINE =
       Pattern.compile(
           "^(?<path>.+?): (?<resolved>\\d+) of (?<input>\\d+)"
@@ -446,7 +446,7 @@ class SnomedRf2ImporterTest {
     assertEquals(denseByCode.size(), conceptCount.get());
   }
 
-  // --- Per-file resolution reporting (User Story 1). ---
+  // --- Per-file resolution reporting. ---
 
   @Test
   void reportsResolutionCountsForEveryResolvedFile(@TempDir final Path work) throws Throwable {
@@ -646,7 +646,7 @@ class SnomedRf2ImporterTest {
     assertEquals(BASELINE_SPARK_JOBS, jobs.get());
   }
 
-  // --- Ambiguous file discovery (User Story 2). ---
+  // --- Ambiguous file discovery. ---
 
   @Test
   void rejectsTwoConceptFiles(@TempDir final Path work) throws Exception {

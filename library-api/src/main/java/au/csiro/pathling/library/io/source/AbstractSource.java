@@ -62,7 +62,7 @@ public abstract class AbstractSource implements QueryableDataSource {
 
   /**
    * Checks the stored schema of a resource type by the layout rule, before any row of it is read or
-   * any projection is applied to it (FR-003, FR-007).
+   * any projection is applied to it.
    *
    * @param resourceType the resource type
    * @param stored the stored schema

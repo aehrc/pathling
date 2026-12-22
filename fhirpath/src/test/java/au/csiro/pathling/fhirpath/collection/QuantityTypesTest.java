@@ -54,13 +54,13 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Tests that the types profiled on Quantity, such as Duration and Age, are handled as a Quantity is
- * (decision 80).
+ * Tests that the types profiled on Quantity, such as Duration and Age, are handled as a Quantity
+ * is.
  *
  * <p>A single-instance evaluation renders their value as a number. A projected column is a System
  * quantity, in its fixed shape, which carries no canonical form; the canonical form is computed
- * from it (FR-059). A whole value is rendered as FHIR JSON from the stored element, so its value is
- * a number with the text of the source (T100j).
+ * from it. A whole value is rendered as FHIR JSON from the stored element, so its value is a number
+ * with the text of the source.
  *
  * <p>The fixtures cover a Duration at the resource root, an Age that is a choice at the root, a
  * Duration nested in a singular parent, and a Duration nested in a repeating one.
@@ -205,8 +205,8 @@ class QuantityTypesTest {
     assertThat(projected.schema().apply("x").dataType().simpleString())
         .isEqualTo(expectedType.simpleString());
 
-    // The System quantity carries its canonical form (FR-059), computed from the stored quantity,
-    // which has no annotation.
+    // The System quantity carries its canonical form, computed from the stored quantity, which has
+    // no annotation.
     final Column quantity = expectedType instanceof ArrayType ? col("x").getItem(0) : col("x");
     final Row canonicalRow =
         projected

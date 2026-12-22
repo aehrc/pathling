@@ -47,8 +47,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Tests {@code resolve()} over references whose {@code type} the input schema does not carry
- * (FR-025).
+ * Tests {@code resolve()} over references whose {@code type} the input schema does not carry.
  *
  * <p>The type of a resolved reference is taken from its {@code type} where it has one, and parsed
  * from its {@code reference} where it does not. The Parquet on FHIR layout omits {@code type} where

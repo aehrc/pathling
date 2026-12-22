@@ -100,7 +100,7 @@ public class SearchFilter {
                                     exists(arr, elem -> matcher.match(elem, value)), lit(false)),
                             // A scalar match is made false where it is null by a conjunction
                             // rather than by coalesce, so that its own conjuncts stay conjuncts of
-                            // the filter, which Parquet can test (decision 144).
+                            // the filter, which Parquet can test.
                             scalar ->
                                 let(
                                     matcher.match(scalar, value),

@@ -52,13 +52,13 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * Integration test for User Story 5 scenario 14 of concept map dependencies (spec 062): the
- * configured terminology server cannot be reached. A concept map dependency and a value set
- * dependency not supplied inline are then each a {@code 422} naming the label, the reference and
- * the configured server URL, without calling the dependency a value set or a concept map and
- * without anything more about the server or the failure, on both {@code $sql-run} and a {@code
- * $sql-export} kick-off, which creates no job. That no ConceptMap search follows the failed value
- * set lookup is proven by {@code SqlDependencyResolverTest}.
+ * Integration test for concept map dependencies where the configured terminology server cannot be
+ * reached. A concept map dependency and a value set dependency not supplied inline are then each a
+ * {@code 422} naming the label, the reference and the configured server URL, without calling the
+ * dependency a value set or a concept map and without anything more about the server or the
+ * failure, on both {@code $sql-run} and a {@code $sql-export} kick-off, which creates no job. That
+ * no ConceptMap search follows the failed value set lookup is proven by {@code
+ * SqlDependencyResolverTest}.
  *
  * <p>A separate class from {@link SqlConceptMapIT} because {@code pathling.terminology.serverUrl}
  * is fixed for the life of the application context: the URL here points at a port that was free
@@ -79,7 +79,7 @@ class SqlConceptMapUnreachableIT extends AbstractAsyncExportIT {
   /** The pinned concept map reference of the worked example. */
   private static final String CONCEPT_MAP_REFERENCE = SCT_TO_ICD10_URL + "|2026";
 
-  /** The canonical URL of the cardiovascular disease value set of feature 061's example. */
+  /** The canonical URL of the cardiovascular disease value set of the example. */
   private static final String VALUE_SET_REFERENCE =
       "http://example.org/ValueSet/cardiovascular-disease";
 

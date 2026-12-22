@@ -38,7 +38,7 @@ import org.springframework.web.servlet.config.annotation.DelegatingWebMvcConfigu
 
 /**
  * Tests the caching behaviour of the admin UI resource handlers registered by {@link
- * WebConfiguration}, against the contract recorded in the feature's http-caching contract.
+ * WebConfiguration}.
  *
  * <p>The documents served here come from the fixtures under {@code
  * src/test/resources/static/admin/}, which shadow any real UI build on the test classpath. The real
@@ -118,7 +118,7 @@ class WebConfigurationTest {
   }
 
   // The explicit path resolves to a real file rather than to the fallback, so it is asserted
-  // separately to show that it is not a hole in the contract.
+  // separately to show that it is cached in the same way.
   @Test
   void indexHtmlPathMatchesEntryDocument() throws Exception {
     final String entryDocument = assertEntryDocumentContract("/admin/");

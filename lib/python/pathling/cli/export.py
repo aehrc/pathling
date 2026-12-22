@@ -240,7 +240,7 @@ def export(
             # Only claim an authentication failure when the error genuinely looks
             # like one; otherwise surface the unwrapped root cause so a server
             # outage, timeout, or HTTP 500 is not misdiagnosed as bad
-            # credentials (FR-001).
+            # credentials.
             if bulk_auth is not None and is_auth_error(exc):
                 raise CliError(
                     f"Authentication failed using {bulk_auth.mechanism} against "
@@ -261,7 +261,7 @@ def _print_summary(
     """Prints a summary of the resource types, file count, and output path.
 
     Row counts are deliberately omitted: counting each type would trigger an
-    extra full Spark job purely to print a number (FR-013).
+    extra full Spark job purely to print a number.
 
     :param console: the stderr console.
     :param data_source: the ndjson data source for the exported files.

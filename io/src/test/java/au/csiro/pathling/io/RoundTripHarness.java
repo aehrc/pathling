@@ -53,11 +53,10 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
 
 /**
  * Drives a corpus of FHIR JSON through the layout and back, and asserts that what comes out is
- * semantically equal to what went in (US2, FR-016).
+ * semantically equal to what went in.
  *
- * <p>It drives {@link FhirJsonReader} and {@link FhirJsonWriter} directly. The public API is not
- * rewired until M4, and a round trip that went through it would be testing the wiring rather than
- * the layout.
+ * <p>It drives {@link FhirJsonReader} and {@link FhirJsonWriter} directly. A round trip through the
+ * public API would be testing its wiring rather than the layout.
  *
  * <p>Pointing it at another corpus is one call: {@link #assertRoundTrip(String, Path)} takes the
  * resource type and a file of newline-delimited JSON.
@@ -65,17 +64,17 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
  * <p>Resources are paired by their identifier rather than by position, so that nothing here depends
  * on Spark returning rows in the order the file wrote them.
  *
- * <p>The harness carries FR-016's exception list, and strips each exception from the expected side
- * by a rule of its own, taken from the source JSON alone, rather than asking the code under test
- * what it did not store. {@link #assertRoundTrip} returns how often the counted exceptions applied,
- * so a test says what it expects each count to be. Two apply to every round trip, because nothing a
- * caller chooses avoids them — decimals compared numerically, and base64Binary whitespace. The rest
- * are opted into: primitive element ids and extensions where the ingest option that stores them is
- * off (FR-016's exception 3), {@code contained} resources under FR-006, and an inline resource held
+ * <p>The harness carries the list of what a round trip does not preserve, and strips each exception
+ * from the expected side by a rule of its own, taken from the source JSON alone, rather than asking
+ * the code under test what it did not store. {@link #assertRoundTrip} returns how often the counted
+ * exceptions applied, so a test says what it expects each count to be. Two apply to every round
+ * trip, because nothing a caller chooses avoids them — decimals compared numerically, and
+ * base64Binary whitespace. The rest are opted into: primitive element ids and extensions where the
+ * ingest option that stores them is off, {@code contained} resources, and an inline resource held
  * by an element declared as the abstract {@code Resource}. Without the corresponding option, a
  * corpus carrying any of these fails here, which is the point. An exclusion of primitive metadata
  * does not cascade into the containers it empties, because the layout keeps them and writes them as
- * empty objects (decisions 71 and 72).
+ * empty objects.
  *
  * <p>Primitive metadata is the one exception the ingest option decides. With the option off the
  * harness excludes it, and asserts the exception holds: the stored schema carries no group holding
@@ -84,11 +83,11 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
  * round-tripped.
  *
  * <p>{@code Bundle} is not the harness's concern, because it is never a resource type a corpus is
- * round-tripped as (FR-007).
+ * round-tripped as.
  */
 public final class RoundTripHarness {
 
-  /** The element FR-006 says is never represented. */
+  /** The element the layout never represents. */
   @Nonnull private static final String CONTAINED = "contained";
 
   /** Where a resource carries its narrative, as a JSON pointer. */
@@ -124,8 +123,8 @@ public final class RoundTripHarness {
   }
 
   /**
-   * Returns a harness admitting no exclusion at all, which is what FR-016 asks for of a source that
-   * carries no primitive id or extension content.
+   * Returns a harness admitting no exclusion at all, for a source that carries no primitive id or
+   * extension content.
    *
    * @return the harness
    */
@@ -136,8 +135,8 @@ public final class RoundTripHarness {
 
   /**
    * Returns a harness for the ingest option that stores primitive metadata turned off, as it is by
-   * default, which excludes the primitive id and extension content left out (FR-016's exception 3),
-   * and asserts that none is stored or written.
+   * default, which excludes the primitive id and extension content left out, and asserts that none
+   * is stored or written.
    *
    * @return the harness
    */
@@ -171,12 +170,12 @@ public final class RoundTripHarness {
   }
 
   /**
-   * Returns a harness excluding {@code contained} resources, which FR-006 says are never
-   * represented, and are dropped silently.
+   * Returns a harness excluding {@code contained} resources, which the layout never represents, and
+   * which are dropped silently.
    *
-   * <p>This is not a carve-out that a later milestone removes. A contained resource is never
-   * stored, so a resource carrying one can never round-trip whole, and a corpus carrying one has to
-   * say so to assert anything about the rest of it.
+   * <p>This is a permanent carve-out. A contained resource is never stored, so a resource carrying
+   * one can never round-trip whole, and a corpus carrying one has to say so to assert anything
+   * about the rest of it.
    *
    * @return the harness
    */
@@ -194,7 +193,7 @@ public final class RoundTripHarness {
   /**
    * Returns a harness excluding an inline resource held by an element the definitions declare as
    * the abstract {@code Resource}, such as {@code Parameters.parameter.resource}, which the layout
-   * does not store (FR-016).
+   * does not store.
    *
    * <p>Such an element is recognised from the source alone: it is an object, other than the
    * resource itself and a {@code contained} resource, that carries a {@code resourceType}. Each one
@@ -215,7 +214,7 @@ public final class RoundTripHarness {
 
   /**
    * Returns a harness that compares a resource's narrative with the runs of whitespace in it
-   * collapsed, which is what HAPI's XML writer does to a narrative (decision 83).
+   * collapsed, which is what HAPI's XML writer does to a narrative.
    *
    * <p>This is an artefact of how a test writes its XML input, not of XML ingest, which keeps a
    * narrative's whitespace as the XML wrote it: HAPI's XML writer replaces the whitespace between
@@ -263,7 +262,7 @@ public final class RoundTripHarness {
 
   /**
    * Round-trips every resource in a file of newline-delimited FHIR JSON, asserting that each comes
-   * back semantically equal to the source subject to FR-016's exceptions.
+   * back semantically equal to the source subject to the exceptions of this harness.
    *
    * <p>Two of the exceptions apply to every round trip, because nothing the caller can choose
    * avoids them: a decimal comes back numerically equal rather than textually identical, and a
@@ -307,7 +306,7 @@ public final class RoundTripHarness {
 
   /**
    * Asserts that a stored schema carries no metadata group holding an id or extensions, which is
-   * what FR-016's exception 3 says of the ingest option turned off.
+   * what is expected with the ingest option turned off.
    */
   private static void assertNoStoredMetadataGroups(
       @Nonnull final StructType schema, @Nonnull final String path) {
@@ -450,8 +449,7 @@ public final class RoundTripHarness {
    *
    * <p>The removal does not cascade. An element whose entire content is primitive metadata is left
    * as an empty object here, and the layout keeps it too, because it stores the primitive as a null
-   * of its declared type (decision 72), and writes it as an empty object where the metadata is not
-   * stored.
+   * of its declared type, and writes it as an empty object where the metadata is not stored.
    */
   private static int exclude(@Nonnull final JsonNode node) {
     int removed = 0;
@@ -541,8 +539,7 @@ public final class RoundTripHarness {
   }
 
   /**
-   * Removes every {@code contained} key from a tree, which is the content FR-006 says this layout
-   * never represents.
+   * Removes every {@code contained} key from a tree, which is content this layout never represents.
    */
   private static void removeContainedResources(@Nonnull final JsonNode node) {
     if (node.isObject()) {

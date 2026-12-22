@@ -17,7 +17,7 @@ main `pom.xml` in the root of the repository:
 - `encoders` - Encoders for transforming [FHIR](https://hl7.org/fhir/) data into
   Spark Datasets.
 - `io` - Reading and writing FHIR JSON and XML, as resources or bundles, in the
-  [Parquet on FHIR](specs/001-parquet-on-fhir/spec.md) storage layout, as
+  [Parquet on FHIR](https://github.com/aehrc/parquet-on-fhir) storage layout, as
   dataset transformations. `FhirReader` and `FhirWriter` are its public
   surface. Like `fhir-schema`, it may not use internal Catalyst API.
 - `terminology` - Terminology operations from Spark, either through
@@ -653,6 +653,9 @@ Some files are protected, and `.github/protected-paths.yml` lists them at three 
   upstream sync is the only change to these files, and it is a pull request of its own.
 - **ask-first** files, such as the exclusion baselines and the workflows, change only with a
   maintainer's agreement to the specific change, which should be reached before the work is done.
+  The exception is an exclusion that a YAML suite reports as obsolete, with "Excluded test passed":
+  remove it, or narrow it to the cases that still fail, and list the change in the pull request
+  description.
 - **review-at-merge** files, the existing Java tests, can change freely, but list any test you
   modify or delete in the pull request description.
 

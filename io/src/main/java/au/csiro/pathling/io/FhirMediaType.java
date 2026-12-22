@@ -21,7 +21,7 @@ import jakarta.annotation.Nonnull;
 
 /**
  * Selects a format by the media type that names it, which is how the library's encoding entry
- * points name formats (decision 84).
+ * points name formats.
  */
 final class FhirMediaType {
 

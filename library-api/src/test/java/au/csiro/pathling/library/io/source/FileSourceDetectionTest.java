@@ -51,9 +51,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * Tests layout detection as data is read through the Parquet, Delta and catalog sources (US7,
- * FR-037 to FR-040, FR-066, T041 to T044). Detection cannot be disabled, so every refusal applies
- * to every source (FR-040).
+ * Tests layout detection as data is read through the Parquet, Delta and catalog sources. Detection
+ * cannot be disabled, so every refusal applies to every source.
  *
  * <p>The previous-layout data is written by the previous encoder, and the conforming data by
  * encoding FHIR JSON, so that each source is exercised on what is actually stored.
@@ -146,7 +145,7 @@ class FileSourceDetectionTest {
     spark.stop();
   }
 
-  // T041: data with a supported layout column is read unchanged.
+  // Data with a supported layout column is read unchanged.
 
   /** Data in the Parquet on FHIR layout is read, and is the data that was written. */
   @ParameterizedTest
@@ -161,7 +160,7 @@ class FileSourceDetectionTest {
 
   /**
    * A sparse schema carrying the layout column and no other field the layout alone writes is read,
-   * and keeps the column (FR-039, FR-066).
+   * and keeps the column.
    */
   @ParameterizedTest
   @EnumSource(Kind.class)
@@ -218,7 +217,7 @@ class FileSourceDetectionTest {
   /**
    * A source with a schema set classifies each table before projecting it onto the set's schema, so
    * a table it cannot identify is refused rather than given the supported layout column by the
-   * projection (FR-040, FR-065).
+   * projection.
    */
   @ParameterizedTest
   @EnumSource(Kind.class)
@@ -240,7 +239,7 @@ class FileSourceDetectionTest {
             .getLayout());
   }
 
-  // T042: data in the previous layout is refused at read time with the actionable message.
+  // Data in the previous layout is refused at read time with the actionable message.
 
   /**
    * Data written by the previous encoder is refused when it is read, with a message naming the
@@ -309,12 +308,12 @@ class FileSourceDetectionTest {
         error.getMessage());
   }
 
-  // T044: detection adds no file access to the read.
+  // Detection adds no file access to the read.
 
   /**
    * A read that detection refuses performs exactly the file access that resolving the schema of the
    * same files with the source's reader performs, because detection classifies the schema the read
-   * has already resolved (FR-038).
+   * has already resolved.
    */
   @ParameterizedTest
   @EnumSource(

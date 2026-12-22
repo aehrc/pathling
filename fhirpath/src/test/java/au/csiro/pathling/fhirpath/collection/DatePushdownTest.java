@@ -45,8 +45,8 @@ import scala.jdk.javaapi.CollectionConverters;
 
 /**
  * Tests where a date comparison over annotated Parquet pushes a filter on the stored bound to the
- * scan (decision 144), beyond the root date of {@code AnnotationPlanBaselineTest}: a date under a
- * singular parent, a choice, and an extension.
+ * scan, beyond the root date of {@code AnnotationPlanBaselineTest}: a date under a singular parent,
+ * a choice, and an extension.
  */
 @SpringBootUnitTest
 @TestInstance(Lifecycle.PER_CLASS)

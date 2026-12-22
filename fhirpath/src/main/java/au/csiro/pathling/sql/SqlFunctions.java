@@ -102,8 +102,8 @@ public class SqlFunctions {
 
   /**
    * Deduplicates an array by a key computed once for each element, keeping the first element of
-   * each key (decision 151). Two elements are duplicates where their keys are equal, and an element
-   * whose key is null is never a duplicate, as a comparison that is empty does not make one.
+   * each key. Two elements are duplicates where their keys are equal, and an element whose key is
+   * null is never a duplicate, as a comparison that is empty does not make one.
    *
    * <p>The keys are computed in one pass over the array, and an element is kept where the first
    * position of its key is its own. Only Spark's native array functions run in the pass over the

@@ -79,19 +79,18 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.EntityExchangeResult;
 
 /**
- * End-to-end integration test for value set dependencies in SQL on FHIR queries (spec 061), in
- * SERVER terminology mode over a WireMock terminology server. Follows User Story 1 of the feature:
- * a SQLQuery semi-joins a stored Condition ViewDefinition to a value set resolved through {@code
- * $expand}, selects the relation itself, describes it, and expands a pinned and an unpinned
- * reference with exactly the parameters the specification permits. Follows User Story 2: a {@code
- * context} ValueSet carrying an expansion is used as-is and outranks the terminology server, is
- * matched to a pinned dependency only when its version agrees, is expanded through a {@code POST
- * $expand} when it carries only a compose, and is rejected when unmatched or when it shares a URL
- * with another entry. Follows User Story 3: the value set resolves through a stored SQLView in both
- * operations, an export job expands it once for all of its subjects, a value set fault rejects the
- * kick-off before any job exists, two kick-offs inlining different memberships are two jobs, and
- * the {@code patient} filter reaches the FHIR view but never the value set. Follows User Story 4:
- * every fault carries its specified status and an issue naming the label, the canonical URL and the
+ * End-to-end integration test for value set dependencies in SQL on FHIR queries, in SERVER
+ * terminology mode over a WireMock terminology server. A SQLQuery semi-joins a stored Condition
+ * ViewDefinition to a value set resolved through {@code $expand}, selects the relation itself,
+ * describes it, and expands a pinned and an unpinned reference with exactly the parameters the
+ * specification permits. A {@code context} ValueSet carrying an expansion is used as-is and
+ * outranks the terminology server, is matched to a pinned dependency only when its version agrees,
+ * is expanded through a {@code POST $expand} when it carries only a compose, and is rejected when
+ * unmatched or when it shares a URL with another entry. The value set resolves through a stored
+ * SQLView in both operations, an export job expands it once for all of its subjects, a value set
+ * fault rejects the kick-off before any job exists, two kick-offs inlining different memberships
+ * are two jobs, and the {@code patient} filter reaches the FHIR view but never the value set. Every
+ * fault carries its specified status and an issue naming the label, the canonical URL and the
  * reason, on both operations, with no job created on {@code $sql-export}; the unreachable server is
  * covered by {@link SqlValueSetUnreachableIT}, since the server URL is fixed per context.
  *
@@ -191,7 +190,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 1: a semi-join keeps the conditions whose code is a member, once each.
+  // A semi-join keeps the conditions whose code is a member, once each.
   // -------------------------------------------------------------------------
 
   @Test
@@ -205,7 +204,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 2: the relation itself, flattened, abstract excluded, inactive null.
+  // The relation itself, flattened, abstract excluded, inactive null.
   // -------------------------------------------------------------------------
 
   @Test
@@ -234,7 +233,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenarios 4 and 8: the pinned version is sent, and nothing else is.
+  // The pinned version is sent, and nothing else is.
   // -------------------------------------------------------------------------
 
   @Test
@@ -261,7 +260,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 5: DESCRIBE lists the five columns.
+  // DESCRIBE lists the five columns.
   // -------------------------------------------------------------------------
 
   @Test
@@ -277,7 +276,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // Scenario 6: an empty expansion is an empty relation, not an error.
+  // An empty expansion is an empty relation, not an error.
   // -------------------------------------------------------------------------
 
   @Test
@@ -291,7 +290,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US2 scenario 1: a supplied expansion is used and the terminology server is not consulted.
+  // A supplied expansion is used and the terminology server is not consulted.
   // -------------------------------------------------------------------------
 
   @Test
@@ -311,7 +310,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US2 scenario 2: a supplied expansion outranks a canonical the server could resolve.
+  // A supplied expansion outranks a canonical the server could resolve.
   // -------------------------------------------------------------------------
 
   @Test
@@ -335,7 +334,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US2 scenario 3: a pinned dependency matches a supplied ValueSet only when versions agree.
+  // A pinned dependency matches a supplied ValueSet only when versions agree.
   // -------------------------------------------------------------------------
 
   @Test
@@ -389,7 +388,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US2 scenario 4: a compose-only ValueSet is expanded through one POST $expand.
+  // A compose-only ValueSet is expanded through one POST $expand.
   // -------------------------------------------------------------------------
 
   @Test
@@ -424,7 +423,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US2 scenario 6: a supplied ValueSet matching no dependency is a 400.
+  // A supplied ValueSet matching no dependency is a 400.
   // -------------------------------------------------------------------------
 
   @Test
@@ -448,7 +447,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US2 scenario 7: two context entries sharing a URL are a 400, whatever their kinds.
+  // Two context entries sharing a URL are a 400, whatever their kinds.
   // -------------------------------------------------------------------------
 
   @Test
@@ -465,7 +464,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US3 scenario 1: a SQLQuery over a stored SQLView that depends on the value set.
+  // A SQLQuery over a stored SQLView that depends on the value set.
   // -------------------------------------------------------------------------
 
   @Test
@@ -480,7 +479,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US3 scenario 2: the stored SQLView as an export subject.
+  // The stored SQLView as an export subject.
   // -------------------------------------------------------------------------
 
   @Test
@@ -507,7 +506,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US3 scenario 3: two subjects reaching one value set expand it once and agree.
+  // Two subjects reaching one value set expand it once and agree.
   // -------------------------------------------------------------------------
 
   @Test
@@ -544,7 +543,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US3 scenario 4: a value set fault rejects the kick-off and creates no job.
+  // A value set fault rejects the kick-off and creates no job.
   // -------------------------------------------------------------------------
 
   @Test
@@ -589,7 +588,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US3 scenario 5: kick-offs differing only in the inline ValueSet are two jobs.
+  // Kick-offs differing only in the inline ValueSet are two jobs.
   // -------------------------------------------------------------------------
 
   @Test
@@ -630,7 +629,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US3 scenario 6: the patient filter narrows the FHIR side of the join and never the value set.
+  // The patient filter narrows the FHIR side of the join and never the value set.
   // -------------------------------------------------------------------------
 
   @Test
@@ -657,7 +656,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US4 scenario 1: a canonical nothing resolves is a 404 naming the label and the reference.
+  // A canonical nothing resolves is a 404 naming the label and the reference.
   // -------------------------------------------------------------------------
 
   @Test
@@ -674,7 +673,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US4 scenario 2: a value set the server cannot expand is a 422 carrying its diagnostics.
+  // A value set the server cannot expand is a 422 carrying its diagnostics.
   // -------------------------------------------------------------------------
 
   @Test
@@ -692,7 +691,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US4 scenario 3: a membership over the cap is a 422 naming the maximum, after one page only.
+  // A membership over the cap is a 422 naming the maximum, after one page only.
   // -------------------------------------------------------------------------
 
   @Test
@@ -727,7 +726,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US4 scenario 4: a supplied expansion with an offset, or a total over its entries, is
+  // A supplied expansion with an offset, or a total over its entries, is
   // incomplete.
   // -------------------------------------------------------------------------
 
@@ -780,7 +779,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US4 scenario 5: a supplied entry lacking code, or lacking system, does not identify a member.
+  // A supplied entry lacking code, or lacking system, does not identify a member.
   // -------------------------------------------------------------------------
 
   @Test
@@ -825,7 +824,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US4 scenario 6: a supplied ValueSet with neither expansion nor compose defines no membership.
+  // A supplied ValueSet with neither expansion nor compose defines no membership.
   // -------------------------------------------------------------------------
 
   @Test
@@ -847,7 +846,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US4 scenario 7: a supplied ValueSet without a url is a 400, as for any context entry.
+  // A supplied ValueSet without a url is a 400, as for any context entry.
   // -------------------------------------------------------------------------
 
   @Test
@@ -873,7 +872,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US4 scenario 9: the same faults on a $sql-export kick-off, with no job created. The 404 case
+  // The same faults on a $sql-export kick-off, with no job created. The 404 case
   // is kickOffWithAnUnresolvableValueSetIsA404AndCreatesNoJob above.
   // -------------------------------------------------------------------------
 
@@ -931,7 +930,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   }
 
   // -------------------------------------------------------------------------
-  // US4 scenario 10: the value set is reachable by its declared label and nothing else.
+  // The value set is reachable by its declared label and nothing else.
   // -------------------------------------------------------------------------
 
   @Test
@@ -1115,7 +1114,7 @@ class SqlValueSetIT extends AbstractAsyncExportIT {
   // Request helpers
   // -------------------------------------------------------------------------
 
-  /** Builds the Scenario 1 SQLQuery semi-joining the Condition view to the given value set. */
+  /** Builds the SQLQuery semi-joining the Condition view to the given value set. */
   @Nonnull
   Library semiJoinQuery(@Nonnull final String valueSetCanonical) {
     final Map<String, String> dependencies = new LinkedHashMap<>();

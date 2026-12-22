@@ -432,7 +432,7 @@ def resolve_bulk_auth(
     ):
         return None
     # Any other auth input without a client ID is an error rather than a silent
-    # fall-through to an unauthenticated export (FR-004).
+    # fall-through to an unauthenticated export.
     if not resolved_client_id:
         raise CliError(
             "Bulk export authentication requires a client ID. Add --client-id, "
@@ -477,7 +477,7 @@ def _resolve_tx_store(
     The store path follows the precedence ``--tx-store`` flag >
     ``tx-store.path`` config key; the tuning keys come from the config table
     only. All type and range checks happen here, before any Spark session, so a
-    configuration mistake fails fast (FR-008).
+    configuration mistake fails fast.
 
     :param file_data: the parsed config file contents.
     :param tx_store_flag: the ``--tx-store`` flag value, or None.
@@ -487,7 +487,7 @@ def _resolve_tx_store(
     """
     from pathling.cli.errors import EXIT_USAGE, CliError
 
-    # An empty flag value is a usage error rather than a silent no-op (FR-008).
+    # An empty flag value is a usage error rather than a silent no-op.
     if tx_store_flag is not None and not tx_store_flag:
         raise CliError(
             "The --tx-store value must not be empty. Provide a store path or URI.",
@@ -548,7 +548,7 @@ def _resolve_tx_store(
         aliases = None
 
     # Without a path, tuning keys cannot activate local mode; warn that the
-    # table is inert rather than silently ignoring it (FR-009).
+    # table is inert rather than silently ignoring it.
     if resolved_path is None:
         if table:
             notify = on_warning or (lambda message: print(message, file=sys.stderr))
@@ -660,7 +660,7 @@ def resolve_config(
     path, origin = resolve_config_source(config_path, search_cwd)
 
     # An explicit --config path must exist; failing fast avoids silently falling
-    # back to another config file's credentials (FR-002).
+    # back to another config file's credentials.
     if origin == "explicit" and not path.exists():
         from pathling.cli.errors import EXIT_USAGE, CliError
 
@@ -683,7 +683,7 @@ def resolve_config(
 
     # Record whether the server URL was set explicitly (flag or config key) as
     # opposed to falling back to the built-in default; the store-wins conflict
-    # warning fires only for an explicit server (FR-004).
+    # warning fires only for an explicit server.
     tx_server_explicit = bool(tx_server or file_data.get("tx-server"))
     resolved_tx_server = tx_server or file_data.get("tx-server") or DEFAULT_TX_SERVER
     resolved_fhir_version = (
@@ -713,9 +713,9 @@ def resolve_config(
 
     # Some terminology auth input was supplied but it is insufficient to
     # authenticate (a client ID and a token endpoint are both required); tell the
-    # user rather than silently disabling it (FR-005). In local mode the store
-    # wins and auth is ignored entirely, so this incomplete-auth warning is
-    # suppressed in favour of the store-wins warning below.
+    # user rather than silently disabling it. In local mode the store wins and auth is
+    # ignored entirely, so this incomplete-auth warning is suppressed in favour of the
+    # store-wins warning below.
     if resolved_tx_store is None and tx_auth is not None and not tx_auth.enabled:
         notify = on_warning or (lambda message: print(message, file=sys.stderr))
         notify(
@@ -738,8 +738,8 @@ def resolve_config(
 
     # When a store is selected it wins over any server or authentication
     # settings; warn about the ones that were explicitly configured so the
-    # override is never a silent surprise (FR-004, FR-005). An explicitly set
-    # authentication is also disabled so it can never reach the session.
+    # override is never a silent surprise. An explicitly set authentication is also
+    # disabled so it can never reach the session.
     if resolved_tx_store is not None:
         conflict_warn = on_warning or (lambda message: print(message, file=sys.stderr))
         if tx_server_explicit:

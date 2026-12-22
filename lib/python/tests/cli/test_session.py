@@ -42,7 +42,7 @@ from pathling.cli.session import (
 )
 
 # The temp-file prefix the pre-fix implementation used; no file with this prefix
-# may be created any more (FR-017).
+# may be created any more.
 _LEAKED_PREFIX = "pathling-cli-log4j2-*"
 
 
@@ -64,7 +64,7 @@ def _capture_build(monkeypatch) -> dict:
 
 def test_quiet_log4j2_resolves_packaged_resource_without_temp_file():
     """The quiet log4j2 path resolves to the packaged resource and leaves no
-    per-run temporary file behind (FR-017)."""
+    per-run temporary file behind."""
     pattern = os.path.join(tempfile.gettempdir(), _LEAKED_PREFIX)
     before = set(glob.glob(pattern))
 
@@ -163,7 +163,7 @@ def test_build_quiet_spark_user_can_disable_arrow(monkeypatch):
     assert captured["spark.sql.execution.arrow.pyspark.enabled"] == "false"
 
 
-# ========== Local-mode session parameter threading (US1, T004) ==========
+# ========== Local-mode session parameter threading ==========
 
 
 class _FakeSparkContext:
@@ -365,7 +365,7 @@ def test_quiet_mode_hides_pathling_info_logging():
 
 
 def test_public_namespace_keys_equal_all_plus_the_module():
-    """The keys are the public API list plus the package module itself (FR-014)."""
+    """The keys are the public API list plus the package module itself."""
     namespace = public_namespace()
 
     assert set(namespace) == set(pathling.__all__) | {"pathling"}
@@ -375,7 +375,7 @@ def test_public_namespace_binds_the_pathling_module():
     """``pathling`` is bound to the module, so a bare import cannot clobber it.
 
     Binding the module makes ``import pathling`` in a script or at the console a
-    genuine no-op: it rebinds the name to the object it already holds (FR-014).
+    genuine no-op: it rebinds the name to the object it already holds.
     """
     namespace = public_namespace()
 
@@ -383,7 +383,7 @@ def test_public_namespace_binds_the_pathling_module():
 
 
 def test_public_namespace_values_are_the_resolved_objects():
-    """Each key maps to the object resolved from the package (INV-5)."""
+    """Each key maps to the object resolved from the package."""
     namespace = public_namespace()
 
     # A representative function, argument type, and API type all resolve to the
@@ -394,18 +394,18 @@ def test_public_namespace_values_are_the_resolved_objects():
 
 
 def test_public_namespace_covers_every_public_name():
-    """Every name in __all__ resolves to its package attribute (INV-5)."""
+    """Every name in __all__ resolves to its package attribute."""
     namespace = public_namespace()
 
     for name in pathling.__all__:
         assert namespace[name] is getattr(pathling, name)
 
 
-# ========== Namespace sync invariant (INV-5) ==========
+# ========== Namespace sync invariant ==========
 
 
 def test_run_namespace_is_superset_of_public_api():
-    """The run namespace is derived from __all__ plus the run-only extras (INV-1)."""
+    """The run namespace is derived from __all__ plus the run-only extras."""
     expected = set(pathling.__all__) | {"spark", "pc", "pathling", "tx_display"}
 
     namespace = dict(public_namespace())
@@ -417,8 +417,7 @@ def test_run_namespace_is_superset_of_public_api():
 
 
 def test_console_namespace_equals_public_api_minus_display():
-    """The console namespace is __all__ minus display plus the console extras
-    (INV-2)."""
+    """The console namespace is __all__ minus display plus the console extras."""
     expected = (set(pathling.__all__) - {"display"}) | {
         "spark",
         "pc",

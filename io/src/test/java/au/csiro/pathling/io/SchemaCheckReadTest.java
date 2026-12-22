@@ -50,9 +50,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Tests the schema check of reads without a defined schema, over the shared non-conformant corpus,
- * for JSON files, documents and bundles, and for XML documents and bundles (T007, US1 scenarios 1
- * to 8, FR-003 to FR-006, R33, R40). Case variants of defined names, US1 scenario 14, are tested by
- * {@link CaseVariantReadTest}.
+ * for JSON files, documents and bundles, and for XML documents and bundles. Case variants of
+ * defined names are tested by {@link CaseVariantReadTest}.
  */
 class SchemaCheckReadTest {
 
@@ -82,18 +81,15 @@ class SchemaCheckReadTest {
   static Stream<Arguments> failing() {
     final Stream<Arguments> json =
         Stream.of(
-            // US1 scenario 1.
             arguments(
                 "schema/multiple-birth-integer-string.ndjson",
                 "Patient",
                 "Patient: multipleBirthInteger: expected integer (inferred as bigint or a decimal"
                     + " of scale 0), found string"),
-            // US1 scenario 2.
             arguments(
                 "schema/family-number.ndjson",
                 "Patient",
                 "Patient: name.family: expected string (inferred as string), found bigint"),
-            // US1 scenario 3.
             arguments(
                 "schema/integer-as-double.ndjson",
                 "Patient",
@@ -111,7 +107,7 @@ class SchemaCheckReadTest {
                 "Patient: name: expected an array of HumanName, found a structure"));
     final Stream<Arguments> xml =
         Stream.of(
-            // US1 scenario 7: a singular element twice, and a complex element holding only text.
+            // A singular element twice, and a complex element holding only text.
             arguments(
                 "schema/singular-twice.xml",
                 "Patient",
@@ -120,7 +116,7 @@ class SchemaCheckReadTest {
                 "schema/complex-text.xml",
                 "Patient",
                 "Patient: maritalStatus: expected CodeableConcept, found text"),
-            // R33: an empty complex element in every resource is inferred as text, so it fails.
+            // An empty complex element in every resource is inferred as text, so it fails.
             arguments(
                 "schema/empty-complex.xml",
                 "Patient",
@@ -137,7 +133,7 @@ class SchemaCheckReadTest {
   static Stream<Arguments> passing() {
     final Stream<Arguments> json =
         Stream.of(
-            // US1 scenario 4: an element that is only null, [] or {} is absent.
+            // An element that is only null, [] or {} is absent.
             arguments(
                 "empty/active-null.ndjson",
                 "Patient",
@@ -159,7 +155,7 @@ class SchemaCheckReadTest {
                 List.of(
                     "{\"resourceType\":\"Patient\",\"id\":\"p1\"}",
                     "{\"resourceType\":\"Patient\",\"id\":\"p2\"}")),
-            // US1 scenario 6, without primitive metadata: the score is absent.
+            // Without primitive metadata: the score is absent.
             arguments(
                 "empty/roc-score-null-with-extension.ndjson",
                 "MolecularSequence",
@@ -179,7 +175,7 @@ class SchemaCheckReadTest {
                 List.of(
                     "{\"resourceType\":\"Patient\",\"id\":\"p1\"}",
                     "{\"resourceType\":\"Patient\",\"id\":\"p2\",\"multipleBirthInteger\":2}")),
-            // US1 scenario 8: an element the definitions do not describe is dropped (R40).
+            // An element the definitions do not describe is dropped.
             arguments(
                 "passing/undescribed-element.ndjson",
                 "Patient",
@@ -198,7 +194,7 @@ class SchemaCheckReadTest {
                 "{\"resourceType\":\"Patient\",\"id\":\"p2\",\"gender\":\"male\"}"));
     final Stream<Arguments> xml =
         Stream.of(
-            // US1 scenario 7: a repeating element that occurs once passes.
+            // A repeating element that occurs once passes.
             arguments(
                 "passing/repeating-once.xml",
                 "Patient",
@@ -207,14 +203,14 @@ class SchemaCheckReadTest {
                     "{\"resourceType\":\"Patient\",\"id\":\"p1\","
                         + "\"name\":[{\"family\":\"Smith\",\"given\":[\"Ann\"]}]}")),
             // Namespace declarations, an attribute in another namespace, a comment and whitespace
-            // are XML-level content, which is dropped (R40).
+            // are XML-level content, which is dropped.
             arguments(
                 "passing/xml-level-content.xml",
                 "Patient",
                 false,
                 List.of("{\"resourceType\":\"Patient\",\"id\":\"p1\",\"gender\":\"female\"}")),
             // Elements and attributes the definitions do not describe are dropped, as are elements
-            // in another namespace, whose content is never read as FHIR (R40).
+            // in another namespace, whose content is never read as FHIR.
             arguments(
                 "passing/undescribed-fields.xml",
                 "Patient",
@@ -280,7 +276,7 @@ class SchemaCheckReadTest {
   /**
    * A batch read with a defined schema checks its input as a read without one does, so a schema
    * inferred from the input that does not comply fails it with the same error, before any row is
-   * stored, whatever the defined schema holds (ADR-0010).
+   * stored, whatever the defined schema holds (#2884).
    */
   @ParameterizedTest(name = "{0} {1}")
   @MethodSource("failing")
@@ -377,7 +373,7 @@ class SchemaCheckReadTest {
 
   /**
    * Fields the definitions do not describe are dropped from a batch read with a defined schema with
-   * the warning a read without one gives (ADR-0010).
+   * the warning a read without one gives (#2884).
    */
   @ParameterizedTest(name = "{0} {1}")
   @MethodSource("undescribed")
@@ -405,8 +401,8 @@ class SchemaCheckReadTest {
 
   /**
    * Fields the definitions do not describe are dropped from an inferred read with one warning,
-   * naming each path dropped, while {@code contained} and XML-level content are dropped without one
-   * (FR-006, FR-018, R40).
+   * naming each path dropped, while {@code contained} and XML-level content are dropped without
+   * one.
    */
   @ParameterizedTest(name = "{0} {1}")
   @MethodSource("undescribed")
@@ -453,7 +449,7 @@ class SchemaCheckReadTest {
                             + " o:favourite")));
   }
 
-  /** US1 scenario 5: a batch where name is [] in some rows passes, and those rows have no name. */
+  /** A batch where name is [] in some rows passes, and those rows have no name. */
   @ParameterizedTest
   @MethodSource("jsonRoutes")
   void emptyNameInSomeRowsPasses(@Nonnull final String route)
@@ -474,7 +470,7 @@ class SchemaCheckReadTest {
     assertEquals("Smith", names.get(0).getAs("family"));
   }
 
-  /** US1 scenario 6, with primitive metadata stored: the read passes. */
+  /** With primitive metadata stored, the read passes. */
   @ParameterizedTest
   @MethodSource("jsonRoutes")
   void nullOnlyScoreBesideItsExtensionPassesWithMetadataStored(@Nonnull final String route)

@@ -70,7 +70,7 @@ class DerivedSourceTest {
   @Autowired private FhirEncoders fhirEncoders;
 
   // A source derived through map() must read a type whose table appeared after the parent was
-  // constructed, and must apply the row operator to what it reads (FR-001).
+  // constructed, and must apply the row operator to what it reads.
   @Test
   void mapDerivedReadSeesTypeCreatedAfterConstruction(@TempDir final Path tempDir) {
     final DynamicDeltaSource parent = emptyWarehouseSource(tempDir);
@@ -83,7 +83,7 @@ class DerivedSourceTest {
   }
 
   // The same for a source derived through filterByResourceType(): a retained type created after
-  // construction is readable (FR-001).
+  // construction is readable.
   @Test
   void filterDerivedReadSeesTypeCreatedAfterConstruction(@TempDir final Path tempDir) {
     final DynamicDeltaSource parent = emptyWarehouseSource(tempDir);
@@ -95,7 +95,7 @@ class DerivedSourceTest {
   }
 
   // A type removed by the predicate keeps the failure behaviour it has today, so that compartment
-  // semantics are not silently changed by this fix (FR-009).
+  // semantics are not silently changed by this fix.
   @Test
   void filterDerivedReadOfExcludedTypeFails(@TempDir final Path tempDir) {
     final DynamicDeltaSource parent = emptyWarehouseSource(tempDir);
@@ -109,7 +109,7 @@ class DerivedSourceTest {
   }
 
   // Derivation composes: chaining map, filterByResourceType and map again applies every stage to a
-  // type discovered after construction (FR-002).
+  // type discovered after construction.
   @Test
   void chainedDerivationAppliesEveryStage(@TempDir final Path tempDir) {
     final DynamicDeltaSource parent = emptyWarehouseSource(tempDir);
@@ -128,7 +128,7 @@ class DerivedSourceTest {
   }
 
   // A derived read of a type with no table anywhere returns an empty dataset with the type's
-  // schema, exactly as the unfiltered read does, rather than failing (FR-003).
+  // schema, exactly as the unfiltered read does, rather than failing.
   @Test
   void derivedReadOfAbsentTypeReturnsEmptyDataset(@TempDir final Path tempDir) {
     final DynamicDeltaSource parent = emptyWarehouseSource(tempDir);
@@ -140,7 +140,7 @@ class DerivedSourceTest {
   }
 
   // Deriving a source must not weaken the schema drift guard: a drifted, unmigrated type still
-  // fails with the actionable error through any derivation chain (FR-004).
+  // fails with the actionable error through any derivation chain.
   @Test
   void derivedReadOfDriftedTypeThrowsSchemaDriftError(@TempDir final Path tempDir) {
     final DynamicDeltaSource parent = emptyWarehouseSource(tempDir, false, Set.of("Patient"));
@@ -154,7 +154,7 @@ class DerivedSourceTest {
     assertThatThrownBy(() -> derived.view("Patient")).isInstanceOf(SchemaDriftError.class);
   }
 
-  // A derived source enumerates its parent's types minus the ones its predicates removed (FR-007).
+  // A derived source enumerates its parent's types minus the ones its predicates removed.
   @Test
   void derivedResourceTypesAreParentTypesMinusExcluded(@TempDir final Path tempDir) {
     final DynamicDeltaSource parent = emptyWarehouseSource(tempDir);
@@ -172,7 +172,7 @@ class DerivedSourceTest {
   }
 
   // cache() is a derivation like any other, so it must also see a post-startup type, and must
-  // still mark the datasets it serves for caching (FR-001).
+  // still mark the datasets it serves for caching.
   @Test
   void cacheDerivationReadsPostStartupTypeAndMarksForCaching(@TempDir final Path tempDir) {
     final DynamicDeltaSource parent = emptyWarehouseSource(tempDir);

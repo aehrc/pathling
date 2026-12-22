@@ -87,7 +87,7 @@ def _server_url_from(ctx: click.Context) -> Optional[str]:
     """Returns the configured terminology server URL for the context, or None.
 
     Threaded into the friendly error message so a connection failure from
-    convert/view/fhirpath names the server it could not reach (FR-011). The
+    convert/view/fhirpath names the server it could not reach. The
     terminology commands enrich their own connection errors, so this only
     affects the generic ``Exception`` path used by the other commands.
 
@@ -107,7 +107,7 @@ def _store_path_from(ctx: click.Context) -> Optional[str]:
     """Returns the configured local terminology store path, or None.
 
     Threaded into the friendly error message so a runtime failure in local mode
-    names the store it could not use (FR-011).
+    names the store it could not use.
 
     :param ctx: the Click context.
     :return: the configured store path, or None when no context is present or no

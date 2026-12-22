@@ -238,7 +238,7 @@ describe("SqlQueryCard", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/network error/i);
   });
 
-  // FR-001 and FR-002: the card displays the failure, so nothing else announces
+  // The card displays the failure, so nothing else announces
   // it.
   it("displays the failure without raising a notification", () => {
     mockStatus = "error";
@@ -252,7 +252,7 @@ describe("SqlQueryCard", () => {
     expect(mockShowToast).not.toHaveBeenCalled();
   });
 
-  // FR-009: the outcome diagnostics are still preferred now that the shared
+  // The outcome diagnostics are still preferred now that the shared
   // derivation has replaced the card's own extraction helper.
   it("prefers the outcome diagnostics over the flattened message", () => {
     mockStatus = "error";
@@ -266,7 +266,7 @@ describe("SqlQueryCard", () => {
     expect(screen.getByRole("alert")).not.toHaveTextContent("SQL query failed");
   });
 
-  // FR-008: an outcome carrying several issues shows each one, with its own
+  // An outcome carrying several issues shows each one, with its own
   // severity, rather than only the first.
   it("shows every issue of a multi-issue outcome with its severity", () => {
     mockStatus = "error";

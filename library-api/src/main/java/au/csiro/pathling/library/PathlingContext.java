@@ -107,7 +107,7 @@ public class PathlingContext {
    */
   public static final String FHIR_XML = "application/fhir+xml";
 
-  /** The resource type that carries other resources, which is never stored as a type (FR-007). */
+  /** The resource type that carries other resources, which is never stored as a type. */
   @Nonnull private static final String BUNDLE = "Bundle";
 
   @Nonnull @Getter private final SparkSession spark;
@@ -553,17 +553,17 @@ public class PathlingContext {
 
   /**
    * Takes a dataframe with string representations of FHIR resources and encodes the resources of
-   * the given type with a schema defined up front, which gives the shape they are stored in
-   * (FR-002, FR-005). A batch is still inferred and checked against the definitions before any
-   * resource is encoded, as it is without a schema; a stream cannot be, so only its schema is
-   * checked. Without a schema, this is {@link #encode(Dataset, String, String)}.
+   * the given type with a schema defined up front, which gives the shape they are stored in. A
+   * batch is still inferred and checked against the definitions before any resource is encoded, as
+   * it is without a schema; a stream cannot be, so only its schema is checked. Without a schema,
+   * this is {@link #encode(Dataset, String, String)}.
    *
    * <p>It has a name of its own, rather than overloading {@code encode}, because the overload
-   * taking a column name also takes a null as its fourth argument (research R22).
+   * taking a column name also takes a null as its fourth argument.
    *
    * <p>With a schema, a streaming dataframe is encoded as a streaming dataframe, since nothing has
-   * to be read from the data to give its schema (FR-012). Without one, a stream is refused as
-   * {@code encode} refuses it.
+   * to be read from the data to give its schema. Without one, a stream is refused as {@code encode}
+   * refuses it.
    *
    * <p>Blank and null JSON documents are handled as Spark's JSON reader handles them in fail-fast
    * mode, with or without a schema: a blank document, one that is empty or holds only JSON
@@ -710,17 +710,17 @@ public class PathlingContext {
 
   /**
    * Takes a dataframe with string representations of FHIR bundles and encodes the resources of the
-   * given type with a schema defined up front, which gives the shape they are stored in (FR-002,
-   * FR-005). The resources of a batch are still inferred and checked against the definitions before
-   * any is encoded, as they are without a schema; a stream cannot be, so only its schema is
-   * checked. Without a schema, this is {@link #encodeBundle(Dataset, String, String)}.
+   * given type with a schema defined up front, which gives the shape they are stored in. The
+   * resources of a batch are still inferred and checked against the definitions before any is
+   * encoded, as they are without a schema; a stream cannot be, so only its schema is checked.
+   * Without a schema, this is {@link #encodeBundle(Dataset, String, String)}.
    *
    * <p>It has a name of its own, rather than overloading {@code encodeBundle}, because the overload
-   * taking a column name also takes a null as its fourth argument (research R22).
+   * taking a column name also takes a null as its fourth argument.
    *
    * <p>With a schema, a streaming dataframe is encoded as a streaming dataframe, since nothing has
-   * to be read from the data to give its schema (FR-012). Without one, a stream is refused as
-   * {@code encodeBundle} refuses it.
+   * to be read from the data to give its schema. Without one, a stream is refused as {@code
+   * encodeBundle} refuses it.
    *
    * @param stringBundlesDf the dataframe with the string representation of the bundles. The
    *     dataframe must have a single column of type string.
@@ -757,9 +757,9 @@ public class PathlingContext {
   }
 
   /**
-   * Selects the JSON documents of one resource type, as encoding has always done (decision 70). A
-   * document whose type cannot be read is kept, so that text which is not JSON still fails the read
-   * rather than being left out. XML documents are selected by the XML reader itself (decision 84).
+   * Selects the JSON documents of one resource type, as encoding has always done. A document whose
+   * type cannot be read is kept, so that text which is not JSON still fails the read rather than
+   * being left out. XML documents are selected by the XML reader itself.
    */
   @Nonnull
   private static Dataset<String> selectForJson(
@@ -776,9 +776,9 @@ public class PathlingContext {
 
   /**
    * Refuses what encoding cannot store: {@code Bundle} as a resource type, with the error the
-   * previous encoder raised (FR-007), and a streaming dataset without a schema, whose schema would
-   * have to be inferred from data a stream cannot provide (FR-013, research R12). A stream with a
-   * schema is encoded, since the schema is known before any data arrives (FR-012).
+   * previous encoder raised, and a streaming dataset without a schema, whose schema would have to
+   * be inferred from data a stream cannot provide. A stream with a schema is encoded, since the
+   * schema is known before any data arrives.
    */
   private static void requireEncodable(
       @Nonnull final Dataset<String> documents,
@@ -798,7 +798,7 @@ public class PathlingContext {
 
   /**
    * Returns a schema set with each schema in canonical field order at every depth, without reading
-   * any data (FR-027).
+   * any data.
    *
    * @param schemas the schema set, keyed by resource type code
    * @return the schema set in canonical order
@@ -1283,9 +1283,9 @@ public class PathlingContext {
    * Returns the session a context uses where it is given none: the active session, or else the
    * default one, as Spark's builder would find it, used as it is, as Python's and R's contexts use
    * one. Only where there is neither is a session built, and it writes timestamps to Parquet as
-   * {@code INT64} microseconds adjusted to UTC, as the range annotations of a date are stored
-   * (decision 138). Spark would apply a runtime SQL setting given to the builder to a session that
-   * already exists too, so the builder is not used where one does.
+   * {@code INT64} microseconds adjusted to UTC, as the range annotations of a date are stored.
+   * Spark would apply a runtime SQL setting given to the builder to a session that already exists
+   * too, so the builder is not used where one does.
    */
   @Nonnull
   private static SparkSession defaultSpark() {

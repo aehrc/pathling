@@ -35,7 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Tests that extensions on complex elements are stored inline (FR-003).
+ * Tests that extensions on complex elements are stored inline.
  *
  * <p>Inline means the element the definitions describe, in the place the definitions describe it:
  * an {@code extension} field on the structure carrying the extension, recursing as far as the

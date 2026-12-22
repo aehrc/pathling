@@ -32,8 +32,8 @@ import org.apache.spark.sql.types.{ArrayType, StructType}
  *
  * [[ResolveOrNull]] is this with a typed null as the fallback. This is how the engine applies an
  * annotation kind: the stored annotation where the schema carries it, and the annotation computed
- * from the element's value otherwise (decision 135). Presence is decided from the resolved input,
- * once for the schema, never per row (FR-023).
+ * from the element's value otherwise. Presence is decided from the resolved input, once for the
+ * schema, never per row.
  *
  * The child may be a structure, or an array of structures, in which case the field is extracted
  * from every element and the fallback is expected to be an array aligned with it. Any other child

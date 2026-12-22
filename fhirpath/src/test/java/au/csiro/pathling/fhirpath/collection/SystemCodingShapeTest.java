@@ -57,15 +57,15 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Pins the shape of a {@code System.Coding} that the engine builds itself (FR-059).
+ * Pins the shape of a {@code System.Coding} that the engine builds itself.
  *
  * <p>Whatever produces it, such a Coding has one fixed, complete shape: the elements of a FHIR
  * Coding other than {@code extension}, in definition order. It carries no {@code _fid}, the field
  * identifier of the previous layout.
  *
  * <p>A stored Coding combined with an engine-built one is reconciled with it by name and keeps the
- * fields of the stored Coding (decision 79's addendum), so its shape is not fixed; it is only
- * checked to carry no {@code _fid}.
+ * fields of the stored Coding, so its shape is not fixed; it is only checked to carry no {@code
+ * _fid}.
  *
  * @author Piotr Szul
  */

@@ -103,8 +103,8 @@ class QuantityEncodingTest {
 
   /**
    * A quantity is formatted and converted from its value as text, so a value beyond eight
-   * fractional digits, such as a stored quantity's text, keeps every digit there (decision 150). A
-   * quantity a function builds holds its value at System.Decimal, as every System quantity does.
+   * fractional digits, such as a stored quantity's text, keeps every digit there. A quantity a
+   * function builds holds its value at System.Decimal, as every System quantity does.
    */
   @Test
   void valueBeyondEightFractionalDigitsIsKeptByTheStringFormAndASameUnitConversion() {

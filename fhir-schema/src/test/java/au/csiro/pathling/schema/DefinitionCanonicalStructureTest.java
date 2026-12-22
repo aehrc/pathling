@@ -49,7 +49,7 @@ import org.junit.jupiter.api.Timeout;
 
 /**
  * Tests the canonical structure taken from the FHIR definitions: the order of the fields at a node,
- * descent by field name, and termination over a graph that is cyclic (FR-057).
+ * descent by field name, and termination over a graph that is cyclic.
  *
  * <p>The order includes the layout's own fields, which have no definition element to take a
  * position from: {@code resourceType} at the head of a resource, the metadata group immediately
@@ -195,7 +195,7 @@ class DefinitionCanonicalStructureTest {
 
   /**
    * A resource that is not a domain resource has no {@code extension} of its own, and its
-   * primitives' groups still carry extensions of the Extension type's own shape (T061a).
+   * primitives' groups still carry extensions of the Extension type's own shape.
    */
   @Test
   void givesAGroupTheExtensionShapeOnAResourceWithoutExtensions() {
@@ -311,8 +311,8 @@ class DefinitionCanonicalStructureTest {
   @Timeout(30)
   void descendsACycleThroughTheEntriesTheTransformWalks() {
     // The transform descends through entries rather than names, and a cursor bug on a cyclic graph
-    // hangs rather than failing, so the path it takes is exercised on its own (T031c). An
-    // identifier carries an assigner, which is a reference, which carries an identifier.
+    // hangs rather than failing, so the path it takes is exercised on its own. An identifier
+    // carries an assigner, which is a reference, which carries an identifier.
     final DefinitionCanonicalStructure patient =
         DefinitionCanonicalStructure.forResource(DEFINITIONS, "Patient");
     DefinitionCanonicalStructure identifier = child(patient, "identifier");
@@ -453,9 +453,7 @@ class DefinitionCanonicalStructureTest {
     assertSame(asResource, DefinitionCanonicalStructure.of(patient, true, memo));
   }
 
-  /**
-   * The null type, which a YAML subject's empty list or null is given, is not a primitive (R23).
-   */
+  /** The null type, which a YAML subject's empty list or null is given, is not a primitive. */
   @Test
   void doesNotTakeTheNullTypeForAPrimitive() {
     assertFalse(PrimitiveTypes.isPrimitive(FHIRDefinedType.NULL));
@@ -463,7 +461,7 @@ class DefinitionCanonicalStructureTest {
 
   /**
    * An element the definitions type as null is accepted, beside the typed elements, and has no
-   * metadata group, because it holds no value a group could annotate (R23).
+   * metadata group, because it holds no value a group could annotate.
    */
   @Test
   void acceptsAnElementTypedAsNullWithoutAMetadataGroup() {
@@ -483,7 +481,7 @@ class DefinitionCanonicalStructureTest {
 
   /**
    * An element typed as null has no structure, so the search for the extension element that a
-   * metadata group takes its shape from passes over it (R23).
+   * metadata group takes its shape from passes over it.
    */
   @Test
   void givesAMetadataGroupBesideAnElementTypedAsNull() {

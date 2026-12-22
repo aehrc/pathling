@@ -125,7 +125,7 @@ class UcumQuantityRangeSearchTest {
         arguments(HUGE_VALUE + ".0|" + UCUM + "|Tg", List.of("huge")),
         arguments("ne" + HUGE_VALUE + ".0|" + UCUM + "|Tg", List.of("teragrams")),
         // A stored value and the search value are canonicalised from their values rounded to
-        // eight fractional digits, which the System.Decimal would round to 1 m (FR-008).
+        // eight fractional digits, which the System.Decimal would round to 1 m.
         arguments("gt1|" + UCUM + "|m", List.of("metres", "millimetres")),
         arguments("gt0.99999995|" + UCUM + "|m", List.of("metre", "metres", "millimetres")),
         arguments("lt1.00000005|" + UCUM + "|m", List.of("metre")));

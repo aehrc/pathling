@@ -39,12 +39,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Tests the load of a YAML case whose subject is a FHIR resource (path 1 of R11, FR-021b): the
- * case's resource is read with a defined schema, which is the schema inferred from all of the
- * suite's input resources of its type, merged by name with the case's own inferred schema.
+ * Tests the load of a YAML case whose subject is a FHIR resource: the case's resource is read with
+ * a defined schema, which is the schema inferred from all of the suite's input resources of its
+ * type, merged by name with the case's own inferred schema.
  *
  * <p>Schemas are compared by their catalog strings, which leave out nullability, because the
- * nullability of a defined schema is not kept by a defined read (R15 to R20).
+ * nullability of a defined schema is not kept by a defined read.
  *
  * @author Piotr Szul
  */

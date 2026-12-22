@@ -36,7 +36,7 @@ import org.hl7.fhir.r4.model.Coding;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the caching of the decoders that read a Coding by field name (T100n).
+ * Tests the caching of the decoders that read a Coding by field name.
  *
  * @author Piotr Szul
  */

@@ -83,7 +83,7 @@ public abstract class FileSource extends DatasetSource {
   /**
    * The files of each resource type this source serves, after filtering. A type's dataset is not
    * built from them until the type is first read, because building it resolves its schema, which
-   * may mean reading the footer of every one of its files (T118b).
+   * may mean reading the footer of every one of its files.
    */
   @Nonnull private final Map<String, Collection<String>> files;
 
@@ -316,12 +316,12 @@ public abstract class FileSource extends DatasetSource {
 
   /**
    * Builds the dataset of a resource type from its files, refusing it first if the source reads
-   * stored data that is in a layout this release does not read (FR-037), or whose schema does not
-   * comply with the layout. A source encoding FHIR JSON or XML produces the Parquet on FHIR layout
-   * itself, so there is nothing to classify.
+   * stored data that is in a layout this release does not read, or whose schema does not comply
+   * with the layout. A source encoding FHIR JSON or XML produces the Parquet on FHIR layout itself,
+   * so there is nothing to classify.
    *
    * <p>The classification reads only the schema the load has already resolved, so it adds no file
-   * access to the read (FR-038). A refused type is not cached, so every read of it is refused.
+   * access to the read. A refused type is not cached, so every read of it is refused.
    *
    * @param resourceType the resource type
    * @return the dataset

@@ -53,12 +53,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests that a number or quantity search takes its search value as the engine's System.Decimal
- * holds it, as it takes the element (owner, 2026-11-12, decision 153): a value with more than six
- * fractional digits is rounded to six, its implicit range is that of the rounded value, and a value
- * outside the System.Decimal's range is not available, so it matches nothing, under {@code ne} too.
- * A search on an integer element rounds its search value too, before it applies the integer rule. A
- * quantity search value with the UCUM system is the exception: it is canonicalised at the eight
- * fractional digits of the numeric annotation (FR-008), as a stored quantity is.
+ * holds it, as it takes the element: a value with more than six fractional digits is rounded to
+ * six, its implicit range is that of the rounded value, and a value outside the System.Decimal's
+ * range is not available, so it matches nothing, under {@code ne} too. A search on an integer
+ * element rounds its search value too, before it applies the integer rule. A quantity search value
+ * with the UCUM system is the exception: it is canonicalised at the eight fractional digits of the
+ * numeric annotation, as a stored quantity is.
  *
  * <p>A search value, like a stored decimal, is decoded through the numeric annotation, so one with
  * more integer digits than the annotation holds is not available either. The fixtures include

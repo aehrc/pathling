@@ -32,13 +32,13 @@ import scala.util.{Failure, Success, Try}
 
 /**
  * A combination of several operands of the same FHIR type, each projected by name into the
- * recursive field-wise merge of all of their types (FR-056).
+ * recursive field-wise merge of all of their types.
  *
  * Each operand's projection depends on the types of all of the operands, which are known only once
- * Spark has resolved them (decision 75). A [[MergeCast]] for each operand must therefore hold every
- * operand, and a combination of such projections holds every operand once for each of them. Where
- * the combination is itself an operand of another, as in a chain of unions, the whole of the chain
- * to the left is held again at every level, and the plan doubles with every operand added.
+ * Spark has resolved them. A [[MergeCast]] for each operand must therefore hold every operand, and
+ * a combination of such projections holds every operand once for each of them. Where the
+ * combination is itself an operand of another, as in a chain of unions, the whole of the chain to
+ * the left is held again at every level, and the plan doubles with every operand added.
  *
  * This expression holds each operand once, with the combination to apply to their projections.
  * Once every operand is resolved, it replaces itself with the combination of the projections, each

@@ -51,11 +51,10 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * Integration test for User Story 4 scenario 8 of value set dependencies (spec 061): the configured
- * terminology server cannot be reached. A value set dependency not supplied inline is then a {@code
- * 422} naming the label, the reference and the configured server URL, and nothing more about the
- * server or the failure, on both {@code $sql-run} and a {@code $sql-export} kick-off, which creates
- * no job.
+ * Integration test for value set dependencies where the configured terminology server cannot be
+ * reached. A value set dependency not supplied inline is then a {@code 422} naming the label, the
+ * reference and the configured server URL, and nothing more about the server or the failure, on
+ * both {@code $sql-run} and a {@code $sql-export} kick-off, which creates no job.
  *
  * <p>A separate class from {@link SqlValueSetIT} because {@code pathling.terminology.serverUrl} is
  * fixed for the life of the application context: the URL here points at a port that was free when

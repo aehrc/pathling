@@ -15,7 +15,7 @@
 # limitations under the License.
 #
 
-"""Schema set files: a schema set saved to, and read back from, a JSON file (FR-028).
+"""Schema set files: a schema set saved to, and read back from, a JSON file.
 
 The file holds one JSON object mapping each resource type code to the JSON form of its struct
 type, as Spark writes it. Both functions are pure Python and need no Spark session.

@@ -54,7 +54,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests the terminology functions over a CodeableConcept whose {@code coding} the input schema does
- * not carry, or whose CodeableConcept it does not carry at all (FR-025).
+ * not carry, or whose CodeableConcept it does not carry at all.
  *
  * <p>The terminology functions read the codings of a CodeableConcept as one array per concept, so
  * that the concept is judged as a whole. Where the schema lacks the codings, the concept holds

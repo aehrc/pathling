@@ -9,7 +9,7 @@ excludeSet:
         comment: |
           In quantity-example.json, QuestionnaireResponse.item.answer is an object
           where FHIR JSON requires an array, so the schema inferred from it fails
-          the schema check (#2884, FR-004), and every case over it fails with that
+          the schema check (#2884), and every case over it fails with that
           check's error. The fixture is not conformant, so these cases stay
           excluded. The other cases over this fixture are excluded under #2163.
         any:
@@ -569,7 +569,7 @@ excludeSet:
         outcome: failure
         comment: |
           Decimal arithmetic uses Spark's operators, which keep six fractional digits for * and /
-          and seven for + and - on DECIMAL(38,8) operands (ADR-0009). 1.2 / 1.8 is 0.666667.
+          and seven for + and - on DECIMAL(38,8) operands (#3136). 1.2 / 1.8 is 0.666667.
         any:
           - "1.2 / 1.8 = 0.66666667"
       - title: "Extensions on primitive types not supported"

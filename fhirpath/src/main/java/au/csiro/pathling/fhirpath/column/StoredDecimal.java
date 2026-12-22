@@ -27,16 +27,15 @@ import java.util.List;
 import org.apache.spark.sql.Column;
 
 /**
- * The columns of a FHIR decimal as the engine holds it after traversal (decisions 141, 147 and
- * 152).
+ * The columns of a FHIR decimal as the engine holds it after traversal.
  *
  * <p>A stored decimal is a flat structure of its stored text, {@code value}, and its numeric
  * annotation, {@code __numeric}, where the schema carries it, so a decimal over unannotated data is
  * {@code struct(value)}. Nothing is computed as it is traversed. Its number, the engine's
  * System.Decimal, is read through {@link #number}, which takes the stored annotation where the
- * decimal carries it and decodes the text otherwise, decided by Spark as it resolves the plan
- * (design §4.3). A decimal whose text does not decode, or that the System.Decimal cannot hold, is
- * still an element, and has no number (FR-012, R29).
+ * decimal carries it and decodes the text otherwise, decided by Spark as it resolves the plan. A
+ * decimal whose text does not decode, or that the System.Decimal cannot hold, is still an element,
+ * and has no number.
  *
  * <p>A computed decimal, such as a literal or the result of arithmetic, is a bare {@link
  * SystemDecimal#TYPE}, and is never held in this form.

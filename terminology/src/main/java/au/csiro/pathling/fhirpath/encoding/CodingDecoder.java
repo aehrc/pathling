@@ -32,8 +32,7 @@ import org.apache.spark.sql.types.StructType;
 import org.hl7.fhir.r4.model.Coding;
 
 /**
- * Decodes a Coding from a row by field name, against the schema of the structure it is stored in
- * (T091, FR-031).
+ * Decodes a Coding from a row by field name, against the schema of the structure it is stored in.
  *
  * <p>A stored Coding need not have the canonical structure of {@link CodingSchema#DATA_TYPE}. A
  * pruned schema carries only the fields the data populates, in the order of the definition, and may

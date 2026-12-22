@@ -36,7 +36,7 @@ import lombok.Getter;
  *
  * <p>It is not an {@code InvalidUserInputError}, because the library does not claim whose fault
  * stored data is: a table in an earlier layout may belong to an operator, a deployment or a client.
- * A caller that knows decides how to report it (decision 98).
+ * A caller that knows decides how to report it.
  *
  * @author Piotr Szul
  */

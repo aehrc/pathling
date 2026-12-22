@@ -109,12 +109,12 @@ def test_importing_main_does_not_import_heavy_modules():
     assert "ok" in result.stdout
 
 
-# ========== Central error handler threads the server URL (US4) ==========
+# ========== Central error handler threads the server URL ==========
 
 
 def test_central_handler_passes_tx_server_as_server_url(runner, monkeypatch, tmp_path):
     """The central handler passes the configured tx_server to friendly_message
-    so connection failures from convert/view/fhirpath name the server (FR-011).
+    so connection failures from convert/view/fhirpath name the server.
     """
     captured = {}
 
@@ -157,7 +157,7 @@ def test_central_handler_passes_tx_server_as_server_url(runner, monkeypatch, tmp
     assert captured["server_url"] == "https://tx.example/fhir"
 
 
-# ========== Local-mode error threading (US1, T005) ==========
+# ========== Local-mode error threading ==========
 
 
 def test_server_url_from_is_none_when_store_configured():

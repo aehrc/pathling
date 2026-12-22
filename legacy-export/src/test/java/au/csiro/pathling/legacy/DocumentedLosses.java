@@ -42,7 +42,7 @@ import org.hl7.fhir.r4.model.ValueSet.ValueSetExpansionContainsComponent;
 
 /**
  * Applies to a source resource the losses the legacy export documents, giving the resource the
- * export and a re-import are expected to produce from it (SC-012).
+ * export and a re-import are expected to produce from it.
  *
  * <p>Each loss is the one the module documentation lists, applied for the configuration the library
  * wrote by default: three levels of nesting, extensions enabled and the standard open types.

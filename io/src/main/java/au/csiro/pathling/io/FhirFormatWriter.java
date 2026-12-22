@@ -22,8 +22,7 @@ import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 
 /**
- * Writes resources stored in this layout as FHIR documents in one format, one per resource
- * (decision 84).
+ * Writes resources stored in this layout as FHIR documents in one format, one per resource.
  *
  * <p>A writer for a particular format is obtained from {@link FhirWriter}. How a format is written
  * is not part of this contract, so that it can change without changing what a caller writes.

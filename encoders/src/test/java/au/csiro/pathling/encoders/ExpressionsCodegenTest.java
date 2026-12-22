@@ -54,7 +54,7 @@ import scala.jdk.javaapi.CollectionConverters;
 /** Tests for FHIR encoder expressions with whole-stage codegen enabled (default). */
 public class ExpressionsCodegenTest extends ExpressionsBothModesTest {
 
-  /** The fallback of an absent repeating complex element, per FR-055. */
+  /** The fallback of an absent repeating complex element. */
   private static final DataType ABSENT_ITEMS = DataTypes.createArrayType(DataTypes.NullType);
 
   /** Set up Spark with codegen enabled (the default). */

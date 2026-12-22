@@ -131,8 +131,7 @@ class StoredQuantityTest {
         // A union with a System quantity takes the stored quantity as a System quantity, which has
         // no extensions, and keeps its value.
         arguments("(" + value + " | 7 'g').extension.exists()", "q1=false", "q2=false"),
-        // A bound has no System quantity, so it drops out of a union with a System quantity
-        // (decision 150).
+        // A bound has no System quantity, so it drops out of a union with a System quantity.
         arguments("(" + value + " | 7 'g').count()", "q1=1", "q2=2"),
         arguments("(7 'g' | " + value + ").count()", "q1=1", "q2=2"),
         // A union deduplicates by the canonical value, whichever the form of the operands.
@@ -192,9 +191,9 @@ class StoredQuantityTest {
 
   /**
    * A conversion builds a quantity, so it has no id or comparator, whether or not the quantity
-   * already had the unit: a System quantity has no such fields (decision 150). These are not
-   * reachable by navigation from a System quantity, so the fields of the result are read directly.
-   * A quantity with a comparator is a bound and does not convert, so its result is empty.
+   * already had the unit: a System quantity has no such fields. These are not reachable by
+   * navigation from a System quantity, so the fields of the result are read directly. A quantity
+   * with a comparator is a bound and does not convert, so its result is empty.
    */
   @ParameterizedTest(name = "toQuantity(''{1}'') over {0}")
   @MethodSource("conversions")

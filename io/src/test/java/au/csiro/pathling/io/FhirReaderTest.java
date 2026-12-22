@@ -35,8 +35,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Tests the public entry point for reading: that a format is selected by name or by media type, and
- * that every route refuses a type that may not be stored before anything is read (FR-007, decision
- * 84).
+ * that every route refuses a type that may not be stored before anything is read.
  */
 class FhirReaderTest {
 
@@ -100,8 +99,8 @@ class FhirReaderTest {
   /**
    * Every route refuses {@code Bundle} as a type that may not be stored before its schema is
    * checked, whether inferred or defined, because the check itself accepts the definition of any
-   * resource type, a bundle's included (T055). The documents are bundles and the schema complies
-   * with a bundle's definition, so a read that reached the check would pass it.
+   * resource type, a bundle's included. The documents are bundles and the schema complies with a
+   * bundle's definition, so a read that reached the check would pass it.
    */
   @ParameterizedTest(name = "{0} refuses Bundle")
   @MethodSource("bundleRoutes")

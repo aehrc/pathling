@@ -180,7 +180,7 @@ class DecimalNumericKindTest {
   @Test
   void aStoredAnnotationOfEitherDecimalTypeIsReadAtEightPlaces() {
     // An annotation at the layout's type, and one at the legacy type, as a pre-release build wrote
-    // it (R35).
+    // it.
     final Dataset<Row> read =
         Objects.requireNonNull(spark)
             .sql(

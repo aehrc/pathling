@@ -227,8 +227,8 @@ public class SearchColumnBuilder {
 
     // Get the Column value - for boolean expressions this should be a scalar boolean. A value is
     // returned in the form the engine computes with, so that a quantity is a System quantity, in
-    // its fixed shape, whatever the layout (FR-059), and is given as a caller is given it, so that
-    // a date is its text.
+    // its fixed shape, whatever the layout, and is given as a caller is given it, so that a date is
+    // its text.
     return result.toEngineForm().getOutputColumn().getValue();
   }
 

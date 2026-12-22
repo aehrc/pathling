@@ -40,7 +40,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Tests that each field of each annotation kind is computed at the type it is stored at, which is
- * the type the schema check requires of a stored annotation (FR-007).
+ * the type the schema check requires of a stored annotation.
  */
 class AnnotationStoredTypeTest {
 

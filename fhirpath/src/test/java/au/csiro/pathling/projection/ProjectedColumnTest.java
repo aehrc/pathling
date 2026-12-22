@@ -49,7 +49,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests the check of a column's declared FHIR type against the type of its path, and the values a
- * column gives for invalid values and stored decimals (US5 scenario 6, FR-017, FR-017a).
+ * column gives for invalid values and stored decimals.
  *
  * @author John Grimes
  */
@@ -102,7 +102,7 @@ class ProjectedColumnTest {
   /**
    * An invalid date has no System value, so a column over it is NULL, with no {@code sqlType}, with
    * a {@code DATE} one, and over {@code toString()}. A valid date gives the same text from the
-   * column and from {@code toString()} (US5 scenario 6, FR-017).
+   * column and from {@code toString()}.
    */
   @Test
   void anInvalidDateGivesNull() {
@@ -126,7 +126,7 @@ class ProjectedColumnTest {
 
   /**
    * An invalid time has no System value, so a column over it, or over its {@code toString()}, is
-   * NULL (US5 scenario 6).
+   * NULL.
    */
   @Test
   void anInvalidTimeGivesNull() {
@@ -150,7 +150,7 @@ class ProjectedColumnTest {
    * A column over a stored decimal the System decimal holds gives its stored text, so a directly
    * written {@code 1.50} gives {@code 1.50} while {@code toString()} gives {@code 1.5}. An invalid
    * decimal, and a valid one beyond {@code DECIMAL(38,8)}, are NULL with no {@code sqlType}, with a
-   * numeric one, and over {@code toString()} (US5 scenarios 6 and 8, FR-017, R28, R29).
+   * numeric one, and over {@code toString()}.
    */
   @Test
   void aStoredDecimalGivesItsStoredTextAndAnInvalidOneNull() {
@@ -175,7 +175,7 @@ class ProjectedColumnTest {
   /**
    * A {@code collection: true} column leaves out the items with no System value: the decimals
    * {@code 1.5} and {@code abc} give {@code ["1.5"]}, and the dates {@code 2020-01-01} and {@code
-   * 2020-02-30} give {@code ["2020-01-01"]} (US5 scenario 6, FR-017a).
+   * 2020-02-30} give {@code ["2020-01-01"]}.
    */
   @Test
   void aCollectionColumnLeavesOutInvalidValues() {
@@ -208,7 +208,7 @@ class ProjectedColumnTest {
 
   /**
    * A valid decimal beyond {@code DECIMAL(38,8)} has no System value, so a {@code collection: true}
-   * column leaves it out, as it does an invalid one (R29).
+   * column leaves it out, as it does an invalid one.
    */
   @Test
   void aCollectionColumnLeavesOutADecimalBeyondTheSystemDecimal() {
@@ -243,7 +243,7 @@ class ProjectedColumnTest {
   /**
    * Stored decimals combined with a computed one leave out the items with no System value: the
    * decimals {@code 1.5} and {@code abc} with {@code 2.0} give {@code [1.5, 2]}, and a decimal
-   * beyond {@code DECIMAL(38,8)} with {@code 2.0} gives {@code [2]} (FR-017a, R29).
+   * beyond {@code DECIMAL(38,8)} with {@code 2.0} gives {@code [2]}.
    */
   @Test
   void aStoredDecimalArrayCombinedWithALiteralLeavesOutInvalidValues() {
@@ -270,8 +270,8 @@ class ProjectedColumnTest {
 
   /**
    * A stored decimal with more than eight fractional digits is output as its stored text by a
-   * column, while {@code toString()} renders the engine's System.Decimal number, which holds eight
-   * (FR-015.1, FR-017, R25, R28). This holds singular and in a {@code collection: true} column.
+   * column, while {@code toString()} renders the engine's System.Decimal number, which holds eight.
+   * This holds singular and in a {@code collection: true} column.
    */
   @Test
   void toStringOfAStoredDecimalRendersTheSystemNumberWhileTheColumnKeepsItsText() {
@@ -316,7 +316,7 @@ class ProjectedColumnTest {
   /**
    * A stored decimal is still stored after {@code select($this)} and {@code repeat()}, so a column
    * over it outputs its stored text, {@code 1.50}, singular and in a {@code collection: true}
-   * column, where a computed one outputs its number (FR-017, R28).
+   * column, where a computed one outputs its number.
    */
   @Test
   void aStoredDecimalKeepsItsTextThroughSelectAndRepeat() {
@@ -359,7 +359,7 @@ class ProjectedColumnTest {
   /**
    * A null position of a repeating primitive under a repeating parent, read without primitive
    * metadata, is no item, so it is neither counted nor output, whether the primitive is a dateTime,
-   * a time or a code (FR-013, FR-017a).
+   * a time or a code.
    */
   @Test
   void aNullPositionUnderARepeatingParentIsNoItemForAnyPrimitive() {

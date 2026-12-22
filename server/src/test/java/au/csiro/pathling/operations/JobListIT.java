@@ -88,7 +88,7 @@ class JobListIT {
 
   @Test
   void listsKickedOffExportJob() {
-    // Quickstart scenario 1: kick off an async export and confirm it appears in the job list.
+    // Kick off an async export and confirm it appears in the job list.
     final String uri = exportUri();
     final String pollUrl = kickOffRequest(webTestClient, uri);
     final String jobId = extractJobId(pollUrl);
@@ -103,7 +103,7 @@ class JobListIT {
 
   @Test
   void cancelledJobLeavesTheList() {
-    // Quickstart scenario 3: cancel a job and confirm it disappears, then a repeat delete is 404.
+    // Cancel a job and confirm it disappears, then a repeat delete is 404.
     final String pollUrl = kickOffRequest(webTestClient, exportUri());
     final String jobId = extractJobId(pollUrl);
 

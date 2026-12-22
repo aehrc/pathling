@@ -26,11 +26,11 @@ mvn test -pl fhirpath \
 ```
 
 Leave the module's full suite to CI, apart from the run with ANSI off that "Local checks" in
-`.claude/CLAUDE.md` asks for.
+`AGENTS.md` asks for.
 
 ## Three gotchas that bite here
 
-All are recorded in `.claude/CLAUDE.md`; they matter at this step specifically.
+All are recorded in `AGENTS.md`; they matter at this step specifically.
 
 - **Stale upstream modules produce nonsense errors.** `cannot access java.util.List` and similar
   from `-pl fhirpath` mean `utilities`, `encoders`, or `terminology` are stale, not that the code

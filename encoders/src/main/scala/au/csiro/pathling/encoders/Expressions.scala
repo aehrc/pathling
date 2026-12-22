@@ -420,35 +420,33 @@ case class UnresolvedUnnest(value: Expression)
  *
  * A missing struct field is tolerated by `au.csiro.pathling.sql.ResolveOrNull`, which inspects the
  * resolved parent's type. A table-level column has no parent to inspect, so it is tolerated by a
- * catch inside `mapChildren` instead (decision 75). A plain unresolved attribute gives nothing to
- * catch, because the analyzer leaves a missing name unresolved and reports it only in
- * `CheckAnalysis`. So the column is referenced through `GetViewColumnByNameAndOrdinal`, which the
- * analyzer resolves against the operator's single child, and which throws
- * INCOMPATIBLE_VIEW_SCHEMA_CHANGE when the name does not match exactly one attribute. Where the
- * error reports that no attribute matched, it is caught and replaced with the fallback. Where more
- * than one matched, and the matches are one attribute, as where a column is selected twice, the
- * reference resolves to it. Where they are different attributes, the name is ambiguous, as after a
- * self-join or beneath a projection that gives two columns the name, and the reference fails with
- * AMBIGUOUS_REFERENCE. In both cases it behaves as a plain reference to the column does. The error
- * names the columns without their qualifiers, which the error that signals the ambiguity does not
- * report.
+ * catch inside `mapChildren` instead. A plain unresolved attribute gives nothing to catch, because
+ * the analyzer leaves a missing name unresolved and reports it only in `CheckAnalysis`. So the
+ * column is referenced through `GetViewColumnByNameAndOrdinal`, which the analyzer resolves against
+ * the operator's single child, and which throws INCOMPATIBLE_VIEW_SCHEMA_CHANGE when the name does
+ * not match exactly one attribute. Where the error reports that no attribute matched, it is caught
+ * and replaced with the fallback. Where more than one matched, and the matches are one attribute,
+ * as where a column is selected twice, the reference resolves to it. Where they are different
+ * attributes, the name is ambiguous, as after a self-join or beneath a projection that gives two
+ * columns the name, and the reference fails with AMBIGUOUS_REFERENCE. In both cases it behaves as a
+ * plain reference to the column does. The error names the columns without their qualifiers, which
+ * the error that signals the ambiguity does not report.
  *
  * Before the view column, the name is resolved as a plain unresolved attribute, and where that
- * yields an attribute of the input, the reference is that attribute (T100k, option C in
- * `evidence/join-condition-limit.md`). This is what makes the reference work in a join condition,
- * where the analyzer resolves a plain attribute across both sides, but asserts that the operator
- * has a single child before it resolves a view column. So where the plain attribute stays
- * unresolved, the name matches no column of either side, and the assertion the view column then
- * raises is taken for absence. Only an attribute is accepted from the plain resolution: a name can
- * also resolve to a lambda variable, an outer reference or a function such as `current_date`, none
- * of which is the table column the reference stands for, and each falls through to the view
- * column. A plain attribute that matches more than one column fails with AMBIGUOUS_REFERENCE, as
- * the view column does.
+ * yields an attribute of the input, the reference is that attribute. This is what makes the
+ * reference work in a join condition, where the analyzer resolves a plain attribute across both
+ * sides, but asserts that the operator has a single child before it resolves a view column. So
+ * where the plain attribute stays unresolved, the name matches no column of either side, and the
+ * assertion the view column then raises is taken for absence. Only an attribute is accepted from
+ * the plain resolution: a name can also resolve to a lambda variable, an outer reference or a
+ * function such as `current_date`, none of which is the table column the reference stands for, and
+ * each falls through to the view column. A plain attribute that matches more than one column fails
+ * with AMBIGUOUS_REFERENCE, as the view column does.
  *
  * The expression is built with no reference to any dataset, so that one column is valid over every
- * schema (decision 75). It depends on analyzer internals, which the tests pin so that a change is
- * noticed: that the view column throws where it does, and that it fails the single-child assertion
- * in an operator with two children.
+ * schema. It depends on analyzer internals, which the tests pin so that a change is noticed: that
+ * the view column throws where it does, and that it fails the single-child assertion in an operator
+ * with two children.
  *
  * @param columnName the name of the table-level column
  * @param fallback   the type of the null returned when the column is absent
@@ -607,12 +605,12 @@ object UnresolvedColumnOrNull {
  *
  * The recursion stops where a traversal step resolves to the bottom type: the null type, or an
  * array of it. That is the fallback the tolerant traversal expression
- * (`au.csiro.pathling.sql.ResolveOrNull`) gives an absent complex element (FR-055), and the one the
- * tolerant table-column reference gives an absent element at the resource root, so a step that
- * walks off the input schema has nothing left to descend into. The check is made on the resolved
- * step, so it depends on no exception being thrown during analysis (T110a). Traversals must
- * therefore be built from the tolerant expression: a direct field reference that walks off the
- * schema fails with FIELD_NOT_FOUND.
+ * (`au.csiro.pathling.sql.ResolveOrNull`) gives an absent complex element, and the one the tolerant
+ * table-column reference gives an absent element at the resource root, so a step that walks off the
+ * input schema has nothing left to descend into. The check is made on the resolved step, so it
+ * depends on no exception being thrown during analysis. Traversals must therefore be built from the
+ * tolerant expression: a direct field reference that walks off the schema fails with
+ * FIELD_NOT_FOUND.
  *
  * '''Depth Limiting:''' The `level` parameter (maxDepth) controls recursion depth to prevent
  * infinite loops in self-referential structures. The depth counter only decrements when

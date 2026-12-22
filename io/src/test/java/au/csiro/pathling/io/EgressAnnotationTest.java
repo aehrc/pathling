@@ -33,8 +33,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Tests that egress leaves out every field marked as an annotation, one Pathling does not define
- * included, rather than failing on it: annotations belong to this layout and not to FHIR (decision
- * 135, part 3).
+ * included, rather than failing on it: annotations belong to this layout and not to FHIR.
  */
 class EgressAnnotationTest {
 

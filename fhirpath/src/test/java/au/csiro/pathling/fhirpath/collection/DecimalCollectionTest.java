@@ -63,9 +63,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests decimal comparison, arithmetic and ordering over decimals stored as text in the Parquet on
- * FHIR layout, which give the results the previous layout's {@code DECIMAL(32,6)} columns gave
- * (T086, FR-035), and give the same results where the numeric annotation is stored beside the text
- * and taken as a fast path (T086a, T095a), and where it is disabled and the text is decoded.
+ * FHIR layout, which give the results the previous layout's {@code DECIMAL(32,6)} columns gave, and
+ * give the same results where the numeric annotation is stored beside the text and taken as a fast
+ * path, and where it is disabled and the text is decoded.
  *
  * <p>Each fixture is given as FHIR JSON. The fixtures are aimed at what is particular to text:
  * decimals whose stored text is set by a double round trip rather than by the source, such as
@@ -112,7 +112,7 @@ class DecimalCollectionTest {
   /**
    * Two decimals beyond the range of {@code DECIMAL(38,8)} under a repeating parent, {@code 1e33}
    * and {@code 1e30}, which has one integer digit more than the type holds, kept apart from the
-   * fixtures above so that their expected values stay as T086 pins them.
+   * fixtures above so that their expected values stay unchanged.
    */
   private static final List<String> OUT_OF_RANGE =
       List.of(
@@ -203,7 +203,7 @@ class DecimalCollectionTest {
             "Location",
             "position.latitude / 3",
             List.of("l1=0.50000000", "l2=3.16666700", "l3=0.04115200")),
-        // Rendering as a string: a stored decimal renders its System.Decimal number (R25).
+        // Rendering as a string: a stored decimal renders its System.Decimal number.
         arguments(
             "Location",
             "position.latitude.toString()",
@@ -280,7 +280,7 @@ class DecimalCollectionTest {
   /**
    * A numeric annotation stored at {@code DECIMAL(38,6)}, as pre-release builds stored it, is
    * widened to the engine's System.Decimal, so the decimal has the type and value it would have had
-   * from the annotation those builds computed (R35).
+   * from the annotation those builds computed.
    */
   @ParameterizedTest(name = "{1}")
   @MethodSource("legacyAnnotationCases")
@@ -373,7 +373,7 @@ class DecimalCollectionTest {
 
   /**
    * A decimal literal is accepted with up to the eight fractional digits and 30 integer digits that
-   * System.Decimal holds, and is typed as System.Decimal whatever its own digits (FR-015).
+   * System.Decimal holds, and is typed as System.Decimal whatever its own digits.
    */
   @ParameterizedTest(name = "{0}")
   @ValueSource(
@@ -436,7 +436,7 @@ class DecimalCollectionTest {
    * Decoding takes the stored annotation where the schema carries it, and reads only the annotation
    * from the metadata group. Where the schema does not carry it, because the data was not annotated
    * or was annotated with the numeric annotation disabled, the text is decoded. Which of the two is
-   * decided once, from the schema (FR-023).
+   * decided once, from the schema.
    */
   @ParameterizedTest(name = "{1}")
   @MethodSource("decodingCases")
@@ -556,7 +556,7 @@ class DecimalCollectionTest {
             .build();
     final CollectionDataset result = evaluator.evaluate(PARSER.parse(expression)).toCanonical();
     // The value is read as a caller is given it: a decimal as its number, whether it is a stored
-    // decimal, held with its text, or a computed one (decision 147).
+    // decimal, held with its text, or a computed one.
     return result
         .getDataset()
         .select(

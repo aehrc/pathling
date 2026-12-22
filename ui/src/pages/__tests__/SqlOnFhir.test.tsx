@@ -112,7 +112,7 @@ describe("SqlOnFhir page", () => {
     vi.restoreAllMocks();
   });
 
-  // FR-012: the page neither displays nor originates these failures, so it no
+  // The page neither displays nor originates these failures, so it no
   // longer carries a failure-reporting callback for either card.
   it("runs a view without wiring a failure callback into the card", async () => {
     const user = userEvent.setup();

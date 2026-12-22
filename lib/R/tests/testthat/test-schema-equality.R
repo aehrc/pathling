@@ -13,7 +13,7 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 
-# Tests the schema equality of spec SC-002 (T011).
+# Tests the schema equality helpers.
 
 # The helpers read the annotation prefix from the JVM of an open Spark connection.
 def_spark()

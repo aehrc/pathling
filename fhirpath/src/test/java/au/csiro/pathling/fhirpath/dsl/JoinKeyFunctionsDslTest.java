@@ -56,8 +56,8 @@ import org.springframework.beans.factory.annotation.Autowired;
  * <p>These functions are required by the SQL on FHIR shareable view profile.
  *
  * <p>The keys, and the join they feed, are also tested over the reference fixtures in {@code
- * viewTests/references.json} (T088). The Parquet on FHIR layout stores no versioned key, so these
- * show that neither key depends on one (FR-033).
+ * viewTests/references.json}. The Parquet on FHIR layout stores no versioned key, so these show
+ * that neither key depends on one.
  *
  * @author John Grimes
  */

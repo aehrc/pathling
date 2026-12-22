@@ -103,7 +103,7 @@ class LocalTerminologyServiceCodeSystemTest {
         "Dog", propertyValues(species(FhirFixtures.DOG), "display").get(0).primitiveValue());
   }
 
-  // --- Language matching over a FHIR CodeSystem (User Story 4). ---
+  // --- Language matching over a FHIR CodeSystem. ---
 
   @Test
   void prefersAnExactLanguageTagMatchOverAPrimarySubtagMatch() {

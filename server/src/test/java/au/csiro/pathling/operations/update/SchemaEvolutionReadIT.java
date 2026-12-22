@@ -45,11 +45,11 @@ import org.springframework.test.web.reactive.server.WebTestClient;
  * prefix} and {@code suffix} fields nested inside the name element, simulating a table written by
  * an older server version whose encoder lacked them.
  *
- * <p>Covers the acceptance scenarios of user stories 1 and 2: a resource of the drifted type is
- * readable from boot without any prior write (startup migration), and a PUT followed immediately by
- * a GET and a type-level search succeeds with no restart (runtime refresh). The nested fields also
- * cover the read path against a struct the migration actually had to evolve, which the top-level
- * field alone does not.
+ * <p>Covers migration at startup and at runtime: a resource of the drifted type is readable from
+ * boot without any prior write (startup migration), and a PUT followed immediately by a GET and a
+ * type-level search succeeds with no restart (runtime refresh). The nested fields also cover the
+ * read path against a struct the migration actually had to evolve, which the top-level field alone
+ * does not.
  *
  * @author John Grimes
  */
@@ -109,9 +109,9 @@ class SchemaEvolutionReadIT {
   }
 
   /**
-   * User story 2, acceptance scenario 2: with {@code schemaAutoMerge} enabled, a resource of the
-   * drifted type is readable immediately after startup, with no prior write, because the table was
-   * migrated at startup. This test must run before any write against the type.
+   * With {@code schemaAutoMerge} enabled, a resource of the drifted type is readable immediately
+   * after startup, with no prior write, because the table was migrated at startup. This test must
+   * run before any write against the type.
    */
   @Test
   @Order(1)
@@ -131,9 +131,8 @@ class SchemaEvolutionReadIT {
   }
 
   /**
-   * User story 1, acceptance scenarios 1 and 2: a PUT of a resource whose type's table schema is
-   * behind the encoder succeeds, and an immediate GET by id and type-level search both succeed
-   * without a server restart.
+   * A PUT of a resource whose type's table schema is behind the encoder succeeds, and an immediate
+   * GET by id and type-level search both succeed without a server restart.
    */
   @Test
   @Order(2)

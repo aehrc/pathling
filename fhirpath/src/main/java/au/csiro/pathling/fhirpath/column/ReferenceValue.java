@@ -136,8 +136,8 @@ public class ReferenceValue {
    *
    * <p>Handles both singular and array columns. Of repeating references, the reference and the type
    * columns are arrays of the same length, except where the input schema lacks one of them, in
-   * which case it is a single null that stands for that element of every reference (FR-025). The
-   * result is an array wherever either column is one.
+   * which case it is a single null that stands for that element of every reference. The result is
+   * an array wherever either column is one.
    *
    * @return A column representation containing the extracted type string(s)
    */

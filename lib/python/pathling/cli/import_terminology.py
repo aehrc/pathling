@@ -62,7 +62,7 @@ def _import_context(config: CliConfig, console: Console) -> PathlingContext:
     The import commands populate a store rather than query terminology, so the
     context must not enter local mode: doing so would eagerly validate the
     target store and reject a not-yet-created one, breaking the first import
-    into a configured store (FR-010). Clearing ``tx_store`` restores the plain
+    into a configured store. Clearing ``tx_store`` restores the plain
     context used before local mode existed; the resolved import target is passed
     to the import methods directly.
 
@@ -78,7 +78,7 @@ def _resolve_storage_path(config: CliConfig, storage_path: Optional[str]) -> str
 
     The explicit ``STORAGE_PATH`` positional wins; otherwise the configured
     ``tx-store.path`` is used. When neither is available the command is a usage
-    error naming both mechanisms (FR-010).
+    error naming both mechanisms.
 
     :param config: the resolved CLI configuration.
     :param storage_path: the ``STORAGE_PATH`` positional, or None when omitted.

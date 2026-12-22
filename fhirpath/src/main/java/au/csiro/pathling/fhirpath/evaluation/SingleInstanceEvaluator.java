@@ -296,13 +296,12 @@ public class SingleInstanceEvaluator {
    *
    * <p>A result whose values are structures, and whose collection carries the definition of their
    * type, is rendered as FHIR JSON by the supplied renderer, which is the layout-to-JSON transform
-   * of the {@code io} module, adapting the structure recursively by the definition (T100j,
-   * decisions 80 and 91). A structure that was read from the data is rendered as it is stored, so a
-   * quantity keeps its extensions and a decimal its text, as a number. A structure the engine
-   * builds is rendered by the definition it carries, and the fields it has beside the elements of
-   * its type are left out. A System quantity has a fixed shape whose value is its text (FR-059), so
-   * it is rendered as it is, as a stored quantity is. A date is collected as its text. Every other
-   * value is collected as it is.
+   * of the {@code io} module, adapting the structure recursively by the definition. A structure
+   * that was read from the data is rendered as it is stored, so a quantity keeps its extensions and
+   * a decimal its text, as a number. A structure the engine builds is rendered by the definition it
+   * carries, and the fields it has beside the elements of its type are left out. A System quantity
+   * has a fixed shape whose value is its text, so it is rendered as it is, as a stored quantity is.
+   * A date is collected as its text. Every other value is collected as it is.
    *
    * @param resourceDf the single-row encoded resource Dataset
    * @param result the result collection

@@ -31,7 +31,7 @@ import java.util.Set;
 /**
  * Splits a FHIR JSON bundle into the resources of one type it carries, each as the raw JSON text of
  * its entry's {@code resource}, beside what each URN it mentions resolves to among the bundle's
- * entries (ticket 32, decision 83).
+ * entries.
  *
  * <p>The bundle is read once, with a streaming parser, and nothing is built from it but the text of
  * each resource wanted and what resolution needs of every entry: its full URL and its resource's
@@ -43,7 +43,7 @@ import java.util.Set;
  *
  * <p>Text that is not JSON fails, as does a document that is not a bundle, naming it. What the JSON
  * route accepts silently in a single document is accepted here too: text after the bundle is
- * ignored, and of two values for one key the last is kept (decision 134).
+ * ignored, and of two values for one key the last is kept.
  */
 final class JsonBundles {
 

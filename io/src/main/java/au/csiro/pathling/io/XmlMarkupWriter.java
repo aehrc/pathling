@@ -30,8 +30,7 @@ import javax.xml.stream.XMLStreamReader;
 
 /**
  * Writes XML markup as text, declaring every namespace an element or an attribute uses that is not
- * already in scope, so that a subtree copied out of a larger document stands on its own (ticket
- * 32).
+ * already in scope, so that a subtree copied out of a larger document stands on its own.
  *
  * <p>It is the serialiser of the XML routes: of a narrative taken out of a document on the way in,
  * of a document rewritten so that Spark's XML reader can read it, and of a narrative written back

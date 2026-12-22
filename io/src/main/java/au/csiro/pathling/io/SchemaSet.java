@@ -34,8 +34,8 @@ import org.apache.spark.sql.types.StructType;
 
 /**
  * A schema set: a schema in this layout for each of a number of resource types, keyed by resource
- * type code (FR-004, research R10). It is the internal form of the map that the public API is
- * given, and of a schema set file's content.
+ * type code. It is the internal form of the map that the public API is given, and of a schema set
+ * file's content.
  *
  * <p>A set keeps its resource types in the order it is given them, or in which its content names
  * them. An empty set is the same as no set.
@@ -73,7 +73,7 @@ public final class SchemaSet {
 
   /**
    * Parses the content of a schema set file: one JSON object from resource type code to the JSON
-   * form of a struct type (data-model.md).
+   * form of a struct type.
    *
    * @param json the content
    * @return the schema set
@@ -126,7 +126,7 @@ public final class SchemaSet {
 
   /**
    * Returns this set with each schema in canonical field order at every depth, in the order of its
-   * resource types, without reading any data (FR-027).
+   * resource types, without reading any data.
    *
    * @param definitions the definitions the canonical order is taken from
    * @return the canonical set

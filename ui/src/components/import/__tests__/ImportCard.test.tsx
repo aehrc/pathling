@@ -344,7 +344,7 @@ describe("ImportCard", () => {
       expect(screen.getByText("Import failed")).toBeInTheDocument();
     });
 
-    // FR-001 and FR-002: the card displays the failure, so nothing else
+    // The card displays the failure, so nothing else
     // announces it.
     it("displays the failure without raising a notification", () => {
       mockStandardStatus = "error";
@@ -363,7 +363,7 @@ describe("ImportCard", () => {
       expect(mockShowToast).not.toHaveBeenCalled();
     });
 
-    // FR-005 and FR-006: the failure is rendered by the shared callout, so it
+    // The failure is rendered by the shared callout, so it
     // looks like every other failure and is announced to assistive technology.
     it("displays the failure in the shared callout, announced as an alert", () => {
       mockStandardStatus = "error";

@@ -45,9 +45,9 @@ import org.springframework.beans.factory.annotation.Autowired;
  * column it references is ambiguous, fails as a plain reference to that column does.
  *
  * <p>A column built without reference to any dataset refers to a column of the resource tolerantly,
- * and answers a null where the column is absent (decision 75). After a self-join every column of
- * the resource is present twice, and the reference must report the ambiguity rather than take it
- * for an absence, which would filter out every row and select nulls without an error.
+ * and answers a null where the column is absent. After a self-join every column of the resource is
+ * present twice, and the reference must report the ambiguity rather than take it for an absence,
+ * which would filter out every row and select nulls without an error.
  *
  * @author Piotr Szul
  */

@@ -1,6 +1,6 @@
 # Which files may change, and how. CI checks every pull request against the copy of this file on
 # the base branch (see the "Check protected paths" job in workflows/test.yml), and
-# .claude/CLAUDE.md and CONTRIBUTING.md ("Protected test files") refer to it.
+# AGENTS.md and CONTRIBUTING.md ("Protected test files") refer to it.
 #
 # The frozen paths are repeated as deny rules in .claude/settings.json. Keep the two in step.
 
@@ -12,7 +12,10 @@ frozen:
   - fhirpath/src/test/resources/fhirpath-js/resources/**
   - sql-on-fhir
 
-# Get the owner's approval for the specific change before making it.
+# Get the owner's approval for the specific change before making it. The one exception is an obsolete
+# exclusion: when a YAML suite fails with "Excluded test passed", remove the exclusion from its
+# config.yaml, or narrow it to the cases that still fail, without asking, and list the change in the
+# pull request description. Adding, widening or reclassifying an exclusion still needs approval.
 ask-first:
   - fhirpath/src/test/resources/fhirpath-js/config.yaml
   - fhirpath/src/test/resources/fhirpath-ptl/**

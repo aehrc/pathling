@@ -61,11 +61,11 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Queries over stored data holding invalid values (US5): an invalid value of a parsed-text type is
- * an element, and is empty wherever it is converted to its System type. Each table is written
+ * Queries over stored data holding invalid values: an invalid value of a parsed-text type is an
+ * element, and is empty wherever it is converted to its System type. Each table is written
  * directly, by the shared non-conformant fixtures, and every expression over invalid values is
  * evaluated over the table with Pathling's annotations and without them, which give the same
- * answers (SC-004).
+ * answers.
  */
 @SpringBootUnitTest
 @TestInstance(Lifecycle.PER_CLASS)
@@ -140,9 +140,9 @@ class NonConformantQueryTest {
   }
 
   /**
-   * FR-009, SC-003: a fixed set of expressions, a search and a view succeed over every stored table
-   * of the corpus: the tables written directly, with and without annotations and metadata, and the
-   * corpus files as ingest stores them, with primitive metadata stored and not stored.
+   * A fixed set of expressions, a search and a view succeed over every stored table of the corpus:
+   * the tables written directly, with and without annotations and metadata, and the corpus files as
+   * ingest stores them, with primitive metadata stored and not stored.
    */
   @Test
   @SuppressWarnings("unchecked")
@@ -211,25 +211,25 @@ class NonConformantQueryTest {
   }
 
   /**
-   * US4 scenarios 1 to 4 and 6, FR-013: a null position is dropped at every level, primitive or
-   * complex, and a null value is an item exactly where stored metadata backs it with an id or
-   * extensions, over data written directly and ingested, with the metadata stored and not.
+   * A null position is dropped at every level, primitive or complex, and a null value is an item
+   * exactly where stored metadata backs it with an id or extensions, over data written directly and
+   * ingested, with the metadata stored and not.
    */
   @Test
   void nullPositionsAreDroppedUnlessMetadataBacksThem() {
     final String given = "name.given";
-    // Scenario 1: a null position of a primitive array is dropped, whatever the metadata.
+    // A null position of a primitive array is dropped, whatever the metadata.
     assertNullPositions(given + ".count()", "a1=2", "a1=2");
     assertNullPositions(given + "[1]", "a1=Peter", "a1=Peter");
     assertNullPositions(given + "[2].exists()", "a1=false", "a1=false");
-    // Scenarios 3 and 4: a null value backed by an extension is an item only with the metadata.
+    // A null value backed by an extension is an item only with the metadata.
     assertNullPositions(given + ".count()", "a2=2", "a2=1");
     assertNullPositions(given + "[1]", "a2=Bob", "a2=null");
     assertNullPositions(given + "[0]", "a2=null", "a2=Bob");
     assertNullPositions(given + "[0].exists()", "a2=true", "a2=true");
     assertNullPositions(given + "[0].extension.count()", "a2=1", "a2=0");
     assertNullPositions(given + "[0] = 'x'", "a2=null", "a2=false");
-    // Scenario 2: a complex null position is dropped at the top level and under a singular and a
+    // A complex null position is dropped at the top level and under a singular and a
     // repeating parent, and so is a primitive null position under a singular parent.
     assertNullPositions("name.count()", "a5=1", "a5=1");
     assertNullPositions("maritalStatus.coding.count()", "a5=1", "a5=1");
@@ -239,15 +239,15 @@ class NonConformantQueryTest {
     // none of the selected types.
     assertNullPositions("extension.count()", "a6=1", "a6=1");
     assertNullPositions("extension.value.ofType(System.String).count()", "a7=1", "a7=1");
-    // Scenario 6: invalid items are items.
+    // Invalid items are items.
     for (final Dataset<Row> dates : dateArrays.values()) {
       assertThat(rows(dates, ResourceType.OBSERVATION, events("count()"))).contains("d2=2");
     }
   }
 
   /**
-   * FR-013: an empty metadata group backs nothing, so a null value beside it is dropped, as it is
-   * with no metadata.
+   * An empty metadata group backs nothing, so a null value beside it is dropped, as it is with no
+   * metadata.
    */
   @Test
   void anEmptyMetadataGroupBacksNothing() {
@@ -258,8 +258,8 @@ class NonConformantQueryTest {
   }
 
   /**
-   * FR-013: an extension backs a null value wherever it stands in the extension array, a null
-   * extension before it included.
+   * An extension backs a null value wherever it stands in the extension array, a null extension
+   * before it included.
    */
   @Test
   void anExtensionAfterANullExtensionBacksANullValue() {
@@ -284,7 +284,7 @@ class NonConformantQueryTest {
     }
   }
 
-  /** FR-013: a null position of a repeating primitive at the top level of a resource is no item. */
+  /** A null position of a repeating primitive at the top level of a resource is no item. */
   @Test
   void aNullPositionOfATopLevelPrimitiveIsDropped() {
     for (final boolean metadata : List.of(true, false)) {
@@ -303,7 +303,7 @@ class NonConformantQueryTest {
     }
   }
 
-  /** FR-013: a null item in the extensions of an element is no item. */
+  /** A null item in the extensions of an element is no item. */
   @Test
   void aNullExtensionOfAnElementIsDropped() {
     for (final boolean metadata : List.of(true, false)) {
@@ -352,7 +352,7 @@ class NonConformantQueryTest {
         .isEqualTo("q1=true");
   }
 
-  /** US5 scenario 1: an invalid date exists, is counted, and is a date. */
+  /** An invalid date exists, is counted, and is a date. */
   @Test
   void anInvalidDateIsAnElement() {
     assertPatients("birthDate.exists()", "p1=true p2=true");
@@ -361,8 +361,8 @@ class NonConformantQueryTest {
   }
 
   /**
-   * US5 scenario 2: an invalid date is empty wherever it is converted, and the query succeeds,
-   * including every conversion from it to another type.
+   * An invalid date is empty wherever it is converted, and the query succeeds, including every
+   * conversion from it to another type.
    */
   @Test
   void anInvalidDateIsEmptyOnConversion() {
@@ -389,7 +389,7 @@ class NonConformantQueryTest {
     assertObservations("issued.toString()", "o1=null");
   }
 
-  /** US5 scenario 3: an invalid decimal exists, and comparison and arithmetic over it are empty. */
+  /** An invalid decimal exists, and comparison and arithmetic over it are empty. */
   @Test
   void anInvalidDecimalIsAnElementThatIsEmptyOnConversion() {
     assertObservations("value.ofType(Quantity).value.exists()", "o2=true");
@@ -409,7 +409,7 @@ class NonConformantQueryTest {
     assertObservations("value.ofType(Quantity).value.convertsToString()", "o2=false");
   }
 
-  /** US5 scenario 4: an invalid time is empty when compared, and wherever it is converted. */
+  /** An invalid time is empty when compared, and wherever it is converted. */
   @Test
   void anInvalidTimeIsEmptyOnConversion() {
     assertObservations("value.ofType(time).exists()", "o1=true");
@@ -420,8 +420,8 @@ class NonConformantQueryTest {
   }
 
   /**
-   * US5 scenario 8: a valid stored decimal's string is the representation of its number, so a
-   * stored {@code 1.50} gives {@code 1.5}, as a computed one does.
+   * A valid stored decimal's string is the representation of its number, so a stored {@code 1.50}
+   * gives {@code 1.5}, as a computed one does.
    */
   @Test
   void aValidStoredDecimalConvertsToTheStringOfItsNumber() {
@@ -574,8 +574,8 @@ class NonConformantQueryTest {
   }
 
   /**
-   * R29: a valid decimal beyond {@code DECIMAL(38,8)} exists and is counted, and is empty wherever
-   * it is converted.
+   * A valid decimal beyond {@code DECIMAL(38,8)} exists and is counted, and is empty wherever it is
+   * converted.
    */
   @Test
   void aDecimalBeyondTheSystemDecimalIsAnElementThatIsEmptyOnConversion() {
@@ -587,8 +587,8 @@ class NonConformantQueryTest {
   }
 
   /**
-   * FR-016: a stored annotation is trusted as given, so one that is null beside a valid date gives
-   * the empty answer it implies, and one that disagrees with it gives the answer of its range.
+   * A stored annotation is trusted as given, so one that is null beside a valid date gives the
+   * empty answer it implies, and one that disagrees with it gives the answer of its range.
    */
   @Test
   void aStoredAnnotationIsTrustedAsGiven() {
@@ -601,9 +601,9 @@ class NonConformantQueryTest {
   }
 
   /**
-   * FR-015.3: deduplication is by equality, so an item that compares as empty, an invalid value or
-   * a null value backed by metadata, is never a duplicate, not even of an identical one. Without
-   * the metadata the nulls are dropped.
+   * Deduplication is by equality, so an item that compares as empty, an invalid value or a null
+   * value backed by metadata, is never a duplicate, not even of an identical one. Without the
+   * metadata the nulls are dropped.
    */
   @Test
   void deduplicationIsByEqualitySoAnInvalidValueIsNeverADuplicate() {
@@ -650,8 +650,8 @@ class NonConformantQueryTest {
   }
 
   /**
-   * FR-015.3: invalid decimals are never duplicates, whatever their texts, in an array and where a
-   * singular one is combined with another, with annotations and without them.
+   * Invalid decimals are never duplicates, whatever their texts, in an array and where a singular
+   * one is combined with another, with annotations and without them.
    */
   @Test
   void anInvalidDecimalIsNeverADuplicate() {
@@ -707,8 +707,8 @@ class NonConformantQueryTest {
   }
 
   /**
-   * FR-015.3: invalid timed dates are never duplicates, whatever their texts, in an array and where
-   * a singular one is combined with another, and a valid timed date is kept once.
+   * Invalid timed dates are never duplicates, whatever their texts, in an array and where a
+   * singular one is combined with another, and a valid timed date is kept once.
    */
   @Test
   void anInvalidTimedDateIsNeverADuplicate() {
@@ -746,8 +746,8 @@ class NonConformantQueryTest {
   }
 
   /**
-   * FR-015.3: membership follows FHIRPath by side. An invalid value on the item side makes the
-   * result empty; on the collection side it matches nothing, so the result is false.
+   * Membership follows FHIRPath by side. An invalid value on the item side makes the result empty;
+   * on the collection side it matches nothing, so the result is false.
    */
   @Test
   void membershipOverAnInvalidValueFollowsItsSide() {
@@ -763,8 +763,8 @@ class NonConformantQueryTest {
   }
 
   /**
-   * FR-015.3: an invalid time on the item side of membership makes the result empty, singular or
-   * taken from a repeating element.
+   * An invalid time on the item side of membership makes the result empty, singular or taken from a
+   * repeating element.
    */
   @Test
   void membershipOverAnInvalidTimeOnTheItemSideIsEmpty() {
@@ -806,8 +806,8 @@ class NonConformantQueryTest {
   }
 
   /**
-   * FR-015.3: membership over a repeating element follows its side as a singular one does. On the
-   * collection side an invalid item matches nothing, so the valid items still match.
+   * Membership over a repeating element follows its side as a singular one does. On the collection
+   * side an invalid item matches nothing, so the valid items still match.
    */
   @Test
   void membershipOverARepeatingInvalidValueFollowsItsSide() {
@@ -865,7 +865,7 @@ class NonConformantQueryTest {
         "component.value.ofType(Quantity).value.select($this.toString()).count()", "o5=1");
   }
 
-  /** FR-015.2: type tests use the FHIR type, and treat an invalid value as a value of its type. */
+  /** Type tests use the FHIR type, and treat an invalid value as a value of its type. */
   @Test
   void typeTestsTreatAnInvalidValueAsAValueOfItsType() {
     assertPatients("(birthDate as date).exists()", "p1=true p2=true");
@@ -876,9 +876,8 @@ class NonConformantQueryTest {
   }
 
   /**
-   * US2 scenario 1, FR-001: a dateTime and an instant with a time but no timezone are valid. Ingest
-   * stores them unchanged, and the engine compares them as it does today, taking the missing
-   * timezone as UTC.
+   * A dateTime and an instant with a time but no timezone are valid. Ingest stores them unchanged,
+   * and the engine compares them as it does today, taking the missing timezone as UTC.
    */
   @Test
   void aDateTimeOrInstantWithoutATimezoneIsStoredUnchangedAndCompared() {

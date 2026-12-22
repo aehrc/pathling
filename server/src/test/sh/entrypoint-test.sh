@@ -51,8 +51,8 @@ assert_not_contains() {
   fi
 }
 
-# User Story 1: the "executor" argument resolves to a Spark executor backend.
-echo "User Story 1: executor role"
+# The "executor" argument resolves to a Spark executor backend.
+echo "Executor role"
 executor_cmd="$(env \
   SPARK_EXECUTOR_MEMORY=1g \
   SPARK_DRIVER_URL=spark://driver:7077 \
@@ -81,9 +81,9 @@ assert_contains "uses the generated classpath file" "$executor_cmd" "@/app/jib-c
 assert_not_contains "does not launch the FHIR server" "$executor_cmd" \
   "au.csiro.pathling.PathlingServer"
 
-# User Story 2: no argument (and an unrecognised argument) resolve to the FHIR
+# No argument (and an unrecognised argument) resolve to the FHIR
 # server.
-echo "User Story 2: default server role"
+echo "Default server role"
 server_cmd="$(bash "$ENTRYPOINT" 2>/dev/null)"
 unknown_cmd="$(bash "$ENTRYPOINT" anything-else 2>/dev/null)"
 
@@ -98,8 +98,8 @@ assert_contains "unrecognised argument launches the FHIR server" "$unknown_cmd" 
 assert_not_contains "unrecognised argument does not launch the executor backend" \
   "$unknown_cmd" "KubernetesExecutorBackend"
 
-# User Story 3: both roles carry the three Pathling JVM module options.
-echo "User Story 3: JVM module options in both roles"
+# Both roles carry the three Pathling JVM module options.
+echo "JVM module options in both roles"
 for opt in \
   "--add-exports=java.base/sun.nio.ch=ALL-UNNAMED" \
   "--add-opens=java.base/java.net=ALL-UNNAMED" \

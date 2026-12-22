@@ -46,12 +46,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests that {@code distinct()} and {@code select(...)} keep stored quantities, and so their
- * extensions, as the indexer and {@code where(...)} do (T100l).
+ * extensions, as the indexer and {@code where(...)} do.
  *
- * <p>A quantity is held in the stored shape and decoded only where it is computed with (decision
- * 82). {@code distinct()} compares quantities by their decoded, unit-aware values, and keeps the
- * first stored element of each set of equal ones, so the extension of the result is that of the
- * first occurrence. {@code select(...)} returns what its projection returns.
+ * <p>A quantity is held in the stored shape and decoded only where it is computed with. {@code
+ * distinct()} compares quantities by their decoded, unit-aware values, and keeps the first stored
+ * element of each set of equal ones, so the extension of the result is that of the first
+ * occurrence. {@code select(...)} returns what its projection returns.
  *
  * @author Piotr Szul
  */

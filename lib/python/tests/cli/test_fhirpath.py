@@ -86,7 +86,7 @@ def test_fhirpath_accepts_delimiter_and_header_options(
     """fhirpath inherits --delimiter/--header from the shared output options and runs.
 
     This guards ``fhirpath`` against the regression that adding the two options
-    to the shared ``output_options`` decorator would otherwise cause (T007).
+    to the shared ``output_options`` decorator would otherwise cause.
     """
     result = runner.invoke(
         cli,
@@ -114,7 +114,7 @@ def test_fhirpath_accepts_delimiter_and_header_options(
 def test_fhirpath_to_tsv_file_is_tab_separated(
     runner, patched_context, ndjson_source, tmp_path, wide_stderr
 ):
-    """``fhirpath -o out.tsv`` writes tab-separated output with no --delimiter (T008)."""
+    """``fhirpath -o out.tsv`` writes tab-separated output with no --delimiter."""
     out = tmp_path / "results.tsv"
 
     result = runner.invoke(
@@ -143,7 +143,7 @@ def test_fhirpath_to_tsv_file_is_tab_separated(
 def test_fhirpath_to_csv_file_stays_comma_separated(
     runner, patched_context, ndjson_source, tmp_path
 ):
-    """``fhirpath -o out.csv`` still writes commas and announces nothing (T008)."""
+    """``fhirpath -o out.csv`` still writes commas and announces nothing."""
     out = tmp_path / "results.csv"
 
     result = runner.invoke(
@@ -296,7 +296,7 @@ def test_context_rejected_in_data_source_mode(runner, patched_context, ndjson_so
     assert "single-resource" in result.stderr.lower()
 
 
-# ========== Bundles read uses the -t/--type resource type, no discovery (US5) ==========
+# ========== Bundles read uses the -t/--type resource type, no discovery ==========
 
 
 class _FakeColumn:
@@ -340,7 +340,7 @@ class _FakeFhirpathSource:
 
 def test_fhirpath_bundles_uses_type_argument(runner, monkeypatch, tmp_path):
     """fhirpath data-source mode over a Bundles source reads using the -t/--type
-    resource type and runs no discovery pass (FR-015)."""
+    resource type and runs no discovery pass."""
     import pathling.cli.io as io_module
 
     discovery_calls = []

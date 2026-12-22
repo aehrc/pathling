@@ -20,9 +20,8 @@ package au.csiro.pathling.utilities;
 import jakarta.annotation.Nonnull;
 
 /**
- * The marker that names a field of the storage layout as an annotation (decision 152), shared by
- * every module that has to recognise one, including those that cannot see the layout's own
- * definitions.
+ * The marker that names a field of the storage layout as an annotation, shared by every module that
+ * has to recognise one, including those that cannot see the layout's own definitions.
  */
 public final class AnnotationNames {
 

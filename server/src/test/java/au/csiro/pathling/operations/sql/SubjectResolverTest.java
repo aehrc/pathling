@@ -57,7 +57,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 /**
  * Unit tests for {@link SubjectResolver}, covering the naming-form exclusivity rule, canonical and
  * reference resolution across both artefact families, kind detection, and effective-name derivation
- * as specified in contracts/sql-run.md and contracts/sql-export.md.
+ * as specified in {@code sql-run.md} and {@code sql-export.md} under {@code
+ * site/server-docs/operations}.
  *
  * @author John Grimes
  */
@@ -86,7 +87,7 @@ class SubjectResolverTest {
   // Exactly-one naming form.
   // ---------------------------------------------------------------------------
 
-  // The contract requires exactly one naming form per subject; supplying none is a 400 with
+  // Exactly one naming form is required per subject; supplying none is a 400 with
   // issue.code = required naming `subject`.
   @Test
   void rejectsNoNamingFormWithRequired() {

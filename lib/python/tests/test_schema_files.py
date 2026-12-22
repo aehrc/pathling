@@ -15,7 +15,7 @@
 # limitations under the License.
 #
 
-"""Tests the schema set file functions of the Python API (T061, FR-028)."""
+"""Tests the schema set file functions of the Python API."""
 
 import json
 import re

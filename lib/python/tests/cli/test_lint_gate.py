@@ -71,7 +71,7 @@ def _check(relative_path: str) -> subprocess.CompletedProcess:
 
 
 def test_gate_rejects_an_unannotated_signature_in_the_cli_package():
-    """An unannotated function inside the CLI package fails the check (FR-020)."""
+    """An unannotated function inside the CLI package fails the check."""
     result = _check("pathling/cli/scratch.py")
 
     assert result.returncode != 0, result.stdout
@@ -100,7 +100,7 @@ def test_gate_covers_a_nested_module_in_the_cli_package():
     ],
 )
 def test_gate_does_not_apply_outside_the_cli_package(relative_path):
-    """The same unannotated source passes everywhere else (FR-020)."""
+    """The same unannotated source passes everywhere else."""
     result = _check(relative_path)
 
     assert result.returncode == 0, result.stdout + result.stderr

@@ -44,7 +44,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests the converter table: what each FHIR primitive type stores from JSON inference, and what it
- * returns to JSON (decision 68).
+ * returns to JSON.
  *
  * <p>Each type is converted in both cardinalities, because the converter is applied through an
  * array for a repeating element and the split between a scalar and an array column is where this
@@ -182,7 +182,7 @@ class PrimitiveConverterTest {
     assertEquals("12345678901234567890", converted.first().getString(0));
   }
 
-  // Decimals (T050).
+  // Decimals.
 
   @ParameterizedTest
   @ValueSource(

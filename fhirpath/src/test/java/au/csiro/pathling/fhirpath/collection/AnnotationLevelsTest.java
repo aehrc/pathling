@@ -68,16 +68,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests each annotated type at each level the engine reaches it, over annotated and unannotated
- * data (ticket 51; design §8): a date and a quantity at the root, under a repeating parent and
- * inside an extension, a decimal at the root and under a repeating parent, and a repeating
- * primitive under a repeating parent.
+ * data: a date and a quantity at the root, under a repeating parent and inside an extension, a
+ * decimal at the root and under a repeating parent, and a repeating primitive under a repeating
+ * parent.
  *
  * <p>The annotated data is made to disagree with its text (see {@link #disagreeing}), so that each
  * operation that reads an annotation gives one result over unannotated data, where the annotation
  * is computed from the text, and another over annotated data, where the stored one is read. A date
- * that is only output computes its range over unannotated data, to leave out an invalid value
- * (FR-017a), and reads the stored one over annotated data. Where only a quantity's code is output,
- * the output is the stored value on both, and no annotation is computed.
+ * that is only output computes its range over unannotated data, to leave out an invalid value, and
+ * reads the stored one over annotated data. Where only a quantity's code is output, the output is
+ * the stored value on both, and no annotation is computed.
  */
 @SpringBootUnitTest
 @TestInstance(Lifecycle.PER_CLASS)
@@ -335,10 +335,10 @@ class AnnotationLevelsTest {
   }
 
   /**
-   * A view outputs a decimal as its stored text (R28), and leaves it out where it has no System
-   * value (FR-017a, R29), so its number is still needed: decoded from the text over unannotated
-   * data, and read from the stored annotation over annotated data. The disagreeing annotations are
-   * not null, so the output is the stored text on both.
+   * A view outputs a decimal as its stored text, and leaves it out where it has no System value, so
+   * its number is still needed: decoded from the text over unannotated data, and read from the
+   * stored annotation over annotated data. The disagreeing annotations are not null, so the output
+   * is the stored text on both.
    */
   @ParameterizedTest(name = "{1}")
   @MethodSource("decimalOutputs")
@@ -377,8 +377,8 @@ class AnnotationLevelsTest {
    * root, under a repeating parent or in an extension. Its value is the System.Decimal, so it is
    * decoded from the text over unannotated data, and is the stored number over annotated data, as
    * an output decimal is. Over annotated data, the plan holds a canonicalisation for a stored
-   * number that loses digits when narrowed to the System.Decimal (owner, 2026-12-01), so it is the
-   * run that shows none is made for these numbers, which lose none.
+   * number that loses digits when narrowed to the System.Decimal, so it is the run that shows none
+   * is made for these numbers, which lose none.
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("quantityOutputs")

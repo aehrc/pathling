@@ -32,8 +32,8 @@ import org.apache.spark.sql.SparkSession;
 
 /**
  * Runs the writes of a sink so that they store timestamps as {@code INT64} microseconds adjusted to
- * UTC, the type the range annotations of a date are stored as (decision 138), whatever the session
- * that writes the data writes timestamps as.
+ * UTC, the type the range annotations of a date are stored as, whatever the session that writes the
+ * data writes timestamps as.
  *
  * <p>Whether a write needs a copy of the session is decided for each write, from the session of the
  * dataset written, as that is the session whose setting governs the write. A session already at

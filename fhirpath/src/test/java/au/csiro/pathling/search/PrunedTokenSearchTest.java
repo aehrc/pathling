@@ -59,7 +59,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 /**
  * Tests that a token search tolerates a schema that does not carry a field of the element it
  * matches: the system or code of a Coding, the codings of a CodeableConcept, the system of an
- * Identifier, or the value of a ContactPoint (FR-031, FR-054).
+ * Identifier, or the value of a ContactPoint.
  *
  * <p>A pruned schema carries only the elements the data populates. An absent field matches as a
  * null one does.

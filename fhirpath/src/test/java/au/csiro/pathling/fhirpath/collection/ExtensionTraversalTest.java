@@ -55,7 +55,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Tests that extension traversal reads inline extensions (T097).
+ * Tests that extension traversal reads inline extensions.
  *
  * <p>Each fixture is given as FHIR JSON and read in the Parquet on FHIR layout, whose schema is
  * pruned to the elements the fixtures populate, so a structure that carries no extension in any
@@ -267,16 +267,15 @@ class ExtensionTraversalTest {
 
   /**
    * A union or combination of two stored quantities keeps the stored structures, reconciled by
-   * name, so extension traversal after it finds the quantities' extensions inline (T113b, decision
-   * 79). Before T113b the answer was empty, because the combination rebuilt the quantities into the
-   * engine's own structure, which has no extensions. Conditional selection is not covered, because
-   * the engine does not implement {@code iif()}.
+   * name, so extension traversal after it finds the quantities' extensions inline. Were the
+   * quantities rebuilt into the engine's own structure, which has no extensions, the answer would
+   * be empty. Conditional selection is not covered, because the engine does not implement {@code
+   * iif()}.
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("combinedQuantityCases")
   void extensionsOfCombinedQuantities(@Nonnull final String expression) {
-    // Both stored quantities carry inline extensions, which is what the combination must keep
-    // (T109).
+    // Both stored quantities carry inline extensions, which is what the combination must keep.
     final StructType schema = observations.schema();
     final StructType component =
         (StructType) ((ArrayType) schema.apply("component").dataType()).elementType();

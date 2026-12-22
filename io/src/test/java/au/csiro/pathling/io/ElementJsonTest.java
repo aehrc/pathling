@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Tests the JSON of the values of one element, such as an element a query returns whole (T100j).
+ * Tests the JSON of the values of one element, such as an element a query returns whole.
  *
  * <p>Each value is written as a JSON object by the element's definition. A decimal is a number with
  * the text it is stored as, and a field the definition does not describe is left out.

@@ -56,8 +56,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Tests what ingest stores for non-conformant values whose schema complies, over the shared
- * non-conformant corpus, and that what it stores is written back without failing (US3, FR-008 to
- * FR-010a, FR-016, FR-018, SC-005).
+ * non-conformant corpus, and that what it stores is written back without failing.
  */
 class NonConformantIngestTest {
 
@@ -91,8 +90,7 @@ class NonConformantIngestTest {
   }
 
   /**
-   * US3 scenario 1: an integer inferred as a long beyond the range of its field is absent, and the
-   * load succeeds.
+   * An integer inferred as a long beyond the range of its field is absent, and the load succeeds.
    */
   @Test
   void anIntegerBeyondItsFieldIsAbsent() throws Exception {
@@ -105,7 +103,7 @@ class NonConformantIngestTest {
     assertNull(observation.get(1));
   }
 
-  /** US3 scenario 2: an XML integer that is not a number is absent, and the load succeeds. */
+  /** An XML integer that is not a number is absent, and the load succeeds. */
   @Test
   void anXmlIntegerThatIsNotANumberIsAbsent() throws Exception {
     final Row patient =
@@ -119,7 +117,7 @@ class NonConformantIngestTest {
 
   /**
    * An empty string is absent, whether the field has string content in other rows of the batch or
-   * not (ADR-0012). A structure whose only content it was stays a structure.
+   * not (#2884). A structure whose only content it was stays a structure.
    */
   @Test
   void anEmptyStringIsAbsentWhateverTheRestOfTheBatch() throws Exception {
@@ -140,8 +138,8 @@ class NonConformantIngestTest {
   }
 
   /**
-   * An empty value attribute in XML is absent, as an empty string in JSON is (ADR-0012). A
-   * structure whose only content it was stays a structure.
+   * An empty value attribute in XML is absent, as an empty string in JSON is (#2884). A structure
+   * whose only content it was stays a structure.
    */
   @Test
   void anEmptyXmlValueIsAbsent() {
@@ -171,7 +169,7 @@ class NonConformantIngestTest {
   /**
    * An empty string stored by another producer is left out of the JSON and the XML written, as both
    * forbid it. A structure whose only content it was is left out of the XML, but is still written
-   * to JSON as an empty object (ADR-0011).
+   * to JSON as an empty object (#3123).
    */
   @Test
   void aStoredEmptyStringIsLeftOutOfTheJsonAndXmlWritten() {
@@ -207,9 +205,8 @@ class NonConformantIngestTest {
   }
 
   /**
-   * An empty base64Binary is absent when read, as any empty string is (ADR-0012), and stored bytes
-   * of no length, which encode as an empty string, are left out of the JSON and XML written
-   * (ADR-0011).
+   * An empty base64Binary is absent when read, as any empty string is (#2884), and stored bytes of
+   * no length, which encode as an empty string, are left out of the JSON and XML written.
    */
   @Test
   void anEmptyBase64BinaryIsAbsentAndIsNotWritten() {
@@ -251,8 +248,7 @@ class NonConformantIngestTest {
 
   /**
    * A stored empty string written as an attribute in XML, an element's id or an extension's url, or
-   * as the text of a narrative, is left out of the XML written, as it is out of the JSON
-   * (ADR-0011).
+   * as the text of a narrative, is left out of the XML written, as it is out of the JSON.
    */
   @Test
   void aStoredEmptyAttributeOrNarrativeIsLeftOutOfTheXmlWritten() {
@@ -288,8 +284,8 @@ class NonConformantIngestTest {
   }
 
   /**
-   * US3 scenario 4: an empty string beside numbers, for an element that accepts the inferred type,
-   * passes the check and is absent, as no value fails a read (ADR-0010, ADR-0012).
+   * An empty string beside numbers, for an element that accepts the inferred type, passes the check
+   * and is absent, as no value fails a read (#2884).
    */
   @Test
   void anEmptyStringBesideNumbersIsAbsent() throws IOException, URISyntaxException {
@@ -304,7 +300,7 @@ class NonConformantIngestTest {
     assertEquals(5, rows.get(1).getInt(1));
   }
 
-  /** US3 scenario 5: a resource that is not well-formed fails the read, in JSON and in XML. */
+  /** A resource that is not well-formed fails the read, in JSON and in XML. */
   @Test
   void aMalformedResourceFailsTheRead() {
     assertThrows(
@@ -352,8 +348,8 @@ class NonConformantIngestTest {
   }
 
   /**
-   * US3 scenario 6: in a batch read with a defined schema, an integer given as a string or as a
-   * decimal fails the check before any row is read, as it does without a schema (ADR-0010).
+   * In a batch read with a defined schema, an integer given as a string or as a decimal fails the
+   * check before any row is read, as it does without a schema (#2884).
    */
   @ParameterizedTest
   @ValueSource(
@@ -372,8 +368,8 @@ class NonConformantIngestTest {
   }
 
   /**
-   * US3 scenario 6: in a batch read with a defined schema, an integer beyond its field is absent,
-   * as it is without a schema (ADR-0012).
+   * In a batch read with a defined schema, an integer beyond its field is absent, as it is without
+   * a schema (#2884).
    */
   @Test
   void anIntegerBeyondItsFieldIsAbsentInABatchReadWithADefinedSchema()
@@ -392,8 +388,8 @@ class NonConformantIngestTest {
   }
 
   /**
-   * US3 scenario 7: under a defined schema, an array where a singular string is declared is stored
-   * as its JSON text.
+   * Under a defined schema, an array where a singular string is declared is stored as its JSON
+   * text.
    */
   @Test
   void anArrayInASingularStringIsStoredAsItsTextWithADefinedSchema() throws Exception {
@@ -414,8 +410,8 @@ class NonConformantIngestTest {
   }
 
   /**
-   * US3 scenario 8: the same conformant content stores equal data from JSON and from XML, with
-   * decimals equal in value rather than in text.
+   * The same conformant content stores equal data from JSON and from XML, with decimals equal in
+   * value rather than in text.
    */
   @Test
   void jsonAndXmlStoreEqualData() throws Exception {
@@ -431,7 +427,7 @@ class NonConformantIngestTest {
 
   /**
    * XML integers with surrounding whitespace or a sign are read as integers, and XML decimals the
-   * safe cast reads are stored as received with the number they read (FR-010, FR-022).
+   * safe cast reads are stored as received with the number they read.
    */
   @Test
   void xmlNumberFormsTheSafeCastReadsAreNumbers() throws Exception {
@@ -468,8 +464,8 @@ class NonConformantIngestTest {
   }
 
   /**
-   * FR-013: ingest stores the null positions of primitive and complex arrays as received, for the
-   * engine to drop.
+   * Ingest stores the null positions of primitive and complex arrays as received, for the engine to
+   * drop.
    */
   @Test
   void nullPositionsAreStoredAsReceived() throws Exception {
@@ -490,8 +486,8 @@ class NonConformantIngestTest {
   }
 
   /**
-   * US4 scenario 5: with primitive metadata stored, every group holding an id or extensions is kept
-   * at its position, where there are more groups than values and where there are no values.
+   * With primitive metadata stored, every group holding an id or extensions is kept at its
+   * position, where there are more groups than values and where there are no values.
    */
   @Test
   void everyGroupWithContentIsKeptBesideFewerValues() {
@@ -509,8 +505,8 @@ class NonConformantIngestTest {
   }
 
   /**
-   * US1 scenario 6: a score that is only null beside its extension is kept as an item with no value
-   * and its extension where primitive metadata is stored, and is absent where it is not.
+   * A score that is only null beside its extension is kept as an item with no value and its
+   * extension where primitive metadata is stored, and is absent where it is not.
    */
   @Test
   void aNullScoreBesideItsExtensionIsKeptOnlyWithMetadata() {
@@ -533,7 +529,7 @@ class NonConformantIngestTest {
         without.orderBy("id").limit(1).toJSON().collectAsList());
   }
 
-  /** FR-018: ingesting the corpus logs nothing about its content. */
+  /** Ingesting the corpus logs nothing about its content. */
   @Test
   void ingestLogsNothingAboutTheContent() {
     final Logger logger = (Logger) LoggerFactory.getLogger("au.csiro.pathling");
@@ -559,8 +555,8 @@ class NonConformantIngestTest {
   }
 
   /**
-   * FR-009, FR-010: what ingest stores from the corpus, with annotations and primitive metadata, is
-   * written back to JSON and to XML without failing.
+   * What ingest stores from the corpus, with annotations and primitive metadata, is written back to
+   * JSON and to XML without failing.
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("stored")
@@ -577,9 +573,9 @@ class NonConformantIngestTest {
   }
 
   /**
-   * US3 scenario 9, FR-010a: a stored decimal is written to JSON by one rule, as a whole resource
-   * and as an element. Text that is a JSON number is written as stored; other text the safe cast
-   * reads is written as the number it reads, without trailing zeros; any other text is left out.
+   * A stored decimal is written to JSON by one rule, as a whole resource and as an element. Text
+   * that is a JSON number is written as stored; other text the safe cast reads is written as the
+   * number it reads, without trailing zeros; any other text is left out.
    */
   @Test
   void aStoredDecimalIsWrittenToJsonByOneRule() {
@@ -668,8 +664,8 @@ class NonConformantIngestTest {
   }
 
   /**
-   * FR-010a: a decimal the cast does not read is left out of JSON while its id and extensions are
-   * written, and Pathling reads the written resource back with the extension and no value.
+   * A decimal the cast does not read is left out of JSON while its id and extensions are written,
+   * and Pathling reads the written resource back with the extension and no value.
    */
   @Test
   void anInvalidDecimalIsLeftOutAndItsExtensionIsKept() throws Exception {
@@ -695,12 +691,12 @@ class NonConformantIngestTest {
   }
 
   /**
-   * FR-010a and FR-010b: in a repeating primitive, a value that is not written, a decimal the cast
-   * does not read or an integer that ingest stored as null, is written as a null position only
-   * where its id or extensions are written beside it, which keeps the values aligned with their
-   * metadata. Elsewhere it is left out, its empty metadata position with it, because FHIR JSON
-   * allows a null in the array only where the {@code _} array has content at that position.
-   * Pathling reads the written resource back with the positions written.
+   * In a repeating primitive, a value that is not written, a decimal the cast does not read or an
+   * integer that ingest stored as null, is written as a null position only where its id or
+   * extensions are written beside it, which keeps the values aligned with their metadata. Elsewhere
+   * it is left out, its empty metadata position with it, because FHIR JSON allows a null in the
+   * array only where the {@code _} array has content at that position. Pathling reads the written
+   * resource back with the positions written.
    */
   @ParameterizedTest
   @MethodSource("invalidValuesInArrays")
@@ -802,10 +798,7 @@ class NonConformantIngestTest {
         .flatMap(cases -> cases);
   }
 
-  /**
-   * US3 scenario 3: an invalid date is stored as received, with null range annotations, and the
-   * load succeeds.
-   */
+  /** An invalid date is stored as received, with null range annotations, and the load succeeds. */
   @Test
   void anInvalidDateIsStoredAsReceivedWithNullAnnotations() throws Exception {
     final Row patient =
@@ -822,8 +815,8 @@ class NonConformantIngestTest {
   }
 
   /**
-   * US3 scenario 3: an invalid decimal is stored as received, with a null numeric annotation, and
-   * the load succeeds.
+   * An invalid decimal is stored as received, with a null numeric annotation, and the load
+   * succeeds.
    */
   @Test
   void anInvalidDecimalIsStoredAsReceivedWithANullAnnotation() throws Exception {

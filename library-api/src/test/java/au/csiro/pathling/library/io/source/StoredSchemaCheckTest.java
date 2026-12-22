@@ -73,7 +73,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 /**
  * Tests that every stored source checks the stored schema of a resource type by the layout rule
  * when the type's dataset is built, with or without a schema set, and that the text sources and the
- * sinks add no such check (US1 scenarios 10 to 13, FR-003, FR-006, FR-007).
+ * sinks add no such check.
  */
 class StoredSchemaCheckTest {
 
@@ -114,8 +114,7 @@ class StoredSchemaCheckTest {
 
   /**
    * A stored schema with a primitive at a type other than the one the layout stores, or with a
-   * field the definitions do not describe, fails the read of its type, whatever a schema set says
-   * (US1 scenario 10).
+   * field the definitions do not describe, fails the read of its type, whatever a schema set says.
    */
   @ParameterizedTest(name = "{0} {1}, schema set: {2}")
   @MethodSource("failingSchemas")
@@ -172,7 +171,7 @@ class StoredSchemaCheckTest {
 
   /**
    * A stored schema holding only some of the fields of the layout passes, and the elements it lacks
-   * are absent (US1 scenario 11).
+   * are absent.
    */
   @ParameterizedTest(name = "{0}, schema set: {1}")
   @MethodSource("storedKindsWithAndWithoutASchemaSet")
@@ -188,7 +187,7 @@ class StoredSchemaCheckTest {
     }
   }
 
-  /** A known annotation stored at the wrong type fails the read of its type (US1 scenario 12). */
+  /** A known annotation stored at the wrong type fails the read of its type. */
   @ParameterizedTest(name = "{0}, schema set: {1}")
   @MethodSource("storedKindsWithAndWithoutASchemaSet")
   void aKnownAnnotationOfTheWrongTypeFails(@Nonnull final String kind, final boolean schemaSet) {
@@ -203,10 +202,7 @@ class StoredSchemaCheckTest {
         error.getMessage());
   }
 
-  /**
-   * A field named as an annotation that no annotation defines is ignored, and the read passes (US1
-   * scenario 12).
-   */
+  /** A field named as an annotation that no annotation defines is ignored, and the read passes. */
   @ParameterizedTest(name = "{0}, schema set: {1}")
   @MethodSource("storedKindsWithAndWithoutASchemaSet")
   void anUnknownAnnotationIsIgnored(@Nonnull final String kind, final boolean schemaSet) {
@@ -267,8 +263,7 @@ class StoredSchemaCheckTest {
 
   /**
    * A stored type that clashes with the definitions, inside the schema the set gives the type,
-   * fails the check before the stored data is projected onto the set's schema (#2881's T019
-   * stored-clash case, FR-006c).
+   * fails the check before the stored data is projected onto the set's schema (#2881).
    */
   @ParameterizedTest
   @MethodSource("storedKinds")
@@ -291,7 +286,7 @@ class StoredSchemaCheckTest {
 
   /**
    * Every stored source refuses {@code Bundle}, which is never stored as a resource type, although
-   * the stored schema complies with a bundle's definition (T055).
+   * the stored schema complies with a bundle's definition.
    */
   @ParameterizedTest
   @MethodSource("storedKinds")
@@ -319,7 +314,7 @@ class StoredSchemaCheckTest {
 
   /**
    * NDJSON and bundles are encoded, not read as stored data: a type whose inferred schema fails
-   * fails, and another type of the same source stays readable (US1 scenario 13).
+   * fails, and another type of the same source stays readable.
    */
   @ParameterizedTest
   @ValueSource(strings = {"ndjson", "bundles"})
@@ -359,7 +354,7 @@ class StoredSchemaCheckTest {
 
   /**
    * An append into an existing target whose stored schema fails the check is not refused: a sink
-   * checks only the target's layout (FR-003).
+   * checks only the target's layout.
    */
   @ParameterizedTest
   @ValueSource(strings = {PARQUET, DELTA, TABLES})

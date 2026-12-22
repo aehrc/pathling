@@ -25,10 +25,10 @@ import java.util.Optional;
 import lombok.AllArgsConstructor;
 
 /**
- * The canonical structure of an engine value that is one flat structure, such as a date (decision
- * 152): a fixed order of its content and annotation fields, and the order of the fields of those of
- * them that are structures themselves, such as a quantity's exact canonical value. The reconciler
- * orders the merge of such values by it (FR-056).
+ * The canonical structure of an engine value that is one flat structure, such as a date: a fixed
+ * order of its content and annotation fields, and the order of the fields of those of them that are
+ * structures themselves, such as a quantity's exact canonical value. The reconciler orders the
+ * merge of such values by it.
  */
 @AllArgsConstructor(staticName = "of")
 public final class FlatStructure implements CanonicalStructure {

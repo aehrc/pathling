@@ -48,8 +48,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Tests the annotation step with stub kinds, one for each switch, so that every switch is tested
- * whichever kinds are built in (T055, decision 135). Each stub marks the value it is computed from,
- * so that a computed annotation is told from a stored one.
+ * whichever kinds are built in. Each stub marks the value it is computed from, so that a computed
+ * annotation is told from a stored one.
  */
 class AnnotatorTest {
 
@@ -225,8 +225,8 @@ class AnnotatorTest {
   }
 
   /**
-   * FR-014: a repeating primitive is paired with its groups over the longer of the two, so a group
-   * beyond the last value is kept, with the annotations of a primitive without a value.
+   * A repeating primitive is paired with its groups over the longer of the two, so a group beyond
+   * the last value is kept, with the annotations of a primitive without a value.
    */
   @Test
   void pairsTheValuesWithTheGroupsOverTheLongerOfThem() {

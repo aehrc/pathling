@@ -56,8 +56,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests that every source reports the schema set it holds, that the set survives a schema set file
- * into every source and into encoding, and that a schema set canonicalises to canonical order
- * (T037, T057, FR-005, FR-017 to FR-019, FR-027, SC-007, SC-009).
+ * into every source and into encoding, and that a schema set canonicalises to canonical order.
  */
 class SourceSchemasTest {
 
@@ -112,7 +111,7 @@ class SourceSchemasTest {
 
   /**
    * A source reports one schema for each type it holds, which is the schema a read of that type
-   * gives (FR-017, US4 scenario 1).
+   * gives.
    */
   @ParameterizedTest
   @ValueSource(
@@ -138,8 +137,7 @@ class SourceSchemasTest {
 
   /**
    * A Parquet source whose files differ reports the merged union of their schemas, in whatever
-   * order Spark reports it, so the fields are compared without regard to order (FR-018, US4
-   * scenario 2).
+   * order Spark reports it, so the fields are compared without regard to order.
    */
   @Test
   void parquetSourceWithDifferingFilesReportsTheMergedSchema() {
@@ -155,8 +153,7 @@ class SourceSchemasTest {
 
   /**
    * The schema set of every source, written to a schema set file and read back, is accepted by
-   * every source, and each source then reports a set that is the same as it (FR-019, SC-007, US4
-   * scenario 3).
+   * every source, and each source then reports a set that is the same as it.
    */
   @ParameterizedTest
   @ValueSource(
@@ -192,7 +189,7 @@ class SourceSchemasTest {
   /**
    * A single entry of a source's schema set, written to a schema set file and read back, is
    * accepted by {@code encode} of FHIR JSON and XML and by {@code encodeBundle} of JSON and XML
-   * bundles, each of which gives output that is the same as it (FR-005).
+   * bundles, each of which gives output that is the same as it.
    */
   @Test
   void singleEntryIsAcceptedByEncodeAndEncodeBundle() {
@@ -235,7 +232,7 @@ class SourceSchemasTest {
   /**
    * The schema of an evolved Delta table, whose added fields come last at each depth, canonicalises
    * to the order an inferred load of FHIR JSON gives, and a load with the canonicalised set gives
-   * that order (FR-027, SC-009, US4 scenario 4).
+   * that order.
    */
   @Test
   void evolvedDeltaSchemaCanonicalisesToTheOrderOfAnInferredLoad() {
@@ -273,7 +270,7 @@ class SourceSchemasTest {
         () -> "expected " + canonical.treeString() + " but got " + loaded.schema().treeString());
   }
 
-  /** A key that is not a resource type code is refused, naming it (FR-027). */
+  /** A key that is not a resource type code is refused, naming it. */
   @Test
   void refusesKeyThatIsNotAResourceType() {
     final Map<String, StructType> schemas =
@@ -284,7 +281,7 @@ class SourceSchemasTest {
     assertTrue(error.getMessage().contains("Patientt"), error.getMessage());
   }
 
-  /** Canonicalisation reads no data, so it runs no Spark job (FR-027). */
+  /** Canonicalisation reads no data, so it runs no Spark job. */
   @Test
   void canonicalisesWithoutRunningAJob() throws TimeoutException {
     final StructType schema = DivergentBatches.both(context).schema();

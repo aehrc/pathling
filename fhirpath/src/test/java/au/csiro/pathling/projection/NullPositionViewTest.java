@@ -42,10 +42,10 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Tests the rows and columns a view gives over arrays holding null positions (US4 scenario 7,
- * FR-013, FR-017a): a dropped null position gives no row, and a null value backed by stored
- * metadata gives a row with a null value column and its id, while a column leaves it out. The data
- * is written directly and ingested, with the primitive metadata stored and not.
+ * Tests the rows and columns a view gives over arrays holding null positions: a dropped null
+ * position gives no row, and a null value backed by stored metadata gives a row with a null value
+ * column and its id, while a column leaves it out. The data is written directly and ingested, with
+ * the primitive metadata stored and not.
  */
 @SpringBootUnitTest
 class NullPositionViewTest {

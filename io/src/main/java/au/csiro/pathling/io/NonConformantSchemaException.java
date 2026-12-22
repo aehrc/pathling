@@ -22,8 +22,8 @@ import java.io.Serial;
 
 /**
  * Thrown where the schema a resource type is read with does not comply with the schema the
- * definitions derive (FR-003). The message names the resource type, the path, what was expected and
- * what was found.
+ * definitions derive. The message names the resource type, the path, what was expected and what was
+ * found.
  *
  * <p>It extends {@link IllegalArgumentException}, so that code catching that keeps working, while a
  * caller such as a language library can tell a schema that does not comply apart from other errors.

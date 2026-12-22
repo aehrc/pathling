@@ -52,9 +52,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests that a reference search tolerates a schema whose Reference structure does not carry the
- * reference string, as a pruned table does when no stored reference has one (FR-054). An absent
- * reference string matches as a null one does, so it matches no search value, and it matches every
- * negated one.
+ * reference string, as a pruned table does when no stored reference has one. An absent reference
+ * string matches as a null one does, so it matches no search value, and it matches every negated
+ * one.
  *
  * <p>The schema that carries the reference string is the positive control.
  *

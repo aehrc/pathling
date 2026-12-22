@@ -105,12 +105,12 @@ class CatalogSink implements DataSink {
    *
    * <p>Every resource type is read and its data classified, and every table an append or a merge
    * would write into is classified, before anything is written, so that a refusal of any kind
-   * leaves every table as it was rather than some written and some not (FR-037a, FR-067).
+   * leaves every table as it was rather than some written and some not.
    *
    * <p>The tables are written, and merged into, so that they store timestamps as {@code INT64}
-   * microseconds adjusted to UTC, whatever the session writes timestamps as (decision 138).
-   * Dropping a table, and reading the tables that exist, stay on the user's session, which is made
-   * to see each table as it is after the write.
+   * microseconds adjusted to UTC, whatever the session writes timestamps as. Dropping a table, and
+   * reading the tables that exist, stay on the user's session, which is made to see each table as
+   * it is after the write.
    *
    * @param source the data to write
    * @return the tables written
@@ -124,7 +124,7 @@ class CatalogSink implements DataSink {
     final Map<String, Dataset<Row>> datasets = new LinkedHashMap<>();
     source.getResourceTypes().forEach(type -> datasets.put(type, source.read(type)));
     // Data without a supported layout column is refused in every save mode, so that every table
-    // this sink writes identifies its layout (FR-067).
+    // this sink writes identifies its layout.
     datasets.forEach((type, dataset) -> LayoutDetector.checkBatch(type, dataset.schema()));
     if (saveMode == SaveMode.APPEND || saveMode == SaveMode.MERGE) {
       datasets.keySet().forEach(this::checkTargetLayout);
@@ -198,7 +198,7 @@ class CatalogSink implements DataSink {
 
   /**
    * Appends to a table, widening it where it is a Delta table and refusing a batch whose schema
-   * differs from it where it is not (decision 86, FR-042).
+   * differs from it where it is not.
    *
    * <p>A Delta table is widened to admit fields only the batch carries, as every other write into
    * an existing Delta table is. A table in another format cannot be: Spark refuses a differing

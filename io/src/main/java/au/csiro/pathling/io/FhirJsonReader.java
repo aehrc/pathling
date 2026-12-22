@@ -36,26 +36,24 @@ import org.apache.spark.sql.types.StructType;
 
 /**
  * Reads FHIR JSON into this layout, from files of newline-delimited JSON, from a dataset of
- * documents, or from a dataset of bundles (decisions 70 and 84). It is obtained from {@link
- * FhirReader#json()}.
+ * documents, or from a dataset of bundles. It is obtained from {@link FhirReader#json()}.
  *
  * <p>Types, cardinality and field order come from the definitions, and what the text carries
- * decides only which elements are present (FR-008, FR-012). Text that is not JSON at all fails the
- * read, as does text that Spark's JSON reader accepts only leniently by default: a single-quoted
- * name or string, and a {@code NaN} or {@code Infinity} number. A read without a schema checks the
- * schema Spark infers against the definitions before any row is stored, and fails where it does not
- * comply (FR-004); a field that holds only {@code null}, {@code []}, {@code {}} or {@code ""} in
- * every row is left out of it, and so is absent (R18, R36). A read with a defined schema checks
- * that schema, and in a batch also infers and checks its input as a read without one does; a stream
- * cannot be inferred (ADR-0010). No value fails a read. The data is parsed in Spark's permissive
- * mode, so a value of the wrong JSON type or shape for a field that is not stored as text, or a
- * number its field cannot hold, is absent and the rest of its resource kept, while a field stored
- * as text keeps any JSON value as its JSON text (FR-008). Each value is then converted with a safe
- * cast, a value its stored type cannot hold is absent, and an invalid value of a parsed-text type
- * is stored as received (FR-009, FR-010, FR-012). Nothing is reported about the content (FR-018),
- * with one exception: a read without a schema drops a field the definitions do not describe, and
- * logs one warning naming every path it dropped (FR-006, R40). FHIR names are case-sensitive, so a
- * key that matches a defined name only when case is ignored, such as {@code Gender}, is such a
+ * decides only which elements are present. Text that is not JSON at all fails the read, as does
+ * text that Spark's JSON reader accepts only leniently by default: a single-quoted name or string,
+ * and a {@code NaN} or {@code Infinity} number. A read without a schema checks the schema Spark
+ * infers against the definitions before any row is stored, and fails where it does not comply; a
+ * field that holds only {@code null}, {@code []}, {@code {}} or {@code ""} in every row is left out
+ * of it, and so is absent. A read with a defined schema checks that schema, and in a batch also
+ * infers and checks its input as a read without one does; a stream cannot be inferred (#2884). No
+ * value fails a read. The data is parsed in Spark's permissive mode, so a value of the wrong JSON
+ * type or shape for a field that is not stored as text, or a number its field cannot hold, is
+ * absent and the rest of its resource kept, while a field stored as text keeps any JSON value as
+ * its JSON text. Each value is then converted with a safe cast, a value its stored type cannot hold
+ * is absent, and an invalid value of a parsed-text type is stored as received. Nothing is reported
+ * about the content, with one exception: a read without a schema drops a field the definitions do
+ * not describe, and logs one warning naming every path it dropped. FHIR names are case-sensitive,
+ * so a key that matches a defined name only when case is ignored, such as {@code Gender}, is such a
  * field. The schema is inferred with case-sensitive names, in a session of its own, so that such a
  * key is not merged with the element, and the resources are then read in the caller's session with
  * the schema the check keeps, which Spark's JSON parser matches to keys by their exact names. A
@@ -69,13 +67,13 @@ import org.apache.spark.sql.types.StructType;
  * from them before anything is inferred.
  *
  * <p>A primitive's id and extensions are stored in its metadata group where the reader was asked to
- * store them (FR-003), and are otherwise left out without a report (FR-016's exception 3).
+ * store them, and are otherwise left out without a report.
  *
- * <p>Nothing read here is pruned (decision 71). A structure whose only content was a primitive's id
- * and extensions is conformant and kept on purpose: the primitive is stored as a null of its
- * declared type, so the structure is stored, and where the metadata is not stored it is later
- * written as an empty object whatever other conformant documents are read with it (decision 72). A
- * repeating primitive keeps its positional nulls, which align with its metadata group.
+ * <p>Nothing read here is pruned. A structure whose only content was a primitive's id and
+ * extensions is conformant and kept on purpose: the primitive is stored as a null of its declared
+ * type, so the structure is stored, and where the metadata is not stored it is later written as an
+ * empty object whatever other conformant documents are read with it. A repeating primitive keeps
+ * its positional nulls, which align with its metadata group.
  */
 public final class FhirJsonReader implements FhirFormatReader {
 
@@ -118,8 +116,8 @@ public final class FhirJsonReader implements FhirFormatReader {
   /**
    * The options every parse of the data is made with. A value that does not fit the shape, such as
    * a string or a number too large where an integer is parsed, is null, and the rest of its
-   * resource is kept, so that no value fails a read (ADR-0010, ADR-0012). Content that is not JSON
-   * still fails it, as {@link #wellFormed} finds, with the strictness inference has.
+   * resource is kept, so that no value fails a read (#2884). Content that is not JSON still fails
+   * it, as {@link #wellFormed} finds, with the strictness inference has.
    */
   @Nonnull
   private static final Map<String, String> PARSE_OPTIONS =
@@ -141,7 +139,7 @@ public final class FhirJsonReader implements FhirFormatReader {
   /**
    * The reader option that leaves out of an inferred schema a field holding only {@code null},
    * {@code []} or {@code {}} in every row, which inference would otherwise type as text or as an
-   * array of text, so that such a field is absent rather than failing the schema check (R18).
+   * array of text, so that such a field is absent rather than failing the schema check.
    */
   @Nonnull private static final String DROP_FIELD_IF_ALL_NULL = "dropFieldIfAllNull";
 
@@ -238,7 +236,7 @@ public final class FhirJsonReader implements FhirFormatReader {
       @Nonnull final StructType schema) {
     final StructType observed = defined.observedShape(resourceType, schema);
     // Files are always read in a batch, so their input is checked as a read without a schema
-    // checks it, unless the check is turned off (ADR-0010).
+    // checks it, unless the check is turned off (#2884).
     if (checksInput) {
       requireConforming(
           transformer.requireStorable(resourceType),
@@ -338,8 +336,8 @@ public final class FhirJsonReader implements FhirFormatReader {
    * <p>Each bundle is read with a streaming parse, which takes out the text of each entry's
    * resource of the type asked for. Those are then read as any other documents of the type, so they
    * are inferred apart from the bundle's resources of other types, and what is stored is what the
-   * same resources store when read one per row (ticket 32). Text that is not JSON fails the read,
-   * as does a document that is not a bundle.
+   * same resources store when read one per row. Text that is not JSON fails the read, as does a
+   * document that is not a bundle.
    */
   @Override
   @Nonnull
@@ -508,9 +506,9 @@ public final class FhirJsonReader implements FhirFormatReader {
 
   /**
    * Checks the schema Spark inferred from resources of a type against the definitions, before any
-   * row is stored (FR-004), returning it without the fields the check drops. The resources are then
-   * read in the caller's session with that schema, which holds no two names that differ only in
-   * case, so that the caller's case-insensitive default has nothing to merge (R40).
+   * row is stored, returning it without the fields the check drops. The resources are then read in
+   * the caller's session with that schema, which holds no two names that differ only in case, so
+   * that the caller's case-insensitive default has nothing to merge.
    */
   @Nonnull
   private static StructType conforming(

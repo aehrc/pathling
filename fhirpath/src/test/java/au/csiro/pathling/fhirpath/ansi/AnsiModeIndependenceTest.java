@@ -47,9 +47,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Pins FHIRPath and ViewDefinition evaluation to produce <em>identical</em> results under {@code
- * spark.sql.ansi.enabled} set to either {@code true} or {@code false} (FR-001, FR-010). Each
- * scenario is evaluated twice - once with ANSI on, once with ANSI off - by rebuilding the entire
- * query (source encoding and view) under each setting, then asserting the result sets are equal.
+ * spark.sql.ansi.enabled} set to either {@code true} or {@code false}. Each scenario is evaluated
+ * twice - once with ANSI on, once with ANSI off - by rebuilding the entire query (source encoding
+ * and view) under each setting, then asserting the result sets are equal.
  *
  * <p>The decimal-overflow and out-of-range scenarios fail today under ANSI-on (the divergence this
  * feature removes); after the fix they yield empty/NULL identically under both settings.
@@ -117,7 +117,7 @@ class AnsiModeIndependenceTest {
   }
 
   // ---------------------------------------------------------------------------
-  // User Story 1: identical results regardless of the ANSI setting.
+  // Identical results regardless of the ANSI setting.
   // ---------------------------------------------------------------------------
 
   @Test
@@ -213,7 +213,7 @@ class AnsiModeIndependenceTest {
   }
 
   // ---------------------------------------------------------------------------
-  // User Story 2: correct values on a stock Spark 4 session (ANSI on, the default).
+  // Correct values on a stock Spark 4 session (ANSI on, the default).
   //
   // These assert the specific expected output under ANSI-on (not merely parity): a non-conforming
   // or out-of-range value yields an empty cell while the query completes for every other row.

@@ -47,7 +47,7 @@ class DateRangeKindTest {
 
   /**
    * A text that does not parse as a date has no bounds, and computing them does not throw, so that
-   * an invalid date is annotated with nulls and compares as empty (FR-011).
+   * an invalid date is annotated with nulls and compares as empty.
    */
   @Test
   void aTextThatIsNotADateHasNoBounds() {

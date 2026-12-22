@@ -238,8 +238,7 @@ def test_import_into_fresh_configured_store(monkeypatch, spark_session, tmp_path
 
     This is the first-import case: the configured store does not yet exist, so
     the import command must not enter local mode (whose eager store validation
-    would reject the missing store) but must still import into the fallback path
-    (FR-010 acceptance scenario 1).
+    would reject the missing store) but must still import into the fallback path.
     """
     _real_context_over_shared_spark(monkeypatch, spark_session)
     fresh_store = os.path.join(str(tmp_path), "fresh-store")

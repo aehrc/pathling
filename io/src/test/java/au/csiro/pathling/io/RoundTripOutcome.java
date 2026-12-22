@@ -18,7 +18,7 @@
 package au.csiro.pathling.io;
 
 /**
- * How often each of FR-016's exceptions applied in one round trip.
+ * How often each exception of {@link RoundTripHarness} applied in one round trip.
  *
  * <p>A count is returned for each rather than the exceptions being applied silently, so that a test
  * states how often it expects each to apply. An exception that never applied is then
@@ -52,7 +52,7 @@ public final class RoundTripOutcome {
   /**
    * Returns the number of narratives that came back equal to the source only once their runs of
    * whitespace were collapsed, which HAPI's XML writer does to a narrative when a test writes its
-   * XML input (decision 83).
+   * XML input.
    *
    * @return the count
    */
@@ -61,7 +61,7 @@ public final class RoundTripOutcome {
   }
 
   /**
-   * Returns the number of primitive id and extension keys excluded until ticket 17.
+   * Returns the number of primitive id and extension keys excluded.
    *
    * @return the count
    */

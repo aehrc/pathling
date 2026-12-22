@@ -26,7 +26,7 @@ import lombok.experimental.UtilityClass;
 
 /**
  * Supplies single-resource evaluation in tests with the renderer that {@code PathlingContext}
- * passes it in production, the layout-to-JSON transform of the {@code io} module (decision 91).
+ * passes it in production, the layout-to-JSON transform of the {@code io} module.
  *
  * @author Piotr Szul
  */

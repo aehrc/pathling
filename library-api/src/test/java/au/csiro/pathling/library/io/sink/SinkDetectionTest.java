@@ -59,7 +59,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 /**
  * Tests that a write into a table holding the layout written by earlier releases is refused before
  * anything is written, rather than failing on a storage-layer schema error or widening the table to
- * carry both layouts (US7, FR-037a, T042a).
+ * carry both layouts.
  *
  * <p>A write that replaces the table, an overwrite, is not refused: it leaves one layout behind,
  * and it is the way to re-import into the same location. Neither is a write that fails or does
@@ -312,7 +312,7 @@ class SinkDetectionTest {
 
   /**
    * Data without a layout column, such as a projection of a few columns, is refused in every save
-   * mode of every sink, before anything is written, whether or not the target exists (FR-067).
+   * mode of every sink, before anything is written, whether or not the target exists.
    */
   @ParameterizedTest
   @ValueSource(strings = {"parquet", "delta", "catalog"})

@@ -253,7 +253,7 @@ describe("SqlQueryForm parameter value placement", () => {
     vi.clearAllMocks();
   });
 
-  // US2 scenario 1: the stored tab owns its parameters, so the shared section
+  // The stored tab owns its parameters, so the shared section
   // that used to sit below the tabs is gone and the value input lives inside
   // the tab panel.
   it("renders the stored query's value inputs inside the tab, not below it", async () => {
@@ -276,7 +276,7 @@ describe("SqlQueryForm parameter value placement", () => {
     expect(screen.queryByText(RUNTIME_SECTION)).not.toBeInTheDocument();
   });
 
-  // US2 scenario 4: values are keyed by parameter name, so binding a
+  // Values are keyed by parameter name, so binding a
   // reporting period once carries it to every query declaring that name.
   it("retains a bound value when switching to a query declaring the same parameter", async () => {
     const { user } = renderForm();
@@ -471,9 +471,8 @@ describe("SqlQueryForm save seeding", () => {
     await user.click(screen.getByRole("button", { name: /save to server/i }));
   }
 
-  // US3 scenario 2, first half (FR-009): a successful save leaves the user on
-  // the stored tab with the query just saved selected, identified by its SQL
-  // in the tab's preview.
+  // A successful save leaves the user on the stored tab with the query just saved
+  // selected, identified by its SQL in the tab's preview.
   it("switches to the stored tab with the saved query selected", async () => {
     const { user } = renderSavingForm();
 
@@ -487,7 +486,7 @@ describe("SqlQueryForm save seeding", () => {
     );
   });
 
-  // US3 scenario 2: the value typed against the inline row prefills the saved
+  // The value typed against the inline row prefills the saved
   // query's value input, so the query can be executed without retyping.
   it("prefills the saved query's value input with the value typed inline", async () => {
     const { user } = renderSavingForm();
@@ -570,7 +569,7 @@ describe("SqlQueryForm parameter gating", () => {
     return renderForm({ onAddToExportSet: vi.fn(), ...overrides });
   }
 
-  // US4 scenario 1: an unbound parameter can only produce a server failure, so
+  // An unbound parameter can only produce a server failure, so
   // neither submission is offered and the input says which value is missing.
   it("disables Execute and Add to export set while a stored parameter is unbound", async () => {
     const onExecute = vi.fn();
@@ -585,7 +584,7 @@ describe("SqlQueryForm parameter gating", () => {
     expect(addToExportSet).toBeDisabled();
     expect(screen.getByRole("textbox", { name: "Runtime value for patient_id" })).toBeRequired();
 
-    // SC-004: the buttons are the only way to submit, so with both refusing
+    // The buttons are the only way to submit, so with both refusing
     // the click no request can reach the server unbound.
     await user.click(execute);
     await user.click(addToExportSet);
@@ -593,7 +592,7 @@ describe("SqlQueryForm parameter gating", () => {
     expect(onAddToExportSet).not.toHaveBeenCalled();
   });
 
-  // US4 scenario 2: with every declared parameter valued, both submissions are
+  // With every declared parameter valued, both submissions are
   // available and the input is no longer marked.
   it("enables Execute and Add to export set once the stored parameter is valued", async () => {
     const { user } = renderExportableForm();
@@ -607,7 +606,7 @@ describe("SqlQueryForm parameter gating", () => {
     expect(valueInput).not.toBeRequired();
   });
 
-  // FR-007: an empty value blocks execution, but nothing about a value is
+  // An empty value blocks execution, but nothing about a value is
   // persisted, so it must not block saving the declarations.
   it("disables Execute but not Save while an inline row has no value", async () => {
     const { user } = renderExportableForm();
@@ -623,7 +622,7 @@ describe("SqlQueryForm parameter gating", () => {
     expect(screen.getByRole("button", { name: /save to server/i })).toBeEnabled();
   });
 
-  // FR-007: one name can only bind one value, so an ambiguous declaration
+  // One name can only bind one value, so an ambiguous declaration
   // blocks both running and saving until it is resolved.
   it("disables Execute and Save while two inline rows declare the same name", async () => {
     const { user } = renderExportableForm();
@@ -663,7 +662,7 @@ describe("SqlQueryForm parameter gating", () => {
     );
   });
 
-  // US4 scenario 3: with nothing declared there is nothing to bind, so the
+  // With nothing declared there is nothing to bind, so the
   // gating rests on the existing non-parameter conditions alone.
   it("leaves Execute enabled on an inline query with no parameter rows", async () => {
     const { user } = renderExportableForm();

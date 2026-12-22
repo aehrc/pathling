@@ -35,7 +35,7 @@
   <description>A library that can translate FHIRPath expressions into Spark queries.</description>
 
   <properties>
-    <!-- The test schema mode dimension (T037): pruned is the only mode until M6. -->
+    <!-- The test schema mode dimension: pruned is the only mode. -->
     <pathling.testSchemaMode>pruned</pathling.testSchemaMode>
   </properties>
 
@@ -50,7 +50,7 @@
     </dependency>
     <!-- The new-layout transform, which builds the test fixtures through the public read path, and
          the layout-to-JSON transform, which the tests pass to single-resource evaluation to render a
-         complex result as FHIR JSON, as library-api does (decision 91). -->
+         complex result as FHIR JSON, as library-api does. -->
     <dependency>
       <groupId>au.csiro.pathling</groupId>
       <artifactId>io</artifactId>

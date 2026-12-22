@@ -103,7 +103,7 @@ final class DeltaSink implements DataSink {
    *
    * <p>Every resource type is read and its data classified, and every table an append or a merge
    * would write into is classified, before anything is written, so that a refusal of any kind
-   * leaves every table as it was rather than some written and some not (FR-037a, FR-067).
+   * leaves every table as it was rather than some written and some not.
    *
    * @param source the data to write
    * @return the tables written
@@ -117,7 +117,7 @@ final class DeltaSink implements DataSink {
     final Map<String, Dataset<Row>> datasets = new LinkedHashMap<>();
     source.getResourceTypes().forEach(type -> datasets.put(type, source.read(type)));
     // Data without a supported layout column is refused in every save mode, so that every table
-    // this sink writes identifies its layout (FR-067).
+    // this sink writes identifies its layout.
     datasets.forEach((type, dataset) -> LayoutDetector.checkBatch(type, dataset.schema()));
     if (saveMode == SaveMode.APPEND || saveMode == SaveMode.MERGE) {
       datasets.keySet().forEach(this::checkTargetLayout);
@@ -206,7 +206,7 @@ final class DeltaSink implements DataSink {
     }
 
     // A schema fitted to the data means a batch carrying elements the table has not seen before is
-    // the steady state, so an append widens the table to admit them rather than failing (FR-042).
+    // the steady state, so an append widens the table to admit them rather than failing.
     if (saveMode == SaveMode.APPEND) {
       writer.option("mergeSchema", "true");
     }
@@ -222,9 +222,9 @@ final class DeltaSink implements DataSink {
    * not, the dataset is presented under the table's schema with those fields null.
    *
    * <p>Where the dataset carries fields the table does not, the table is widened to admit them, as
-   * an append widens it (decision 41). Under a schema fitted to the data, a batch carrying elements
-   * the table has not seen before is the steady state rather than an error, so refusing to widen
-   * here would fire on ordinary use, and append and upsert would answer the same question two ways.
+   * an append widens it. Under a schema fitted to the data, a batch carrying elements the table has
+   * not seen before is the steady state rather than an error, so refusing to widen here would fire
+   * on ordinary use, and append and upsert would answer the same question two ways.
    *
    * @param context the Pathling context, whose FHIR definitions order the union of the two schemas
    * @param resourceType the type of the resources being merged
@@ -248,8 +248,8 @@ final class DeltaSink implements DataSink {
     //
     // Where the dataset also carries fields the table lacks, that schema is the union of the two,
     // and the merge is permitted to evolve the table to it. The union is produced by the shared
-    // structure merge, as every merged schema Pathling produces is (FR-057, FR-058). The merge
-    // matches fields by name, so the order Delta stores an evolved table in is its own.
+    // structure merge, as every merged schema Pathling produces is. The merge matches fields by
+    // name, so the order Delta stores an evolved table in is its own.
     final Dataset<Row> updates;
     if (widening) {
       final StructType union =

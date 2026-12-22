@@ -61,8 +61,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 /**
  * Tests that date comparison, equality and date search give the same results where the range
  * annotations are stored and taken as a fast path, where the data was written without them, and
- * where they are disabled (FR-004, FR-022, FR-023), and that the range of a date is computed from
- * one parse of it where the schema does not carry it.
+ * where they are disabled, and that the range of a date is computed from one parse of it where the
+ * schema does not carry it.
  *
  * <p>The fixtures cover each precision from a year to a fraction of a second, a time with a
  * timezone, a time without one, which is taken as UTC, a date before the Gregorian cutover, a
@@ -151,8 +151,7 @@ class DateRangeComparisonTest {
         arguments("Patient", "birthDate > @1980-06-01", List.of("p1=true", "p2=null", "p3=false")),
         arguments("Patient", "birthDate < @1980", List.of("p1=null", "p2=false", "p3=true")),
         arguments("Patient", "birthDate >= @1980", List.of("p1=null", "p2=true", "p3=false")),
-        // The plain conjunct beside a comparison leaves an empty result empty under not()
-        // (decision 144).
+        // The plain conjunct beside a comparison leaves an empty result empty under not().
         arguments(
             "Patient", "(birthDate >= @1980).not()", List.of("p1=null", "p2=false", "p3=true")),
         arguments(
@@ -168,7 +167,7 @@ class DateRangeComparisonTest {
             "birthDate.where(%resource.deceased.ofType(dateTime).exists()) >= @1900",
             List.of("p1=true", "p2=true", "p3=false")),
         // A stored date merged with a literal is deduplicated by its range, whichever shape the
-        // merge gives (decision 142, D9).
+        // merge gives.
         arguments(
             "Patient",
             "(birthDate | @1980-06-15 | @1980).count()",
@@ -356,7 +355,7 @@ class DateRangeComparisonTest {
    * Comparison and equality take the stored range where the schema carries it, reading the two
    * annotations from the metadata group, and compute it from the stored date otherwise, so that the
    * annotated plan parses less than the computed one. Which of the two is decided once, from the
-   * schema (FR-023).
+   * schema.
    */
   @ParameterizedTest(name = "{1}")
   @MethodSource("fastPathCases")
@@ -381,9 +380,9 @@ class DateRangeComparisonTest {
    *
    * <p>Each bound is computed on its own, wherever the comparison reads it, so the plan computes
    * the bounds of the stored date six times: the lower bound three times and the upper bound three
-   * times, once of them in the plain conjunct beside the comparison (decision 144; ticket 43, which
-   * raised the count from five). The calls share one memoised parse of the date (decision 145). A
-   * date parsed earlier on the same thread may be parsed no more at all.
+   * times, once of them in the plain conjunct beside the comparison (which raised the count from
+   * five). The calls share one memoised parse of the date. A date parsed earlier on the same thread
+   * may be parsed no more at all.
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("onceCases")
@@ -403,7 +402,7 @@ class DateRangeComparisonTest {
 
   /**
    * Counts the computations of a bound of a date in the optimised plan of a query. Both bounds of a
-   * date share one memoised parse of it (decision 145).
+   * date share one memoised parse of it.
    */
   private static long parses(@Nonnull final Dataset<Row> query) {
     return count(query, "date_(start|end)\\(");
@@ -482,7 +481,7 @@ class DateRangeComparisonTest {
 
   /**
    * A root date that is only output parses its text once, or reads its stored range, because its
-   * lower bound decides whether it is valid, and an invalid date is left out (FR-017a).
+   * lower bound decides whether it is valid, and an invalid date is left out.
    */
   @Test
   void anOutputRootDateParsesOrReadsItsRangeToDecideWhetherItIsValid() {

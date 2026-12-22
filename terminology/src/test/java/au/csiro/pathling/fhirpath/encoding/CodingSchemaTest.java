@@ -36,7 +36,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Tests that a Coding is decoded by field name, against the schema of the row being decoded, rather
- * than by position in the canonical structure (T083, T084, FR-031).
+ * than by position in the canonical structure.
  *
  * <p>Spark hands a user-defined function a row that carries its schema, so these tests build the
  * same kind of row directly. A structure narrower than the canonical one is what a pruned

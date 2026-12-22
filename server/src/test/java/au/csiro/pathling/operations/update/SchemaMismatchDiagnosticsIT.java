@@ -39,7 +39,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
  * End-to-end test for the diagnostics served when a write cannot be reconciled with the stored
- * table, covering quickstart scenario 1 and the acceptance scenarios of user story 1.
+ * table.
  *
  * <p>The warehouse is prepared before the application context starts: the Patient table's schema is
  * downgraded on disk by removing the {@code prefix} and {@code suffix} fields from every nested
@@ -101,9 +101,9 @@ class SchemaMismatchDiagnosticsIT {
   }
 
   /**
-   * User story 1, acceptance scenario 1: a PUT against the affected type returns a 500 whose
-   * OperationOutcome diagnostics name the resource type, the missing field paths and the remedy,
-   * and does not read {@code Unexpected error occurred} (FR-001, SC-001).
+   * A PUT against the affected type returns a 500 whose OperationOutcome diagnostics name the
+   * resource type, the missing field paths and the remedy, and does not read {@code Unexpected
+   * error occurred}.
    */
   @Test
   void putOfAffectedTypeReturnsActionableDiagnostics() {
@@ -119,8 +119,8 @@ class SchemaMismatchDiagnosticsIT {
   }
 
   /**
-   * FR-002 and SC-003: the diagnostics must not expose the raw Delta message, which embeds both
-   * struct definitions in full, nor any warehouse path.
+   * The diagnostics must not expose the raw Delta message, which embeds both struct definitions in
+   * full, nor any warehouse path.
    */
   @Test
   void diagnosticsExposeNoStructDefinitionOrWarehousePath() {
@@ -135,9 +135,9 @@ class SchemaMismatchDiagnosticsIT {
   }
 
   /**
-   * User story 1, acceptance scenario 2: within a batch, the entry of the affected type carries the
-   * same diagnostics while the entry of an unaffected type succeeds. A batch's entries are
-   * independent, so one unwritable type must not fail the whole request.
+   * Within a batch, the entry of the affected type carries the same diagnostics while the entry of
+   * an unaffected type succeeds. A batch's entries are independent, so one unwritable type must not
+   * fail the whole request.
    */
   @Test
   void batchReportsTheAffectedEntryAndSucceedsForOthers() {
@@ -190,8 +190,8 @@ class SchemaMismatchDiagnosticsIT {
   }
 
   /**
-   * FR-006: a type whose table reconciles with the encoders is written exactly as it is today, so
-   * the translation has not changed write semantics for anything else.
+   * A type whose table reconciles with the encoders is written exactly as it is today, so the
+   * translation has not changed write semantics for anything else.
    */
   @Test
   void putOfUnaffectedTypeStillSucceeds() {

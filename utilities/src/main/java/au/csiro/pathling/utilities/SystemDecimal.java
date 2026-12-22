@@ -35,7 +35,7 @@ import org.apache.spark.sql.types.DecimalType;
  * <p>Arithmetic uses Spark's decimal operators, whose results Spark narrows to keep at least six
  * fractional digits where they would need more than 38 digits: at this type {@code +} and {@code -}
  * keep seven fractional digits and {@code *} and {@code /} six, rounded half up, before the result
- * is cast back to this type. That is a recorded deviation from FHIRPath (ADR-0009), until the
+ * is cast back to this type. That is an accepted deviation from FHIRPath (#3136), until the
  * arithmetic is made exact (#3050).
  */
 public final class SystemDecimal {

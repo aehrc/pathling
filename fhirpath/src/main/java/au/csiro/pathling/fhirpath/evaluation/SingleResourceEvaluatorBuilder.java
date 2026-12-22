@@ -217,7 +217,7 @@ public class SingleResourceEvaluatorBuilder {
    */
   @Nonnull
   public SingleResourceEvaluator build() {
-    // Every resource is read with its primitives' ids and extensions (decision 154).
+    // Every resource is read with its primitives' ids and extensions.
     final ResourceResolver resolver =
         new PrimitiveMetadataResolver(
             new FhirResourceResolver(subjectResourceCode, fhirContext, crossResourceStrategy),

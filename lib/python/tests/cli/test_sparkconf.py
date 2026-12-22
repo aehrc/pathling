@@ -49,7 +49,7 @@ def _coords(packages: str) -> list:
     return [item for item in packages.split(",") if item]
 
 
-# ========== parse_spark_conf_flags (T022) ==========
+# ========== parse_spark_conf_flags ==========
 
 
 def test_parse_flags_splits_on_first_equals():
@@ -79,7 +79,7 @@ def test_parse_flags_missing_equals_is_usage_error():
     assert "spark.executor.memory" in exc_info.value.message
 
 
-# ========== validate_and_coerce (T008) ==========
+# ========== validate_and_coerce ==========
 
 
 def test_validate_rejects_non_spark_key():
@@ -115,7 +115,7 @@ def test_validate_passes_string_through_unchanged():
     assert validate_and_coerce("spark.executor.memory", "4g") == "4g"
 
 
-# ========== resolve_spark_conf (T009) ==========
+# ========== resolve_spark_conf ==========
 
 
 def test_resolve_reads_file_secret_and_passes_literal_through(tmp_path):
@@ -135,7 +135,7 @@ def test_resolve_reads_file_secret_and_passes_literal_through(tmp_path):
     assert resolved["spark.executor.memory"] == "4g"
 
 
-# ========== merge_spark_conf: passthrough (T010) ==========
+# ========== merge_spark_conf: passthrough ==========
 
 
 def test_merge_empty_map_is_empty():
@@ -150,7 +150,7 @@ def test_merge_plain_key_passes_through():
     }
 
 
-# ========== merge_spark_conf: packages (T011, T012) ==========
+# ========== merge_spark_conf: packages ==========
 
 
 def test_merge_packages_unions_with_managed_defaults():
@@ -212,7 +212,7 @@ def test_merge_packages_same_version_is_deduplicated_without_warning():
     assert warnings == []
 
 
-# ========== merge_spark_conf: extensions (T013) ==========
+# ========== merge_spark_conf: extensions ==========
 
 
 def test_merge_extensions_retains_delta_and_unions():
@@ -235,7 +235,7 @@ def test_merge_extensions_deduplicates_delta():
     assert "com.example.MyExtension" in extensions
 
 
-# ========== merge_spark_conf: catalog (T014) ==========
+# ========== merge_spark_conf: catalog ==========
 
 
 def test_merge_catalog_delta_value_is_dropped():

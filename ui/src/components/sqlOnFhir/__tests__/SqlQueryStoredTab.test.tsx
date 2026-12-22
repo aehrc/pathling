@@ -249,7 +249,7 @@ describe("SqlQueryStoredTab parameters section", () => {
     vi.clearAllMocks();
   });
 
-  // US2 scenario 1: one parameters section, inside the tab, pairing the
+  // One parameters section, inside the tab, pairing the
   // read-only declaration with the value bound for this run. The read-only
   // badge list it replaces is gone.
   it("renders exactly one parameters section pairing each declaration with a value input", () => {
@@ -285,7 +285,7 @@ describe("SqlQueryStoredTab parameters section", () => {
     expect(screen.getByRole("textbox", { name: "Runtime value for patient_id" })).toBeDisabled();
   });
 
-  // US2 scenario 2: a stored query declaring nothing says so, rather than
+  // A stored query declaring nothing says so, rather than
   // leaving an unexplained empty section.
   it("states that a selected query declaring no parameters has none", () => {
     renderTab({ selectedId: "all-patients" });
@@ -294,7 +294,7 @@ describe("SqlQueryStoredTab parameters section", () => {
     expect(screen.queryByRole("textbox", { name: /^Runtime value for/ })).not.toBeInTheDocument();
   });
 
-  // US2 scenario 2: a SQLView never declares parameters, so it takes the same
+  // A SQLView never declares parameters, so it takes the same
   // guidance.
   it("states that a selected SQLView has no parameters", () => {
     renderTab({ selectedId: "active-patients" });
@@ -302,7 +302,7 @@ describe("SqlQueryStoredTab parameters section", () => {
     expect(screen.getByText(/declares no runtime parameters/i)).toBeInTheDocument();
   });
 
-  // US2 scenario 3: with nothing selected there is nothing to bind, so the
+  // With nothing selected there is nothing to bind, so the
   // section does not render at all.
   it("renders no parameters section when nothing is selected", () => {
     renderTab({ selectedId: "" });

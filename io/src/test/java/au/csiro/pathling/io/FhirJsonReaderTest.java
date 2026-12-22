@@ -40,7 +40,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests that the reader gives the same result from a dataset of documents as from a file of the
- * same documents, and that text which is not JSON fails the read from either (decision 70).
+ * same documents, and that text which is not JSON fails the read from either.
  */
 class FhirJsonReaderTest {
 
@@ -180,7 +180,7 @@ class FhirJsonReaderTest {
   /**
    * A document without a resource type is JSON, so a value in it that does not fit its field is
    * absent and the rest of the document kept, by every route that reads documents, as it is in a
-   * document with one (ADR-0010, ADR-0012).
+   * document with one (#2884).
    */
   @ParameterizedTest
   @ValueSource(strings = {"files", "documents"})
@@ -286,7 +286,7 @@ class FhirJsonReaderTest {
   /**
    * A document that is not JSON fails a read without the input check even where the query needs no
    * element of the resources, such as a count, from text that Spark does not fold into a local
-   * relation (ADR-0010).
+   * relation (#2884).
    */
   @Test
   void aDocumentThatIsNotJsonFailsACountWithoutTheInputCheck(

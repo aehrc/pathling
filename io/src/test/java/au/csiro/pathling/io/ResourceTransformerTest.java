@@ -35,7 +35,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Tests that the transform writes the types, cardinality and field order the definitions give, and
- * nothing of the schema the source happened to be read with (FR-008, FR-012).
+ * nothing of the schema the source happened to be read with.
  *
  * <p>The inferred schema orders its fields alphabetically and types every value from the data
  * alone, so a transform that carried any of it across would be visible here.
@@ -85,7 +85,7 @@ class ResourceTransformerTest {
     assertEquals(2, first.<Integer>getAs("multipleBirthInteger"));
   }
 
-  // Types and cardinality come from the definitions, never from the data (T028).
+  // Types and cardinality come from the definitions, never from the data.
 
   @Test
   void storesARepeatingElementCarryingOneValueAsAnArray(@TempDir @Nonnull final Path directory) {
@@ -119,12 +119,12 @@ class ResourceTransformerTest {
     assertEquals(DataTypes.StringType, structAt(schema, "valueQuantity").apply("value").dataType());
   }
 
-  // A structure survives only where some element beneath it is stored (T029).
+  // A structure survives only where some element beneath it is stored.
 
   @Test
   void keepsAStructureWhoseOnlyContentIsPrimitiveMetadata(@TempDir @Nonnull final Path directory) {
-    // The metadata group is not written before M5, but the primitive it belongs to is stored as a
-    // null of its declared type, so the structure holding it is not empty (decision 72).
+    // The metadata group is not stored by default, but the primitive it belongs to is stored as a
+    // null of its declared type, so the structure holding it is not empty.
     final StructType schema =
         transform(
                 directory,
@@ -139,7 +139,7 @@ class ResourceTransformerTest {
         schema.treeString());
   }
 
-  // Every structure orders its fields as the definitions declare them (T030a).
+  // Every structure orders its fields as the definitions declare them.
 
   @Test
   void ordersTheFieldsOfNestedStructuresAsTheDefinitionsDeclareThem(

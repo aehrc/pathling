@@ -69,8 +69,8 @@ public interface ColumnEquality {
   /**
    * Returns the key by which this comparator's equality deduplicates, where there is one: a value
    * computed from each element such that two elements are equal exactly where their keys are, and
-   * null where the element is (decision 151). Deduplication then computes the key once for each
-   * element rather than comparing every pair.
+   * null where the element is. Deduplication then computes the key once for each element rather
+   * than comparing every pair.
    *
    * @return the key of an element, or empty where equality is not decided by one
    */
@@ -82,8 +82,8 @@ public interface ColumnEquality {
   /**
    * Indicates whether this comparator uses default SQL equality semantics. When true, arrays are
    * deduplicated by Spark's native {@code array_distinct}, on a key without another producer's
-   * annotation fields where there are any (decision 151). When false, a deduplication key or a
-   * custom element-wise comparison is required.
+   * annotation fields where there are any. When false, a deduplication key or a custom element-wise
+   * comparison is required.
    *
    * @return true if this comparator uses default SQL equality, false otherwise
    */

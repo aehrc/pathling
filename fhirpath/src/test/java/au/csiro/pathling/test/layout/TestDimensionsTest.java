@@ -26,7 +26,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests that the schema mode dimension accepts exactly the values it can honour, and refuses every
- * other request loudly rather than falling back to a default (T038).
+ * other request loudly rather than falling back to a default.
  *
  * @author Piotr Szul
  */

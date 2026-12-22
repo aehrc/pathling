@@ -23,7 +23,7 @@ import jakarta.annotation.Nonnull;
 
 /**
  * Decides whether a resource type may be stored in this layout, which every route into it asks
- * before anything is read (FR-007, decision 84).
+ * before anything is read.
  *
  * <p>A bundle is a transport carrier and never a resource type of its own, so {@code Bundle} is
  * refused even though the definitions describe it. A name the definitions do not describe as a

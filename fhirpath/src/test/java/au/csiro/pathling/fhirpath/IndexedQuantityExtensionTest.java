@@ -46,7 +46,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests the indexer over quantities, which are held in the stored shape for their extensions and
- * decoded only where they are computed with (T097, decision 80).
+ * decoded only where they are computed with.
  *
  * <p>Indexing only selects among the elements, so it keeps the stored element. An extension of the
  * indexed quantity is therefore found, and it is the extension of the element at that index.

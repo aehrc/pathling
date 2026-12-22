@@ -242,7 +242,7 @@ class ConformanceProviderTest {
   }
 
   // -------------------------------------------------------------------------
-  // The two SQL on FHIR data operations (US5)
+  // The two SQL on FHIR data operations
   // -------------------------------------------------------------------------
 
   @Test

@@ -33,14 +33,14 @@ import org.apache.spark.sql.DataFrameReader;
  *
  * <p>The files of one resource type may carry differing schemas, because a schema fitted to the
  * data widens as new elements first appear in it. They are read as one dataset whose schema is the
- * union of theirs (FR-041): without merging, the schema of whichever file is listed first wins and
- * the columns only the others carry are silently dropped. A resource type a schema set names is
- * merged in the same way, and the merged dataset is then projected onto the set's schema, so the
- * set chooses which columns the read returns but does not avoid reading the footer of every file.
+ * union of theirs: without merging, the schema of whichever file is listed first wins and the
+ * columns only the others carry are silently dropped. A resource type a schema set names is merged
+ * in the same way, and the merged dataset is then projected onto the set's schema, so the set
+ * chooses which columns the read returns but does not avoid reading the footer of every file.
  *
  * <p>The layout of each resource type's data is classified from its schema as it is first read, and
  * data in a layout this release does not read, such as the layout written by earlier releases, is
- * refused with an {@link UnsupportedLayoutException} (FR-037). This cannot be disabled (FR-040).
+ * refused with an {@link UnsupportedLayoutException}. This cannot be disabled.
  *
  * @author John Grimes
  * @author Piotr Szul

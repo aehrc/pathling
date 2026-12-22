@@ -33,8 +33,9 @@ import org.hl7.fhir.r4.model.Patient;
 import org.junit.jupiter.api.DynamicTest;
 
 /**
- * Tests for FHIRPath existence functions as defined in supported.md: - exists() - empty() - count()
- * - all() - allTrue() - allFalse() - anyTrue() - anyFalse() - isDistinct() - distinct()
+ * Tests for FHIRPath existence functions as defined in the <a
+ * href="https://hl7.org/fhirpath/">FHIRPath specification</a>: - exists() - empty() - count() -
+ * all() - allTrue() - allFalse() - anyTrue() - anyFalse() - isDistinct() - distinct()
  */
 public class ExistenceFunctionsDslTest extends FhirPathDslTestBase {
 

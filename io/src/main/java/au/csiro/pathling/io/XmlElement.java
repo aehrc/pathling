@@ -32,8 +32,8 @@ import javax.xml.stream.XMLStreamReader;
 
 /**
  * An element of a document the XML writer wrote, held whole so that the elements left with nothing
- * in them can be removed and each narrative put back as markup (ticket 32). Such a document has
- * FHIR elements and attributes, and text only in a narrative's {@code div}.
+ * in them can be removed and each narrative put back as markup. Such a document has FHIR elements
+ * and attributes, and text only in a narrative's {@code div}.
  */
 final class XmlElement {
 

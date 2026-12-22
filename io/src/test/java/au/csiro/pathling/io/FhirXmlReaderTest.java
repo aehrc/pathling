@@ -41,8 +41,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Tests that XML ingest reaches the same stored result as the equivalent JSON (T058a, T069),
- * through the public XML reader (decision 84).
+ * Tests that XML ingest reaches the same stored result as the equivalent JSON, through the public
+ * XML reader.
  *
  * <p>Two cases are where XML and JSON differ in form, so they are where a conversion would go
  * wrong. A primitive's extension is a child element in XML and an underscore-prefixed sibling in
@@ -104,7 +104,7 @@ class FhirXmlReaderTest {
 
   /**
    * A decimal is stored as the text the XML carries, so XML keeps its lexical form where JSON
-   * passes it through a double (owner, 2026-10-22). That holds for a value no double or long holds.
+   * passes it through a double. That holds for a value no double or long holds.
    */
   @Test
   void storesADecimalAsItsText() {

@@ -333,11 +333,11 @@ def test_missing_script_is_usage_error_without_session(
     assert "missing.py" in result.stderr
 
 
-# ========== Pre-imported Pathling functions (US1) ==========
+# ========== Pre-imported Pathling functions ==========
 
 
 def test_public_functions_available_without_import(runner, patched_context, tmp_path):
-    """A script uses public functions and types with no import (FR-001)."""
+    """A script uses public functions and types with no import."""
     script = _write_script(
         tmp_path,
         "print(callable(to_snomed_coding))\n"
@@ -366,7 +366,7 @@ def test_inline_and_stdin_resolve_public_function(runner, patched_context):
 
 
 def test_display_and_tx_display_are_the_same_object(runner, patched_context):
-    """In run, display and tx_display are the same terminology function (FR-004)."""
+    """In run, display and tx_display are the same terminology function."""
     result = runner.invoke(cli, ["run", "-c", "print(display is tx_display)"])
 
     assert result.exit_code == 0, result.stderr
@@ -374,7 +374,7 @@ def test_display_and_tx_display_are_the_same_object(runner, patched_context):
 
 
 def test_user_code_overrides_injected_name(runner, patched_context):
-    """A user definition of an injected name takes precedence (FR-006)."""
+    """A user definition of an injected name takes precedence."""
     result = runner.invoke(
         cli, ["run", "-c", "translate = lambda x: 'mine'\nprint(translate('x'))"]
     )
@@ -384,7 +384,7 @@ def test_user_code_overrides_injected_name(runner, patched_context):
 
 
 def test_explicit_import_still_works(runner, patched_context):
-    """An explicit from-import continues to work unchanged (FR-007)."""
+    """An explicit from-import continues to work unchanged."""
     result = runner.invoke(
         cli,
         ["run", "-c", "from pathling import member_of\nprint(callable(member_of))"],
@@ -395,7 +395,7 @@ def test_explicit_import_still_works(runner, patched_context):
 
 
 def test_every_public_name_is_in_program_globals(runner, patched_context):
-    """Every name in pathling.__all__ is bound in the program globals (INV-1)."""
+    """Every name in pathling.__all__ is bound in the program globals."""
     # dir() is captured before `import pathling` rebinds the injected name, so
     # the expectation is derived from __all__ rather than a hard-coded list.
     program = (
@@ -412,7 +412,7 @@ def test_every_public_name_is_in_program_globals(runner, patched_context):
 
 
 def test_pathling_is_bound_to_the_module(runner, patched_context):
-    """``pathling`` is the package module, not the context (FR-013, FR-014)."""
+    """``pathling`` is the package module, not the context."""
     result = runner.invoke(
         cli,
         ["run", "-c", "import types\nprint(isinstance(pathling, types.ModuleType))"],
@@ -423,7 +423,7 @@ def test_pathling_is_bound_to_the_module(runner, patched_context):
 
 
 def test_import_pathling_leaves_the_context_usable(runner, patched_context, tmp_path):
-    """A bare ``import pathling`` is a no-op and pc still works afterwards (SC-003).
+    """A bare ``import pathling`` is a no-op and pc still works afterwards.
 
     This is the failure this rename removes: with the context bound to
     ``pathling``, the import silently rebound the name and the break surfaced

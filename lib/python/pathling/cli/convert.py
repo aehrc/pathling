@@ -143,7 +143,7 @@ def convert(
     pc = session.create_context(config, console)
 
     # Read under the spinner so that bundle discovery (when it runs) is surfaced
-    # rather than happening silently before any feedback (FR-016).
+    # rather than happening silently before any feedback.
     with progress_status(console, "Reading source...", config.verbose):
         data_source = read_source(pc, spec, types=list(types) or None)
 
@@ -165,7 +165,7 @@ def _print_summary(console: Console, data_source: DataSource, output: str) -> No
     """Prints a table of the resource types written and the output location.
 
     Row counts are deliberately omitted: counting each type would trigger an
-    extra full Spark job purely to print a number (FR-013).
+    extra full Spark job purely to print a number.
 
     :param console: the stderr console to print the summary to.
     :param data_source: the data source that was written.

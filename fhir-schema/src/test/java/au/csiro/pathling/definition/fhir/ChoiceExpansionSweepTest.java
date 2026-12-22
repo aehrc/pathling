@@ -58,10 +58,10 @@ import org.junit.jupiter.api.Test;
  * over-eager collapse makes the expansion too small, and an under-eager one too large.
  *
  * <p>The order is pinned too, because it is part of the type of every structure that carries the
- * choice (FR-057). For a declared choice the oracle is the type list of the child annotation. An
- * open choice declares no types, and the definition library fills it from a hash map keyed by type
- * class, so its order is that of identity hashes; the oracle is then the specification's own list,
- * {@link #R4_OPEN_TYPES}, followed by the types the library accepts beyond it, ordered by name.
+ * choice. For a declared choice the oracle is the type list of the child annotation. An open choice
+ * declares no types, and the definition library fills it from a hash map keyed by type class, so
+ * its order is that of identity hashes; the oracle is then the specification's own list, {@link
+ * #R4_OPEN_TYPES}, followed by the types the library accepts beyond it, ordered by name.
  */
 class ChoiceExpansionSweepTest {
 
@@ -128,7 +128,7 @@ class ChoiceExpansionSweepTest {
 
   /**
    * The types the definition library accepts in an open choice beyond the specification's list. No
-   * conformant instance can carry them, but they are kept (decision 45), after the listed types.
+   * conformant instance can carry them, but they are kept, after the listed types.
    */
   @Nonnull
   private static final Set<String> R4_OPEN_TYPE_EXTRAS =

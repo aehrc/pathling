@@ -90,13 +90,13 @@ public class CollectionOperations {
 
     // Unify the collection and the element: the element is promoted to the type of the collection
     // where it can be, and otherwise the collection to the type of the element, and their SQL
-    // shapes are then unified (FR-056).
+    // shapes are then unified.
     final List<Collection> unified = CombiningLogic.unify(List.of(originalCollection, element));
     final Collection collection = unified.get(0);
     final Collection typeAdjustedElement = unified.get(1);
 
     // The element must be a singular value for the contains operation. An invalid element has no
-    // System value, so it is empty, and so is the result (FR-015.3).
+    // System value, so it is empty, and so is the result.
     final ColumnRepresentation singular =
         typeAdjustedElement.getColumn().singular().transform(typeAdjustedElement::validOrNull);
 

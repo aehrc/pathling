@@ -28,18 +28,18 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * Round-trips a Synthea corpus, which is the independent test US2 names: a real dataset, resource
- * by resource, with no FHIRPath evaluation involved.
+ * Round-trips a Synthea corpus: a large synthetic dataset, resource by resource, with no FHIRPath
+ * evaluation involved.
  *
- * <p>The corpus is per-resource-type newline-delimited JSON, so the exclusion T076 needs for {@code
- * Bundle} does not arise here. FR-017's carve-out for primitive id and extension content is carried
- * all the same, and the number of keys it excludes is asserted rather than assumed: this corpus
- * carries none, so the round trip over it is unconditional, and a corpus that began carrying such
- * content would change the count rather than quietly widen the carve-out.
+ * <p>The corpus is per-resource-type newline-delimited JSON, so the exclusion {@link
+ * SpecExampleRoundTripTest} needs for {@code Bundle} does not arise here. The carve-out for
+ * primitive id and extension content is carried all the same, and the number of keys it excludes is
+ * asserted rather than assumed: this corpus carries none, so the round trip over it is
+ * unconditional, and a corpus that began carrying such content would change the count rather than
+ * quietly widen the carve-out.
  */
 @Disabled(
-    "The large-scale synthetic round trip is deferred by decision 68 (T077). Re-enable this class"
-        + " to reinstate it.")
+    "The large-scale synthetic round trip is deferred. Re-enable this class" + " to reinstate it.")
 class SyntheaRoundTripTest {
 
   @ParameterizedTest

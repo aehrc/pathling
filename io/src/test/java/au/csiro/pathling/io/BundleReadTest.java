@@ -48,9 +48,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Tests that a bundle is a transport carrier and never a resource type (FR-007): it is exploded
- * into the resources it carries, one type at a time, and the references between its entries are
- * resolved as decision 83 states (FR-062), in both formats and without HAPI (ticket 32).
+ * Tests that a bundle is a transport carrier and never a resource type: it is exploded into the
+ * resources it carries, one type at a time, and the references between its entries are resolved, in
+ * both formats and without HAPI.
  *
  * <p>The reference cases are those of the previous encoder's {@code ResourceParserTest}, over the
  * same bundle. What is asserted is what is stored, through the public readers. Each case is written
@@ -272,8 +272,7 @@ class BundleReadTest {
 
   /**
    * A reference to an entry resolves to the entry's relative reference with the version its
-   * metadata names, and a versioned reference in the source is kept as written (decision 83,
-   * FR-062).
+   * metadata names, and a versioned reference in the source is kept as written.
    */
   @ParameterizedTest
   @MethodSource("formats")
@@ -334,8 +333,7 @@ class BundleReadTest {
 
   /**
    * An entry whose full URL is {@code urn:uuid:X} and whose resource's id is {@code X} keeps its
-   * id, and a reference to it becomes {@code Type/X}. The HAPI route lost both (xml-native.md, "A
-   * defect found in the current route").
+   * id, and a reference to it becomes {@code Type/X}. The previous route, through HAPI, lost both.
    */
   @ParameterizedTest
   @MethodSource("formats")

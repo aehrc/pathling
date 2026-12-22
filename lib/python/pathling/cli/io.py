@@ -133,7 +133,7 @@ def _looks_like_bundle(path: Path) -> bool:
     """Determines whether a JSON or XML file appears to contain a FHIR Bundle.
 
     Only a leading prefix of the file is read; a full parse is unnecessary to
-    recognise a Bundle and wasteful for large files (FR-014).
+    recognise a Bundle and wasteful for large files.
 
     :param path: the file to inspect.
     :return: True when the file's leading prefix declares a Bundle resource.
@@ -308,7 +308,7 @@ def read_source(
            provided (non-empty), these are used directly and the driver-side
            discovery pass is skipped; when None or empty, discovery enumerates
            the types from local files, so a URI source must supply them. Ignored
-           for non-Bundles formats (FR-015).
+           for non-Bundles formats.
     :return: a Pathling ``DataSource`` for the input.
     :raises CliError: when the format is not a data source format, or a URI
             source does not exist.

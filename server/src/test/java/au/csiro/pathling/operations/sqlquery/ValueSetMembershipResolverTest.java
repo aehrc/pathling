@@ -194,7 +194,7 @@ class ValueSetMembershipResolverTest {
   }
 
   // ---------------------------------------------------------------------------
-  // Supplied ValueSets (US2).
+  // Supplied ValueSets.
   // ---------------------------------------------------------------------------
 
   @Test
@@ -315,7 +315,7 @@ class ValueSetMembershipResolverTest {
   }
 
   // ---------------------------------------------------------------------------
-  // Provenance (US5): one INFO line per resolution, naming the source.
+  // Provenance: one INFO line per resolution, naming the source.
   // ---------------------------------------------------------------------------
 
   @Test
@@ -452,7 +452,7 @@ class ValueSetMembershipResolverTest {
   }
 
   // ---------------------------------------------------------------------------
-  // Fault contract (US4): the exact issue text and expression of every fault.
+  // Fault contract: the exact issue text and expression of every fault.
   // ---------------------------------------------------------------------------
 
   @Test

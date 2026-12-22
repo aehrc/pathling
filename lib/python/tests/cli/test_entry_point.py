@@ -76,8 +76,8 @@ def test_real_invocation_output_is_clean():
     """A real (non-mocked) command produces clean stdout and silent stderr.
 
     This exercises the actual Spark session creation path and asserts the
-    end-to-end guarantees: data only on stdout (SC-007), and no Spark/JVM/Ivy
-    log noise or stack traces on stderr by default (FR-004).
+    end-to-end guarantees: data only on stdout, and no Spark/JVM/Ivy
+    log noise or stack traces on stderr by default.
     """
     import tempfile
 

@@ -35,7 +35,7 @@ import org.apache.spark.sql.types.StructType;
 
 /**
  * The numeric annotation of a decimal, {@code __numeric}: the value of the decimal's stored text,
- * rounded half up to eight fractional digits, at {@code DECIMAL(38,8)} (FR-002, decision 135).
+ * rounded half up to eight fractional digits, at {@code DECIMAL(38,8)}.
  *
  * <p>The specification rounds half to even. Pathling rounds half up, as a cast from text to a
  * decimal does, which differs only where the text is exactly halfway at the ninth fractional digit
@@ -62,7 +62,7 @@ public final class DecimalNumericKind extends AnnotationKind {
   /**
    * The type at which pre-release builds of 11.0.0 stored the annotation, {@code DECIMAL(38,6)},
    * which is still accepted in a stored schema without a layout column, as those builds wrote, and
-   * widened to {@link #TYPE} when read (owner, 2026-12-08, R35, DEV-11).
+   * widened to {@link #TYPE} when read (#3133).
    */
   @Nonnull public static final DecimalType LEGACY_TYPE = DataTypes.createDecimalType(38, 6);
 
@@ -105,7 +105,7 @@ public final class DecimalNumericKind extends AnnotationKind {
    * Takes a numeric annotation as the engine reads it: at the engine's System.Decimal type, which
    * is the annotation's type, cast safely from the legacy type where it was stored at that. A
    * legacy value with more integer digits than System.Decimal holds becomes null, as one written at
-   * the annotation's type would have been (R29).
+   * the annotation's type would have been.
    *
    * @param resolved the resolved annotation
    * @return the annotation, typed as {@link SystemDecimal#TYPE}

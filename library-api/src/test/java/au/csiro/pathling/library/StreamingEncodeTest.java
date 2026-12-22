@@ -61,7 +61,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  * Tests encoding a stream with a schema defined up front: the encode returns a stream with the
  * schema, a stream without one is refused, a batch encode with a schema gives the schema's output,
  * and a stream encoded with a schema and written through a Pathling sink inside {@code
- * foreachBatch} is read back through Pathling (T029, FR-002, FR-012, FR-013, US2).
+ * foreachBatch} is read back through Pathling.
  *
  * <p>The defined schema has {@code gender}, {@code birthDate} and {@code name.family}. The first
  * Patient carries {@code active} and {@code name.given}, which the schema lacks, and lacks {@code
@@ -72,7 +72,7 @@ class StreamingEncodeTest {
   /** The resource type every test encodes. */
   @Nonnull private static final String PATIENT = "Patient";
 
-  /** The message of a streaming encode refused for want of a schema (research R12). */
+  /** The message of a streaming encode refused for want of a schema. */
   @Nonnull
   private static final String REFUSAL =
       "Encoding a streaming dataset needs a schema: resources are otherwise stored with a schema"
@@ -146,7 +146,7 @@ class StreamingEncodeTest {
   /**
    * An encode of streaming FHIR JSON or XML, or of streaming bundles, with a schema returns a
    * streaming dataset with the schema, whose rows are those a batch encode of the same text with
-   * the same schema gives (FR-012, US2 scenarios 1 and 2).
+   * the same schema gives.
    */
   @ParameterizedTest
   @ValueSource(strings = {ENCODE_JSON, ENCODE_XML, BUNDLE_JSON, BUNDLE_XML})
@@ -217,7 +217,7 @@ class StreamingEncodeTest {
   /**
    * A streaming encode without a schema is refused with {@code UnsupportedOperationException}, as
    * it is today, and a message telling the user to pass a schema or encode each batch within {@code
-   * foreachBatch} (FR-013, research R12, US2 scenario 3). A null schema is no schema.
+   * foreachBatch}. A null schema is no schema.
    */
   @Test
   void streamEncodedWithoutSchemaIsRefused() throws IOException {
@@ -248,7 +248,7 @@ class StreamingEncodeTest {
 
   /**
    * A batch encode with a schema gives the schema's output: the schema, with the values the
-   * documents hold for its fields, and without the content it has no field for (FR-002).
+   * documents hold for its fields, and without the content it has no field for.
    */
   @ParameterizedTest
   @ValueSource(strings = {ENCODE_JSON, ENCODE_XML, BUNDLE_JSON, BUNDLE_XML})
@@ -282,7 +282,7 @@ class StreamingEncodeTest {
    * A stream of NDJSON lines encoded with a schema, and written in more than one micro-batch
    * through a Pathling sink inside {@code foreachBatch}, to Delta with a merge and to Parquet with
    * an append, is read back through Pathling with the schema and the rows of a batch encode of the
-   * same lines (US2 independent test, research R8 and R9).
+   * same lines.
    */
   @Test
   void streamWrittenThroughPathlingSinkIsReadBack()
@@ -350,7 +350,7 @@ class StreamingEncodeTest {
   /**
    * An encode of documents or bundles with a schema that does not comply with the layout, because
    * it has a field the definitions do not describe or a primitive of another type than the layout
-   * stores it at, fails with no Spark job (#2884's T008, US1 scenario 9, FR-007).
+   * stores it at, fails with no Spark job (#2884).
    */
   @ParameterizedTest
   @CsvSource(

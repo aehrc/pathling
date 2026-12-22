@@ -52,8 +52,7 @@ import org.apache.spark.sql.types.StructType;
 
 /**
  * The encoding of a {@code System.Quantity}, the quantity the engine builds itself, such as a
- * literal, the result of a conversion or a stored quantity combined with one of these (FR-059,
- * decisions 150 and 152).
+ * literal, the result of a conversion or a stored quantity combined with one of these.
  *
  * <p>A System quantity has the fields its literal can set, its content:
  *
@@ -68,9 +67,9 @@ import org.apache.spark.sql.types.StructType;
  * carries them, constants for a literal, or computed as a literal's are for a quantity parsed from
  * text ({@link #encodeParsed}). Otherwise they are computed where a comparison reads them ({@link
  * #canonical}). Either way the canonical form is computed from the value rounded to eight
- * fractional digits (FR-008), which is the System.Decimal value, so a carried and a computed
- * canonical form agree. It has no {@code id}, no {@code comparator} and no {@code _value} group: a
- * stored quantity with a comparator has no System form.
+ * fractional digits, which is the System.Decimal value, so a carried and a computed canonical form
+ * agree. It has no {@code id}, no {@code comparator} and no {@code _value} group: a stored quantity
+ * with a comparator has no System form.
  *
  * <p>A System quantity returned to a caller, or given to a function that formats or converts it,
  * has its content only, in the fixed shape {@link #dataType()}.
@@ -206,15 +205,14 @@ public final class QuantityEncoding {
   }
 
   /**
-   * Takes a stored quantity as the System quantity it converts to (decision 142, D8; decision 150):
-   * its value as the engine's System.Decimal, its unit, code and system, and its canonical form
-   * where its schema carries its canonical annotations. The value is read from its numeric
-   * annotation or else decoded from its text where it is read. Its id, comparator and extensions
-   * are dropped.
+   * Takes a stored quantity as the System quantity it converts to: its value as the engine's
+   * System.Decimal, its unit, code and system, and its canonical form where its schema carries its
+   * canonical annotations. The value is read from its numeric annotation or else decoded from its
+   * text where it is read. Its id, comparator and extensions are dropped.
    *
    * <p>The stored canonical annotations are computed from the value rounded to eight fractional
-   * digits (FR-008), which is the System.Decimal value, so they are carried as they are. Where the
-   * schema does not carry them, nothing is computed here: the canonical form is computed where a
+   * digits, which is the System.Decimal value, so they are carried as they are. Where the schema
+   * does not carry them, nothing is computed here: the canonical form is computed where a
    * comparison reads it, from the System.Decimal value.
    *
    * <p>A null quantity is null, and so is a quantity with a comparator, which records a bound
@@ -254,7 +252,7 @@ public final class QuantityEncoding {
   /**
    * Returns the content of a quantity, stored or System, without its canonical annotations, typed
    * as {@link #dataType()}: its value as the engine's System.Decimal, its unit, code and system.
-   * This is the shape a System quantity is returned to a caller in (decision 150).
+   * This is the shape a System quantity is returned to a caller in.
    *
    * @param quantity a stored or System quantity
    * @return its content, null where the quantity is
@@ -291,9 +289,9 @@ public final class QuantityEncoding {
   /**
    * Returns a quantity, stored or System, as the conversion functions take it: its content with its
    * value as the text of its System.Decimal, typed as {@link #textType()}. A unit conversion
-   * computes from the System.Decimal value, as every computation does (owner, 2026-11-12, decision
-   * 153), so a stored {@code 1.000000001 g} converts as 1 g. A quantity with no System form gives
-   * null, as {@link #asText} does.
+   * computes from the System.Decimal value, as every computation does, so a stored {@code
+   * 1.000000001 g} converts as 1 g. A quantity with no System form gives null, as {@link #asText}
+   * does.
    *
    * @param quantity a stored or System quantity
    * @return the quantity, with its value as the text of its System.Decimal
@@ -348,7 +346,7 @@ public final class QuantityEncoding {
 
   /**
    * Whether a quantity, stored or System, has no value or a value the engine's System.Decimal can
-   * hold. A value it cannot hold, such as {@code 1.0E33}, is not available (decision 153).
+   * hold. A value it cannot hold, such as {@code 1.0E33}, is not available.
    *
    * @param quantity a stored or System quantity
    * @return Column of BooleanType
@@ -366,12 +364,12 @@ public final class QuantityEncoding {
 
   /**
    * Returns one canonical annotation of a quantity, stored or System: the annotation where the
-   * quantity carries it, and otherwise the annotation computed from its value, system and code
-   * (FR-022, FR-023). It is computed as ingest computes it (FR-008): a stored quantity's text is
-   * passed to the computation, which rounds it to eight fractional digits, so that its canonical
-   * form agrees with its numeric annotation, and a System quantity's decimal, which has no more
-   * than eight, is its value already. The two annotations computed from one quantity share one
-   * memoised canonicalisation of it (decision 145).
+   * quantity carries it, and otherwise the annotation computed from its value, system and code. It
+   * is computed as ingest computes it: a stored quantity's text is passed to the computation, which
+   * rounds it to eight fractional digits, so that its canonical form agrees with its numeric
+   * annotation, and a System quantity's decimal, which has no more than eight, is its value
+   * already. The two annotations computed from one quantity share one memoised canonicalisation of
+   * it.
    *
    * @param annotation the annotation, {@link #CANONICAL_CODE_COLUMN} or {@link
    *     #CANONICAL_VALUE_EXACT_COLUMN}
@@ -470,14 +468,13 @@ public final class QuantityEncoding {
    * Returns the value of a quantity, stored or System, as the engine's System.Decimal. A System
    * quantity's value is one already. A stored quantity's is its numeric annotation, {@code
    * _value.__numeric}, where the schema carries it, and the decoding of its text by {@link
-   * DecimalNumericKind} otherwise, decided once for the schema (FR-023).
+   * DecimalNumericKind} otherwise, decided once for the schema.
    *
-   * <p>The value is not tested for presence. A stored annotation is taken as given (spec 2884,
-   * R12), and the annotation step computes it as null wherever the text is null, so it is null
-   * wherever the value is absent. The annotation is read as the kind reads it, at the engine's
-   * System.Decimal type, widened from {@code DECIMAL(38,6)} where a pre-release build stored it at
-   * that (R35). Text is decoded through the annotation's eight fractional digits, so both give the
-   * same value.
+   * <p>The value is not tested for presence. A stored annotation is taken as given (#2884), and the
+   * annotation step computes it as null wherever the text is null, so it is null wherever the value
+   * is absent. The annotation is read as the kind reads it, at the engine's System.Decimal type,
+   * widened from {@code DECIMAL(38,6)} where a pre-release build stored it at that. Text is decoded
+   * through the annotation's eight fractional digits, so both give the same value.
    *
    * @param quantity a stored quantity, or a System quantity
    * @return the value, typed as {@link SystemDecimal#TYPE}
@@ -572,8 +569,7 @@ public final class QuantityEncoding {
   /**
    * Encodes a numeric column as a quantity with unit "1" in the UCUM system. Returns null when the
    * input is null to ensure FHIRPath empty collection semantics. Its value is the number as the
-   * engine's System.Decimal. It carries no canonical form, as no function result does (rule A,
-   * design §6, question 6).
+   * engine's System.Decimal. It carries no canonical form, as no function result does.
    *
    * @param numericColumn the numeric column to encode
    * @return the column with the representation of the quantity, or null if the input is null
@@ -594,10 +590,10 @@ public final class QuantityEncoding {
 
   /**
    * Encodes a FhirPathQuantity to a Row of the content of a System quantity, {@link #dataType()},
-   * as a function that builds a quantity returns it. It carries no canonical form (rule A). Its
-   * value is a computed number, such as the result of a unit conversion, rounded to System.Decimal.
-   * A quantity whose value does not fit System.Decimal has no System form, as with {@link
-   * #encodeParsed}, so it is null.
+   * as a function that builds a quantity returns it. It carries no canonical form. Its value is a
+   * computed number, such as the result of a unit conversion, rounded to System.Decimal. A quantity
+   * whose value does not fit System.Decimal has no System form, as with {@link #encodeParsed}, so
+   * it is null.
    *
    * @param quantity the FhirPathQuantity to encode
    * @return the Row representation of the quantity, or null where its value does not fit
@@ -625,8 +621,8 @@ public final class QuantityEncoding {
   /**
    * Encodes a FhirPathQuantity parsed from text to a Row of {@link #parsedType()}, with its value
    * decoded from the text as a stored decimal's text is decoded. It carries its canonical form,
-   * computed as a literal's is, from its value rounded to eight fractional digits (FR-008), so that
-   * a quantity parsed from text is canonicalised as a literal of the same text is. The canonical
+   * computed as a literal's is, from its value rounded to eight fractional digits, so that a
+   * quantity parsed from text is canonicalised as a literal of the same text is. The canonical
    * fields are null where the quantity has no canonical form. A quantity whose value does not fit
    * System.Decimal has no System form, as a stored quantity with such a value has not, so it is
    * null.
@@ -670,9 +666,8 @@ public final class QuantityEncoding {
 
   /**
    * Computes the canonical form of a quantity known when the plan is built, from its value rounded
-   * to eight fractional digits, as a stored quantity's canonical form is computed (FR-008). A
-   * literal with more fractional or integer digits than System.Decimal holds is an error before it
-   * is encoded.
+   * to eight fractional digits, as a stored quantity's canonical form is computed. A literal with
+   * more fractional or integer digits than System.Decimal holds is an error before it is encoded.
    */
   @Nullable
   private static CanonicalQuantity canonicalOf(@Nonnull final FhirPathQuantity quantity) {

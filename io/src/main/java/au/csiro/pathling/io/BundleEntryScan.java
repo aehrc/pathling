@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
 /**
  * What a bundle route needs to know of one entry of a bundle: its full URL, the type, id and
  * version of its resource, and, where the resource is of the type wanted, the resource as a
- * document and the URNs it mentions (decision 83, FR-062).
+ * document and the URNs it mentions.
  */
 final class BundleEntryScan {
 

@@ -494,6 +494,14 @@ Some search parameters cover elements of more than one type. Elements of a type 
 
 Quantity parameters match numeric values with units. The syntax is `[prefix]value|system|code` where the system and code identify the unit.
 
+| Format                | Example                              | Matches                                                      |
+| --------------------- | ------------------------------------ | ------------------------------------------------------------ |
+| `value`               | `5.4`                                | The value, in any unit                                       |
+| `value\|system\|code` | `5.4\|http://unitsofmeasure.org\|mg` | The value in that unit                                       |
+| `value\|\|code`       | `5.4\|\|mg`                          | The value, where the code or the unit is `mg`, in any system |
+
+A system without a code, such as `5.4|http://unitsofmeasure.org|`, is not supported.
+
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>
 <TabItem value="python" label="Python">
@@ -584,7 +592,9 @@ Without a prefix, or with `eq` or `ne`, a quantity search matches the implicit r
 
 ### String parameters
 
-String parameters perform case-insensitive partial matching by default. The search value matches if it appears anywhere within the target string.
+String parameters perform case-insensitive prefix matching by default. The search value matches if the target string starts with it, so `family=smith` matches `Smithson` but not `Goldsmith`.
+
+A string search on an element of type `HumanName` or `Address` matches if any of its parts does. For a `HumanName`, these are `family`, `given`, `text`, `prefix` and `suffix`. For an `Address`, they are `text`, `line`, `city`, `district`, `state`, `postalCode` and `country`.
 
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>
@@ -597,7 +607,7 @@ pc = PathlingContext.create()
 data_source = pc.read.ndjson("data/ndjson")
 patients = data_source.read("Patient")
 
-# Filter patients by family name containing "smith".
+# Filter patients by family name starting with "smith".
 name_filter = pc.search_to_column("Patient", "family=smith")
 patients.filter(name_filter).select("id", "name.family").show()
 ```
@@ -613,7 +623,7 @@ pc <- pathling_connect()
 data_source <- pc %>% pathling_read_ndjson("data/ndjson")
 patients <- data_source %>% ds_read("Patient")
 
-# Filter patients by family name containing "smith".
+# Filter patients by family name starting with "smith".
 patients %>%
         pathling_filter(pc, "Patient", "family=smith", type = "search") %>%
         select(id, name.family) %>%
@@ -632,7 +642,7 @@ val pc = PathlingContext.create()
 val dataSource = pc.read.ndjson("data/ndjson")
 val patients = dataSource.read("Patient")
 
-// Filter patients by family name containing "smith".
+// Filter patients by family name starting with "smith".
 val nameFilter = pc.searchToColumn("Patient", "family=smith")
 patients.filter(nameFilter).select("id", "name.family").show()
 ```
@@ -654,7 +664,7 @@ class MyApp {
         DataSource dataSource = pc.read().ndjson("data/ndjson");
         Dataset<Row> patients = dataSource.read("Patient");
 
-        // Filter patients by family name containing "smith".
+        // Filter patients by family name starting with "smith".
         Column nameFilter = pc.searchToColumn("Patient", "family=smith");
         patients.filter(nameFilter)
                 .select("id", "name.family")
@@ -668,10 +678,10 @@ class MyApp {
 
 Results in:
 
-| id                                   | family    |
-| ------------------------------------ | --------- |
-| 93ee0b14-4f22-4c1a-93e2-b4e5c0d7f0d6 | Smith     |
-| 4d5e6f7g-8h9i-0j1k-2l3m-4n5o6p7q8r9s | Goldsmith |
+| id                                   | family   |
+| ------------------------------------ | -------- |
+| 93ee0b14-4f22-4c1a-93e2-b4e5c0d7f0d6 | Smith    |
+| 4d5e6f7g-8h9i-0j1k-2l3m-4n5o6p7q8r9s | Smithson |
 
 ### Reference parameters
 
@@ -1040,7 +1050,7 @@ Results in:
 
 ### :exact modifier
 
-The `:exact` modifier changes string matching from case-insensitive partial matching to case-sensitive exact matching.
+The `:exact` modifier changes string matching from case-insensitive prefix matching to case-sensitive exact matching.
 
 <!--suppress CheckEmptyScriptTag -->
 <Tabs>

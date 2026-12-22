@@ -96,7 +96,7 @@ describe("ExportJobCard", () => {
     expect(screen.queryByRole("button", { name: /cancel/i })).not.toBeInTheDocument();
   });
 
-  // FR-001, FR-005 and FR-006: a failed export shows its failure in the shared
+  // A failed export shows its failure in the shared
   // callout, so it looks like every other failure and is announced.
   it("displays a failure in the shared callout, announced as an alert", () => {
     const outcome: OperationOutcome = {
@@ -113,7 +113,7 @@ describe("ExportJobCard", () => {
     expect(container.querySelector(".rt-CalloutIcon svg")).toBeInTheDocument();
   });
 
-  // FR-008: each issue of a multi-issue outcome keeps its own severity.
+  // Each issue of a multi-issue outcome keeps its own severity.
   it("displays each issue of a multi-issue failure with its severity", () => {
     const outcome: OperationOutcome = {
       resourceType: "OperationOutcome",
@@ -133,7 +133,7 @@ describe("ExportJobCard", () => {
     expect(screen.getByText("Warning")).toBeInTheDocument();
   });
 
-  // FR-010: a failure with nothing to say still produces a callout rather than
+  // A failure with nothing to say still produces a callout rather than
   // an empty one.
   it("displays a fallback description when the failure carries no detail", () => {
     renderCard(createJob({ status: "failed", error: new Error("") }));

@@ -26,7 +26,7 @@ import org.apache.spark.sql.types.StructType;
 
 /**
  * A kind of annotation: the function from the stored value of the element it annotates to the
- * annotation's value, defined once for the engine and for ingest alike (decision 135).
+ * annotation's value, defined once for the engine and for ingest alike.
  *
  * <p>A kind is carried in one or more fields, whose names and positions {@link
  * au.csiro.pathling.schema.LayoutFields} fixes, and is governed by one switch whichever field it is
@@ -79,8 +79,7 @@ public abstract class AnnotationKind {
   }
 
   /**
-   * Returns the type a field of this kind is stored at, which a stored schema must give it
-   * (FR-007).
+   * Returns the type a field of this kind is stored at, which a stored schema must give it.
    *
    * @param field the field, one of {@link #getFields()}
    * @return the stored type
@@ -92,8 +91,8 @@ public abstract class AnnotationKind {
   }
 
   /**
-   * Returns the types a stored schema may give a field of this kind (FR-007): the type it is stored
-   * at, and any type an earlier build stored it at that {@link #read} still widens to it.
+   * Returns the types a stored schema may give a field of this kind: the type it is stored at, and
+   * any type an earlier build stored it at that {@link #read} still widens to it.
    *
    * <p>By default only the stored type is accepted.
    *
@@ -114,7 +113,7 @@ public abstract class AnnotationKind {
    *
    * <p>Each annotation is its own computation, so that it can be read without the others. Where
    * several annotations of a kind share a computation of the value, such as a parse, the kind
-   * memoises it, so that computing each of them computes the value once (decision 145).
+   * memoises it, so that computing each of them computes the value once.
    *
    * @param field the annotation to compute, one of {@link #getFields()}
    * @param value the stored value: a primitive's value, or a complex element's structure
@@ -218,12 +217,12 @@ public abstract class AnnotationKind {
   /**
    * Takes an annotation, as applying the kind resolved it, as the engine reads it.
    *
-   * <p>The stored schema check refuses a known annotation stored at a type its kind does not accept
-   * (FR-007), so a stored annotation reaches the engine at its kind's type, as a computed one does,
-   * or at a type an earlier build stored it at, which the kind widens here (R35). The engine
-   * applies this wherever it resolves the annotation, for one value and for all the values of a
-   * repeating element alike, so every reader of the kind sees the same type. The annotation step
-   * does not apply it, so that what it keeps is stored as it was found.
+   * <p>The stored schema check refuses a known annotation stored at a type its kind does not
+   * accept, so a stored annotation reaches the engine at its kind's type, as a computed one does,
+   * or at a type an earlier build stored it at, which the kind widens here. The engine applies this
+   * wherever it resolves the annotation, for one value and for all the values of a repeating
+   * element alike, so every reader of the kind sees the same type. The annotation step does not
+   * apply it, so that what it keeps is stored as it was found.
    *
    * <p>By default the annotation is taken as it was resolved.
    *

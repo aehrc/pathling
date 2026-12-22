@@ -27,7 +27,7 @@ import org.apache.spark.sql.types.DataType;
  * SingleInstanceEvaluator} uses it for a result whose values are structures. The rendering belongs
  * to the {@code io} module, on which {@code fhirpath} depends for its tests only, so the caller
  * supplies it: {@code PathlingContext} passes the {@code writeElement} method of {@code io}'s JSON
- * writer (decision 91).
+ * writer.
  *
  * @author Piotr Szul
  */

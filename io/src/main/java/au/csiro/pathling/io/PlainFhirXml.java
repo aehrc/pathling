@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
 
 /**
  * Recognises, in one pass over its characters, a FHIR XML document in the plain form most writers
- * produce, which Spark's XML reader reads correctly once its narratives are rewritten (ticket 32).
+ * produce, which Spark's XML reader reads correctly once its narratives are rewritten.
  *
  * <p>The form is: an optional XML declaration, then one root element declaring the FHIR namespace
  * as its default and no other attribute, then elements with unprefixed names and double-quoted,
@@ -37,8 +37,8 @@ import java.util.regex.Pattern;
  * {@code value} attribute of its {@code div}, as {@link ResourceScan} writes it. A document in this
  * form needs no other rewriting. It is assumed to be well-formed rather than checked to be: an
  * attribute given twice, or a reference to a character XML does not allow, is passed on as it is.
- * Ingest does not validate (FR-018): the schema check covers only the structure Spark's XML
- * inference gives, and Spark's XML reader may then fail on such a document without naming it.
+ * Ingest does not validate: the schema check covers only the structure Spark's XML inference gives,
+ * and Spark's XML reader may then fail on such a document without naming it.
  *
  * <p>Anything else is not judged here: the caller reads it with a full parse, which accepts what is
  * valid in another form and names the document where it is not. So this recognises a subset of

@@ -63,8 +63,7 @@ public final class NumericMatchingSupport {
 
   /**
    * Returns the number of a search value as the engine's System.Decimal holds it: rounded half up
-   * to its scale where it has more fractional digits, as every number the engine computes with is
-   * (owner, 2026-11-12, decision 153).
+   * to its scale where it has more fractional digits, as every number the engine computes with is.
    *
    * @param numericValue the numeric search value (without prefix)
    * @return the number, or null where it is outside the range the System.Decimal holds, so that it

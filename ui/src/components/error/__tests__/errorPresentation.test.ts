@@ -69,7 +69,7 @@ describe("toDisplayIssues", () => {
   });
 
   // Multiple issues each produce a line, in the order the outcome gives them,
-  // and each keeps its own severity (FR-008).
+  // and each keeps its own severity.
   it("derives one issue per outcome issue, preserving order and severity", () => {
     const error = outcomeError([
       { severity: "error", code: "processing", diagnostics: "First problem" },
@@ -140,7 +140,7 @@ describe("toDisplayIssues", () => {
     ]);
   });
 
-  // An outcome with no issues must still produce something to display (FR-010).
+  // An outcome with no issues must still produce something to display.
   it("returns the fallback for an outcome with an empty issue list", () => {
     const error = outcomeError([]);
 
@@ -192,7 +192,7 @@ describe("toDisplayIssues", () => {
     ]);
   });
 
-  // A failure with no message still produces something to display (FR-010).
+  // A failure with no message still produces something to display.
   it("returns the fallback for a plain failure with an empty message", () => {
     expect(toDisplayIssues(new Error(""))).toEqual([
       { severity: "error", text: FALLBACK_TEXT },
@@ -221,7 +221,7 @@ describe("severityLabel", () => {
 
 describe("severityColour", () => {
   // Fatal and error share the callout's own red; the lesser severities do not,
-  // so that a warning remains distinguishable from an error (FR-008).
+  // so that a warning remains distinguishable from an error.
   it.each([
     ["fatal", "red"],
     ["error", "red"],

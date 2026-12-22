@@ -110,8 +110,7 @@ public interface QueryableDataSource extends DataSource {
   DataSource cache();
 
   /**
-   * Returns the schema of each resource type this source holds, keyed by resource type code
-   * (FR-017).
+   * Returns the schema of each resource type this source holds, keyed by resource type code.
    *
    * @return the schema set of this source
    */

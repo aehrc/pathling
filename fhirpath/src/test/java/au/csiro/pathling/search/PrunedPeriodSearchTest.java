@@ -49,7 +49,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests that a date search over a Period tolerates a schema that does not carry the Period's start
- * or its end (FR-024, FR-054).
+ * or its end.
  *
  * <p>A pruned schema carries only the elements the data populates, so a Period whose bounds are all
  * open at one end has no field for that bound. An absent bound is open, as a null one is.

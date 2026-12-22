@@ -49,7 +49,7 @@ import org.junit.jupiter.api.io.TempDir;
  * End-to-end test of local-mode {@code member_of}: rf2-mini is imported through {@link
  * PathlingContext#importSnomed}, a local-mode context is created over the resulting store, and the
  * {@code member_of} UDF is evaluated over a DataFrame of codings using ECL and SNOMED implicit
- * value set URLs (quickstart scenario 1 at the Java level).
+ * value set URLs.
  *
  * @author John Grimes
  */

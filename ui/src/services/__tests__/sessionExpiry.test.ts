@@ -52,7 +52,7 @@ describe("sessionExpiry", () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
-  // FR-008: there is no deduplication here, so a second expiry is reported.
+  // There is no deduplication here, so a second expiry is reported.
   it("invokes the handler again on a second notification", () => {
     const handler = vi.fn();
     registerSessionExpiryHandler(handler);

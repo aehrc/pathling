@@ -47,19 +47,19 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Runs the M1 round trip harness over what the remaining ingest formats store: the resources a
- * bundle is exploded into, and resources read from XML (T069a).
+ * Runs the round trip harness over what the remaining ingest formats store: the resources a bundle
+ * is exploded into, and resources read from XML.
  *
- * <p>T076 excludes bundles permanently, because a bundle is never stored (FR-007), and its corpus
- * is newline-delimited JSON, so without this nothing round-trips what M3 adds.
+ * <p>{@link SpecExampleRoundTripTest} excludes bundles permanently, because a bundle is never
+ * stored, and its corpus is newline-delimited JSON, so without this nothing round-trips these
+ * formats.
  *
  * <p>The expected side is derived independently of the code under test. For a bundle it is each
  * entry's resource exactly as the bundle's text carries it, with each reference to another entry
- * rewritten to the relative reference that entry's type and identifier make, which is the
- * resolution decision 83 records. The corpora carry no versioned entry, so the version that
- * decision adds does not arise here; {@code BundleReadTest} covers it. For XML it is the JSON the
- * XML was generated from, so the comparison is between what JSON ingest would have stored and what
- * XML ingest did.
+ * rewritten to the relative reference that entry's type and identifier make. The corpora carry no
+ * versioned entry, so the version in such a reference does not arise here; {@code BundleReadTest}
+ * covers it. For XML it is the JSON the XML was generated from, so the comparison is between what
+ * JSON ingest would have stored and what XML ingest did.
  *
  * <p>XML input is written by HAPI from the JSON rather than vendored. A file of XML written
  * independently of its JSON twin does not carry the same narrative, because whitespace inside XHTML
@@ -68,10 +68,9 @@ import org.junit.jupiter.params.provider.MethodSource;
  * <p>Every route admits the exclusions the JSON route does: primitive metadata where the ingest
  * option that stores it is off, and {@code contained} resources permanently, since the Synthea
  * bundle's claims carry them. The routes carrying primitive metadata are run with the option on as
- * well, so that the metadata is held to the round trip, its references resolved as any other's are
- * (ticket 17, decision 83). The XML routes also admit, and count, the whitespace HAPI's XML writer
- * collapses in a narrative while the test writes its XML input; XML ingest keeps a narrative as the
- * XML wrote it (decision 83).
+ * well, so that the metadata is held to the round trip, its references resolved as any other's are.
+ * The XML routes also admit, and count, the whitespace HAPI's XML writer collapses in a narrative
+ * while the test writes its XML input; XML ingest keeps a narrative as the XML wrote it.
  */
 class IngestFormatRoundTripTest {
 
@@ -158,7 +157,7 @@ class IngestFormatRoundTripTest {
   /**
    * Round-trips the bundle with references between entries with the ingest option that stores
    * primitive metadata on, in JSON and in XML, so that the reference in the extension of the
-   * claim's {@code status} is resolved by its type and comes back resolved (decision 83).
+   * claim's {@code status} is resolved by its type and comes back resolved.
    */
   @ParameterizedTest
   @MethodSource("referenceTypes")
@@ -215,7 +214,7 @@ class IngestFormatRoundTripTest {
    * before the XML is written: a repeating primitive carried only as its metadata, with no value
    * array beside it. It is removed from the expected side, and the removal is asserted to have
    * applied exactly once, so that it is visible rather than incidental. The same loss applies to a
-   * bundle written as JSON, which HAPI parses too, and decision 83 records it.
+   * bundle written as JSON, which HAPI parses too.
    */
   @ParameterizedTest
   @MethodSource("specificationTypes")

@@ -35,14 +35,13 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Tests that a view unnesting a repeating element and projecting a leaf only one batch populated
- * returns the resources of both batches, read through the library's own sources (US5 scenario 2,
- * FR-036, SC-005, QS-006).
+ * returns the resources of both batches, read through the library's own sources.
  *
- * <p>This extends T026–T027, which pin the same constraint in the engine over files it is handed,
- * to the source and sink level: the batches are written as a directory of raw Parquet files and as
- * a Delta table built by an append, and read back through {@code ParquetSource} and {@code
- * DeltaSource}. It is the scenario that loses rows silently if unnesting is ever reshaped into a
- * read of the single leaf.
+ * <p>This extends {@code DivergentSchemaViewTest}, which pins the same constraint in the engine
+ * over files it is handed, to the source and sink level: the batches are written as a directory of
+ * raw Parquet files and as a Delta table built by an append, and read back through {@code
+ * ParquetSource} and {@code DeltaSource}. It is the scenario that loses rows silently if unnesting
+ * is ever reshaped into a read of the single leaf.
  *
  * @author Piotr Szul
  */

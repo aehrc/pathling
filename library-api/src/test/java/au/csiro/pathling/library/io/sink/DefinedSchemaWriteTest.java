@@ -53,7 +53,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * Tests writing data loaded with a schema set through the sinks (T020, US1).
+ * Tests writing data loaded with a schema set through the sinks.
  *
  * <p>Each batch is NDJSON read with a schema set, so its shape is the set's, whatever the resources
  * of the batch populate.
@@ -96,7 +96,7 @@ class DefinedSchemaWriteTest {
 
   /**
    * The Parquet, Delta and catalog sinks store a type loaded with a schema set with the set's
-   * schema (US1 scenario 5, SC-003).
+   * schema.
    */
   @ParameterizedTest
   @ValueSource(strings = {"parquet", "delta", "tables"})
@@ -135,8 +135,7 @@ class DefinedSchemaWriteTest {
 
   /**
    * Three Delta appends of differing batches, each loaded with the table's schema set under the
-   * configuration the table was written with, keep the table's schema, and every resource is kept
-   * (SC-002).
+   * configuration the table was written with, keep the table's schema, and every resource is kept.
    */
   @Test
   void appendsLoadedWithTheTablesSchemaSetKeepTheTablesSchema() {
@@ -171,8 +170,7 @@ class DefinedSchemaWriteTest {
   /**
    * A Delta merge of data loaded with a schema narrower than the table replaces each matched
    * resource in full, so the elements the schema lacks are null on the matched rows, and leaves the
-   * table's schema and its other rows as they were (spec edge case "A Delta merge (upsert) with a
-   * schema narrower than the table").
+   * table's schema and its other rows as they were (#2881).
    */
   @Test
   void aMergeLoadedWithANarrowerSchemaNullsTheAbsentElementsOfMatchedRows() {
@@ -206,8 +204,7 @@ class DefinedSchemaWriteTest {
 
   /**
    * An append of data loaded with a schema wider than the table's widens the table, as an inferred
-   * append does (spec edge case "An append through a Pathling sink of data whose schema differs
-   * from the table's").
+   * append does (#2881).
    */
   @Test
   void anAppendLoadedWithAWiderSchemaWidensTheTable() {
@@ -235,8 +232,7 @@ class DefinedSchemaWriteTest {
   /**
    * A Delta merge into a table whose field differs from the data's only in case fails, naming both
    * paths, even when the data was loaded without a schema set: the merge projects the data with the
-   * same projection a source given a schema set does (spec edge case "A stored field whose name
-   * differs from the defined schema's only in case").
+   * same projection a source given a schema set does (#2881).
    */
   @Test
   void aMergeIntoATableWhoseFieldDiffersOnlyInCaseFails() {

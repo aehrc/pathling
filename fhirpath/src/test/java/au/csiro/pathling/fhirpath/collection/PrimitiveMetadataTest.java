@@ -69,10 +69,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import scala.jdk.javaapi.CollectionConverters;
 
 /**
- * A primitive's id and extensions in the engine (tickets 52 and 54; decisions 141, 142, 152 and
- * 154): read from data stored with them, and empty from data stored without them. Every expression
- * is evaluated over data stored with them both annotated and unannotated, which give the same
- * results.
+ * A primitive's id and extensions in the engine: read from data stored with them, and empty from
+ * data stored without them. Every expression is evaluated over data stored with them both annotated
+ * and unannotated, which give the same results.
  */
 @SpringBootUnitTest
 @TestInstance(Lifecycle.PER_CLASS)
@@ -115,7 +114,7 @@ class PrimitiveMetadataTest {
               + "\"_given\":[{\"id\":\"first\"},{\"id\":\"second\"}]}]}");
 
   /**
-   * o1 is the example resource of {@code annotations-by-example.md} §1 in part: a dateTime and a
+   * o1 is the example resource of {@link AnnotationsByExampleTest} in part: a dateTime and a
    * decimal that carry an extension, and a code that carries none. o2 gives the metadata groups an
    * id, so that the schema has one, and o3 a repeating dateTime with extensions on some items.
    */
@@ -296,8 +295,8 @@ class PrimitiveMetadataTest {
 
   /**
    * A primitive with an id or extensions but no value is an element without a value, as FHIRPath
-   * takes it (owner, 2026-11-13): it is counted and indexed, its id is read, and its value is empty
-   * wherever it is used as a System value.
+   * takes it: it is counted and indexed, its id is read, and its value is empty wherever it is used
+   * as a System value.
    */
   @Test
   void aPrimitiveWithMetadataButNoValueIsAnElement() {
@@ -474,14 +473,14 @@ class PrimitiveMetadataTest {
     assertThat(rows(annotated, type, expression)).isEqualTo(expected);
   }
 
-  // The engine form: design annotations-by-example.md §3.1.
+  // The engine form.
 
   @Nonnull
   Stream<Arguments> engineForms() {
     final String extension = "array<struct<url:string,valueString:string>>";
     return Stream.of(
         arguments(
-            "§3.1 a dateTime, annotated: id and extension join as content fields",
+            "a dateTime, annotated: id and extension join as content fields",
             annotated,
             "effective.ofType(dateTime)",
             "struct<value:string,id:string,extension:"
@@ -492,19 +491,19 @@ class PrimitiveMetadataTest {
                 + ",device]),"
                 + "2024-03-15 00:30:00.0,2024-03-15 00:30:59.999999]"),
         arguments(
-            "§3.1 the same, unannotated",
+            "the same, unannotated",
             unannotated,
             "effective.ofType(dateTime)",
             "struct<value:string,id:string,extension:" + extension + ">",
             "[2024-03-15T10:30+10:00,null,ArraySeq([" + SOURCE + ",device])]"),
         arguments(
-            "§3.1 a decimal: its text, id, extension and number",
+            "a decimal: its text, id, extension and number",
             annotated,
             "valueQuantity.value",
             "struct<value:string,id:string,extension:" + extension + ",__numeric:decimal(38,8)>",
             "[72.5,v1,ArraySeq([http://example.org/method,scale]),72.50000000]"),
         arguments(
-            "§3.1 a code: the same shape as every type without an annotation kind",
+            "a code: the same shape as every type without an annotation kind",
             annotated,
             "status",
             "struct<value:string,id:string>",
@@ -525,7 +524,7 @@ class PrimitiveMetadataTest {
     assertThat(valueOf(result, "o1")).isEqualTo(value);
   }
 
-  /** §3.1 a repeating string: each value with its id and extensions, paired by position. */
+  /** A repeating string: each value with its id and extensions, paired by position. */
   @Test
   void aRepeatingStringIsPairedWithItsIdAndExtensions() {
     final Dataset<Row> result =
@@ -544,7 +543,7 @@ class PrimitiveMetadataTest {
         .isEqualTo("ArraySeq([null,orphan,ArraySeq([" + NICKNAME + ",false])], [B,null,null])");
   }
 
-  // Conversion to System (D8) and merges (D9).
+  // Conversion to System and merges.
 
   @Nonnull
   Stream<Arguments> conversions() {
@@ -636,7 +635,7 @@ class PrimitiveMetadataTest {
         .isEqualTo("p1=ArraySeq(n2, n3) p2=ArraySeq(orphan) p3=ArraySeq() p4=ArraySeq(first)");
   }
 
-  // Output (D10).
+  // Output.
 
   /** A view outputs a primitive as its value alone. */
   @Test
@@ -670,7 +669,7 @@ class PrimitiveMetadataTest {
    * A singular primitive outside a lambda reads from its metadata group only the fields it needs:
    * its id and extensions, which decide whether it is an element where it has no value, and of the
    * annotations only those it reads, never the group itself. An output date reads its lower bound,
-   * which decides whether it is valid (FR-017a), and a compared one reads both bounds.
+   * which decides whether it is valid, and a compared one reads both bounds.
    */
   @Test
   void aSingularPrimitiveReadsOnlyTheFieldsItNeeds() {

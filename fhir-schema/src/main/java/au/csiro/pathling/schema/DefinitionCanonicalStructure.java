@@ -255,10 +255,10 @@ public final class DefinitionCanonicalStructure implements CanonicalStructure {
    *
    * <p>A resource that is not a domain resource, such as {@code Binary}, {@code Bundle} or {@code
    * Parameters}, has no {@code extension} of its own, yet its primitives carry extensions in their
-   * groups all the same, and those take the Extension type's own shape (T061a). The shape is then
-   * taken from the first complex element beneath the node that carries extensions, which for a
-   * resource is {@code meta}: every element declares {@code extension} with the Extension type, so
-   * the shape is the same wherever it is found.
+   * groups all the same, and those take the Extension type's own shape. The shape is then taken
+   * from the first complex element beneath the node that carries extensions, which for a resource
+   * is {@code meta}: every element declares {@code extension} with the Extension type, so the shape
+   * is the same wherever it is found.
    *
    * @return the extension element, or empty where neither this node nor any complex element
    *     directly beneath it carries extensions

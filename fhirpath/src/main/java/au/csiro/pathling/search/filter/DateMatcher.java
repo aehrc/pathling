@@ -129,7 +129,7 @@ public class DateMatcher implements ElementMatcher {
       // start and the upper bound of the end are each read from the stored range annotation where
       // the schema carries it, and computed from one parse of the text otherwise, and a null one is
       // taken as infinity. Each bound is read through the tolerant traversal, so a bound the
-      // schema does not carry is open, as a null one is (FR-024, FR-054).
+      // schema does not carry is open, as a null one is.
       final Column resourceLow =
           coalesce(bound(element, "start", LayoutFields.START_ANNOTATION), lit(MIN_TIMESTAMP));
       final Column resourceHigh =
@@ -140,7 +140,7 @@ public class DateMatcher implements ElementMatcher {
     // Scalar date/dateTime/instant: a date, whose bounds are read through its accessors, as the
     // stored annotations where the schema carries them, which Parquet can push a filter on. It is
     // bound once, so that a traced element is evaluated once however many times its bounds are read
-    // (#2594); a bound computed more than once shares one memoised parse (decision 145).
+    // (#2594); a bound computed more than once shares one memoised parse.
     return let(
         element,
         date ->
@@ -204,7 +204,7 @@ public class DateMatcher implements ElementMatcher {
       case GT -> resourceHigh.gt(lit(paramHigh));
       // The conjunct relies on invariant per-1, start <= end: either disjunct puts the upper bound
       // at or after the parameter's start. It is a plain conjunct on the upper bound, which Parquet
-      // can test (decision 144).
+      // can test.
       case GE ->
           resourceHigh
               .gt(lit(paramHigh))

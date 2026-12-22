@@ -37,8 +37,8 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
  * End-to-end test for the diagnostics served when a drifted table cannot be migrated because {@code
- * schemaAutoMerge} is disabled (user story 3). This lives in its own class because the application
- * context must be started with a different configuration from {@link SchemaEvolutionReadIT}.
+ * schemaAutoMerge} is disabled. This lives in its own class because the application context must be
+ * started with a different configuration from {@link SchemaEvolutionReadIT}.
  *
  * @author John Grimes
  */
@@ -83,9 +83,8 @@ class SchemaDriftFlagOffIT {
   }
 
   /**
-   * User story 3, acceptance scenario 2: a request against the drifted type returns a 500 whose
-   * OperationOutcome diagnostics name the type, the condition, and the remedies, per the
-   * drifted-table-error contract.
+   * A request against the drifted type returns a 500 whose OperationOutcome diagnostics name the
+   * type, the condition, and the remedies, per the drifted-table-error contract.
    */
   @Test
   void getOfDriftedTypeReturnsActionableError() {
@@ -112,7 +111,7 @@ class SchemaDriftFlagOffIT {
                     .contains("schemaAutoMerge"));
   }
 
-  /** User story 3: resource types whose tables are not drifted continue to work normally. */
+  /** Resource types whose tables are not drifted continue to work normally. */
   @Test
   void getOfUndriftedTypeStillSucceeds() {
     webTestClient

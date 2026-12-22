@@ -59,8 +59,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Tests that a quantity's value is read from its numeric annotation, {@code _value.__numeric},
- * where the schema carries it, and decoded from its text otherwise, with the same results (ticket
- * 41, FR-059).
+ * where the schema carries it, and decoded from its text otherwise, with the same results.
  *
  * <p>The value is read where the engine compares quantities by value rather than by canonical form,
  * which is where a quantity has no UCUM unit; where a stored quantity taken as a System one is
@@ -156,7 +155,7 @@ class QuantityNumericAnnotationTest {
                 "o1=1.23456780",
                 "o2=4.00000000",
                 // A value beyond the range of the annotation has no System quantity, so it drops
-                // out of the combination (decision 150).
+                // out of the combination.
                 "o3=7.00000000",
                 "o4=7.00000000",
                 "o5=0.12345650")),
@@ -172,7 +171,7 @@ class QuantityNumericAnnotationTest {
             "(1000000000000000000000000000 'km').toQuantity('nm').exists()",
             everyObservation("false")),
         // A literal within the range whose conversion is beyond it, 1e41 nm, is empty, and does
-        // not convert (ADR-0009, decisions D4 and D5).
+        // not convert (#2893).
         arguments(
             "(100000000000000000000000000000 'km').toQuantity('nm').exists()",
             everyObservation("false")),
@@ -196,7 +195,7 @@ class QuantityNumericAnnotationTest {
 
   /**
    * A quantity literal with more integer digits than System.Decimal holds is an error when the
-   * expression is built, as a decimal literal is (FR-015), rather than a quantity with no value.
+   * expression is built, as a decimal literal is, rather than a quantity with no value.
    */
   @ParameterizedTest(name = "{0}")
   @ValueSource(
@@ -295,7 +294,7 @@ class QuantityNumericAnnotationTest {
 
   /**
    * The value is read from the annotation where the schema carries it, and decoded from the text
-   * where it does not, decided once from the schema (FR-023).
+   * where it does not, decided once from the schema.
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("plans")

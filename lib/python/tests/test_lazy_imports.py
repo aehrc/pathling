@@ -20,7 +20,7 @@
 Each scenario runs in a fresh subprocess so that the assertions reflect a clean
 import of ``pathling`` rather than the state left by the shared test fixtures
 (which have already imported PySpark and the submodules). This is essential for
-the assertion that a plain ``import pathling`` does not import PySpark (FR-008).
+the assertion that a plain ``import pathling`` does not import PySpark.
 
 Author: John Grimes.
 """
@@ -44,7 +44,7 @@ def _run(code: str) -> str:
     return result.stdout
 
 
-# ========== Submodule attribute access (FR-006) ==========
+# ========== Submodule attribute access ==========
 
 
 def test_submodule_attribute_access_after_bare_import():
@@ -63,7 +63,7 @@ def test_functions_submodule_attribute_access():
     assert "ok" in out
 
 
-# ========== dir() advertises submodules (FR-007) ==========
+# ========== dir() advertises submodules ==========
 
 
 def test_dir_lists_submodules_and_top_level_names():
@@ -79,7 +79,7 @@ def test_dir_lists_submodules_and_top_level_names():
     assert "ok" in out
 
 
-# ========== Top-level export unchanged (FR-009) ==========
+# ========== Top-level export unchanged ==========
 
 
 def test_top_level_import_still_works():
@@ -106,7 +106,7 @@ def test_unknown_attribute_raises_attribute_error():
     assert "ok" in out
 
 
-# ========== Plain import does not import PySpark (FR-008) ==========
+# ========== Plain import does not import PySpark ==========
 
 
 def test_bare_import_does_not_import_pyspark():
@@ -120,7 +120,7 @@ def test_bare_import_does_not_import_pyspark():
     assert "ok" in out
 
 
-# ========== to_loinc_coding exposed in the public API (FR-013) ==========
+# ========== to_loinc_coding exposed in the public API ==========
 
 
 def test_to_loinc_coding_in_public_api():

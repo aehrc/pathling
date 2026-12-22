@@ -39,8 +39,7 @@ import scala.jdk.javaapi.CollectionConverters;
 
 /**
  * Tests that a read with a schema defined up front of a streaming dataset returns a streaming
- * dataset with the layout schema, since it needs no pass over the data (T010, FR-012, research R4,
- * R5).
+ * dataset with the layout schema, since it needs no pass over the data.
  */
 class DefinedSchemaStreamingReadTest {
 
@@ -115,7 +114,7 @@ class DefinedSchemaStreamingReadTest {
 
   /**
    * A stream is parsed as it arrives, so a value that does not fit its field is absent and the rest
-   * of its resource is kept, as in a batch, rather than failing the stream (ADR-0010, ADR-0012).
+   * of its resource is kept, as in a batch, rather than failing the stream (#2884).
    */
   @Test
   void aValueThatDoesNotFitItsFieldIsAbsentFromAStream() throws TimeoutException {
@@ -148,7 +147,7 @@ class DefinedSchemaStreamingReadTest {
         collected(result.select("id", "multipleBirthInteger", "active"), "defined_values"));
   }
 
-  /** A document that is not JSON still fails a stream, as it fails a batch (ADR-0010). */
+  /** A document that is not JSON still fails a stream, as it fails a batch (#2884). */
   @Test
   void aDocumentThatIsNotJsonFailsAStream() {
     final MemoryStream<String> stream =
@@ -163,7 +162,7 @@ class DefinedSchemaStreamingReadTest {
 
   /**
    * A document that is not JSON fails a stream even where the query needs no element of the
-   * resources, such as a count (ADR-0010).
+   * resources, such as a count (#2884).
    */
   @Test
   void aDocumentThatIsNotJsonFailsACountOfAStream() throws TimeoutException {
@@ -194,7 +193,7 @@ class DefinedSchemaStreamingReadTest {
 
   /**
    * A document that is not JSON fails a stream wherever the error sits, including within a
-   * structure, beside which Spark keeps the fields it has read (ADR-0010).
+   * structure, beside which Spark keeps the fields it has read (#2884).
    */
   @ParameterizedTest
   @ValueSource(
@@ -218,7 +217,7 @@ class DefinedSchemaStreamingReadTest {
 
   /**
    * A value within a structure that does not fit its field does not fail a stream: the resource is
-   * kept, with the structure's other values (ADR-0012).
+   * kept, with the structure's other values (#2884).
    */
   @Test
   void aValueWithinAStructureThatDoesNotFitDoesNotFailAStream() throws TimeoutException {

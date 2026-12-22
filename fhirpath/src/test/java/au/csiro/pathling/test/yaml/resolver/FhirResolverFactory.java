@@ -39,7 +39,7 @@ import org.hl7.fhir.r4.model.Enumerations.ResourceType;
  * Factory for creating DatasetEvaluator instances from FHIR JSON resources. This implementation
  * handles the parsing and conversion of FHIR resources into a format suitable for FHIRPath
  * expression evaluation. The JSON is read in the Parquet on FHIR layout with the schema of its
- * suite, merged by name with its own (FR-021b).
+ * suite, merged by name with its own.
  */
 @Value
 @AllArgsConstructor(staticName = "of")
@@ -66,7 +66,7 @@ public class FhirResolverFactory implements Function<RuntimeContext, DatasetEval
     final ResourceType resourceType = ResourceType.fromCode(resource.fhirType());
 
     // The resource is read with the schema of its suite, so that it carries every element the
-    // suite's resources of its type carry, as a table of them would (FR-021b).
+    // suite's resources of its type carry, as a table of them would.
     final Dataset<Row> resourceDS =
         FhirReader.of(
                 rt.getSpark(),

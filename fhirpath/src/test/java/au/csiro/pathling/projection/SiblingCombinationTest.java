@@ -59,17 +59,16 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Tests that sibling column combination tolerates a complex element absent from the input schema,
- * written ahead of T113. Under FR-055 an absent complex element is the bottom type, and both the
- * recursive selection path, which computes an expected element type, and the combination of sibling
- * selections meet it where they previously met a statically empty collection.
+ * Tests that sibling column combination tolerates a complex element absent from the input schema.
+ * An absent complex element is the bottom type, and both the recursive selection path, which
+ * computes an expected element type, and the combination of sibling selections meet it.
  *
  * <p>The views take the shape of the two {@code deep_nesting.json} cases excluded under #2625, but
  * over a schema from which the element is genuinely absent rather than past the encoder's nesting
  * bound. The nested cases use {@code item.enableWhen}, which the released encoder's dense schema
  * carried where its nesting bound omitted {@code item.item}. The removed elements are never
- * populated in the source, so each view is run twice: over the full schema as the control, which
- * passes before T110, and over the pruned schema, which passes since T110 and T113.
+ * populated in the source, so each view is run twice: over the full schema as the control, and over
+ * the pruned schema.
  *
  * <p>The resources are read in the Parquet on FHIR layout, under a schema fitted to them together
  * with filler resources that populate every element a case removes, and the fillers are left out of

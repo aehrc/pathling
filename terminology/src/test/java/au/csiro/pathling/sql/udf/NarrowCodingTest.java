@@ -50,8 +50,7 @@ import org.junit.jupiter.api.Test;
 import scala.collection.mutable.ArraySeq;
 
 /**
- * Tests each terminology operation against a Coding column narrower than the canonical structure
- * (T085, FR-032).
+ * Tests each terminology operation against a Coding column narrower than the canonical structure.
  *
  * <p>A pruned new-layout schema carries only the elements the data populates, so a Coding that has
  * a system and a code and nothing else is stored as a structure of those two fields. The fields are
