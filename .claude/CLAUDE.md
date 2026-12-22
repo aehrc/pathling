@@ -17,6 +17,29 @@ Version numbers move every release — read them with
 `mvn help:evaluate -Dexpression=project.version -q -DforceStdout` rather than trusting any
 document.
 
+## Local checks
+
+Before opening a pull request, all of these must pass on the commit you push:
+
+1. Formatting and compilation.
+2. The tests you changed, and those that cover your change.
+3. The SQL on FHIR view tests, if you changed `fhirpath` or a module it depends on (`utilities`,
+   `fhir-schema`, `encoders`, `io` or `terminology`):
+   `mvn test -pl fhirpath -Dtest='au.csiro.pathling.views.**.*,AnsiSqlTypeParserTest'`.
+4. The relevant Python or R tests, if you changed the wrappers or a Java class they call.
+
+After that, before each push, repeat the checks that your new changes affect. If CI failed on a
+test, reproduce the failure and see it pass locally first.
+
+Do not run full suites locally; CI does that. The one exception, until CI runs the suites with ANSI
+off (#3068): before opening the pull request, run the suites of the affected modules once with
+`-Dpathling.test.ansiEnabled=false`. The affected modules are those you changed and those that
+depend on them, out of `encoders`, `io`, `fhirpath` and `library-api`; the others ignore the
+property.
+
+To rebuild upstream modules first, use `mvn install -DskipTests -pl <module> -am`. Without
+`-DskipTests`, `-am` runs their suites too.
+
 ## Gotchas
 
 Build:
@@ -40,9 +63,9 @@ Tooling:
   Then, from the checkout root, run one test file with
   `scripts/isolated.sh uv run --project lib/python pytest lib/python/tests/<file>`, or for R
   `scripts/isolated.sh Rscript -e 'library(sparklyr); devtools::test("lib/R", filter = "<name>")'`.
-  Run the suites through `scripts/mvn-isolated.sh` once before pushing. A bare `pytest` or `Rscript`
-  silently uses another checkout's `library-runtime` and still passes. Both rules are explained
-  under "Isolated builds" in CONTRIBUTING.md.
+  Leave the full suites to CI. A bare `pytest` or `Rscript` silently uses another checkout's
+  `library-runtime` and still passes. Both rules are explained under "Isolated builds" in
+  CONTRIBUTING.md.
 
 - **Specifications live under `specs/`**, tracked, one `<issue>-short-name` directory per spec,
   named by its GitHub issue, with `archive/` holding the implemented ones. Write specs there, not
