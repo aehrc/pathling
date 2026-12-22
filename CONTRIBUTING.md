@@ -208,17 +208,12 @@ The `mkdir` step matters. With the `jars` directory missing, Ivy fails to
 retrieve `delta-spark`, `delta-storage` and `antlr4-runtime` from the local
 Maven resolver, and the run fails with `JAVA_GATEWAY_EXITED`.
 
-The Python and R tests run by Maven also replace Spark's default Ivy resolver
-chain, using the settings in `lib/spark-conf`. The default chain takes any module
-whose POM it finds in the local Maven repository from there, jar included, but a
-Maven build leaves POMs without jars for dependency versions that lost
-mediation, such as the Parquet release that Delta Kernel declares. The tests
-therefore take Pathling's own artifacts from the local Maven repository and
-everything else from Maven Central. The build writes the settings to
-`target/spark-conf` in each module and points `SPARK_CONF_DIR` at it. When
-running the tests outside Maven, set `SPARK_CONF_DIR` to that directory
-yourself, or Spark may fail with `JAVA_GATEWAY_EXITED` and a list of failed
-downloads.
+The Python and R tests run by Maven set `SPARK_CONF_DIR` to `lib/spark-conf`, which
+stops Spark from resolving the Parquet release that Delta Kernel declares. Spark
+bundles its own Parquet, and a Maven build leaves the POMs of the other release in
+the local repository without their jars, which Spark cannot resolve. When running
+the tests outside Maven, set `SPARK_CONF_DIR` to that directory yourself if Spark
+fails with `JAVA_GATEWAY_EXITED` and a list of failed Parquet downloads.
 
 After clearing the cache, rebuild the libraries:
 

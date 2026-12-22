@@ -40,8 +40,6 @@
     <pathling.pyapi.version>${parsedVersion.majorVersion}.${parsedVersion.minorVersion}.${parsedVersion.incrementalVersion}${pathling.pyapi.version.qualifier}</pathling.pyapi.version>
     <pathling.pyapi.version.qualifier>.dev</pathling.pyapi.version.qualifier>
     <pathling.pypi.repository>pypi</pathling.pypi.repository>
-    <!-- The Spark configuration directory used by the tests; see lib/spark-conf. -->
-    <pathling.sparkConfDir>${project.build.directory}/spark-conf</pathling.sparkConfDir>
   </properties>
 
   <dependencies>
@@ -54,40 +52,6 @@
   <build>
     <sourceDirectory>${project.basedir}</sourceDirectory>
     <plugins>
-      <!-- Prepares the Spark configuration that the tests' Spark sessions read through
-           SPARK_CONF_DIR, so that their packages resolve reliably. See lib/spark-conf. -->
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-resources-plugin</artifactId>
-        <executions>
-          <execution>
-            <id>prepare-spark-conf</id>
-            <phase>generate-test-resources</phase>
-            <goals>
-              <goal>copy-resources</goal>
-            </goals>
-            <configuration>
-              <outputDirectory>${pathling.sparkConfDir}</outputDirectory>
-              <resources>
-                <resource>
-                  <directory>${project.basedir}/../spark-conf</directory>
-                  <includes>
-                    <include>spark-defaults.conf</include>
-                  </includes>
-                  <filtering>true</filtering>
-                </resource>
-                <resource>
-                  <directory>${project.basedir}/../spark-conf</directory>
-                  <includes>
-                    <include>ivysettings.xml</include>
-                  </includes>
-                  <filtering>false</filtering>
-                </resource>
-              </resources>
-            </configuration>
-          </execution>
-        </executions>
-      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-clean-plugin</artifactId>
@@ -305,7 +269,7 @@
                   <environmentVariables>
                     <PYTHONPATH>${project.basedir}</PYTHONPATH>
                     <PYSPARK_PYTHON>${project.basedir}/.venv/bin/python</PYSPARK_PYTHON>
-                    <SPARK_CONF_DIR>${pathling.sparkConfDir}</SPARK_CONF_DIR>
+                    <SPARK_CONF_DIR>${project.basedir}/../spark-conf</SPARK_CONF_DIR>
                   </environmentVariables>
                 </configuration>
               </execution>
@@ -334,7 +298,7 @@
                   </arguments>
                   <environmentVariables>
                     <PYSPARK_PYTHON>${project.basedir}/.venv/bin/python</PYSPARK_PYTHON>
-                    <SPARK_CONF_DIR>${pathling.sparkConfDir}</SPARK_CONF_DIR>
+                    <SPARK_CONF_DIR>${project.basedir}/../spark-conf</SPARK_CONF_DIR>
                   </environmentVariables>
                 </configuration>
               </execution>
