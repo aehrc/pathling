@@ -1,6 +1,12 @@
 {
   "version": 1,
   "skills": {
+    "fhirpath": {
+      "source": "johngrimes/skills",
+      "sourceType": "github",
+      "skillPath": "fhirpath/SKILL.md",
+      "computedHash": "f51d3e2684387b8d46f6d3c3b5d451f704d44812fa028ef25b6f834a2016d878"
+    },
     "snomed-ct-rf2": {
       "source": "johngrimes/skills",
       "sourceType": "github",
@@ -12,6 +18,12 @@
       "sourceType": "github",
       "skillPath": "snomed-ecl/SKILL.md",
       "computedHash": "ea07b94c65362f8a63ad02ac5e3af086ff280d7483adad5eba7c36aa8d304880"
+    },
+    "sql-on-fhir": {
+      "source": "johngrimes/skills",
+      "sourceType": "github",
+      "skillPath": "sql-on-fhir/SKILL.md",
+      "computedHash": "fd44cf0192d2fe6f06001ce961dc9862a077b9b2b6836bedd52e12fd03830a24"
     },
     "vcl": {
       "source": "johngrimes/skills",

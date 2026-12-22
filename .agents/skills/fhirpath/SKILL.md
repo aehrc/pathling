@@ -1,26 +1,11 @@
 ---
 name: fhirpath
-description: >
-  Condensed working reference for writing FHIRPath expressions — syntax, function signatures,
-  operator precedence, date/time arithmetic, and common patterns. Use this skill when writing or
-  reading a FHIRPath expression, navigating FHIR resource trees, filtering collections, or writing
-  FHIR invariants. Trigger keywords include "FHIRPath", "path expression", "FHIR navigation",
-  "where()", "select()", "exists()", "ofType()", "resolve()", "FHIR invariant", "collection
-  filtering". For questions about what the specification *requires* — exact semantics, empty
-  propagation, coercion, precision, error conditions — use the `fhirpath-spec` skill instead.
+description: Write FHIRPath expressions, the path-based navigation and extraction language for FHIR. Use when navigating FHIR resource trees, filtering collections, date/time arithmetic, FHIRPath functions, or writing FHIR invariants. Trigger keywords include FHIRPath, path expression, FHIR navigation, where(), select(), exists(), ofType(), resolve(), FHIR invariant, collection filtering.
 ---
 
 # FHIRPath
 
-A condensed reference for *writing* FHIRPath expressions. Use it to orient quickly or to recall a
-signature.
-
-It is a summary, not a source of truth. When exact semantics matter — empty propagation, coercion,
-precision, error conditions — use the `fhirpath-spec` skill, which reads the normative spec text and
-the fhirpath.js reference implementation. Where this file and the spec disagree, the spec wins.
-
-FHIRPath is a path-based navigation and extraction language for hierarchical data models, used
-extensively in FHIR and CQL. All operations return collections.
+FHIRPath is a path-based navigation and extraction language for hierarchical data models, used extensively in FHIR and CQL. All operations return collections.
 
 ## Path Navigation
 
@@ -35,16 +20,16 @@ Prefix with type name to restrict context: `Patient.name.given` only works on Pa
 
 ## Literals
 
-| Type     | Examples                                                         |
-| -------- | ---------------------------------------------------------------- |
-| Boolean  | `true`, `false`                                                  |
-| Integer  | `42`, `-5`                                                       |
-| Decimal  | `3.14159`                                                        |
-| String   | `'hello'`, `'urn:oid:1.2.3'` (single quotes, use `\'` to escape) |
-| Date     | `@2024-01-15`, `@2024-01`, `@2024` (partial dates allowed)       |
-| DateTime | `@2024-01-15T14:30:00Z`, `@2024-01-15T14:30:00+10:00`, `@2024T`  |
-| Time     | `@T14:30:00`, `@T14:30`                                          |
-| Quantity | `10 'mg'`, `4 days`, `100 '[degF]'` (UCUM units in quotes)       |
+| Type | Examples |
+|------|----------|
+| Boolean | `true`, `false` |
+| Integer | `42`, `-5` |
+| Decimal | `3.14159` |
+| String | `'hello'`, `'urn:oid:1.2.3'` (single quotes, use `\'` to escape) |
+| Date | `@2024-01-15`, `@2024-01`, `@2024` (partial dates allowed) |
+| DateTime | `@2024-01-15T14:30:00Z`, `@2024-01-15T14:30:00+10:00`, `@2024T` |
+| Time | `@T14:30:00`, `@T14:30` |
+| Quantity | `10 'mg'`, `4 days`, `100 '[degF]'` (UCUM units in quotes) |
 
 ## Collections
 
@@ -285,7 +270,6 @@ UCUM definite durations (`'a'`, `'mo'`, `'d'`) are NOT equivalent for arithmetic
 ## Singleton Evaluation
 
 When a function expects a single item but receives a collection:
-
 - Single item → use it
 - Single item convertible to Boolean → use as Boolean
 - Empty → return empty

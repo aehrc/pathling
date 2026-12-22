@@ -24,7 +24,7 @@ Repository: `aehrc/pathling`, default branch `main`.
   left over from the test-matrix review still aborts later, at the dedicated gate before Step 11.
   **Required** when this
   skill runs inside a dispatched subagent, which cannot ask anything. Thread it through to every
-  skill this one delegates to (`fhirpath-spec` and transitively `cache-github-repo`; and
+  skill this one delegates to that accepts it (`cache-github-repo`; and
   `fhirpath-test-designer`, whose matrix-review gate this governs) — they cannot tell on their own
   that no one is available to answer a question. The Step 10 reviewer is a subagent regardless of
   this flag, so it always gets it; see Step 10.
@@ -32,7 +32,7 @@ Repository: `aehrc/pathling`, default branch `main`.
   merge-base in Step 10 and the PR target branch in Step 11 (see `references/commit-and-pr.md`).
   Defaults to `origin/main`, matching CONTRIBUTING.md's convention that an issue branch is "created
   from and targeting `main`" — real issue work should not need this flag. It exists specifically to
-  test unmerged changes to this skill's own tooling (this file, `fhirpath-spec`,
+  test unmerged changes to this skill's own tooling (this file, `cache-github-repo`,
   `fhirpath-test-designer`, `pathling-yaml-exclusions`, `pathling-fhirpath-review`, etc.) against a
   real issue before they land on `main`. It is not a general-purpose base picker for ordinary use.
 
@@ -174,8 +174,14 @@ builds" in CONTRIBUTING.md.
 
 ## Step 3 — Research the specification
 
-Use the `fhirpath-spec` skill. Gather the signature, input and output types, collection behaviour,
-empty-propagation rules, error conditions, spec examples, and any FHIR-specific binding.
+Read the governing sections of the published [FHIRPath specification](https://hl7.org/fhirpath/) and
+its [FHIR R4 binding](https://hl7.org/fhir/R4/fhirpath.html). The `fhirpath` skill is a quick
+reference for syntax, not a source of truth. Gather the signature, input and output types, collection
+behaviour, empty-propagation rules, error conditions, spec examples, and any FHIR-specific binding.
+
+Where the spec is ambiguous, compare with the fhirpath.js reference implementation, using the
+`cache-github-repo` skill (`ensure HL7/fhirpath.js`). Its behaviour is evidence to report, not a
+resolution of the ambiguity.
 
 Cross-check behaviour against what the corpus expects: the cases under
 `fhirpath/src/test/resources/fhirpath-js/cases/` encode fhirpath.js behaviour, and
@@ -324,7 +330,7 @@ change grades the result on its own terms.
 
 The reviewer is a dispatched subagent, so it has no user of its own **whether or not this run is
 `--unattended`**. Always tell it to pass `--unattended` to any skill it delegates to — it consults
-`fhirpath-spec`, which would otherwise try to ask a question about the reference-implementation pin
+`cache-github-repo`, which would otherwise try to ask a question about the reference-implementation pin
 that nobody can answer.
 
 Triage what comes back:

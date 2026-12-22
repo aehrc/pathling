@@ -128,20 +128,23 @@ Most new functions are a single `@FhirPathFunction` method on a class in
 `StaticFunctionRegistry`. Operators, the parser, the evaluation context, and the type system are a
 different matter — changes there are inherited by every later feature.
 
+The published specifications are the ground truth on semantics: [FHIRPath](https://hl7.org/fhirpath/)
+and its [FHIR R4 binding](https://hl7.org/fhir/R4/fhirpath.html). Where the `fhirpath` skill and the
+specifications disagree, the specifications win.
+
 Use these skills rather than duplicating their content here:
 
-| Skill                      | For                                                                                                         |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `implement-pathling`       | Driving a FHIRPath issue to a PR (`/implement-pathling <issue>`)                                            |
-| `fhirpath-spec`            | The FHIRPath spec and its FHIR bindings — the ground truth on semantics                                     |
-| `cache-github-repo`        | Pin and locally cache a GitHub repo, e.g. the fhirpath.js reference implementation `fhirpath-spec` consults |
-| `fhirpath`                 | Quick reference for writing expressions; defers to `fhirpath-spec` on semantics                             |
-| `fhirpath-test-designer`   | Test matrices and the DSL test surface                                                                      |
-| `pathling-yaml-exclusions` | The conformance exclusion baselines                                                                         |
-| `pathling-fhirpath-review` | Correctness review of a FHIRPath change                                                                     |
-| `fhir-search-spec`         | FHIR RESTful search parameters, prefixes, and modifiers                                                     |
-| `sql-on-fhir`              | The SQL-on-FHIR view specification                                                                          |
-| `spark-catalyst`           | Spark internals when touching column generation                                                             |
+| Skill                      | For                                                                                |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| `implement-pathling`       | Driving a FHIRPath issue to a PR (`/implement-pathling <issue>`)                   |
+| `cache-github-repo`        | Pin and locally cache a GitHub repo, e.g. the fhirpath.js reference implementation |
+| `fhirpath`                 | Quick reference for writing expressions                                            |
+| `fhirpath-test-designer`   | Test matrices and the DSL test surface                                             |
+| `pathling-yaml-exclusions` | The conformance exclusion baselines                                                |
+| `pathling-fhirpath-review` | Correctness review of a FHIRPath change                                            |
+| `fhir-search-spec`         | FHIR RESTful search parameters, prefixes, and modifiers                            |
+| `sql-on-fhir`              | The SQL-on-FHIR view specification                                                 |
+| `spark-catalyst`           | Spark internals when touching column generation                                    |
 
 ## Conventions
 
