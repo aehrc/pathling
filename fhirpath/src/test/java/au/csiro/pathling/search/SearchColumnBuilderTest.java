@@ -905,6 +905,52 @@ class SearchColumnBuilderTest {
 
   // ========== Data source creation methods for parameter type coverage tests ==========
 
+  // ========== Negated search on multi-expression parameters ==========
+
+  @Test
+  void notModifier_multiExpressionParameter_negatesAllExpressions() {
+    // combo-code has two expressions: Observation.code and Observation.component.code.
+    // A :not search must exclude a resource matching EITHER expression (issue #3176).
+    final ObjectDataSource dataSource = createObservationDataSourceWithComboCodes();
+    final Dataset<Row> dataset = dataSource.read("Observation");
+
+    final Column positive =
+        builder.fromQueryString(ResourceType.OBSERVATION, "combo-code=http://loinc.org|85354-9");
+    assertEquals(Set.of("obs1"), extractIds(dataset.filter(positive)));
+
+    // obs1 matches via Observation.code.
+    final Column negatedCode =
+        builder.fromQueryString(
+            ResourceType.OBSERVATION, "combo-code:not=http://loinc.org|85354-9");
+    assertEquals(Set.of("obs2"), extractIds(dataset.filter(negatedCode)));
+
+    // obs1 also matches via Observation.component.code.
+    final Column negatedComponent =
+        builder.fromQueryString(ResourceType.OBSERVATION, "combo-code:not=http://loinc.org|8480-6");
+    assertEquals(Set.of("obs2"), extractIds(dataset.filter(negatedComponent)));
+
+    // A value matching neither expression must include all resources.
+    final Column noMatch =
+        builder.fromQueryString(ResourceType.OBSERVATION, "combo-code:not=http://loinc.org|9999-9");
+    assertEquals(Set.of("obs1", "obs2"), extractIds(dataset.filter(noMatch)));
+  }
+
+  private ObjectDataSource createObservationDataSourceWithComboCodes() {
+    final Observation obs1 = new Observation();
+    obs1.setId("obs1");
+    obs1.setCode(new CodeableConcept(new Coding("http://loinc.org", "85354-9", "BP panel")));
+    obs1.addComponent()
+        .setCode(new CodeableConcept(new Coding("http://loinc.org", "8480-6", "Systolic")));
+
+    final Observation obs2 = new Observation();
+    obs2.setId("obs2");
+    obs2.setCode(new CodeableConcept(new Coding("http://loinc.org", "1234-5", "Other")));
+    obs2.addComponent()
+        .setCode(new CodeableConcept(new Coding("http://loinc.org", "5678-9", "Diastolic")));
+
+    return new ObjectDataSource(spark, encoders, List.of(obs1, obs2));
+  }
+
   private ObjectDataSource createObservationDataSourceWithCodes() {
     final Observation obs1 = new Observation();
     obs1.setId("obs1");
