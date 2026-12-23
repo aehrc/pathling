@@ -82,7 +82,12 @@ public class TestSearchParameterRegistry extends SearchParameterRegistry {
                       new SearchParameterDefinition(
                           "value-quantity", QUANTITY, "Observation.value.ofType(Quantity)"),
                   "subject",
-                      new SearchParameterDefinition("subject", REFERENCE, "Observation.subject")),
+                      new SearchParameterDefinition("subject", REFERENCE, "Observation.subject"),
+                  "combo-code",
+                      new SearchParameterDefinition(
+                          "combo-code",
+                          TOKEN,
+                          List.of("Observation.code", "Observation.component.code"))),
           "RiskAssessment",
               Map.of(
                   "probability",

@@ -35,6 +35,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BinaryOperator;
 import java.util.stream.Stream;
 import lombok.Value;
 import org.apache.spark.sql.Column;
@@ -246,7 +247,9 @@ public class SearchColumnBuilder {
    * Builds a filter expression for a single search criterion.
    *
    * <p>For polymorphic search parameters with multiple expressions, each expression is evaluated
-   * separately and the filter results are combined with OR logic.
+   * separately and the filter results are combined with OR logic, or with AND logic when the {@code
+   * :not} modifier is present. Because each expression filter is already negated for {@code :not},
+   * OR would include a resource that matches any expression instead of excluding it.
    *
    * @param resourceType the resource type
    * @param criterion the search criterion
@@ -268,11 +271,14 @@ public class SearchColumnBuilder {
                     new UnknownSearchParameterException(
                         criterion.getParameterCode(), resourceType.toCode()));
 
-    // Build filter for each expression and combine with OR
+    // Build filter for each expression, combining with AND when negated so that a resource
+    // matching any expression is excluded (see #3176).
+    final boolean negated = "not".equals(criterion.getModifier());
+    final BinaryOperator<Column> combiner = negated ? Column::and : Column::or;
     return paramDef.expressions().stream()
         .map(expression -> buildExpressionFilter(paramDef.type(), criterion, expression, evaluator))
-        .reduce(Column::or)
-        .orElse(lit(false));
+        .reduce(combiner)
+        .orElse(negated ? lit(true) : lit(false));
   }
 
   /**
