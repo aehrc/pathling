@@ -35,6 +35,7 @@ import java.util.stream.IntStream;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
+import org.apache.spark.sql.RowFactory;
 import org.apache.spark.sql.functions;
 import org.apache.spark.sql.types.ArrayType;
 import org.apache.spark.sql.types.DataType;
@@ -208,6 +209,34 @@ class QuantityCanonicalAnnotationTest {
     assertEquals(0, new BigDecimal("1E-9").compareTo(exactValue(rows.get(0).getStruct(0))));
     assertEquals(0, new BigDecimal("1E-7").compareTo(exactValue(rows.get(1).getStruct(0))));
     assertEquals("g", rows.get(0).getString(1));
+  }
+
+  @Test
+  void theStoredValueIsInItsNormalForm() {
+    final List<Row> rows =
+        annotate(
+                SchemaConfiguration.builder().build(),
+                observation("o1", ucum("37", "Cel"), ""),
+                observation("o2", ucum("1000", "kg"), ""),
+                observation("o3", ucum("0", "mg"), ""),
+                observation("o4", ucum("1", "[degF]"), ""),
+                observation("o5", ucum("100000000000000000000", "Ym"), ""))
+            .orderBy("id")
+            .selectExpr(
+                "valueQuantity.__canonical_value_exact.value",
+                "valueQuantity.__canonical_value_exact.scale",
+                "valueQuantity.__canonical_code")
+            .collectAsList();
+
+    assertEquals(
+        List.of(
+            RowFactory.create(new BigDecimal("31015"), 2, "K"),
+            RowFactory.create(new BigDecimal("1000000"), 0, "g"),
+            RowFactory.create(new BigDecimal("0"), 0, "g"),
+            RowFactory.create(new BigDecimal("25592777777777777777777777777777777778"), 35, "K"),
+            // The canonical value is 1e44 m, which has no exact form.
+            RowFactory.create(null, null, null)),
+        rows);
   }
 
   @Test

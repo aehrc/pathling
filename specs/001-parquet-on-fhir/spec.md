@@ -344,11 +344,9 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
   be the specification's `DECIMAL(38,8)`, holding the text rounded to eight
   fractional digits with a halfway value rounded away from zero, and MUST be
   null where the text is not a decimal or the rounded value has more than 30
-  integer digits (#2893). **Known deviation.** The specification rounds
-  half-even; the two differ only for text exactly halfway at the ninth
-  fractional digit, and aehrc/parquet-on-fhir#17 asks the specification to
-  change. Every conversion of a decimal's text to the engine's System.Decimal
-  MUST give the annotation's value, rounded once, which is a System.Decimal
+  integer digits (#2893). The specification rounds a halfway value the same
+  way, since aehrc/parquet-on-fhir#18. Every conversion of a decimal's text to
+  the engine's System.Decimal MUST give the annotation's value, rounded once, which is a System.Decimal
   unchanged (FR-035), so that annotated and unannotated data agree. An
   annotation stored at another decimal type is still read, by casting it to
   System.Decimal, but results over such data are not supported.
@@ -701,6 +699,9 @@ Identifiers are stable. FR-015, FR-018 and FR-020 are retired and not reused.
   in a per-row plan.
 - **FR-051**: The legacy `encoders` module MUST remain at its Maven coordinates,
   unmodified in its encoding behaviour, because the legacy export depends on it.
+  The one exception is that it canonicalises quantities with the same exact UCUM
+  arithmetic as `fhir-schema`, because the UCUM library holds one arithmetic for
+  the whole JVM. The legacy export only decodes, so this does not affect it.
 - **FR-052**: The query-time expression toolkit MAY use and extend internal
   Catalyst API; FR-048 and FR-049 do not reach it.
 

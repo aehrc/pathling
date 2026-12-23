@@ -18,18 +18,24 @@
 package au.csiro.pathling.schema.unit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import io.github.fhnaumann.configuration.ConfigurationRegistry;
 import io.github.fhnaumann.model.UCUMDefinition.DefinedUnit;
 import io.github.fhnaumann.util.UCUMRegistry;
 import io.github.fhnaumann.util.VersionSpecificUCUMRegistry;
+import jakarta.annotation.Nonnull;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** Tests the canonicalisation of quantities to the base units of UCUM, and conversion of units. */
 class UcumUnitsTest {
@@ -87,6 +93,50 @@ class UcumUnitsTest {
     assertNull(UcumUnits.convert(null, "mg", "g"));
     assertNull(UcumUnits.convert(BigDecimal.ONE, null, "g"));
     assertNull(UcumUnits.convert(BigDecimal.ONE, "mg", null));
+  }
+
+  /**
+   * The limit on a value in a logarithmic unit is an accepted departure from the specification. The
+   * timeout makes a regression fail, rather than hang.
+   */
+  @ParameterizedTest(name = "{0} {1} to {2}")
+  @CsvSource({
+    "10001, [pH], mol/L",
+    "-10001, [pH], mol/L",
+    "-10000000, [pH], mol/L",
+    "1000000000, [pH], mol/L",
+    "10000000, Np, 1",
+    "-1, MB, 1"
+  })
+  void aValueBeyondTheLimitOfALogarithmicUnitIsNotConverted(
+      @Nonnull final BigDecimal value, @Nonnull final String from, @Nonnull final String to) {
+    assertTimeoutPreemptively(
+        Duration.ofSeconds(10), () -> assertNull(UcumUnits.convert(value, from, to)));
+  }
+
+  @Test
+  void aValueAtTheLimitOfALogarithmicUnitIsConverted() {
+    assertNotNull(UcumUnits.convert(new BigDecimal("10000"), "[pH]", "mol/L"));
+  }
+
+  @Test
+  void aLargeValueIsConvertedToALogarithmicUnit() {
+    // The limit is on the logarithm, which is small, and not on the value it is taken of.
+    assertEquals(
+        0,
+        new BigDecimal("20")
+            .compareTo(UcumUnits.convert(new BigDecimal("100000000000000000000"), "1", "B")));
+  }
+
+  @Test
+  void aLargeAngleIsConvertedToAndFromATangent() {
+    final BigDecimal large = new BigDecimal("100000000000000000000000000000");
+    assertTimeoutPreemptively(
+        Duration.ofSeconds(10),
+        () -> {
+          assertNotNull(UcumUnits.convert(large, "rad", "[p'diop]"));
+          assertNotNull(UcumUnits.convert(large, "[p'diop]", "rad"));
+        });
   }
 
   @Test

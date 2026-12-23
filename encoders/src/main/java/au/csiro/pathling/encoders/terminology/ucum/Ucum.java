@@ -23,6 +23,7 @@
 package au.csiro.pathling.encoders.terminology.ucum;
 
 import au.csiro.pathling.annotations.UsedByReflection;
+import au.csiro.pathling.ucum.ExactUcumArithmetic;
 import io.github.fhnaumann.funcs.CanonicalizerService;
 import io.github.fhnaumann.funcs.ConverterService;
 import io.github.fhnaumann.funcs.ConverterService.ConversionResult;
@@ -56,6 +57,10 @@ public class Ucum {
   private static final UCUMService service;
 
   static {
+    // ucumate holds its arithmetic, and the factors of the units it has converted, for the whole
+    // JVM. Units converted here with the default arithmetic would leave less precise factors to
+    // UcumUnits in fhir-schema, so both install the exact arithmetic before converting anything.
+    ExactUcumArithmetic.install();
     // ucumate handles UCUM essence loading internally, using UCUM version 2.2 by default.
     service = new UCUMService();
     // ucumate otherwise resolves the definition of each unit on first use, into a map that is

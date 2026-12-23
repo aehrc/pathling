@@ -48,8 +48,10 @@ import org.apache.spark.sql.types.StructType;
  * to the base units of UCUM, carried flat in the last two fields of the quantity's own structure.
  * {@code __canonical_code} is the code of the canonical units, and {@code __canonical_value_exact}
  * the value in them, a flexible decimal, which keeps every digit up to 38 of them: a structure of
- * the unscaled value and its scale, which is never negative. The code is carried with the value,
- * because without it one metre and one second would compare equal.
+ * the unscaled value and its scale. It is in the normal form the specification requires, at the
+ * smallest scale that represents it and is not negative, so {@code 37 Cel}, {@code 98.6 [degF]} and
+ * {@code 310.15 K} are all {@code 31015} at scale 2. The code is carried with the value, because
+ * without it one metre and one second would compare equal.
  *
  * <p>The Parquet on FHIR specification's own {@code __canonical}, whose fixed scale makes
  * quantities that differ by orders of magnitude equal, is not offered: annotations are optional,
@@ -62,11 +64,11 @@ import org.apache.spark.sql.types.StructType;
  * ingest stores and the engine falls back on (decision 135). A quantity whose code UCUM cannot
  * canonicalise has neither.
  *
- * <p>The canonical form is a function of the quantity's value rounded half up to eight fractional
- * digits, as its numeric annotation holds it, and of its unit, not of every digit of its text: a
- * stored {@code 1.234567891 mg} canonicalises to {@code 0.00123456789 g}, and a value that the
- * numeric annotation cannot hold, such as {@code 1.0E33}, has no canonical form (FR-008). The exact
- * value keeps the canonicalisation itself from losing digits, so that {@code 1 ns} is {@code
+ * <p>The canonical form is a function of the quantity's value rounded half away from zero to eight
+ * fractional digits, as its numeric annotation holds it, and of its unit, not of every digit of its
+ * text: a stored {@code 1.234567891 mg} canonicalises to {@code 0.00123456789 g}, and a value that
+ * the numeric annotation cannot hold, such as {@code 1.0E33}, has no canonical form (FR-008). The
+ * exact value keeps the canonicalisation itself from losing digits, so that {@code 1 ns} is {@code
  * 0.000000001 s} rather than {@code 0 s}.
  *
  * @author Piotr Szul
@@ -234,17 +236,23 @@ public final class QuantityCanonicalKind extends AnnotationKind {
   }
 
   /**
-   * Returns the exact canonical form of a canonical form: its value cut to the maximum number of
-   * digits, with a scale that is never negative.
+   * Returns the exact canonical form of a canonical form: its value rounded half away from zero to
+   * the maximum number of digits, at the smallest scale that represents it and is not negative.
    *
    * @param canonical the canonical form, or null
    * @return the exact form, or null where there is no canonical form or its value does not fit
    */
   @Nullable
   public static CanonicalQuantity toExact(@Nullable final CanonicalQuantity canonical) {
-    final BigDecimal exact =
+    final BigDecimal rounded =
         canonical == null ? null : ExactDecimal.normalize(canonical.getValue());
-    return exact == null ? null : new CanonicalQuantity(exact, canonical.getCode());
+    if (rounded == null) {
+      return null;
+    }
+    // The zeros are removed after rounding, which can leave some, as 0.99…9 rounded to 1.00…0 does.
+    final BigDecimal stripped = rounded.stripTrailingZeros();
+    return new CanonicalQuantity(
+        stripped.scale() < 0 ? stripped.setScale(0) : stripped, canonical.getCode());
   }
 
   /**

@@ -24,16 +24,23 @@
 package au.csiro.pathling.encoders.terminology.ucum;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import io.github.fhnaumann.configuration.ConfigurationRegistry;
 import io.github.fhnaumann.model.UCUMDefinition.DefinedUnit;
 import io.github.fhnaumann.util.UCUMRegistry;
 import io.github.fhnaumann.util.VersionSpecificUCUMRegistry;
 import java.lang.reflect.Field;
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * Tests the creation of the shared UCUM service.
@@ -63,5 +70,28 @@ class UcumTest {
             .map(DefinedUnit::code)
             .collect(Collectors.toSet());
     assertEquals(Set.of(), unresolved);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    // ucumate keeps the factor of this unit as it is loaded, with too few digits.
+    "1, ng/d, 1.1574074074074074074074074074074074074E-14, g.s-1",
+    // This factor is computed when the unit is first used.
+    "1, /[ly], 1.0570008340246154637094605244851272334E-16, m-1",
+    // This unit does not convert by a factor alone, which ucumate computes as a double.
+    "1, [degF], 255.92777777777777777777777777777777778, K"
+  })
+  void unitsAreConvertedWithTheExactArithmetic(
+      final BigDecimal value, final String code, final BigDecimal expected, final String unit) {
+    // Nothing else in this module sets the arithmetic of ucumate, so this class must do it.
+    final Ucum.ValueWithUnit canonical = Ucum.getCanonical(value, code);
+    assertNotNull(canonical);
+    assertEquals(unit, canonical.unit());
+    assertEquals(expected, canonical.value().round(new MathContext(38, RoundingMode.HALF_UP)));
+  }
+
+  @Test
+  void aValueBeyondTheLimitOfALogarithmicUnitHasNoCanonicalForm() {
+    assertNull(Ucum.getCanonical(new BigDecimal("20000"), "[pH]"));
   }
 }

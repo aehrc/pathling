@@ -32,12 +32,12 @@ import org.apache.spark.sql.types.StructType;
 
 /**
  * The numeric annotation of a decimal, {@code __numeric}: the value of the decimal's stored text,
- * rounded half up to eight fractional digits, at {@code DECIMAL(38,8)} (FR-002, decision 135).
+ * rounded half away from zero to eight fractional digits, at {@code DECIMAL(38,8)} (FR-002,
+ * decision 135).
  *
- * <p>The specification rounds half to even. Pathling rounds half up, as a cast from text to a
- * decimal does, which differs only where the text is exactly halfway at the ninth fractional digit
- * (aehrc/parquet-on-fhir#17). The text stays the stored value, which egress writes. The annotation
- * is only the engine's fast path to the number.
+ * <p>The specification gives this rounding, which is also that of a cast from text to a decimal, so
+ * {@code 1.123456785} is annotated {@code 1.12345679}. The text stays the stored value, which
+ * egress writes. The annotation is only the engine's fast path to the number.
  *
  * <p>The annotation is a field of the decimal's metadata group, {@code _<element>}, after its
  * {@code id} and {@code extension}.
