@@ -18,7 +18,6 @@
 package au.csiro.pathling.fhirpath.comparison;
 
 import static au.csiro.pathling.sql.SqlFunctions.let;
-import static org.apache.spark.sql.functions.lit;
 import static org.apache.spark.sql.functions.when;
 
 import au.csiro.pathling.encoders.ColumnFunctions;
@@ -28,7 +27,10 @@ import java.util.List;
 import org.apache.spark.sql.Column;
 
 /**
- * Implementation of a Spark SQL equality for the Coding type.
+ * Implementation of a Spark SQL equality for the Coding type. Codings, stored or System, are
+ * compared by the fields of a System.Coding alone, so the id, userSelected and extensions of a
+ * stored Coding do not take part. A Coding that has nothing else has no System value, so a
+ * comparison with it is empty.
  *
  * @author Piotr Szul
  */
@@ -51,8 +53,7 @@ public class CodingEquality implements ElementWiseEquality {
           CodingSchema.SYSTEM_FIELD,
           CodingSchema.CODE_FIELD,
           CodingSchema.VERSION_FIELD,
-          CodingSchema.DISPLAY_FIELD,
-          CodingSchema.USER_SELECTED_FIELD);
+          CodingSchema.DISPLAY_FIELD);
 
   @Nonnull
   @Override
@@ -63,12 +64,12 @@ public class CodingEquality implements ElementWiseEquality {
             let(
                 right,
                 r ->
-                    when(l.isNull().or(r.isNull()), lit(null))
-                        .otherwise(
-                            EQUALITY_COLUMNS.stream()
-                                .map(f -> field(l, f).eqNullSafe(field(r, f)))
-                                .reduce(Column::and)
-                                .orElseThrow(() -> new AssertionError("No fields to compare")))));
+                    when(
+                        CodingSchema.hasSystemValue(l).and(CodingSchema.hasSystemValue(r)),
+                        EQUALITY_COLUMNS.stream()
+                            .map(f -> field(l, f).eqNullSafe(field(r, f)))
+                            .reduce(Column::and)
+                            .orElseThrow(() -> new AssertionError("No fields to compare")))));
   }
 
   /**

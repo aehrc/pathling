@@ -38,18 +38,14 @@ def to_coding(
     :param version: the version of the code system
     :return: a Column containing a Coding struct
     """
-    id_column = lit(None).alias("id")
     system_column = lit(system).alias("system")
     version_column = lit(version).alias("version")
     display_column = lit(None).alias("display")
-    user_selected_column = lit(None).alias("userSelected")
     return struct(
-        id_column,
         system_column,
         version_column,
         coding_column.alias("code"),
         display_column,
-        user_selected_column,
     )
 
 

@@ -18,7 +18,6 @@
 package au.csiro.pathling.fhirpath;
 
 import au.csiro.pathling.encoders.ValueFunctions;
-import au.csiro.pathling.fhirpath.collection.CodingCollection;
 import au.csiro.pathling.fhirpath.column.ColumnRepresentation;
 import au.csiro.pathling.fhirpath.column.DefaultRepresentation;
 import jakarta.annotation.Nonnull;
@@ -66,21 +65,12 @@ public sealed interface TerminologyConcepts
   @Nonnull
   Set flatten();
 
-  /**
-   * Gets the coding template for this set of concepts.
-   *
-   * @return the coding template
-   */
-  @Nonnull
-  CodingCollection getCodingTemplate();
-
   /** Represents a collection of codings. which should be treated as independent concepts. */
   @Value
   @AllArgsConstructor(access = AccessLevel.PRIVATE)
   final class Set implements TerminologyConcepts {
 
     ColumnRepresentation codings;
-    CodingCollection codingTemplate;
 
     @Override
     @Nonnull
@@ -115,7 +105,6 @@ public sealed interface TerminologyConcepts
   final class Union implements TerminologyConcepts {
 
     ColumnRepresentation codingUnion;
-    CodingCollection codingTemplate;
 
     @Override
     @Nonnull
@@ -157,7 +146,7 @@ public sealed interface TerminologyConcepts
     @Override
     @Nonnull
     public Set flatten() {
-      return new Set(codingUnion.flatten(), codingTemplate);
+      return new Set(codingUnion.flatten());
     }
   }
 
@@ -165,27 +154,21 @@ public sealed interface TerminologyConcepts
    * Create as new set of concepts where each coding is treated as an independent concept.
    *
    * @param codingSet the column representation of the set of concepts
-   * @param codingTemplate the {@link CodingCollection} to use as a template for coding results
    * @return a new set of concepts
    */
   @Nonnull
-  static TerminologyConcepts set(
-      @Nonnull final ColumnRepresentation codingSet,
-      @Nonnull final CodingCollection codingTemplate) {
-    return new Set(codingSet, codingTemplate);
+  static TerminologyConcepts set(@Nonnull final ColumnRepresentation codingSet) {
+    return new Set(codingSet);
   }
 
   /**
    * Create a new union of concepts.
    *
    * @param codingUnion the column representation of the union of concepts
-   * @param codingTemplate the {@link CodingCollection} to use as a template for coding results
    * @return a new union of concepts
    */
   @Nonnull
-  static TerminologyConcepts union(
-      @Nonnull final ColumnRepresentation codingUnion,
-      @Nonnull final CodingCollection codingTemplate) {
-    return new Union(codingUnion, codingTemplate);
+  static TerminologyConcepts union(@Nonnull final ColumnRepresentation codingUnion) {
+    return new Union(codingUnion);
   }
 }

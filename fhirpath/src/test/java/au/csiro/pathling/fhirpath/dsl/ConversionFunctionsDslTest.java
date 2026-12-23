@@ -333,9 +333,9 @@ public class ConversionFunctionsDslTest extends FhirPathDslTestBase {
             "(http://loinc.org|8867-4||'Heart rate').toString()",
             "toString() quotes Coding literal components containing special characters")
         .testEquals(
-            "http://loinc.org|8867-4|2.73|'Heart rate, bpm'|true",
-            "(http://loinc.org|8867-4|2.73|'Heart rate, bpm'|true).toString()",
-            "toString() renders version, display and userSelected of Coding literal")
+            "http://loinc.org|8867-4|2.73|'Heart rate, bpm'",
+            "(http://loinc.org|8867-4|2.73|'Heart rate, bpm').toString()",
+            "toString() renders version and display of Coding literal")
         .group("toString() with Coding elements")
         .testEquals(
             "http://snomed.info/sct|52101004",

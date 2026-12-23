@@ -59,13 +59,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 /**
  * Pins the shape of a {@code System.Coding} that the engine builds itself (FR-059).
  *
- * <p>Whatever produces it, such a Coding has one fixed, complete shape: the elements of a FHIR
- * Coding other than {@code extension}, in definition order. It carries no {@code _fid}, the field
- * identifier of the previous layout.
+ * <p>Whatever produces it, such a Coding has one fixed, complete shape: its system, version, code
+ * and display, in that order. It has neither the {@code id}, {@code userSelected} and {@code
+ * extension} of a FHIR Coding, nor {@code _fid}, the field identifier of the previous layout.
  *
- * <p>A stored Coding combined with an engine-built one is reconciled with it by name and keeps the
- * fields of the stored Coding (decision 79's addendum), so its shape is not fixed; it is only
- * checked to carry no {@code _fid}.
+ * <p>A stored Coding combined with an engine-built one is converted to a System.Coding, so the
+ * combination has the same shape. Stored Codings combined with each other keep the shape they are
+ * stored in.
  *
  * @author Piotr Szul
  */
@@ -83,12 +83,10 @@ class SystemCodingShapeTest {
   private static final StructType SYSTEM_CODING =
       new StructType(
           new StructField[] {
-            DataTypes.createStructField("id", DataTypes.StringType, true),
             DataTypes.createStructField("system", DataTypes.StringType, true),
             DataTypes.createStructField("version", DataTypes.StringType, true),
             DataTypes.createStructField("code", DataTypes.StringType, true),
-            DataTypes.createStructField("display", DataTypes.StringType, true),
-            DataTypes.createStructField("userSelected", DataTypes.BooleanType, true)
+            DataTypes.createStructField("display", DataTypes.StringType, true)
           });
 
   private static final String OBSERVATION =
@@ -125,7 +123,7 @@ class SystemCodingShapeTest {
   Stream<Arguments> producers() {
     return Stream.of(
         arguments("a literal", SYSTEM + "|a"),
-        arguments("a literal with every field", SYSTEM + "|a|v1|'Alpha'|true"),
+        arguments("a literal with every field", SYSTEM + "|a|v1|'Alpha'"),
         arguments("a union of two literals", SYSTEM + "|a | " + SYSTEM + "|b"),
         arguments("a terminology result", "code.coding.translate('" + CONCEPT_MAP + "')"));
   }

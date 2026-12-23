@@ -289,12 +289,11 @@ class ExtensionTraversalTest {
   }
 
   /**
-   * A stored Coding combined with a Coding literal is reconciled with it by name rather than
-   * converted to the engine's Coding structure, so the stored Coding keeps its inline extensions.
-   * The literal has none.
+   * A stored Coding combined with a Coding literal is converted to a System.Coding, which has no
+   * extensions, so the extensions of the stored Coding are not in the combination.
    */
   @Test
-  void storedCodingCombinedWithALiteralKeepsItsExtensions() {
+  void storedCodingCombinedWithALiteralHasNoExtensions() {
     final String combined = "(maritalStatus.coding | urn:other|X)";
     assertThat(evaluate(patients, ResourceType.PATIENT, combined + ".count()"))
         .containsExactlyInAnyOrder("p1=2", "p2=1", "p3=1");
@@ -303,7 +302,7 @@ class ExtensionTraversalTest {
                 patients,
                 ResourceType.PATIENT,
                 combined + ".extension('urn:coding').value.ofType(string)"))
-        .containsExactlyInAnyOrder("p1=ArraySeq(c1)", "p2=null", "p3=null");
+        .containsExactlyInAnyOrder("p1=null", "p2=null", "p3=null");
   }
 
   @Nonnull

@@ -27,10 +27,10 @@ from pyspark.sql.types import (
     StructField,
     StructType,
 )
-from pytest import fixture
+from pytest import fixture, raises
 
 from pathling.coding import Coding
-from pathling.functions import SNOMED_URI, to_snomed_coding
+from pathling.functions import SNOMED_URI, to_coding, to_snomed_coding
 from pathling.udfs import (
     Equivalence,
     PropertyType,
@@ -76,6 +76,19 @@ def snomed_coding_row(code: str):
 
 def loinc_coding_row(code: str):
     return CodingRow(None, LOINC_URI, None, code, None, None)
+
+
+SystemCodingRow = Row("system", "version", "code", "display")
+
+SYSTEM_CODING_FIELDS = ["system", "version", "code", "display"]
+
+
+def snomed_system_coding_row(code: str):
+    return SystemCodingRow(SNOMED_URI, None, code, None)
+
+
+def loinc_system_coding_row(code: str):
+    return SystemCodingRow(LOINC_URI, None, code, None)
 
 
 Result = Row("id", "result")
@@ -320,7 +333,7 @@ def test_translate(spark: SparkSession):
     )
 
     assert result_df.collect() == [
-        Result("id-1", [snomed_coding_row("368529002")]),
+        Result("id-1", [snomed_system_coding_row("368529002")]),
         Result("id-2", []),
         Result("id-3", None),
     ]
@@ -334,7 +347,10 @@ def test_translate(spark: SparkSession):
         ).alias("result"),
     )
     assert result_df.collect() == [
-        Result("id-1", [snomed_coding_row("368529002"), loinc_coding_row("55916-3")]),
+        Result(
+            "id-1",
+            [snomed_system_coding_row("368529002"), loinc_system_coding_row("55916-3")],
+        ),
         Result("id-2", []),
         Result("id-3", None),
     ]
@@ -349,7 +365,7 @@ def test_translate(spark: SparkSession):
         ).alias("result"),
     )
     assert result_df.collect() == [
-        Result("id-1", [loinc_coding_row("55916-3")]),
+        Result("id-1", [loinc_system_coding_row("55916-3")]),
         Result("id-2", []),
         Result("id-3", None),
     ]
@@ -379,7 +395,7 @@ def test_translate(spark: SparkSession):
     )
 
     assert result_df.collect() == [
-        Result("id-1", [snomed_coding_row("368529002")]),
+        Result("id-1", [snomed_system_coding_row("368529002")]),
     ]
 
 
@@ -544,3 +560,26 @@ def test_designation(property_df: DataFrame):
     assert result_df.collect() == [
         Result("id-1", ["Screening for phenothiazine in serum (procedure)"])
     ]
+
+
+def test_coding_field_names(spark: SparkSession):
+    df = spark.range(1).select(
+        to_coding(lit("368529001"), SNOMED_URI).alias("converted"),
+        Coding(SNOMED_URI, "368529001").to_literal().alias("literal"),
+        translate(
+            to_coding(lit("368529001"), SNOMED_URI),
+            "http://snomed.info/sct?fhir_cm=100",
+        ).alias("translated"),
+    )
+
+    assert df.schema["converted"].dataType.fieldNames() == SYSTEM_CODING_FIELDS
+    assert df.schema["literal"].dataType.fieldNames() == SYSTEM_CODING_FIELDS
+    assert (
+        df.schema["translated"].dataType.elementType.fieldNames()
+        == SYSTEM_CODING_FIELDS
+    )
+
+
+def test_coding_rejects_user_selected():
+    with raises(TypeError):
+        Coding(SNOMED_URI, "368529001", user_selected=True)

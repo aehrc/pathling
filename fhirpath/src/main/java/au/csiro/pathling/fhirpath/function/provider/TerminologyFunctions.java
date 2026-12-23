@@ -20,10 +20,8 @@ package au.csiro.pathling.fhirpath.function.provider;
 import static au.csiro.pathling.utilities.Preconditions.checkUserInput;
 
 import au.csiro.pathling.config.TerminologyConfiguration;
-import au.csiro.pathling.definition.ElementDefinition;
 import au.csiro.pathling.errors.InvalidUserInputError;
 import au.csiro.pathling.fhirpath.TerminologyConcepts;
-import au.csiro.pathling.fhirpath.TerminologyConcepts.Set;
 import au.csiro.pathling.fhirpath.annotations.SqlOnFhirConformance;
 import au.csiro.pathling.fhirpath.annotations.SqlOnFhirConformance.Profile;
 import au.csiro.pathling.fhirpath.collection.BooleanCollection;
@@ -36,7 +34,6 @@ import au.csiro.pathling.fhirpath.column.DefaultRepresentation;
 import au.csiro.pathling.fhirpath.column.SystemDateTime;
 import au.csiro.pathling.fhirpath.function.FhirPathFunction;
 import au.csiro.pathling.sql.udf.PropertyUdf;
-import au.csiro.pathling.utilities.Functions;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.util.Optional;
@@ -151,13 +148,10 @@ public abstract class TerminologyFunctions {
             ? resultCtx.transform(SystemDateTime::fromText)
             : resultCtx;
 
-    return Collection.build(
-        values,
-        propertyType,
-        input
-            .getDefinition()
-            .flatMap(Functions.maybeCast(ElementDefinition.class))
-            .filter(d -> propertyType == FHIRDefinedType.CODING));
+    // A Coding the terminology server returns is a System.Coding, whatever the input is.
+    return propertyType == FHIRDefinedType.CODING
+        ? CodingCollection.build(values)
+        : Collection.build(values, propertyType);
   }
 
   /**
@@ -321,28 +315,26 @@ public abstract class TerminologyFunctions {
       @Nullable final StringCollection equivalence,
       @Nullable final StringCollection target) {
 
-    final Set codings = input.flatten();
-    return (CodingCollection)
-        codings
-            .getCodingTemplate()
-            .copyWith(
-                codings
-                    .getCodings()
-                    .callUdf(
-                        "translate_coding",
-                        conceptMapUrl.getColumn().singular(),
-                        Optional.ofNullable(reverse)
-                            .map(BooleanCollection::getColumn)
-                            .map(ColumnRepresentation::singular)
-                            .orElse(DefaultRepresentation.literal(false)),
-                        Optional.ofNullable(equivalence)
-                            .map(StringCollection::getColumn)
-                            .map(ColumnRepresentation::singular)
-                            .orElse(DefaultRepresentation.literal("equivalent"))
-                            .transform(c -> functions.split(c, ",")),
-                        Optional.ofNullable(target)
-                            .map(StringCollection::getColumn)
-                            .map(ColumnRepresentation::singular)
-                            .orElse(DefaultRepresentation.empty())));
+    // A Coding the terminology server returns is a System.Coding, whatever the input is.
+    return CodingCollection.build(
+        input
+            .flatten()
+            .getCodings()
+            .callUdf(
+                "translate_coding",
+                conceptMapUrl.getColumn().singular(),
+                Optional.ofNullable(reverse)
+                    .map(BooleanCollection::getColumn)
+                    .map(ColumnRepresentation::singular)
+                    .orElse(DefaultRepresentation.literal(false)),
+                Optional.ofNullable(equivalence)
+                    .map(StringCollection::getColumn)
+                    .map(ColumnRepresentation::singular)
+                    .orElse(DefaultRepresentation.literal("equivalent"))
+                    .transform(c -> functions.split(c, ",")),
+                Optional.ofNullable(target)
+                    .map(StringCollection::getColumn)
+                    .map(ColumnRepresentation::singular)
+                    .orElse(DefaultRepresentation.empty())));
   }
 }

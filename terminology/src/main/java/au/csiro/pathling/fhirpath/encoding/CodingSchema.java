@@ -20,8 +20,10 @@ package au.csiro.pathling.fhirpath.encoding;
 import static java.util.Objects.nonNull;
 import static org.apache.spark.sql.functions.lit;
 
+import au.csiro.pathling.encoders.ColumnFunctions;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
+import java.util.Arrays;
 import java.util.List;
 import org.apache.spark.sql.Column;
 import org.apache.spark.sql.Row;
@@ -34,10 +36,16 @@ import org.apache.spark.sql.types.StructField;
 import org.apache.spark.sql.types.StructType;
 import org.hl7.fhir.r4.model.Coding;
 
-/** A scheme for representing {@link Coding} objects within Spark SQL. */
+/**
+ * A scheme for representing {@link Coding} objects within Spark SQL, as a {@code System.Coding}: a
+ * system, version, code and display.
+ *
+ * <p>The {@code id} and {@code userSelected} of a FHIR Coding, and its extensions, are not part of
+ * a System.Coding. A stored Coding may carry them, so their names are defined here too.
+ */
 public interface CodingSchema {
 
-  /** Field name for the id property. */
+  /** Field name for the id property, which only a stored Coding has. */
   String ID_FIELD = "id";
 
   /** Field name for the system property. */
@@ -52,27 +60,24 @@ public interface CodingSchema {
   /** Field name for the display property. */
   String DISPLAY_FIELD = "display";
 
-  /** Field name for the userSelected property. */
+  /** Field name for the userSelected property, which only a stored Coding has. */
   String USER_SELECTED_FIELD = "userSelected";
 
   /**
-   * Creates the Spark StructType for a Coding.
+   * Creates the Spark StructType for a System.Coding.
    *
    * @return a {@link StructType} that can house a Coding
    */
   @Nonnull
   static StructType codingStructType() {
     final Metadata metadata = new MetadataBuilder().build();
-    final StructField id = new StructField(ID_FIELD, DataTypes.StringType, true, metadata);
     final StructField system = new StructField(SYSTEM_FIELD, DataTypes.StringType, true, metadata);
     final StructField version =
         new StructField(VERSION_FIELD, DataTypes.StringType, true, metadata);
     final StructField code = new StructField(CODE_FIELD, DataTypes.StringType, true, metadata);
     final StructField display =
         new StructField(DISPLAY_FIELD, DataTypes.StringType, true, metadata);
-    final StructField userSelected =
-        new StructField(USER_SELECTED_FIELD, DataTypes.BooleanType, true, metadata);
-    return new StructType(new StructField[] {id, system, version, code, display, userSelected});
+    return new StructType(new StructField[] {system, version, code, display});
   }
 
   /** A {@link StructType} for a Coding. */
@@ -89,14 +94,8 @@ public interface CodingSchema {
     if (coding == null) {
       return null;
     } else {
-      final Boolean userSelected = coding.hasUserSelected() ? coding.getUserSelected() : null;
       return RowFactory.create(
-          coding.getId(),
-          coding.getSystem(),
-          coding.getVersion(),
-          coding.getCode(),
-          coding.getDisplay(),
-          userSelected);
+          coding.getSystem(), coding.getVersion(), coding.getCode(), coding.getDisplay());
     }
   }
 
@@ -141,34 +140,39 @@ public interface CodingSchema {
   /**
    * Creates a Coding struct column from individual field columns.
    *
-   * @param id the id column
    * @param system the system column
    * @param version the version column
    * @param code the code column
    * @param display the display column
-   * @param userSelected the userSelected column
    * @return a struct column representing a Coding
    */
   @Nonnull
   static Column toStruct(
-      @Nonnull final Column id,
       @Nonnull final Column system,
       @Nonnull final Column version,
       @Nonnull final Column code,
-      @Nonnull final Column display,
-      @Nonnull final Column userSelected) {
+      @Nonnull final Column display) {
     return functions.struct(
-        id.as(ID_FIELD),
         system.as(SYSTEM_FIELD),
         version.as(VERSION_FIELD),
         code.as(CODE_FIELD),
-        display.as(DISPLAY_FIELD),
-        userSelected.as(USER_SELECTED_FIELD));
+        display.as(DISPLAY_FIELD));
   }
 
+  /**
+   * Returns whether a Coding, stored or System, has a System value, which is to have at least one
+   * of the fields of a System.Coding. A field that the structure does not carry is taken as null.
+   *
+   * @param coding a column containing a single Coding
+   * @return a column that is true where the Coding has a System value, and false where it is null
+   *     or has none of the fields
+   */
   @Nonnull
-  private static Column userSelectedToLiteral(@Nonnull final Coding coding) {
-    return coding.hasUserSelected() ? lit(coding.getUserSelected()) : lit(null);
+  static Column hasSystemValue(@Nonnull final Column coding) {
+    return Arrays.stream(DATA_TYPE.fieldNames())
+        .map(name -> ColumnFunctions.resolveStringOrNull(coding, name).isNotNull())
+        .reduce(Column::or)
+        .orElseThrow();
   }
 
   /**
@@ -181,12 +185,10 @@ public interface CodingSchema {
   static Column toLiteralColumn(@Nullable final Coding coding) {
     return nonNull(coding)
         ? toStruct(
-            lit(coding.getId()),
             lit(coding.getSystem()),
             lit(coding.getVersion()),
             lit(coding.getCode()),
-            lit(coding.getDisplay()),
-            userSelectedToLiteral(coding))
+            lit(coding.getDisplay()))
         : lit(null);
   }
 }

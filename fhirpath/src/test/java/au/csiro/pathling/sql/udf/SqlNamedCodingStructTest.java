@@ -44,8 +44,8 @@ import org.springframework.beans.factory.annotation.Autowired;
  * Tests the terminology functions in Spark against a Coding built with the SQL {@code named_struct}
  * function, as the R API's {@code tx_to_coding} builds it.
  *
- * <p>That function names the fields of the Coding, and leaves its id, display and userSelected as
- * untyped nulls, as the Python API's {@code to_coding} does.
+ * <p>That function names the fields of the Coding, and leaves its display as an untyped null, as
+ * the Python API's {@code to_coding} does.
  *
  * @author Piotr Szul
  */
@@ -113,14 +113,13 @@ class SqlNamedCodingStructTest {
         codes.withColumn(
             "coding",
             expr(
-                "CASE WHEN code IS NOT NULL THEN named_struct('id', NULL, 'system', string('"
+                "CASE WHEN code IS NOT NULL THEN named_struct('system', string('"
                     + LOINC_URL
-                    + "'), 'version', string(NULL), 'code', string(code), 'display', NULL,"
-                    + " 'userSelected', NULL) ELSE NULL END"));
+                    + "'), 'version', string(NULL), 'code', string(code), 'display', NULL)"
+                    + " ELSE NULL END"));
     final StructType codingType = (StructType) result.schema().apply("coding").dataType();
     assertArrayEquals(
-        new String[] {"id", "system", "version", "code", "display", "userSelected"},
-        codingType.fieldNames());
+        new String[] {"system", "version", "code", "display"}, codingType.fieldNames());
     return result;
   }
 }

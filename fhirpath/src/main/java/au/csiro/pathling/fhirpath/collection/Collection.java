@@ -865,8 +865,8 @@ public class Collection implements Equatable {
    * </ul>
    *
    * <p>The implementation leverages {@link #asSingular()} to enforce the singular constraint and
-   * {@link #filterByType(TypeSpecifier)} to determine type matches. The result is computed lazily
-   * using Spark SQL operations, allowing efficient evaluation across large datasets.
+   * {@link #ofType(TypeSpecifier)} to determine type matches. The result is computed lazily using
+   * Spark SQL operations, allowing efficient evaluation across large datasets.
    *
    * @param type the type specifier to check against
    * @return the value if it matches the type, or empty collection otherwise
@@ -881,8 +881,30 @@ public class Collection implements Equatable {
       return EmptyCollection.getInstance();
     } else {
       // Enforce singular constraint first, then filter by type
-      return asSingular().filterByType(type);
+      return asSingular().ofType(type);
     }
+  }
+
+  /**
+   * Returns the items of this collection that are of the specified type, as the FHIRPath {@code
+   * ofType()} function does.
+   *
+   * <p>A stored Coding or Quantity selected as its System type is converted to it (see {@link
+   * #toEngineForm()}), and an item that has no System form is left out. This is apart from {@link
+   * #filterByType(TypeSpecifier)}, which also answers {@link #isOfType(TypeSpecifier)}, so that the
+   * type of an item does not depend on whether it converts.
+   *
+   * @param type the type of item to return
+   * @return the items of the specified type
+   */
+  @Nonnull
+  public Collection ofType(@Nonnull final TypeSpecifier type) {
+    final Collection filtered = filterByType(type);
+    final boolean converted =
+        type.isSystemType()
+            && (filtered instanceof CodingCollection || filtered instanceof QuantityCollection)
+            && filtered.holdsStoredStructures();
+    return converted ? filtered.toEngineForm().map(ColumnRepresentation::removeNulls) : filtered;
   }
 
   /**
@@ -913,8 +935,7 @@ public class Collection implements Equatable {
                     // the concepts are told apart from sets of concepts by the depth of the array.
                     getColumn()
                         .getField(
-                            "coding", DataTypes.createArrayType(CodingSchema.codingStructType())),
-                    (CodingCollection) traverse("coding").orElseThrow()));
+                            "coding", DataTypes.createArrayType(CodingSchema.codingStructType()))));
   }
 
   /**
@@ -1016,9 +1037,9 @@ public class Collection implements Equatable {
   }
 
   /**
-   * Returns one value of this collection where it has a System value, and null where it is an
-   * invalid value, a value of a parsed-text type whose text does not parse (FR-012, FR-015). By
-   * default every value has one.
+   * Returns one value of this collection where it has a System value, and null where it has none:
+   * an invalid value, which is a value of a parsed-text type whose text does not parse (FR-012,
+   * FR-015), or a structure with only an id or extensions. By default every value has one.
    *
    * @param value one value of this collection, as it is held
    * @return the value, null where it is invalid
@@ -1050,16 +1071,17 @@ public class Collection implements Equatable {
    * so as to keep the extensions that a System quantity cannot carry, and is taken here as a System
    * quantity (FR-059, decision 150). A stored decimal converts in the same way (see {@link
    * DecimalCollection#toEngineForm()}), and so does a primitive held with its id and extensions
-   * (see {@link #holdsPrimitiveMetadata()}). Every other collection is returned as it is.
+   * (see {@link #holdsPrimitiveMetadata()}) and a stored Coding (see {@link
+   * CodingCollection#toEngineForm()}). Every other collection is returned as it is.
    *
    * @return the collection, in the form the engine computes with
    */
   @Nonnull
   public Collection toEngineForm() {
     if (QuantityCollection.holdsStoredQuantities(this)) {
-      // A quantity with no System form, one whose value is invalid or one with a comparator, has no
-      // System value, so it is kept as a null item where it repeats, as an invalid decimal is (see
-      // DecimalCollection#toEngineForm()).
+      // A quantity with no System form, one whose value is invalid, one with a comparator or one
+      // with only an id or extensions, has no System value, so it is kept as a null item where it
+      // repeats, as an invalid decimal is (see DecimalCollection#toEngineForm()).
       return QuantityCollection.build(getColumn().transform(QuantityEncoding::fromStored));
     } else if (holdsPrimitiveMetadata()) {
       // A primitive held with its id and extensions converts to its System value, which has

@@ -106,7 +106,7 @@ class CodingCollectionTest {
   @Nonnull
   Stream<Arguments> cases() {
     return Stream.of(
-        // Equality compares every Coding property, and an absent property is an empty one.
+        // Equality compares the system, version, code and display, and an absent one is empty.
         arguments(
             "code.coding.first() = " + SYSTEM_S + "|A||Alpha",
             List.of("o1=true", "o2=false", "o3=null")),

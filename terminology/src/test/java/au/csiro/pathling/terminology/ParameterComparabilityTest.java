@@ -51,14 +51,6 @@ class ParameterComparabilityTest {
     final ValidateCodeParameters parameters3 =
         new ValidateCodeParameters("http://snomed.info/sct?fhir_vs", ImmutableCoding.of(coding3));
 
-    // These parameters have a different user selected in the coding.
-    final Coding coding4 =
-        new Coding(
-            "http://snomed.info/sct", "1032491000168100", "Atomoxetine (GxP) 100 mg capsule, 28");
-    coding3.setUserSelected(true);
-    final ValidateCodeParameters parameters4 =
-        new ValidateCodeParameters("http://snomed.info/sct?fhir_vs", ImmutableCoding.of(coding4));
-
     // These parameters have a different value set URL.
     final ValidateCodeParameters parameters5 =
         new ValidateCodeParameters(
@@ -73,9 +65,6 @@ class ParameterComparabilityTest {
 
     assertNotEquals(parameters1, parameters3);
     assertNotEquals(parameters1.hashCode(), parameters3.hashCode());
-
-    assertEquals(parameters1, parameters4);
-    assertEquals(parameters1.hashCode(), parameters4.hashCode());
 
     assertNotEquals(parameters1, parameters5);
     assertNotEquals(parameters1.hashCode(), parameters5.hashCode());

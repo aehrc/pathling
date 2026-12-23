@@ -41,6 +41,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.apache.spark.sql.Column;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.RowFactory;
@@ -219,7 +220,8 @@ public final class QuantityEncoding {
    *
    * <p>A null quantity is null, and so is a quantity with a comparator, which records a bound
    * rather than a value and has no System form. So is a quantity whose stored value the engine's
-   * System.Decimal cannot hold, such as {@code 1.0E33} (see {@link #hasSystemForm}).
+   * System.Decimal cannot hold, such as {@code 1.0E33}, and one with only an id or extensions (see
+   * {@link #isValid}).
    *
    * @param stored the stored quantity
    * @return the System quantity
@@ -277,8 +279,8 @@ public final class QuantityEncoding {
    * Returns a quantity, stored or System, as the formatting function takes it: its content with its
    * value as text, typed as {@link #textType()}. A stored quantity gives its stored text, with
    * every digit it has, and a System quantity the text of its decimal. A quantity with no System
-   * form, one with a comparator or with a value the engine's System.Decimal cannot hold, gives
-   * null, as {@link #fromStored} does.
+   * form, such as one with a comparator or with a value the engine's System.Decimal cannot hold,
+   * gives null, as {@link #fromStored} does.
    *
    * @param quantity a stored or System quantity
    * @return the quantity as text
@@ -332,17 +334,27 @@ public final class QuantityEncoding {
                     .cast(TEXT_TYPE)));
   }
 
-  /**
-   * Whether a quantity, stored or System, has a System form: it is not null, it has no comparator,
-   * and it has no value or a value the engine's System.Decimal can hold. A value that it cannot
-   * hold, such as {@code 1.0E33}, is absent, as any such decimal is, and a quantity without its
-   * value is not one the engine can compute with.
-   */
+  /** Whether a quantity, stored or System, has a System form: it is valid, and is not a bound. */
   @Nonnull
   private static Column hasSystemForm(@Nonnull final Column quantity) {
-    return quantity
-        .isNotNull()
-        .and(field(quantity, COMPARATOR_COLUMN).isNull())
+    return field(quantity, COMPARATOR_COLUMN).isNull().and(isValid(quantity));
+  }
+
+  /**
+   * Whether a quantity, stored or System, is a value or a bound: it has at least one of its value,
+   * unit, code, system and comparator, and it has no value or a value the engine's System.Decimal
+   * can hold. A value that it cannot hold, such as {@code 1.0E33}, is absent, as any such decimal
+   * is, and a quantity without its value is not one the engine can compute with.
+   *
+   * @param quantity a stored or System quantity
+   * @return Column of BooleanType, false where the quantity is null
+   */
+  @Nonnull
+  public static Column isValid(@Nonnull final Column quantity) {
+    return Stream.concat(CONTENT.stream(), Stream.of(COMPARATOR_COLUMN))
+        .map(name -> field(quantity, name).isNotNull())
+        .reduce(Column::or)
+        .orElseThrow()
         .and(hasDecodableValue(quantity));
   }
 

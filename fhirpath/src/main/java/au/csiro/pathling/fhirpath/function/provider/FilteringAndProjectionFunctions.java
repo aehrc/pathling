@@ -101,7 +101,7 @@ public class FilteringAndProjectionFunctions {
   @Nonnull
   public static Collection ofType(
       @Nonnull final Collection input, @Nonnull final TypeSpecifier typeSpecifier) {
-    return input.filterByType(typeSpecifier);
+    return input.ofType(typeSpecifier);
   }
 
   /**

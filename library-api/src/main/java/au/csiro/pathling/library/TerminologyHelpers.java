@@ -59,8 +59,7 @@ public class TerminologyHelpers {
       @Nonnull final Column codingColumn,
       @Nullable final String system,
       @Nullable final String version) {
-    return CodingSchema.toStruct(
-        lit(null), lit(system), lit(version), codingColumn, lit(null), lit(null));
+    return CodingSchema.toStruct(lit(system), lit(version), codingColumn, lit(null));
   }
 
   /**

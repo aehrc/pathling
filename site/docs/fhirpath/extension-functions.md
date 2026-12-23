@@ -97,7 +97,9 @@ collection<Coding> -> property(code: String, type: String = 'string', language?:
 ```
 
 When invoked on a [Coding](#coding), returns any matching property
-values, using the specified `name` and `type` parameters.
+values, using the specified `name` and `type` parameters. A `Coding` property
+value is a System Coding, with only the `system`, `version`, `code` and
+`display` fields.
 
 The `type` parameter has these possible values:
 
@@ -170,6 +172,13 @@ equivalence value in this list.
 The `target` parameter identifies the value set in which a translation is
 sought &mdash; a scope for the translation.
 
+The result is always a System Coding, with only the `system`, `version`, `code`
+and `display` fields. The positions in the result do not correspond to those in
+the input: a Coding with no match is skipped, one with several matches adds
+several, and duplicates are returned once. To relate a translation to its
+source, evaluate the function for one Coding at a time, for example in a view
+with `forEach: code.coding`.
+
 Example:
 
 ```
@@ -200,12 +209,16 @@ a defined concept using a symbol from a defined
 [Using Codes in resources](https://hl7.org/fhir/R4/terminologies.html) for more
 details.
 
-The Coding literal comprises a minimum of `system` and `code`, as well as
-optional `version`, `display`, `userSelected` components:
+The Coding literal comprises `system` and `code` components, as well as
+optional `version` and `display` components:
 
 ```
-<system>|<code>[|<version>][|<display>[|<userSelected>]]]
+<system>|<code>[|<version>[|<display>]]
 ```
+
+Any component may be left empty, but at least one must be present, so a literal
+such as `''|''` or `||` is an error. A literal with a fifth component is also an
+error, even if that component is empty.
 
 Not all code systems require the use of a version to unambiguously specify a
 code - see

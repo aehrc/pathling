@@ -17,8 +17,13 @@
 
 package au.csiro.pathling.fhirpath.collection;
 
+import static au.csiro.pathling.encoders.ColumnFunctions.resolveStringOrNull;
+import static au.csiro.pathling.sql.SqlFunctions.bind;
+import static au.csiro.pathling.sql.SqlFunctions.let;
 import static org.apache.spark.sql.functions.lit;
 import static org.apache.spark.sql.functions.struct;
+import static org.apache.spark.sql.functions.transform;
+import static org.apache.spark.sql.functions.when;
 
 import au.csiro.pathling.definition.ElementDefinition;
 import au.csiro.pathling.definition.NodeDefinition;
@@ -31,6 +36,7 @@ import au.csiro.pathling.fhirpath.column.ColumnRepresentation;
 import au.csiro.pathling.fhirpath.column.DefaultRepresentation;
 import au.csiro.pathling.fhirpath.comparison.CodingEquality;
 import au.csiro.pathling.fhirpath.comparison.ColumnEquality;
+import au.csiro.pathling.fhirpath.encoding.CodingSchema;
 import au.csiro.pathling.fhirpath.literal.CodingLiteral;
 import au.csiro.pathling.sql.misc.CodingToLiteral;
 import jakarta.annotation.Nonnull;
@@ -49,7 +55,7 @@ import org.hl7.fhir.r4.model.Enumerations.FHIRDefinedType;
 public class CodingCollection extends Collection implements StringCoercible {
 
   /**
-   * Creates a definition for a Coding element with the specified name and cardinality.
+   * Creates a definition for a System.Coding element with the specified name and cardinality.
    *
    * @param name The name of the element
    * @param cardinality The cardinality of the element
@@ -60,12 +66,10 @@ public class CodingCollection extends Collection implements StringCoercible {
     return DefaultCompositeDefinition.of(
         name,
         List.of(
-            DefaultPrimitiveDefinition.single("id", FHIRDefinedType.STRING),
             DefaultPrimitiveDefinition.single("system", FHIRDefinedType.URI),
             DefaultPrimitiveDefinition.single("version", FHIRDefinedType.STRING),
             DefaultPrimitiveDefinition.single("code", FHIRDefinedType.CODE),
-            DefaultPrimitiveDefinition.single("display", FHIRDefinedType.STRING),
-            DefaultPrimitiveDefinition.single("userSelected", FHIRDefinedType.BOOLEAN)),
+            DefaultPrimitiveDefinition.single("display", FHIRDefinedType.STRING)),
         cardinality,
         FHIRDefinedType.CODING);
   }
@@ -135,14 +139,72 @@ public class CodingCollection extends Collection implements StringCoercible {
   @Nonnull
   private static Column buildColumn(@Nonnull final Coding coding) {
     return struct(
-        lit(coding.getId()).cast(DataTypes.StringType).as("id"),
         lit(coding.getSystem()).cast(DataTypes.StringType).as("system"),
         lit(coding.getVersion()).cast(DataTypes.StringType).as("version"),
         lit(coding.getCode()).cast(DataTypes.StringType).as("code"),
-        lit(coding.getDisplay()).cast(DataTypes.StringType).as("display"),
-        lit(coding.hasUserSelected() ? coding.getUserSelected() : null)
-            .cast(DataTypes.BooleanType)
-            .as("userSelected"));
+        lit(coding.getDisplay()).cast(DataTypes.StringType).as("display"));
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>The values of this collection are in the stored shape where traversal reached them from the
+   * data. A collection the engine builds, such as a literal, has no definition or only the
+   * synthetic one, and holds System Codings, in the fixed shape {@link CodingSchema#DATA_TYPE}. The
+   * definition is not required to be a FHIR definition, because data described by a definition of
+   * another origin is stored just the same.
+   */
+  @Override
+  public boolean holdsStoredStructures() {
+    return getDefinition().filter(definition -> definition != LITERAL_DEFINITION).isPresent();
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>A stored Coding is taken as a System.Coding: its system, version, code and display. Its id,
+   * userSelected and extensions are dropped. One that has nothing else has no System value, so it
+   * is kept as a null item where it repeats, as an invalid decimal is (see {@link
+   * DecimalCollection#toEngineForm()}).
+   */
+  @Nonnull
+  @Override
+  public Collection toEngineForm() {
+    // A Coding is read once for each field, so a singular one, which may be a long expression, is
+    // bound once. In an array, each is already bound by the transformation.
+    return holdsStoredStructures()
+        ? build(
+            getColumn()
+                .vectorize(
+                    codings -> transform(codings, CodingCollection::fromStored),
+                    coding -> bind(coding, CodingCollection::fromStored)))
+        : this;
+  }
+
+  /** Takes one stored Coding as a System.Coding, reading its fields by name. */
+  @Nonnull
+  private static Column fromStored(@Nonnull final Column stored) {
+    return when(
+        CodingSchema.hasSystemValue(stored),
+        CodingSchema.toStruct(
+            resolveStringOrNull(stored, CodingSchema.SYSTEM_FIELD),
+            resolveStringOrNull(stored, CodingSchema.VERSION_FIELD),
+            resolveStringOrNull(stored, CodingSchema.CODE_FIELD),
+            resolveStringOrNull(stored, CodingSchema.DISPLAY_FIELD)));
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>A stored Coding with none of the fields of a System.Coding, such as one with only an id, has
+   * no System value.
+   */
+  @Nonnull
+  @Override
+  public Column validOrNull(@Nonnull final Column value) {
+    return holdsStoredStructures()
+        ? let(value, coding -> when(CodingSchema.hasSystemValue(coding), coding))
+        : value;
   }
 
   @Override
@@ -159,7 +221,7 @@ public class CodingCollection extends Collection implements StringCoercible {
   @Override
   @Nonnull
   public Optional<TerminologyConcepts> toConcepts() {
-    return Optional.of(TerminologyConcepts.set(this.getColumn(), this));
+    return Optional.of(TerminologyConcepts.set(getColumn()));
   }
 
   @Nonnull

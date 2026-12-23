@@ -21,6 +21,7 @@ import static org.apache.spark.sql.functions.lit;
 
 import au.csiro.pathling.fhirpath.FhirPath;
 import au.csiro.pathling.fhirpath.TypeSpecifier;
+import au.csiro.pathling.fhirpath.collection.CodingCollection;
 import au.csiro.pathling.fhirpath.collection.Collection;
 import au.csiro.pathling.fhirpath.collection.DateTimeComparable;
 import au.csiro.pathling.fhirpath.collection.DecimalCollection;
@@ -228,8 +229,9 @@ public class SearchColumnBuilder {
     // Get the Column value - for boolean expressions this should be a scalar boolean. A value is
     // returned in the form the engine computes with, so that a quantity is a System quantity, in
     // its fixed shape, whatever the layout (FR-059), and is given as a caller is given it, so that
-    // a date is its text.
-    return result.toEngineForm().getOutputColumn().getValue();
+    // a date is its text. A stored Coding is given in the shape it is stored in.
+    final Collection returned = result instanceof CodingCollection ? result : result.toEngineForm();
+    return returned.getOutputColumn().getValue();
   }
 
   /**

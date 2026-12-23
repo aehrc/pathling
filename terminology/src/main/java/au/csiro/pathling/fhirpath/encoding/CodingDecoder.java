@@ -37,8 +37,9 @@ import org.hl7.fhir.r4.model.Coding;
  *
  * <p>A stored Coding need not have the canonical structure of {@link CodingSchema#DATA_TYPE}. A
  * pruned schema carries only the fields the data populates, in the order of the definition, and may
- * add an inline {@code extension}. So the position of each Coding field is resolved from the
- * structure's field names, and an absent field decodes as null.
+ * add an {@code id}, a {@code userSelected} and an inline {@code extension}, which a System.Coding
+ * does not have and which are not decoded. So the position of each Coding field is resolved from
+ * the structure's field names, and an absent field decodes as null.
  *
  * <p>The positions are resolved once per schema, not per row. They depend on the names of the
  * structure's fields alone, so decoders are cached by the list of those names, which bounds the
@@ -95,8 +96,6 @@ public final class CodingDecoder {
 
   private final int displayIndex;
 
-  private final int userSelectedIndex;
-
   private CodingDecoder(@Nonnull final List<String> fieldNames) {
     if (fieldNames.stream().noneMatch(CODING_FIELDS::contains)) {
       throw new IllegalArgumentException(
@@ -109,7 +108,6 @@ public final class CodingDecoder {
     this.versionIndex = fieldNames.indexOf(CodingSchema.VERSION_FIELD);
     this.codeIndex = fieldNames.indexOf(CodingSchema.CODE_FIELD);
     this.displayIndex = fieldNames.indexOf(CodingSchema.DISPLAY_FIELD);
-    this.userSelectedIndex = fieldNames.indexOf(CodingSchema.USER_SELECTED_FIELD);
   }
 
   /**
@@ -165,9 +163,6 @@ public final class CodingDecoder {
     coding.setVersion(stringAt(row, versionIndex));
     coding.setCode(stringAt(row, codeIndex));
     coding.setDisplay(stringAt(row, displayIndex));
-    if (userSelectedIndex != ABSENT && !row.isNullAt(userSelectedIndex)) {
-      coding.setUserSelected(row.getBoolean(userSelectedIndex));
-    }
     return coding;
   }
 
