@@ -69,6 +69,7 @@ class NoSystemValueTest {
       """
       {"resourceType":"Observation","id":"o1","status":"final",
        "method":{"coding":[{"id":"n1","extension":[{"url":"http://e","valueString":"x"}]}]},
+       "component":[{"code":{"text":"c"},"valueQuantity":{"comparator":"<"}}],
        "valueQuantity":{"id":"n1","extension":[{"url":"http://e","valueString":"x"}]}}\
       """;
 
@@ -168,6 +169,14 @@ class NoSystemValueTest {
       })
   void isKeptBesideOtherItems(@Nonnull final String expression, @Nonnull final String expected) {
     assertEquals(expected, amongOthers.evaluate(expression));
+  }
+
+  @Test
+  void quantityWithOnlyAComparatorHasNoSystemValue() {
+    final String quantity = "component[0].value.ofType(Quantity)";
+    assertEquals("true", alone.evaluate(quantity + ".exists()"));
+    assertTrue(alone.isEmpty(quantity + ".ofType(System.Quantity)"));
+    assertEquals("1", alone.evaluate("(%s | 5 'mg').count()".formatted(quantity)));
   }
 
   @Test

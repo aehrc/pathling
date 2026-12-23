@@ -127,7 +127,11 @@ public class Projection {
     // Convert the intermediate struct representation in the result column to a regular row, using
     // the inline function.
     // Get the list of column names from the data type of the column that we just inlined.
-    final StructType schema = filteredResult.select(projectionResult.getResultColumn()).schema();
+    // The column is named, because Spark otherwise generates a name from its expression. To do that
+    // it replaces string literals, including the field names of a structure built within the
+    // expression, and the type of that structure can then not be resolved.
+    final StructType schema =
+        filteredResult.select(projectionResult.getResultColumn().alias("result")).schema();
     final ArrayType arrayType = (ArrayType) schema.fields()[0].dataType();
     final StructType structType = (StructType) arrayType.elementType();
     final List<String> columnNames =

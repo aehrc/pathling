@@ -18,9 +18,11 @@
 package au.csiro.pathling.fhirpath.collection;
 
 import static au.csiro.pathling.encoders.ColumnFunctions.resolveStringOrNull;
+import static au.csiro.pathling.sql.SqlFunctions.bind;
 import static au.csiro.pathling.sql.SqlFunctions.let;
 import static org.apache.spark.sql.functions.lit;
 import static org.apache.spark.sql.functions.struct;
+import static org.apache.spark.sql.functions.transform;
 import static org.apache.spark.sql.functions.when;
 
 import au.csiro.pathling.definition.ElementDefinition;
@@ -144,21 +146,17 @@ public class CodingCollection extends Collection implements StringCoercible {
   }
 
   /**
-   * Returns whether the values of this collection are Codings in the stored shape, as traversal
-   * reached them from the data. A collection the engine builds, such as a literal, has no
-   * definition or only the synthetic one, and holds System Codings, in the fixed shape {@link
-   * CodingSchema#DATA_TYPE}. The definition is not required to be a FHIR definition, because data
-   * described by a definition of another origin is stored just the same.
+   * {@inheritDoc}
    *
-   * @return true where the values are stored Codings
+   * <p>The values of this collection are in the stored shape where traversal reached them from the
+   * data. A collection the engine builds, such as a literal, has no definition or only the
+   * synthetic one, and holds System Codings, in the fixed shape {@link CodingSchema#DATA_TYPE}. The
+   * definition is not required to be a FHIR definition, because data described by a definition of
+   * another origin is stored just the same.
    */
-  public boolean isStored() {
-    return getDefinition().filter(definition -> definition != LITERAL_DEFINITION).isPresent();
-  }
-
   @Override
   public boolean holdsStoredStructures() {
-    return isStored();
+    return getDefinition().filter(definition -> definition != LITERAL_DEFINITION).isPresent();
   }
 
   /**
@@ -172,25 +170,27 @@ public class CodingCollection extends Collection implements StringCoercible {
   @Nonnull
   @Override
   public Collection toEngineForm() {
-    return isStored() ? build(getColumn().transform(CodingCollection::fromStored)) : this;
+    // A Coding is read once for each field, so a singular one, which may be a long expression, is
+    // bound once. In an array, each is already bound by the transformation.
+    return holdsStoredStructures()
+        ? build(
+            getColumn()
+                .vectorize(
+                    codings -> transform(codings, CodingCollection::fromStored),
+                    coding -> bind(coding, CodingCollection::fromStored)))
+        : this;
   }
 
-  /**
-   * Takes one stored Coding as a System.Coding, reading its fields by name. The Coding is bound
-   * once, because it is read once per field.
-   */
+  /** Takes one stored Coding as a System.Coding, reading its fields by name. */
   @Nonnull
   private static Column fromStored(@Nonnull final Column stored) {
-    return let(
-        stored,
-        coding ->
-            when(
-                CodingSchema.hasSystemValue(coding),
-                CodingSchema.toStruct(
-                    resolveStringOrNull(coding, CodingSchema.SYSTEM_FIELD),
-                    resolveStringOrNull(coding, CodingSchema.VERSION_FIELD),
-                    resolveStringOrNull(coding, CodingSchema.CODE_FIELD),
-                    resolveStringOrNull(coding, CodingSchema.DISPLAY_FIELD))));
+    return when(
+        CodingSchema.hasSystemValue(stored),
+        CodingSchema.toStruct(
+            resolveStringOrNull(stored, CodingSchema.SYSTEM_FIELD),
+            resolveStringOrNull(stored, CodingSchema.VERSION_FIELD),
+            resolveStringOrNull(stored, CodingSchema.CODE_FIELD),
+            resolveStringOrNull(stored, CodingSchema.DISPLAY_FIELD)));
   }
 
   /**
@@ -202,7 +202,7 @@ public class CodingCollection extends Collection implements StringCoercible {
   @Nonnull
   @Override
   public Column validOrNull(@Nonnull final Column value) {
-    return isStored()
+    return holdsStoredStructures()
         ? let(value, coding -> when(CodingSchema.hasSystemValue(coding), coding))
         : value;
   }
@@ -228,8 +228,6 @@ public class CodingCollection extends Collection implements StringCoercible {
   @Override
   public StringCollection asStringPath() {
     return asSingular()
-        .map(
-            c -> c.transform(this::validOrNull).transformWithUdf(CodingToLiteral.FUNCTION_NAME),
-            StringCollection::build);
+        .map(c -> c.transformWithUdf(CodingToLiteral.FUNCTION_NAME), StringCollection::build);
   }
 }

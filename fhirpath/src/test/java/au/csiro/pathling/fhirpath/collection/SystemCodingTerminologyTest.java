@@ -182,6 +182,7 @@ class SystemCodingTerminologyTest {
     assertEquals("true", observation.evaluate(concept + ".memberOf('uuid:vs') = false"));
     assertEquals("true", observation.evaluate(concept + ".subsumes(http://s|a) = false"));
     assertEquals("true", observation.evaluate(concept + ".subsumedBy(http://s|a) = false"));
+    assertEquals("false", observation.evaluate("(http://s|a).subsumes(%s)".formatted(concept)));
     assertTrue(observation.isEmpty(concept + ".translate('uuid:cm')"));
   }
 

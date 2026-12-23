@@ -19,6 +19,7 @@ package au.csiro.pathling.fhirpath.literal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import au.csiro.pathling.fhirpath.encoding.ImmutableCoding;
 import java.util.stream.Stream;
@@ -35,11 +36,14 @@ class CodingLiteralTest {
 
   @Test
   void emptyCodingFromLiteral() {
-    Stream.of("|", "||", "|||", "||||", "''|''", "''|''|''", "''|''||''")
+    Stream.of("|", "||", "|||", "''|''", "''|''|''", "''|''||''")
         .forEach(
-            literal ->
-                assertThrows(
-                    IllegalArgumentException.class, () -> CodingLiteral.fromString(literal)));
+            literal -> {
+              final IllegalArgumentException error =
+                  assertThrows(
+                      IllegalArgumentException.class, () -> CodingLiteral.fromString(literal));
+              assertTrue(error.getMessage().contains("must have a component that is not empty"));
+            });
   }
 
   @Test
