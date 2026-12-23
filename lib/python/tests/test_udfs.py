@@ -566,10 +566,18 @@ def test_coding_field_names(spark: SparkSession):
     df = spark.range(1).select(
         to_coding(lit("368529001"), SNOMED_URI).alias("converted"),
         Coding(SNOMED_URI, "368529001").to_literal().alias("literal"),
+        translate(
+            to_coding(lit("368529001"), SNOMED_URI),
+            "http://snomed.info/sct?fhir_cm=100",
+        ).alias("translated"),
     )
 
     assert df.schema["converted"].dataType.fieldNames() == SYSTEM_CODING_FIELDS
     assert df.schema["literal"].dataType.fieldNames() == SYSTEM_CODING_FIELDS
+    assert (
+        df.schema["translated"].dataType.elementType.fieldNames()
+        == SYSTEM_CODING_FIELDS
+    )
 
 
 def test_coding_rejects_user_selected():

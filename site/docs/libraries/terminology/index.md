@@ -383,11 +383,9 @@ csv.select(
     // 232208008 |Ear, nose and throat disorder|
     subsumes(
         CodingSchema.toStruct(
-            lit(null),
             lit(SNOMED_URI),
             lit(null),
             lit("232208008"),
-            lit(null),
             lit(null)
         ),
         toSnomedCoding(csv.col("CODE"))
@@ -402,6 +400,7 @@ csv.select(
 import static au.csiro.pathling.sql.Terminology.*;
 import static au.csiro.pathling.library.TerminologyHelpers.*;
 
+import au.csiro.pathling.fhirpath.encoding.CodingSchema;
 import au.csiro.pathling.library.PathlingContext;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
@@ -416,12 +415,10 @@ class MyApp {
                 csv.col("CODE"),
                 // 232208008 |Ear, nose and throat disorder|
                 subsumes(
-                        CodingEncoding.toStruct(
-                                lit(null),
+                        CodingSchema.toStruct(
                                 lit(SNOMED_URI),
                                 lit(null),
                                 lit("232208008"),
-                                lit(null),
                                 lit(null)
                         ),
                         toSnomedCoding(csv.col("CODE"))

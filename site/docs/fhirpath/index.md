@@ -133,7 +133,8 @@ value:
 
 - A stored Coding loses its `id`, `userSelected` and extensions.
 - A Quantity's `value` becomes a System Decimal, rounded to 8 decimal places. A
-  Quantity with a `comparator` is left out.
+  Quantity with a `comparator`, or with a value too large for a System Decimal,
+  is left out.
 - A stored Coding with none of the four fields, or a Quantity with only an `id`
   or extensions, is left out.
 
