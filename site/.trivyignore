@@ -90,11 +90,6 @@ CVE-2026-93687
 # deployed with the static site.
 CVE-2026-97058
 
-# postcss-selector-parser selector-parsing DoS — build-time CSS processing of trusted source
-# files via Docusaurus postcss plugins, not deployed. The fix needs a broad lock refresh, and a
-# bun override would force 7.x onto cssnano plugins that require ^6.
-CVE-2026-104844
-
 # websocket-driver message corruption, memory exhaustion and DoS — reached only via sockjs and
 # faye-websocket in webpack-dev-server, a dev server that is not deployed. The fixes are in 0.8.x,
 # outside the ^0.7.4 range that sockjs accepts.
@@ -120,3 +115,14 @@ CVE-2025-69873
 CVE-2026-141399
 CVE-2026-141400
 CVE-2026-141401
+
+# domutils memory exhaustion, quadratic time and uncontrolled recursion DoS — build-time transitive
+# of cheerio, css-select and htmlparser2, which handle only HTML, SVG and selectors from our own
+# source and dependencies. The fix is in 4.1.0, outside the ^2 and ^3 ranges that they accept. Not
+# deployed.
+CVE-2026-145158
+CVE-2026-145164
+CVE-2026-145165
+CVE-2026-145166
+CVE-2026-145167
+CVE-2026-145168

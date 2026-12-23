@@ -71,6 +71,7 @@
     "tinypool": "2.2.0",
     "follow-redirects": "1.16.3",
     "launch-editor": "2.14.2",
-    "body-parser": "1.20.9"
+    "body-parser": "1.20.9",
+    "parse5": "8.1.1"
   }
 }
