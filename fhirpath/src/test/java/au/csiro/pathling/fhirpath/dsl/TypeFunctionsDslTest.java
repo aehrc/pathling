@@ -57,6 +57,9 @@ public class TypeFunctionsDslTest extends FhirPathDslTestBase {
                     .integer("integerValue", 42)
                     .decimal("decimalValue", 3.14)
                     .bool("booleanValue", true)
+                    .bool("falseValue", false)
+                    .boolEmpty("emptyBoolean")
+                    .boolArray("booleanArray", false, true)
                     .stringEmpty("emptyString")
                     .stringArray("stringArray", "one", "two", "three")
                     .coding("codingValue", "http://example.org/codesystem|code2|display1")
@@ -95,6 +98,15 @@ public class TypeFunctionsDslTest extends FhirPathDslTestBase {
         .testTrue(
             "codingValue.is(System.Coding)", "is() returns true for Coding with System namespace")
         .testTrue("codingValue.is(Coding)", "is() returns true for Coding with unqualified name")
+        .group("is() function - false Boolean input")
+        .testTrue("false.is(Boolean)", "is() returns true for a false literal of the type")
+        .testFalse("false.is(Integer)", "is() returns false for a false literal of another type")
+        .testTrue("falseValue.is(boolean)", "is() returns true for a false element of the type")
+        .testFalse(
+            "falseValue.is(String)", "is() returns false for a false element of another type")
+        .testTrue("booleanArray.first().is(Boolean)", "is() returns true for a false array item")
+        .testEmpty("emptyBoolean.is(Boolean)", "is() returns empty for an empty Boolean")
+        .testError("booleanArray.is(Boolean)", "is() throws error on multiple Booleans")
         .group("is() function - edge cases")
         // Empty collections
         .testEmpty("emptyString.is(String)", "is() returns empty when applied to empty value")
