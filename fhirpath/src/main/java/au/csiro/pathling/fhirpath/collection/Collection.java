@@ -815,10 +815,13 @@ public class Collection implements Equatable {
   private static Collection testType(
       @Nonnull final Collection input, @Nonnull final TypeSpecifier type) {
     // Convert to boolean singleton (enforces singular constraint), then check if filtering by type
-    // produces a non-null value.
+    // produces a non-null value. A Boolean input keeps its own value, so false is an item too.
     return input
         .asBooleanSingleton()
-        .mapColumn(c -> functions.when(c, input.filterByType(type).getColumnValue().isNotNull()));
+        .mapColumn(
+            c ->
+                functions.when(
+                    c.isNotNull(), input.filterByType(type).getColumnValue().isNotNull()));
   }
 
   /**
